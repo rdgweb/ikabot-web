@@ -119,6 +119,7 @@ MIDDLEWARE = [
     "core.middleware.HtmxBoostMiddleware",
     "core.middleware.HtmxMessagesMiddleware",   # N-322: notices on HTMX responses, right away
     "apps.telemetry.middleware.TelemetryMiddleware",
+    "core.middleware.BrowserTimezoneMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
