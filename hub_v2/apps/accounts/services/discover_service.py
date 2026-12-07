@@ -14,6 +14,43 @@ from apps.accounts.models import Account, GameAccount
 logger = logging.getLogger(__name__)
 
 
+# A character (lobby_account_id + server_id) can be in one account only. When it is already
+# in another account (any organization, active or not), it is not created again here.
+def _other_owner(account, lobby_account_id, server_id):
+    # this account already has the character: the usual flow updates what is its own
+    if GameAccount._base_manager.filter(account_id=account.pk, lobby_account_id=lobby_account_id,
+                                        server_id=server_id).exists():
+        return None
+    return (
+        GameAccount._base_manager
+        .filter(lobby_account_id=lobby_account_id, server_id=server_id)
+        .exclude(account_id=account.pk)
+        .select_related("account")
+        .first()
+    )
+
+
+def _other_account_name(account, other):
+    """The other account's name only when it is in the same organization."""
+    if other is not None and getattr(other, "organization_id", None) == getattr(account, "organization_id", None):
+        return other.label or "sem nome"
+    return "outra organizacao"
+
+
+def _log_skipped(account, messages):
+    """Writes to the log of this account's last discover (101); a failure here never stops the sync."""
+    if not messages:
+        return
+    try:
+        from apps.jobs.models import Job, JobLog
+        job = Job._base_manager.filter(account_id=account.pk, action_code=101).order_by("-created_at").first()
+        if job:
+            for m in messages:
+                JobLog._base_manager.create(job=job, level="warn", message=m)
+    except Exception:
+        logger.warning("Could not log the skipped characters on the discover job", exc_info=True)
+
+
 def sync_game_accounts(account_id: str, characters_data: list[dict[str, Any]]) -> int:
     """
     Create/update GameAccount records from discover_characters output.
@@ -52,6 +89,7 @@ def sync_game_accounts(account_id: str, characters_data: list[dict[str, Any]]) -
 
     count = 0
     seen_keys = set()
+    skipped = []
 
     for char in characters_data:
         lobby_account_id = char.get("lobby_account_id")
@@ -66,6 +104,14 @@ def sync_game_accounts(account_id: str, characters_data: list[dict[str, Any]]) -
             continue
 
         seen_keys.add((lobby_account_id, server_id))
+
+        other = _other_owner(account, lobby_account_id, server_id)
+        if other is not None:
+            msg = (f"Personagem {char.get('name', '') or '?'} ({server_id}) já pertence a outra conta "
+                   f"({_other_account_name(account, other.account)}); ignorado.")
+            logger.warning("%s lobby_id=%s", msg, lobby_account_id)
+            skipped.append(msg)
+            continue
 
         defaults = {
             "server_language": char.get("server_language", ""),
@@ -109,6 +155,8 @@ def sync_game_accounts(account_id: str, characters_data: list[dict[str, Any]]) -
                     "lobby_id=%s server=%s",
                     ga.lobby_account_id, ga.server_id,
                 )
+
+    _log_skipped(account, skipped)
 
     logger.info(
         "sync_game_accounts: processed %d characters for account %s",
