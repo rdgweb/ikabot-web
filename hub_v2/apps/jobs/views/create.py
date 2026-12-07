@@ -563,6 +563,7 @@ def _training_form_context(snapshot, cities):
         cid = str(city.get("id") or "")
         barracks_pos = None
         shipyard_pos = None
+        has_black_market = False
         for b in (city.get("buildings") or []):
             if isinstance(b, dict):
                 bname = str(b.get("building") or "")
@@ -571,9 +572,12 @@ def _training_form_context(snapshot, cities):
                     barracks_pos = pos
                 elif bname == "shipyard" and shipyard_pos is None:
                     shipyard_pos = pos
+                elif bname == "blackMarket":
+                    has_black_market = True
         city_buildings[cid] = {
             "barracks_pos": barracks_pos,
             "shipyard_pos": shipyard_pos,
+            "has_black_market": has_black_market,
         }
 
     def enrich(units):
@@ -630,6 +634,7 @@ def _training_form_context(snapshot, cities):
             "shipyard_pos": cb.get("shipyard_pos"),
             "has_barracks": cb.get("barracks_pos") is not None,
             "has_shipyard": cb.get("shipyard_pos") is not None,
+            "has_black_market": bool(cb.get("has_black_market")),
             "troops": city_mil.get("troops") or {},
             "fleet": city_mil.get("fleet") or {},
         })
@@ -2294,8 +2299,8 @@ def _custom_field_names(action_code: int) -> list[str]:
     if int(action_code) == 602:
         return ["dump_mode", "own_city_ids", "coord_x", "coord_y", "region_x_min", "region_y_min", "region_x_max", "region_y_max", "include_empty"]
     if int(action_code) == 1005:
-        return ["city_id", "city_ids", "building_type", "mode", "maintain_scope", "consolidate_city_id", "surplus_mode",
-                "surplus_min_pct", "position", "recheck_minutes", "city_targets_json"]
+        return ["city_id", "city_ids", "building_type", "mode", "maintain_scope", "consolidate_city_id", "consolidate_fleet_city_id",
+                "surplus_mode", "surplus_min_pct", "position", "recheck_minutes", "city_targets_json"]
     if int(action_code) == 1202:
         return ["scope", "from_city_id", "to_city_id"]
     if int(action_code) == 1008:
@@ -4435,6 +4440,10 @@ class JobSubmitView(LoginRequiredMixin, View):
         consolidate_city_id = str(request.POST.get("consolidate_city_id") or "").strip()
         if consolidate_city_id:
             normalized["consolidate_city_id"] = consolidate_city_id
+        # ships can go to another city (empty = the same city as the troops)
+        consolidate_fleet_city_id = str(request.POST.get("consolidate_fleet_city_id") or "").strip()
+        if consolidate_fleet_city_id:
+            normalized["consolidate_fleet_city_id"] = consolidate_fleet_city_id
         # N-159: the surplus after the targets (keep / gather in the main army / gather and dismiss the crumbs)
         surplus_mode = str(request.POST.get("surplus_mode") or "keep").strip()
         if surplus_mode in ("gather", "gather_dismiss"):
