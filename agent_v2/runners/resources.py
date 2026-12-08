@@ -996,6 +996,11 @@ class DistributeResourcesRunner(BaseRunner):
         if not selected_city_ids:
             self.log(jid, "warn", "Nenhuma cidade selecionada para distribuir")
             return RunnerResult(success=False, data={"error": "no_cities_selected"})
+        # one city has nobody to trade with: without this the cycle asked for a status check and
+        # came back every 5 min forever, since a fresh snapshot cannot add a second city
+        if len(set(selected_city_ids)) < 2:
+            self.log(jid, "warn", "Distribuicao precisa de pelo menos duas cidades marcadas; edite o job e marque as cidades")
+            return RunnerResult(success=False, data={"error": "need_two_cities"})
 
         strategy = str(inputs.get("strategy") or "targets").strip().lower()
         minimum_stock = _to_int(inputs.get("minimum_stock", 20000), 20000, 0)
