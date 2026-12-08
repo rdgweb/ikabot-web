@@ -835,10 +835,12 @@ class BuildingsSyncRunner(_CityActionMixin, BaseRunner):
 
         snapshot = self._get_snapshot(jid, ga_id)
         if snapshot is None:
+            self._hold_while_on_vacation(ga_id)
             self.log(jid, "warn", "Snapshot ausente para sincronizar edificios; aguardando novo check_status")
             return RunnerResult(success=True, reschedule_seconds=MIN_RECHECK_SECONDS, data={"status": "waiting_snapshot"})
 
         if self.is_snapshot_stale(snapshot):
+            self._hold_while_on_vacation(ga_id)
             self.log(jid, "warn", "Snapshot antigo para sincronizar edificios; aguardando refresh de status")
             return RunnerResult(success=True, reschedule_seconds=MIN_RECHECK_SECONDS, data={"status": "stale_snapshot"})
 
@@ -921,6 +923,21 @@ class BuildingsSyncRunner(_CityActionMixin, BaseRunner):
         except Exception as exc:
             self.log(jid, "error", f"Sync de edificios falhou: {exc}")
             return RunnerResult(success=False, data={"error": str(exc)})
+
+    def _hold_while_on_vacation(self, ga_id: str) -> None:
+        """While the account is on vacation no status check logs in, so a fresh snapshot only comes
+        after it: wait like every other job does (N-68) instead of asking again every 5 min."""
+        # imported here: test loaders stub sessions.game_session_service with only LoginCooldownActive
+        import random
+
+        from sessions.game_session_service import VACATION_HOLD_SECONDS, VacationHold
+
+        try:
+            on_vacation = bool((self.hub.get_login_cooldown(game_account_id=ga_id) or {}).get("vacation"))
+        except Exception:
+            return
+        if on_vacation:
+            raise VacationHold(delay_seconds=VACATION_HOLD_SECONDS + random.randint(0, 10 * 60))
 
 
 @register_runner(4)
