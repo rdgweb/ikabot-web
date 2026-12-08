@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import math
+import random
 import re
 import time
 from datetime import datetime, timezone
@@ -1223,17 +1224,18 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                 data={"status": "waiting_parallel", "waiting": wait_reasons},
             )
 
+        # before the try: a failed login must still be able to hand this state to the retry
+        _skipped_step_indices: list[int] = list(inputs.get("skipped_step_indices") or [])
+        _blocked_step_indices: list[int] = list(inputs.get("blocked_step_indices") or [])
+        # N-220: steps the game did not confirm — {"<city_id>:<index>": {"n": tries, "until": epoch}}
+        _unconfirmed: dict[str, dict[str, Any]] = {
+            str(k): dict(v) for k, v in dict(inputs.get("unconfirmed_steps") or {}).items() if isinstance(v, dict)}
         try:
             client, ga_id = self._get_client(job)
             started: list[dict[str, Any]] = []
             delays: list[int] = []
             new_waits = wait_reasons
             step_failures: list[dict[str, Any]] = []
-            _skipped_step_indices: list[int] = list(inputs.get("skipped_step_indices") or [])
-            _blocked_step_indices: list[int] = list(inputs.get("blocked_step_indices") or [])
-            # N-220: steps the game did not confirm — {"<city_id>:<index>": {"n": tries, "until": epoch}}
-            _unconfirmed: dict[str, dict[str, Any]] = {
-                str(k): dict(v) for k, v in dict(inputs.get("unconfirmed_steps") or {}).items() if isinstance(v, dict)}
 
             # Live-verify cities where snapshot indicated a building is upgrading.
             # If the game doesn't confirm it (stale snapshot after cancel or completion),
@@ -1976,8 +1978,43 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                 data={"status": "started_parallel", "started": started, "waiting": new_waits, "failed_steps": step_failures},
             )
         except Exception as exc:
+            retry = self._retry_after_transient_failure(
+                jid, exc, _skipped_step_indices, _blocked_step_indices, _unconfirmed)
+            if retry is not None:
+                return retry
             self.log(jid, "error", f"Plano de construcao falhou: {exc}")
             return RunnerResult(success=False, data={"error": str(exc)})
+
+    def _retry_after_transient_failure(
+        self,
+        jid: str,
+        exc: Exception,
+        skipped: list[int],
+        blocked: list[int],
+        unconfirmed: dict[str, dict[str, Any]],
+    ) -> RunnerResult | None:
+        """A dropped connection, an expired session, maintenance, a rate limit, a proxy failure or a
+        slow blackbox should not stop the plan for good: try again in 5-15 min and keep what the
+        cycles already learned about the steps. Any other error still stops the plan."""
+        # imported here: test loaders stub game_client with only its constants
+        import requests
+        from game_client.exceptions import MaintenanceError, ProxyError, RateLimitError, SessionExpiredError
+
+        transient = (isinstance(exc, (requests.ConnectionError, requests.Timeout, ConnectionError, TimeoutError,
+                                      SessionExpiredError, MaintenanceError, RateLimitError, ProxyError))
+                     or "Blackbox nao ficou pronto" in str(exc))
+        if not transient:
+            return None
+        delay = random.randint(300, 900)
+        self.log(jid, "warn", f"Plano de construcao interrompido ({type(exc).__name__}: {exc}); "
+                              f"nova tentativa em {delay // 60} min")
+        retry_inputs: dict[str, Any] = {"unconfirmed_steps": unconfirmed}
+        if skipped:
+            retry_inputs["skipped_step_indices"] = skipped
+        if blocked:
+            retry_inputs["blocked_step_indices"] = blocked
+        return RunnerResult(success=False, reschedule_seconds=delay, reschedule_inputs=retry_inputs,
+                            data={"error": str(exc), "transient": True})
 
     @staticmethod
     def _normalized_plan(inputs: dict[str, Any]) -> list[dict[str, Any]]:
