@@ -47,6 +47,36 @@
            routeReady() {
              return this.originId && this.destinationId;
            },
+           loads: { wood: Number('{{ form.wood.value|default:0|escapejs }}') || 0, wine: Number('{{ form.wine.value|default:0|escapejs }}') || 0, marble: Number('{{ form.marble.value|default:0|escapejs }}') || 0, crystal: Number('{{ form.crystal.value|default:0|escapejs }}') || 0, sulfur: Number('{{ form.sulfur.value|default:0|escapejs }}') || 0 },
+           cityResource(cityId, key) {
+             const city = this.cityById(cityId);
+             const res = city ? (city.resources || []).find(r => r.key === key) : null;
+             return res ? Number(res.amount || 0) : null;
+           },
+           originAmount(key) {
+             return this.cityResource(this.originId, key);
+           },
+           destinationFree(key) {
+             const city = this.cityById(this.destinationId);
+             const amount = this.cityResource(this.destinationId, key);
+             if (!city || amount === null || !Number(city.storage_capacity || 0)) return null;
+             return Math.max(0, Number(city.storage_capacity) - amount);
+           },
+           fmtNum(value) {
+             return new Intl.NumberFormat('pt-BR').format(Number(value || 0));
+           },
+           setMax(key) {
+             const amount = this.originAmount(key);
+             const input = this.$root.querySelector(`[data-load-key='${key}'] input`);
+             if (amount === null || !input) return;
+             input.value = amount;
+             this.loads[key] = amount;
+           },
+           swapRoute() {
+             const origin = this.originId;
+             this.originId = this.destinationId;
+             this.destinationId = origin;
+           },
            routeLabel() {
              const origin = this.cityById(this.originId);
              const destination = this.cityById(this.destinationId);
@@ -82,6 +112,11 @@
                 <div class="text-sm font-semibold text-ink" x-text="routeLabel()"></div>
                 <div class="text-[11px] text-muted" x-text="routeReady() ? 'Pronto para configurar a carga' : 'Falta selecionar a rota completa'"></div>
               </div>
+              <button type="button" x-show="routeReady()" x-cloak @click="swapRoute()"
+                      class="ml-auto inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold"
+                      style="border-color: rgba(79,134,185,0.3); color: var(--ik-sea);" title="Inverter origem e destino">
+                <i class="bi bi-arrow-left-right"></i> Inverter
+              </button>
             </div>
           </div>
         </div>
@@ -338,7 +373,7 @@
             <div class="text-[11px] text-muted">Campos zerados ficam fora do envio</div>
           </div>
           <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
-            <div class="rounded-[20px] border px-3 py-3" style="border-color: var(--ik-line); background: linear-gradient(180deg, rgba(247,241,229,0.72), rgba(255,255,255,0.92));">
+            <div class="rounded-[20px] border px-3 py-3" data-load-key="wood" @input="loads.wood = Number($event.target.value || 0)" style="border-color: var(--ik-line); background: linear-gradient(180deg, rgba(247,241,229,0.72), rgba(255,255,255,0.92));">
               <div class="flex items-center gap-3">
                 <img src="{% static 'game/resources/icon_wood.png' %}" alt="Madeira" class="h-6 w-6">
                 <div>
@@ -347,9 +382,17 @@
                 </div>
               </div>
               <div class="mt-3">{{ form.wood }}</div>
+              <div class="mt-1.5 flex items-center justify-between gap-2 text-[11px]" x-show="originAmount('wood') !== null" x-cloak>
+                <span class="text-muted">na origem: <span x-text="fmtNum(originAmount('wood'))"></span></span>
+                <button type="button" @click="setMax('wood')" class="rounded border px-1.5 py-0.5 font-semibold"
+                        style="border-color: var(--ik-line); color: var(--ik-sea);" title="Usar todo o estoque da origem">Máx</button>
+              </div>
+              <p class="mt-1 text-[11px]" style="color: #a15c07;" x-show="destinationFree('wood') !== null && loads.wood > destinationFree('wood')" x-cloak>
+                <i class="bi bi-exclamation-triangle"></i> O destino só tem espaço para <span x-text="fmtNum(destinationFree('wood'))"></span>
+              </p>
               {% for error in form.wood.errors %}<p class="form-error mt-1"><i class="bi bi-exclamation-circle text-[10px]"></i> {{ error }}</p>{% endfor %}
             </div>
-            <div class="rounded-[20px] border px-3 py-3" style="border-color: var(--ik-line); background: linear-gradient(180deg, rgba(247,241,229,0.72), rgba(255,255,255,0.92));">
+            <div class="rounded-[20px] border px-3 py-3" data-load-key="wine" @input="loads.wine = Number($event.target.value || 0)" style="border-color: var(--ik-line); background: linear-gradient(180deg, rgba(247,241,229,0.72), rgba(255,255,255,0.92));">
               <div class="flex items-center gap-3">
                 <img src="{% static 'game/resources/icon_wine.png' %}" alt="Vinho" class="h-6 w-6">
                 <div>
@@ -358,9 +401,17 @@
                 </div>
               </div>
               <div class="mt-3">{{ form.wine }}</div>
+              <div class="mt-1.5 flex items-center justify-between gap-2 text-[11px]" x-show="originAmount('wine') !== null" x-cloak>
+                <span class="text-muted">na origem: <span x-text="fmtNum(originAmount('wine'))"></span></span>
+                <button type="button" @click="setMax('wine')" class="rounded border px-1.5 py-0.5 font-semibold"
+                        style="border-color: var(--ik-line); color: var(--ik-sea);" title="Usar todo o estoque da origem">Máx</button>
+              </div>
+              <p class="mt-1 text-[11px]" style="color: #a15c07;" x-show="destinationFree('wine') !== null && loads.wine > destinationFree('wine')" x-cloak>
+                <i class="bi bi-exclamation-triangle"></i> O destino só tem espaço para <span x-text="fmtNum(destinationFree('wine'))"></span>
+              </p>
               {% for error in form.wine.errors %}<p class="form-error mt-1"><i class="bi bi-exclamation-circle text-[10px]"></i> {{ error }}</p>{% endfor %}
             </div>
-            <div class="rounded-[20px] border px-3 py-3" style="border-color: var(--ik-line); background: linear-gradient(180deg, rgba(247,241,229,0.72), rgba(255,255,255,0.92));">
+            <div class="rounded-[20px] border px-3 py-3" data-load-key="marble" @input="loads.marble = Number($event.target.value || 0)" style="border-color: var(--ik-line); background: linear-gradient(180deg, rgba(247,241,229,0.72), rgba(255,255,255,0.92));">
               <div class="flex items-center gap-3">
                 <img src="{% static 'game/resources/icon_marble.png' %}" alt="Mármore" class="h-6 w-6">
                 <div>
@@ -369,9 +420,17 @@
                 </div>
               </div>
               <div class="mt-3">{{ form.marble }}</div>
+              <div class="mt-1.5 flex items-center justify-between gap-2 text-[11px]" x-show="originAmount('marble') !== null" x-cloak>
+                <span class="text-muted">na origem: <span x-text="fmtNum(originAmount('marble'))"></span></span>
+                <button type="button" @click="setMax('marble')" class="rounded border px-1.5 py-0.5 font-semibold"
+                        style="border-color: var(--ik-line); color: var(--ik-sea);" title="Usar todo o estoque da origem">Máx</button>
+              </div>
+              <p class="mt-1 text-[11px]" style="color: #a15c07;" x-show="destinationFree('marble') !== null && loads.marble > destinationFree('marble')" x-cloak>
+                <i class="bi bi-exclamation-triangle"></i> O destino só tem espaço para <span x-text="fmtNum(destinationFree('marble'))"></span>
+              </p>
               {% for error in form.marble.errors %}<p class="form-error mt-1"><i class="bi bi-exclamation-circle text-[10px]"></i> {{ error }}</p>{% endfor %}
             </div>
-            <div class="rounded-[20px] border px-3 py-3" style="border-color: var(--ik-line); background: linear-gradient(180deg, rgba(247,241,229,0.72), rgba(255,255,255,0.92));">
+            <div class="rounded-[20px] border px-3 py-3" data-load-key="crystal" @input="loads.crystal = Number($event.target.value || 0)" style="border-color: var(--ik-line); background: linear-gradient(180deg, rgba(247,241,229,0.72), rgba(255,255,255,0.92));">
               <div class="flex items-center gap-3">
                 <img src="{% static 'game/resources/icon_glass.png' %}" alt="Cristal" class="h-6 w-6">
                 <div>
@@ -380,9 +439,17 @@
                 </div>
               </div>
               <div class="mt-3">{{ form.crystal }}</div>
+              <div class="mt-1.5 flex items-center justify-between gap-2 text-[11px]" x-show="originAmount('crystal') !== null" x-cloak>
+                <span class="text-muted">na origem: <span x-text="fmtNum(originAmount('crystal'))"></span></span>
+                <button type="button" @click="setMax('crystal')" class="rounded border px-1.5 py-0.5 font-semibold"
+                        style="border-color: var(--ik-line); color: var(--ik-sea);" title="Usar todo o estoque da origem">Máx</button>
+              </div>
+              <p class="mt-1 text-[11px]" style="color: #a15c07;" x-show="destinationFree('crystal') !== null && loads.crystal > destinationFree('crystal')" x-cloak>
+                <i class="bi bi-exclamation-triangle"></i> O destino só tem espaço para <span x-text="fmtNum(destinationFree('crystal'))"></span>
+              </p>
               {% for error in form.crystal.errors %}<p class="form-error mt-1"><i class="bi bi-exclamation-circle text-[10px]"></i> {{ error }}</p>{% endfor %}
             </div>
-            <div class="rounded-[20px] border px-3 py-3" style="border-color: var(--ik-line); background: linear-gradient(180deg, rgba(247,241,229,0.72), rgba(255,255,255,0.92));">
+            <div class="rounded-[20px] border px-3 py-3" data-load-key="sulfur" @input="loads.sulfur = Number($event.target.value || 0)" style="border-color: var(--ik-line); background: linear-gradient(180deg, rgba(247,241,229,0.72), rgba(255,255,255,0.92));">
               <div class="flex items-center gap-3">
                 <img src="{% static 'game/resources/icon_sulfur.png' %}" alt="Enxofre" class="h-6 w-6">
                 <div>
@@ -391,6 +458,14 @@
                 </div>
               </div>
               <div class="mt-3">{{ form.sulfur }}</div>
+              <div class="mt-1.5 flex items-center justify-between gap-2 text-[11px]" x-show="originAmount('sulfur') !== null" x-cloak>
+                <span class="text-muted">na origem: <span x-text="fmtNum(originAmount('sulfur'))"></span></span>
+                <button type="button" @click="setMax('sulfur')" class="rounded border px-1.5 py-0.5 font-semibold"
+                        style="border-color: var(--ik-line); color: var(--ik-sea);" title="Usar todo o estoque da origem">Máx</button>
+              </div>
+              <p class="mt-1 text-[11px]" style="color: #a15c07;" x-show="destinationFree('sulfur') !== null && loads.sulfur > destinationFree('sulfur')" x-cloak>
+                <i class="bi bi-exclamation-triangle"></i> O destino só tem espaço para <span x-text="fmtNum(destinationFree('sulfur'))"></span>
+              </p>
               {% for error in form.sulfur.errors %}<p class="form-error mt-1"><i class="bi bi-exclamation-circle text-[10px]"></i> {{ error }}</p>{% endfor %}
             </div>
           </div>
