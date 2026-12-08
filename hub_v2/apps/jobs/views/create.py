@@ -516,6 +516,7 @@ def _training_form_context(snapshot, cities):
         cid = str(city.get("id") or "")
         barracks_pos = None
         shipyard_pos = None
+        has_black_market = False
         for b in (city.get("buildings") or []):
             if isinstance(b, dict):
                 bname = str(b.get("building") or "")
@@ -524,9 +525,12 @@ def _training_form_context(snapshot, cities):
                     barracks_pos = pos
                 elif bname == "shipyard" and shipyard_pos is None:
                     shipyard_pos = pos
+                elif bname == "blackMarket":
+                    has_black_market = True
         city_buildings[cid] = {
             "barracks_pos": barracks_pos,
             "shipyard_pos": shipyard_pos,
+            "has_black_market": has_black_market,
         }
 
     def enrich(units):
@@ -582,6 +586,7 @@ def _training_form_context(snapshot, cities):
             "shipyard_pos": cb.get("shipyard_pos"),
             "has_barracks": cb.get("barracks_pos") is not None,
             "has_shipyard": cb.get("shipyard_pos") is not None,
+            "has_black_market": bool(cb.get("has_black_market")),
             "troops": city_mil.get("troops") or {},
             "fleet": city_mil.get("fleet") or {},
         })
@@ -2247,8 +2252,8 @@ def _custom_field_names(action_code: int) -> list[str]:
     if int(action_code) == 602:
         return ["dump_mode", "own_city_ids", "coord_x", "coord_y", "region_x_min", "region_y_min", "region_x_max", "region_y_max", "include_empty"]
     if int(action_code) == 1005:
-        return ["city_id", "city_ids", "building_type", "mode", "maintain_scope", "consolidate_city_id", "surplus_mode",
-                "surplus_min_pct", "position", "recheck_minutes", "city_targets_json"]
+        return ["city_id", "city_ids", "building_type", "mode", "maintain_scope", "consolidate_city_id", "consolidate_fleet_city_id",
+                "surplus_mode", "surplus_min_pct", "position", "recheck_minutes", "city_targets_json"]
     if int(action_code) == 1202:
         return ["scope", "from_city_id", "to_city_id"]
     if int(action_code) == 1008:
@@ -3162,6 +3167,33 @@ class ConstructionPlanPreviewView(LoginRequiredMixin, View):
         return HttpResponse(html)
 
 
+# One active recurring job per subaccount + action (+ city, when there is one).
+# Left out: loops the hub already deduplicates, actions split per city and the Construction Plan.
+_RECURRING_DUP_EXEMPT = {17, 901, 902, 1002, 1003, 1006, 1018}
+
+
+def _recurring_city_key(inputs) -> str:
+    return str((inputs or {}).get("city_id") or (inputs or {}).get("city") or "")
+
+
+def _active_recurring_job(ga, action_code, action_meta, inputs):
+    if not action_meta.get("recurring") or int(action_code) in _RECURRING_DUP_EXEMPT:
+        return None
+    city = _recurring_city_key(inputs)
+    active = Job.objects.filter(
+        game_account=ga, action_code=int(action_code),
+        status__in=["queued", "scheduled", "running"],
+    ).order_by("-created_at")
+    for job in active:
+        try:
+            existing = json.loads(job.inputs_json or "{}")
+        except (ValueError, TypeError):
+            existing = {}
+        if _recurring_city_key(existing if isinstance(existing, dict) else {}) == city:
+            return job
+    return None
+
+
 class JobSubmitView(LoginRequiredMixin, View):
     """POST: creates job(s) from the dynamic form submission."""
 
@@ -3291,6 +3323,18 @@ class JobSubmitView(LoginRequiredMixin, View):
         edit_job_id = str(request.POST.get("edit_job_id") or "").strip()
         if edit_job_id:
             return self._apply_job_edit(request, edit_job_id, ga, action_code, action_meta, inputs)
+
+        # a recurring job already active on the same subaccount/action/city: update it or warn
+        if request.POST.get("dup_check"):
+            existing = _active_recurring_job(ga, action_code, action_meta, inputs)
+            if existing is not None:
+                if request.POST.get("update_existing"):
+                    return self._apply_job_edit(request, str(existing.pk), ga, action_code, action_meta, inputs)
+                return self._error(
+                    "Já existe um job ativo desta ação nesta subconta%s. Nada foi criado. "
+                    "Marque \"Se já existir, atualizar o existente\" ou edite o job pela lista."
+                    % (" (mesma cidade)" if _recurring_city_key(inputs) else "")
+                )
 
         jobs_created = self._create_jobs(ga, action_code, action_meta, inputs, construction_cities)
 
@@ -4267,6 +4311,10 @@ class JobSubmitView(LoginRequiredMixin, View):
         consolidate_city_id = str(request.POST.get("consolidate_city_id") or "").strip()
         if consolidate_city_id:
             normalized["consolidate_city_id"] = consolidate_city_id
+        # ships can go to another city (empty = the same city as the troops)
+        consolidate_fleet_city_id = str(request.POST.get("consolidate_fleet_city_id") or "").strip()
+        if consolidate_fleet_city_id:
+            normalized["consolidate_fleet_city_id"] = consolidate_fleet_city_id
         # N-159: the surplus after the targets (keep / gather in the main army / gather and dismiss the crumbs)
         surplus_mode = str(request.POST.get("surplus_mode") or "keep").strip()
         if surplus_mode in ("gather", "gather_dismiss"):

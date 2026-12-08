@@ -190,6 +190,7 @@ ACTIONS = {
             {"key": "shipment_cap", "type": FIELD_INT, "label": "Envio máximo por remessa", "required": True, "min": 1, "default": 25000, "help": "Limita o tamanho de cada envio criado pelo monitor."},
             {"key": "growth_happiness_floor", "type": FIELD_INT, "label": "Margem de segurança com a CM cheia", "required": True, "min": 0, "default": 2, "help": "Com espaço na CM, a taverna vai para o máximo. Quando a cidade lotar, este valor vira a felicidade total mínima preservada para não perder habitantes."},
             {"key": "transport_load_percent", "type": FIELD_CHOICE, "label": "Carga por barco", "required": True, "choices": TRANSPORT_LOAD_CHOICES, "default": "100", "help": "Usa a mesma estratégia do envio de recursos."},
+            {"key": "random_variation_minutes", "type": FIELD_INT, "label": "Variação aleatória (min)", "required": False, "min": 0, "default": 20, "help": "A cada verificação, soma ao intervalo um valor sorteado entre menos e mais este número de minutos. Cidade perto do mínimo só adianta. 0 desliga."},
         ],
     },
 }

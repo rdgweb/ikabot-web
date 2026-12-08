@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import random
 from datetime import datetime, timezone
 from typing import Any
 
@@ -13,6 +14,7 @@ logger = logging.getLogger(__name__)
 
 DAILY_LOGIN_INTERVAL = 24 * 3600
 DAILY_MIN_DELAY = 10 * 60
+DAILY_EXTRA_MARGIN_MINUTES = 30     # drawn on top of the margin after the reset
 
 
 def _next_daily_delay(
@@ -81,6 +83,21 @@ class LoginRunner(BaseRunner):
 
 
 @register_runner(6)
+def _drawn_daily_delay(delay: int, kind: str) -> int:
+    """Draws the next daily login so it never runs at the same time:
+    after the reset, 0 to DAILY_EXTRA_MARGIN_MINUTES more; a collecting sweep, 85-100% of
+    the interval (never past the reset); fallback (no countdown from the game), 90-110%."""
+    if not delay:
+        return delay
+    if kind == "reset":
+        drawn = delay + random.randint(0, DAILY_EXTRA_MARGIN_MINUTES * 60)
+    elif kind == "sweep":
+        drawn = int(delay * random.uniform(0.85, 1.0))
+    else:
+        drawn = int(delay * random.uniform(0.9, 1.1))
+    return max(DAILY_MIN_DELAY, drawn)
+
+
 class DailyLoginRunner(BaseRunner):
     """Collect daily login bonus, daily-task favor and ambrosia fountain."""
 
@@ -286,6 +303,11 @@ class DailyLoginRunner(BaseRunner):
                 reschedule_margin_minutes=reschedule_margin_minutes,
                 fallback_interval_hours=fallback_interval_hours,
             )
+            drawn_delay = _drawn_daily_delay(next_delay, next_kind)
+            if drawn_delay != next_delay:
+                self.log(jid, "info", "Login diario: proxima execucao sorteada em %ss (era %ss, %s)" % (
+                    drawn_delay, next_delay, next_kind or "fallback"))
+            next_delay = drawn_delay
 
             self._persist_daily_state(
                 job_id=jid,
@@ -335,9 +357,11 @@ class DailyLoginRunner(BaseRunner):
 
         except Exception as exc:
             self.log(jid, "error", f"Daily login failed: {exc}")
+            retry = random.randint(45 * 60, 90 * 60)
+            self.log(jid, "warn", "Login diario: falha; nova tentativa em %ss (sorteado)" % retry)
             return RunnerResult(
-                success=True,
-                reschedule_seconds=3600,
+                success=False,
+                reschedule_seconds=retry,
                 reschedule_inputs=inputs,
                 data={"error": str(exc)},
             )

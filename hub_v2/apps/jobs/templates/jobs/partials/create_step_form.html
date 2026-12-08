@@ -80,6 +80,15 @@
     {{ form.game_account }}
     {{ form.action_code }}
     {% if edit_job_id %}<input type="hidden" name="edit_job_id" value="{{ edit_job_id }}">{% endif %}
+    {% if action_meta.recurring and not edit_job_id %}
+    {# one active recurring job per subaccount + action (+ city) #}
+    <input type="hidden" name="dup_check" value="1">
+    <label class="flex items-center gap-2 mb-3 text-[11px] text-ink cursor-pointer">
+      <input type="checkbox" name="update_existing" value="1" checked>
+      Se já existir, atualizar o existente
+      <span class="text-muted">(desmarcado: não cria se já houver job ativo nesta subconta)</span>
+    </label>
+    {% endif %}
 
     {% include "jobs/forms/_action_form_dispatcher.html" %}
   </form>

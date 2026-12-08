@@ -133,3 +133,38 @@ class MemoryWatchMiddleware:
             except Exception:  # noqa: BLE001
                 pass
         return response
+
+
+class BrowserTimezoneMiddleware:
+    """Each user's local time.
+
+    The browser writes the ikahub_tz cookie with the device time zone (e.g. America/Sao_Paulo).
+    This middleware activates that zone for the request; without the cookie, or with an invalid
+    zone, the installation's zone (TIME_ZONE) applies.
+    """
+
+    COOKIE = "ikahub_tz"
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+        from django.utils import timezone
+
+        name = (request.COOKIES.get(self.COOKIE) or "").strip()
+        zone = None
+        if name and len(name) <= 64:
+            try:
+                zone = ZoneInfo(name)
+            except (ZoneInfoNotFoundError, ValueError):
+                zone = None
+        if zone is not None:
+            timezone.activate(zone)
+        else:
+            timezone.deactivate()
+        try:
+            return self.get_response(request)
+        finally:
+            timezone.deactivate()

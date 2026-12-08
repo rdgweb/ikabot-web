@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import random
 import threading
 import time
 
@@ -15,6 +16,25 @@ from sessions import SessionManager
 from sessions.game_session_service import LoginCooldownActive
 
 logger = logging.getLogger(__name__)
+
+
+# A random extra on the rescheduling of recurring actions with a fixed interval.
+# Only later (never earlier): 0 to 10% of the interval, at most 15 min. Intervals under
+# 2 min stay as they are. Not listed: actions with an exact time (alerts, combat,
+# movements) and those that already draw their own time (6, 17, 19, 37, 702, 902, 1006).
+RESCHEDULE_JITTER_ACTIONS = {3, 16, 18, 22, 30, 601, 1002, 1003, 1005, 1007, 1203, 1902}
+RESCHEDULE_JITTER_FRACTION = 0.10
+RESCHEDULE_JITTER_MAX_SECONDS = 15 * 60
+RESCHEDULE_JITTER_MIN_INTERVAL = 120
+
+
+def _reschedule_jitter(action_code, seconds: int) -> int:
+    try:
+        if int(action_code) not in RESCHEDULE_JITTER_ACTIONS or int(seconds) < RESCHEDULE_JITTER_MIN_INTERVAL:
+            return 0
+    except (TypeError, ValueError):
+        return 0
+    return random.randint(0, min(RESCHEDULE_JITTER_MAX_SECONDS, int(int(seconds) * RESCHEDULE_JITTER_FRACTION)))
 
 
 def _is_terminal_conflict(exc: requests.HTTPError) -> bool:
@@ -75,13 +95,17 @@ def execute_job_payload(job: dict, sessions: SessionManager, proxy_url: str = ""
             heartbeat.stop()
 
             if result.reschedule_seconds:
+                extra = _reschedule_jitter(action_code, result.reschedule_seconds)
                 hub.reschedule_job(
                     job_id,
-                    result.reschedule_seconds,
+                    result.reschedule_seconds + extra,
                     inputs=result.reschedule_inputs,
                 )
                 followup_committed = True
-                hub.report_log(job_id, "info", f"Rescheduled in {result.reschedule_seconds}s")
+                hub.report_log(job_id, "info", f"Rescheduled in {result.reschedule_seconds + extra}s")
+                if extra:
+                    hub.report_log(job_id, "info", f"+{extra}s aleatorio no reagendamento "
+                                                   f"(intervalo do runner {result.reschedule_seconds}s)")
 
             try:
                 hub.report_status(

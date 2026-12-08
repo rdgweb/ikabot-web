@@ -119,3 +119,40 @@ function avatarPicker(urlTemplate) {
   };
 }
 </script>
+
+<script>
+/* Portuguese names in the gallery tooltips (same names as the building catalog) */
+(function () {
+  var N = {
+    'ariete':'Aríete','arqueiro':'Arqueiro','atirador':'Atirador de Elite','balao':'Balão Bombardeiro',
+    'barco mercante':'Barco Mercante','barcocatapulta':'Barco Catapulta','barcomorteiro':'Barco Morteiro',
+    'barcoreparador':'Barco Reparador','cargueiro':'Cargueiro','catapulta':'Catapulta','cozinheiro':'Cozinheiro',
+    'espadachim':'Espadachim','fundeiro':'Fundeiro','gigante':'Gigante a Vapor','girocoptero':'Giroplano',
+    'hoplita':'Hoplita','lancachamas':'Lança-Chamas','lanceiro':'Lanceiro','medico':'Médico','morteiro':'Morteiro',
+    'trieme':'Trirreme',
+    'dionysus':'Dionísio','favor':'Favor dos Deuses','hephaestus':'Hefesto','pan':'Pã','plutus':'Pluto','theia':'Teia','tyche':'Tique',
+    'PirateBarcoMercante':'Pirata: Barco Mercante','PirateBarcoPesca':'Pirata: Barco de Pesca',
+    'PirateContrabandistas':'Pirata: Contrabandistas','PirateDiplomata':'Pirata: Diplomata','PirateFenicios':'Pirata: Fenícios',
+    'PirateNaufragos':'Pirata: Náufragos','PirateSubmergivel':'Pirata: Submergível',
+    'PirateTransporteVinho':'Pirata: Transporte de Vinho','PirateTrieme':'Pirata: Trirreme',
+    'academy':'Academia','alchemiststower':'Torre do Alquimista','architectsoffice':'Atelier de Arquitetura',
+    'barracks':'Quartel','blackmarket':'Mercado Negro','carpenter':'Carpinteiro','chronos forge':'Forja de Chronos',
+    'depot':'Depósito','dockyard l':'Estaleiro (docas)','embassy':'Embaixada','fireworktestarea':'Fábrica de Pirotecnia',
+    'forestershouse':'Casa do Guarda-Florestal','glassblower':'Fábrica de Vidro','governorsresidence':'Residência do Governador',
+    'museum':'Museu','optician':'Óptico','palace':'Palácio','piratefortress':'Fortaleza dos Piratas','port':'Porto Comercial',
+    'safehouse':'Espionagem','seachartarchive':'Arquivo de Cartas Náuticas','shipyard':'Estaleiro',
+    'shrineOfOlympus l':'Santuário do Olimpo','stonemason':'Pedreiro','tavern':'Taberna','temple':'Templo',
+    'townhall':'Câmara Municipal','townwall':'Muralha da Cidade','tradingpost':'Entreposto Comercial','wall':'Muralha',
+    'warehouse':'Armazém','winegrower':'Viticultor','winepress':'Caves de Vinho','workshop':'Oficina'
+  };
+  var bs = document.querySelectorAll('[x-data^="avatarPicker"] button[title]');
+  for (var i = 0; i < bs.length; i++) {
+    var t = bs[i].getAttribute('title');
+    if (N.hasOwnProperty(t)) {
+      bs[i].setAttribute('title', N[t]);
+      var im = bs[i].querySelector('img');
+      if (im) { im.setAttribute('alt', N[t]); }
+    }
+  }
+})();
+</script>

@@ -52,7 +52,7 @@ def demolish_form_context(cities: list) -> dict:
                 continue
             blocked = ""
             if building in NOT_DEMOLISHABLE:
-                blocked = "A Prefeitura não pode ser demolida"
+                blocked = "A Câmara Municipal não pode ser demolida"
             elif item.get("is_upgrading"):
                 blocked = "Em obra"
             elif level < 1:

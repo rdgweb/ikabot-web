@@ -36,6 +36,9 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+# the provider used by the gameforge.com portal
+CREDENTIALS_PORTAL_LOGIN_URL = "https://spark-web.gameforge.com/api/v2/authProviders/credentials/sessions"
+
 
 # What this module always sent, for a hub without a regional context (N-74).
 _LEGACY_CONTEXT = {
@@ -95,7 +98,18 @@ def conflict_detail(resp) -> str:
 
 def conflict_message(resp) -> str:
     detail = conflict_detail(resp)
-    return f"Conflito no login: status=409{f' ({detail})' if detail else ''} — {CONFLICT_HINT}"
+    hint = CONFLICT_HINT
+    # 409 with errorTypes CREDENTIALS_INVALID + SERVICE_ERROR = IP refused by Gameforge
+    try:
+        error_types = resp.json().get("errorTypes") or []
+    except Exception:
+        error_types = []
+    if isinstance(error_types, (list, tuple)) and {"CREDENTIALS_INVALID", "SERVICE_ERROR"} <= {str(x) for x in error_types}:
+        detail = (detail + ", " if detail else "") + "errorTypes=" + ",".join(str(x) for x in error_types)
+        hint = "Gameforge recusou o login; IP bloqueado"
+    elif isinstance(error_types, (list, tuple)) and error_types:
+        detail = (detail + ", " if detail else "") + "errorTypes=" + ",".join(str(x)[:40] for x in error_types)
+    return f"Conflito no login: status=409{f' ({detail})' if detail else ''} — {hint}"
 
 
 _ERROR_KEYS = ("error", "message", "code", "reason", "detail", "title", "errors", "status")
@@ -308,6 +322,14 @@ class LobbyAuthenticator:
         except ValueError:
             resp_json = None
         if not isinstance(resp_json, dict) or "url" not in resp_json:
+            try:
+                if isinstance(resp_json, dict):
+                    fields = {k: str(resp_json.get(k))[:120] for k in ("errorTypes", "message", "error", "errors", "type", "code", "reason") if k in resp_json}
+                    logger.warning("loginLink: status=%s campos=%s detalhe=%s", resp.status_code, sorted(resp_json.keys()), fields)
+                else:
+                    logger.warning("loginLink: status=%s resposta=%s", resp.status_code, type(resp_json).__name__)
+            except Exception:
+                pass
             # N-290: keep what the lobby said, so a refusal carries its reason ("loginLink falhou: status=400" stays
             # first: the session service reads it to start the login wait)
             raise LoginError(
@@ -572,6 +594,63 @@ class LobbyAuthenticator:
         except Exception:
             pass
 
+    def _post_credentials_portal(self, email: str, password: str, blackbox: str) -> str:
+        """Login through the portal provider (credentials). Returns the token or "".
+
+        Logs only the status and the names of the response fields (never values).
+        """
+        self._set_headers({
+            "Accept": "*/*",
+            "Accept-Language": self._accept_language(),
+            "Accept-Encoding": "gzip, deflate, br",
+            "Origin": "https://gameforge.com",
+            "Referer": "https://gameforge.com/",
+        })
+        payload = {
+            "email": email,
+            "password": password,
+            "locale": self.context.get("locale") or "en-GB",
+            "blackbox": blackbox,
+        }
+        try:
+            resp = self.session.post(CREDENTIALS_PORTAL_LOGIN_URL, json=payload, timeout=30)
+        except requests.RequestException as e:
+            logger.warning("credentials portal: falha de conexao (%s); usando mauth", type(e).__name__)
+            return ""
+        keys = []
+        try:
+            data = resp.json()
+            if isinstance(data, dict):
+                keys = sorted(data.keys())
+        except ValueError:
+            data = {}
+        token = data.get("token") if isinstance(data, dict) else None
+        if resp.status_code in (200, 201) and token:
+            logger.info("credentials portal: login OK (status=%s)", resp.status_code)
+            cookie_obj = requests.cookies.create_cookie(
+                domain=".gameforge.com",
+                name="gf-token-production",
+                value=token,
+            )
+            self.session.cookies.set_cookie(cookie_obj)
+            return token
+        if isinstance(data, dict):
+            details = []
+            for key in ("errorTypes", "message", "type", "error", "code", "reason"):
+                value = data.get(key)
+                if isinstance(value, (list, tuple)):
+                    value = ",".join(str(x) for x in value)
+                if isinstance(value, (str, int)) and str(value).strip():
+                    details.append("%s=%s" % (key, str(value).strip()[:120]))
+            text = re.sub(r"[\w.+-]+@[\w-]+(\.[\w-]+)+", "[email]", ", ".join(details))
+            text = re.sub(r"[A-Za-z0-9_\-]{24,}", "[id]", text)
+            logger.warning("credentials portal: detalhe do 409: %s", text[:300])
+        logger.warning(
+            "credentials portal: sem token (status=%s, campos=%s, challenge=%s); usando mauth",
+            resp.status_code, keys, "gf-challenge-id" in resp.headers,
+        )
+        return ""
+
     def _post_credentials(
         self,
         email: str,
@@ -585,6 +664,13 @@ class LobbyAuthenticator:
         Raises:
             LoginError: On auth failure.
         """
+        # The gameforge.com portal authenticates through authProviders/credentials/sessions (201)
+        # while mauth/sessions started answering 409. Try credentials first; without a token,
+        # go on to the original flow (mauth) below, unchanged.
+        token = self._post_credentials_portal(email, password, blackbox)
+        if token:
+            return token
+
         self._set_headers({
             "Accept": "*/*",
             "Accept-Language": self._accept_language(),

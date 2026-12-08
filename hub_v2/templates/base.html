@@ -18,9 +18,13 @@
   {# N-137: a colour band across the top of a rounded card follows the card's rounded corners #}
   <style>.ik-top-band { border-top-left-radius: inherit; border-top-right-radius: inherit; }</style>
   {% include "components/chrome_style.html" %}
+  {# optional colour themes (Minha conta > Tema); nothing applies without a choice #}
+  <link rel="stylesheet" href="{% static 'css/themes.css' %}">
   <!-- HTMX + Alpine -->
   <script src="{% static 'vendor/htmx.min.js' %}"></script>
   <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
+  {# each user sees times in the time zone of their own device #}
+  <script>try{var z=Intl.DateTimeFormat().resolvedOptions().timeZone;if(z&&document.cookie.indexOf('ikahub_tz='+z)<0)document.cookie='ikahub_tz='+z+'; path=/; max-age=31536000; SameSite=Lax';}catch(e){}</script>
   {% block extra_head %}{% endblock %}
 </head>
 <body x-data="{}" class="{% if personal_profile.compact_tables %}ik-pref-compact{% endif %} {% if personal_profile.reduced_motion %}ik-pref-motion{% endif %} {% if personal_profile.hide_private %}ik-private{% endif %}{% block body_class %}{% endblock %}"

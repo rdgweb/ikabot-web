@@ -26,7 +26,14 @@
     </button>
   </div>
   <p class="text-xs text-muted" style="margin: .5rem 0 0; line-height: 1.4;">
-    Se o Chrome pedir, digite <code>allow pasting</code> no Console antes de colar. Sem o comando: F12 → Aplicação → Cookies → <code>gf-token-production</code>.
-    O token vale como uma senha: não envie para ninguém.
+    No console, pode ser necessário digitar <code>allow pasting</code>. Observe se essa solicitação aparece e, caso apareça, digite o comando. Em seguida, cole o código. Sem o comando: F12 → Aplicação → Cookies → <code>gf-token-production</code>.
+    <b>Atenção:</b> esse código contém um token, que funciona como uma senha. Mantenha-o oculto e em segurança.
   </p>
+  <div style="margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--ik-line);">
+    <p class="text-xs" style="margin: 0 0 .25rem; font-weight: 600; color: var(--ik-ink);"><i class="bi bi-bookmark-star"></i> Opção automática (em teste)</p>
+    <p class="text-xs text-muted" style="margin: 0 0 .5rem; line-height: 1.4;">
+      Arraste este botão para os favoritos ou para a barra de favoritos do navegador. Em seguida, clique nele na aba do Lobby ou da conta Gameforge, com a conta já logada. O token é copiado para a área de transferência. Se a cópia for bloqueada, o token aparece numa caixa para copiar manualmente. Depois de copiar, o botão apaga o token deste navegador, sem sair da conta: o token copiado continua válido no IkaHub. Para usar o Lobby aqui de novo, faça login. O comando manual acima continua valendo.
+    </p>
+    <a class="btn btn-secondary btn-sm" draggable="true" title="Arraste para a barra de favoritos" href="javascript:(function(){var h=location.hostname;if(!/(^|\.)gameforge\.com$/.test(h)){alert('Arraste este botão para os favoritos ou barra de favoritos do navegador. Clique nele na aba do Lobby com a conta logada.');return;}var p='gf-token-production=',c=document.cookie.split('; '),t='';for(var i=0;i<c.length;i++){if(c[i].indexOf(p)===0){t=c[i].substring(p.length);break;}}if(!t){alert('Token do lobby ausente.');return;}function z(){var d=['','; domain=.gameforge.com','; domain='+h];for(var j=0;j<d.length;j++){document.cookie=p+'; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'+d[j];}}function f(){prompt('Copie o token:',t);z();}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){z();alert('Token copiado. A cópia do token foi apagada deste navegador: para usar o Lobby aqui, faça login de novo.');},f);}else{f();}})();"><i class="bi bi-bookmark"></i> Token IkaHub</a>
+  </div>
 </div>

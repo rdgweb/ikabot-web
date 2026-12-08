@@ -1,5 +1,6 @@
 {% extends base_template|default:"base.html" %}
 {% load humanize static hub_tags l10n manual_control %}
+{% load dashboard_extras %}
 
 {% block title %}Painel do Jogo{% endblock %}
 
@@ -136,6 +137,92 @@
     </div>
   </div>
 </template>
+
+{# ══ IP sharing + friends bar ══ #}
+{% sharing_and_friends account_cards as sf %}
+{% if sf.accounts %}
+<div class="card mb-4 !p-3" x-data="{ pane: '' }">
+  <div class="flex flex-wrap items-center gap-2 text-xs">
+    <button type="button" @click="pane = pane === 'sharing' ? '' : 'sharing'" class="btn btn-sm !px-3 !py-1" :class="pane === 'sharing' ? 'btn-primary' : 'btn-secondary'"
+            title="Acordos de Partilha de IP (dados oficiais, ação 32)">
+      <i class="bi bi-link-45deg"></i> Partilha de IP
+      <span class="font-semibold" {% if sf.pairs_attention %}style="color: var(--ik-bad);"{% endif %}>{{ sf.pairs_active }}/{{ sf.pairs_total }}</span>
+      {% if sf.pairs_attention %}<i class="bi bi-exclamation-triangle-fill" style="color: var(--ik-bad);" title="{{ sf.pairs_attention }} par(es) com IP em comum e sem acordo"></i>{% endif %}
+    </button>
+    <button type="button" @click="pane = pane === 'friends' ? '' : 'friends'" class="btn btn-sm !px-3 !py-1" :class="pane === 'friends' ? 'btn-primary' : 'btn-secondary'"
+            title="Amigos de cada conta (ação 40)">
+      <i class="bi bi-people"></i> Amigos
+      <span class="font-semibold">{{ sf.online }} online / {{ sf.friends }}</span>
+    </button>
+  </div>
+
+  {# ── IP sharing pane ── #}
+  <div x-show="pane === 'sharing'" x-cloak x-transition class="mt-3 space-y-3 text-xs">
+    {% for w in sf.worlds %}
+    <div class="border-t pt-2" style="border-color: var(--ik-line);">
+      <div class="mb-1 font-semibold text-ink">Mundo {{ w.world }}</div>
+      <div class="flex flex-wrap gap-1">
+        {% for p in w.pairs %}
+        <span class="px-2 py-0.5 rounded border" title="{{ p.evidence }}{% if p.checked %} · consultado {{ p.checked }}{% endif %}"
+              style="border-color: {% if p.category == 'active' %}var(--ik-good){% elif p.category == 'pending' %}var(--ik-warn){% elif p.category == 'attention' %}var(--ik-bad){% else %}var(--ik-line){% endif %};">
+          {{ p.a }} ↔ {{ p.b }}{% if p.outside %} <span class="text-muted">(externo)</span>{% endif %}: {{ p.label|lower }}
+        </span>
+        {% endfor %}
+      </div>
+    </div>
+    {% empty %}
+    <div class="text-muted">Nenhum acordo nem indício de IP em comum nas contas do painel.</div>
+    {% endfor %}
+    <div class="pt-1"><a href="{% url 'diplomacy:ip-sharing' %}" class="btn btn-secondary btn-sm !px-2 !py-0.5"><i class="bi bi-box-arrow-up-right"></i> Abrir na Diplomacia</a>
+      <span class="text-muted ml-2">para firmar, aceitar ou desfazer acordos.</span></div>
+  </div>
+
+  {# ── Friends pane ── #}
+  <div x-show="pane === 'friends'" x-cloak x-transition class="mt-3 space-y-3 text-xs">
+    {% for c in sf.accounts %}
+    <div class="border-t pt-2" style="border-color: var(--ik-line);">
+      <div class="mb-1 flex flex-wrap items-center gap-2">
+        <span class="font-semibold text-ink">{{ c.name }}</span>
+        <span class="text-muted">{{ c.world }}</span>
+        {% if c.has_reading %}<span class="text-muted">· lido às {{ c.read }} ({{ c.read_ago }}) · {{ c.online }} online / {{ c.friends|length }}</span>{% else %}<span class="text-muted">· sem leitura</span>{% endif %}
+        {% if c.failed %}<span style="color: var(--ik-bad);" title="O último job 40 desta conta não terminou bem"><i class="bi bi-exclamation-circle"></i> última leitura falhou</span>{% endif %}
+        {% if c.updating %}
+        <span class="text-muted"><i class="bi bi-hourglass-split"></i> atualizando…</span>
+        {% elif c.has_action %}
+        <button hx-post="{% url 'game:run-action' %}" hx-vals='{"game_account_id": "{{ c.game_account_id }}", "action_code": "40"}' hx-swap="none"
+                class="btn btn-secondary btn-sm !px-2 !py-0.5" title="Ler os amigos agora (ação 40, 1 chamada ao jogo, só leitura)"><i class="bi bi-arrow-clockwise"></i> Atualizar agora</button>
+        {% else %}
+        <span class="text-muted" title="O agente do nó {{ c.node }} ainda não tem a ação 40"><i class="bi bi-slash-circle"></i> agente sem a ação 40</span>
+        {% endif %}
+      </div>
+      {% if c.friends %}
+      <div class="grid gap-1" style="grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));">
+        {% for f in c.friends %}
+        <div class="flex items-center gap-2 px-2 py-1 rounded border" style="border-color: var(--ik-line);{% if f.inactive or f.banned %} opacity:.55;{% endif %}">
+          <span class="inline-block w-2 h-2 rounded-full flex-shrink-0" style="background: {% if f.state == 1 %}var(--ik-good){% else %}#9aa3ab{% endif %};"
+                title="{% if f.state == 1 %}online (ativo nos últimos ~15 min){% elif f.state == 4 %}inativo{% else %}offline{% endif %}"></span>
+          <span class="min-w-0" style="overflow-wrap:anywhere;">
+            <span class="font-medium text-ink">{{ f.name }}</span>{% if f.ally %} <span class="text-muted">[{{ f.ally }}]</span>{% endif %}
+            <span class="text-muted">· ID {{ f.id }}</span><br>
+            <span class="text-muted">último clique {{ f.click }} ({{ f.click_ago }})</span>
+            {% if f.ours %}<span class="ml-1 px-1 rounded" style="background: var(--ik-sea); color:#fff;">conta nossa</span>{% endif %}
+            {% if f.sharing %}<span class="ml-1 px-1 rounded" style="background: var(--ik-good); color:#fff;">partilha ativa</span>{% endif %}
+            {% if f.vacation %}<span class="ml-1 px-1 rounded" style="background: var(--ik-sea); color:#fff;">férias</span>{% endif %}
+            {% if f.inactive %}<span class="ml-1 px-1 rounded border" style="border-color: var(--ik-line);">inativo</span>{% endif %}
+            {% if f.banned %}<span class="ml-1 px-1 rounded" style="background: var(--ik-bad); color:#fff;">banido</span>{% endif %}
+          </span>
+        </div>
+        {% endfor %}
+      </div>
+      {% elif c.has_reading %}
+      <div class="text-muted">Nenhum amigo na lista.</div>
+      {% endif %}
+    </div>
+    {% endfor %}
+    <div class="text-muted pt-1">Horários no seu fuso. "Online" é como o jogo informa: atividade nos últimos ~15 min.</div>
+  </div>
+</div>
+{% endif %}
 
 {# ── Per Game Account Cards ── #}
 {% if account_cards %}
@@ -323,8 +410,8 @@
               </div>
             </div>
           </span>
-          <span class="flex items-center gap-1 cursor-pointer" title="Barcos mercantes livres no porto — ver em Movimentos" data-gc-ind="transport" {% if "transport" not in card.pref.indicators %}data-gc-off{% endif %}
-                @click.stop="open = true; tab = 'moves'">
+          <span class="flex items-center gap-1 cursor-pointer" title="Transportes em curso" data-gc-ind="transport" {% if "transport" not in card.pref.indicators %}data-gc-off{% endif %}
+                @click.stop="open = true; tab = 'transports'">
             <i class="bi bi-truck"></i> {{ card.free_transporters }}/{{ card.max_transporters }}
           </span>
           {% if card.max_freighters %}
@@ -417,6 +504,10 @@
       <button @click="tab='buildings'" :class="tab==='buildings' ? 'bg-[var(--ik-sea)] text-white' : 'text-muted hover:text-ink'"
               class="px-3 py-1 rounded text-xs font-semibold transition-colors">
         <i class="bi bi-building"></i> Construções
+      </button>
+      <button @click="tab='transports'" :class="tab==='transports' ? 'bg-[var(--ik-sea)] text-white' : 'text-muted hover:text-ink'"
+              class="px-3 py-1 rounded text-xs font-semibold transition-colors">
+        <i class="bi bi-truck"></i> Transportes
       </button>
       {# N-294 #}
       <button @click="tab='moves'" :class="tab==='moves' ? 'bg-[var(--ik-sea)] text-white' : 'text-muted hover:text-ink'"
@@ -897,6 +988,47 @@
       {% endif %}
     </div>
 
+    {# ══ TAB: Transports in progress ══ #}
+    <div x-show="tab==='transports'" x-transition>
+      {% with tr=card.game_account|transports_in_progress %}
+      <div class="mb-2 text-[11px] text-muted">
+        {{ card.free_transporters }}/{{ card.max_transporters }} barcos mercantes livres
+        {% if tr.read_ago is not None %} · lido há {{ tr.read_ago|duration_human }} (ação 13 — Movimentos de Navios){% else %} · sem leitura da ação 13 (Movimentos de Navios){% endif %} <button hx-post="{% url 'game:run-action' %}" hx-vals='{"game_account_id": "{{ card.game_account.pk }}", "action_code": "13"}' hx-swap="none" class="btn btn-secondary btn-sm !px-2 !py-0.5 ml-2" title="Ler os movimentos agora (ação 13)"><i class="bi bi-arrow-clockwise"></i> Ler agora</button>
+      </div>
+      {% if tr.items %}
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs">
+          <thead>
+            <tr class="text-left text-muted border-b" style="border-color: var(--ik-line);">
+              <th class="py-1 pr-2">Origem → Destino</th>
+              <th class="py-1 pr-2">Situação</th>
+              <th class="py-1 pr-2">Carga</th>
+              <th class="py-1 pr-2 text-right">Total</th>
+              <th class="py-1 pr-2">Barcos</th>
+              <th class="py-1 pr-2 text-right" title="Carga total dividida pelo número de barcos">Carga/barco</th>
+              <th class="py-1 text-right" title="Tempo até a próxima etapa informada pelo jogo: fim do carregamento, chegada ou retorno">Próxima etapa</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in tr.items %}
+            <tr class="border-b" style="border-color: var(--ik-line);">
+              <td class="py-1 pr-2 text-ink"><span class="ik-pv">{{ m.origin }}</span> → <span class="ik-pv">{{ m.target }}</span></td>
+              <td class="py-1 pr-2">{{ m.stage }}</td>
+              <td class="py-1 pr-2 font-mono">{% for c in m.cargo %}{{ c.name }} {{ c.amount|intcomma }}{% if not forloop.last %} · {% endif %}{% endfor %}</td>
+              <td class="py-1 pr-2 text-right font-mono">{{ m.total|intcomma }}</td>
+              <td class="py-1 pr-2 font-mono">{{ m.ship_types|default:"—" }}</td>
+              <td class="py-1 pr-2 text-right font-mono">{% if m.per_ship %}{{ m.per_ship|intcomma }}{% else %}—{% endif %}</td>
+              <td class="py-1 text-right font-mono">{% if m.left is not None %}{{ m.left|duration_human }}{% else %}—{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="text-xs text-muted">Nenhum transporte em curso na última leitura.</p>
+      {% endif %}
+      {% endwith %}
+    </div>
     {# ══ TAB: Buildings ══ #}
     <div x-show="tab==='buildings'" x-transition>
       {% if card.cities %}

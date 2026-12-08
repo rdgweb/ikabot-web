@@ -59,6 +59,9 @@ def split_by_kind(inputs: dict) -> list[dict]:
     for kind in kinds_present:
         part = dict(inputs)
         part["building_type"] = kind
+        fleet_main = part.pop("consolidate_fleet_city_id", None)
+        if kind == "fleet" and fleet_main:
+            part["consolidate_city_id"] = fleet_main
         if "units" in inputs:
             part["units"] = _only(inputs.get("units"), kind, kinds)
         if "target_garrison" in inputs:

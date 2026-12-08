@@ -36,7 +36,7 @@
     {% if can_run %}
     <form method="post">{% csrf_token %}<input type="hidden" name="world" value="{{ world.pk }}">
       <button type="submit" class="org-switch{% if world.active %} on{% endif %}" title="{% if world.active %}Pausar{% else %}Ativar{% endif %}" aria-label="{% if world.active %}Pausar{% else %}Ativar{% endif %} {{ world.name }}"
-              {% if world.blocked %}disabled{% elif not world.active and limit and active >= limit %}disabled{% endif %}></button>
+              {% if world.blocked and not world.active %}disabled{% elif not world.active and limit and active >= limit %}disabled{% endif %}></button>
     </form>
     {% endif %}
   </div>

@@ -13,8 +13,62 @@
 <button type="button" class="account-menu-shade" aria-label="Fechar menu de navegação"></button>
 <div class="account-page">
 <header class="account-hero">{% if account_profile.avatar %}<img src="{% url 'account-avatar' %}?v={{ account_profile.avatar_version }}" alt="Sua foto" class="account-photo">{% else %}<div class="account-photo" style="display:grid;place-items:center;background:#e6d4b3;color:#82653a;font-size:2rem"><i class="bi bi-person" aria-hidden="true"></i></div>{% endif %}<div><p class="account-muted">Minha conta</p><h1>{{ account_profile.display_name|default:user.first_name|default:user.username }}</h1><p class="account-muted">@{{ user.username }}{% if organization %} · {{ organization.name }}{% endif %}{% if role_label %} · {{ role_label }}{% endif %}</p></div></header>
-<nav class="account-tabs" aria-label="Seções de Minha conta"><a href="?tab=profile" hx-boost="false" {% if account_tab == 'profile' %}aria-current="page"{% endif %}><i class="bi bi-person-vcard" aria-hidden="true"></i> Perfil</a><a href="?tab=security" hx-boost="false" {% if account_tab == 'security' %}aria-current="page"{% endif %}><i class="bi bi-shield-lock" aria-hidden="true"></i> Segurança</a><a href="?tab=preferences" hx-boost="false" {% if account_tab == 'preferences' %}aria-current="page"{% endif %}><i class="bi bi-sliders" aria-hidden="true"></i> Preferências</a></nav>
-{% if account_tab == 'profile' %}
+<nav class="account-tabs" aria-label="Seções de Minha conta"><a href="?tab=profile" hx-boost="false" {% if account_tab == 'profile' and request.GET.tab != 'idioma' and request.GET.tab != 'tema' %}aria-current="page"{% endif %}><i class="bi bi-person-vcard" aria-hidden="true"></i> Perfil</a><a href="?tab=security" hx-boost="false" {% if account_tab == 'security' %}aria-current="page"{% endif %}><i class="bi bi-shield-lock" aria-hidden="true"></i> Segurança</a><a href="?tab=preferences" hx-boost="false" {% if account_tab == 'preferences' %}aria-current="page"{% endif %}><i class="bi bi-sliders" aria-hidden="true"></i> Preferências</a><a href="?tab=idioma" hx-boost="false" {% if request.GET.tab == 'idioma' %}aria-current="page"{% endif %}><i class="bi bi-translate" aria-hidden="true"></i> Idioma</a><a href="?tab=tema" hx-boost="false" {% if request.GET.tab == 'tema' %}aria-current="page"{% endif %}><i class="bi bi-palette" aria-hidden="true"></i> Tema</a></nav>
+{% if request.GET.tab == 'idioma' %}
+{# language of the menu's second line; kept in this browser only (localStorage), no POST, no database #}
+<div class="account-grid"><section class="account-panel"><h2><i class="bi bi-translate" aria-hidden="true"></i> Idioma do menu</h2>
+<p class="account-muted" style="margin-bottom:18px">Mostra, embaixo de cada item do menu lateral, o nome no idioma escolhido. Os nomes oficiais continuam em cima.</p>
+<div id="ikahub-lang-options"></div>
+<p class="account-muted" style="margin-top:14px"><i class="bi bi-info-circle" aria-hidden="true"></i> Vale para este navegador.</p>
+</section></div>
+<script>
+(function () {
+  /* to add English: ["en", "English"] here and data-lang-en in sidebar.html */
+  var OPCOES = [["", "Nenhum (padrão)"], ["pt-BR", "Português (BR)"]];
+  var atual = "";
+  try { atual = localStorage.getItem("ikahub-lang") || ""; } catch (_) { /* no storage */ }
+  var box = document.getElementById("ikahub-lang-options");
+  OPCOES.forEach(function (o) {
+    var l = document.createElement("label");
+    l.style.cssText = "display:flex;gap:10px;align-items:center;margin-bottom:10px;cursor:pointer";
+    var i = document.createElement("input");
+    i.type = "radio"; i.name = "ikahub-lang"; i.value = o[0]; i.checked = (o[0] === atual);
+    i.addEventListener("change", function () {
+      try { if (o[0]) { localStorage.setItem("ikahub-lang", o[0]); } else { localStorage.removeItem("ikahub-lang"); } } catch (_) { /* no storage */ }
+      if (window.ikahubApplyLanguage) { window.ikahubApplyLanguage(); }
+    });
+    l.appendChild(i); l.appendChild(document.createTextNode(o[1])); box.appendChild(l);
+  });
+})();
+</script>
+{% elif request.GET.tab == 'tema' %}
+{# colour theme; kept in this browser only (localStorage), no POST, no database #}
+<div class="account-grid"><section class="account-panel"><h2><i class="bi bi-palette" aria-hidden="true"></i> Tema</h2>
+<p class="account-muted" style="margin-bottom:18px">Cores do Hub. O tema Oficial é a aparência padrão do IkaHub.</p>
+<div id="ikahub-theme-options"></div>
+<p class="account-muted" style="margin-top:14px"><i class="bi bi-info-circle" aria-hidden="true"></i> Vale para este navegador.</p>
+</section></div>
+<script>
+(function () {
+  /* another theme later: ["name", "Label"] here, "name": "ikahub-theme-name" in sidebar.html and its CSS in themes.css */
+  var OPCOES = [["", "Oficial (padrão)"], ["azul", "Azul"], ["verde", "Verde"], ["roxo", "Roxo"], ["grafite", "Grafite"], ["vinho", "Vinho"], ["tecno", "Tecno"]];
+  var atual = "";
+  try { atual = localStorage.getItem("ikahub-theme") || ""; } catch (_) { /* no storage */ }
+  var box = document.getElementById("ikahub-theme-options");
+  OPCOES.forEach(function (o) {
+    var l = document.createElement("label");
+    l.style.cssText = "display:flex;gap:10px;align-items:center;margin-bottom:10px;cursor:pointer";
+    var i = document.createElement("input");
+    i.type = "radio"; i.name = "ikahub-theme"; i.value = o[0]; i.checked = (o[0] === atual);
+    i.addEventListener("change", function () {
+      try { if (o[0]) { localStorage.setItem("ikahub-theme", o[0]); } else { localStorage.removeItem("ikahub-theme"); } } catch (_) { /* no storage */ }
+      if (window.ikahubApplyTheme) { window.ikahubApplyTheme(); }
+    });
+    l.appendChild(i); l.appendChild(document.createTextNode(o[1])); box.appendChild(l);
+  });
+})();
+</script>
+{% elif account_tab == 'profile' %}
 <div class="account-grid"><section class="account-panel"><h2><i class="bi bi-person-vcard" aria-hidden="true"></i> Seu perfil</h2><form method="post" enctype="multipart/form-data" hx-boost="false">{% csrf_token %}<input type="hidden" name="action" value="profile">{{ profile_form.non_field_errors }}<label class="account-field"><span>Nome</span>{{ profile_form.first_name }}{{ profile_form.first_name.errors }}</label><label class="account-field"><span>Sobrenome</span>{{ profile_form.last_name }}{{ profile_form.last_name.errors }}</label><label class="account-field"><span>Nome de exibição</span>{{ profile_form.display_name }}{{ profile_form.display_name.errors }}<small class="account-muted">Como seu nome aparece no menu. Se ficar vazio, usamos seu nome ou usuário.</small></label><label class="account-field"><span>Foto de perfil</span><input type="file" name="avatar" accept="image/jpeg,image/png,image/webp">{{ profile_form.avatar.errors }}<small class="account-muted">JPG, PNG ou WebP estático, até 2 MB. A foto será ajustada para um quadrado de 256 pixels.</small></label>{% if account_profile.avatar %}<label style="display:flex;gap:8px;margin-bottom:18px">{{ profile_form.remove_avatar }} Remover foto atual</label>{% endif %}<button class="btn btn-primary">Salvar perfil</button></form></section>
 <aside class="account-panel"><h2><i class="bi bi-person-badge" aria-hidden="true"></i> Identificação</h2><p class="account-muted">Usuário</p><p style="font-weight:600;margin-bottom:18px">{{ user.username }}</p><p class="account-muted">E-mail atual</p><p style="overflow-wrap:anywhere">{{ user.email|default:'Não informado' }}</p><span class="account-badge {% if email_verified %}verified{% endif %}" style="margin-top:8px">{% if email_verified %}E-mail verificado{% else %}Verificação pendente{% endif %}</span><p class="account-muted" style="margin-top:20px">Seu perfil é pessoal. Contas do jogo, agentes e plano ficam na organização.</p><a href="?tab=security" class="btn btn-secondary" hx-boost="false" style="margin-top:18px">Gerenciar e-mail e segurança</a></aside></div>
 {% elif account_tab == 'security' %}

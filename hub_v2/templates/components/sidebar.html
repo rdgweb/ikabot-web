@@ -1,5 +1,20 @@
 {% load static %}
 <aside class="sidebar" id="main-sidebar" aria-label="Menu principal">
+  {# theme chosen in Minha conta > Tema (localStorage, this browser); no choice = the official look #}
+  <script>
+  (function () {
+    /* theme -> class on <html>; another theme later: "name": "ikahub-theme-name" and its CSS in themes.css */
+    var TEMAS = {"azul": "ikahub-theme-azul", "verde": "ikahub-theme-verde", "roxo": "ikahub-theme-roxo", "grafite": "ikahub-theme-grafite", "vinho": "ikahub-theme-vinho", "tecno": "ikahub-theme-tecno"};
+    window.ikahubApplyTheme = function () {
+      var tema = "";
+      try { tema = localStorage.getItem("ikahub-theme") || ""; } catch (_) { /* no storage: the official look */ }
+      var el = document.documentElement;
+      Object.keys(TEMAS).forEach(function (k) { el.classList.toggle(TEMAS[k], k === tema); });
+      if (window.ikahubTabIcon) { window.ikahubTabIcon(tema === "tecno"); }
+    };
+    window.ikahubApplyTheme();
+  })();
+  </script>
 
   {# Toggle button #}
   <button type="button" onclick="toggleSidebar()"
@@ -19,23 +34,23 @@
     </svg>
     <h1 class="text-lg font-bold tracking-wide flex items-center gap-2" style="font-family: Rajdhani, Segoe UI, sans-serif; color: #c99c4e; text-transform: uppercase;">
       <i class="bi bi-controller flex-shrink-0" style="color: #c99c4e;"></i>
-      <span class="sidebar-collapsible"> ikabot hub</span>
+      <span class="sidebar-collapsible"> IkaHub</span>
     </h1>
     <span class="text-xs sidebar-collapsible" style="color: rgba(201,156,78,0.4);">v{{ HUB_VERSION }}</span>
   </div>
 
   <nav class="py-4">
     {% for section in NAV_SECTIONS %}
-    <div class="mb-4">
-      <p class="sidebar-section-label sidebar-collapsible">{{ section.label }}</p>
+    <div class="mb-4" x-data="{ open: (function(){ try { return localStorage.getItem('ikahub-nav-{{ section.label|slugify }}') !== '0'; } catch (e) { return true; } })(), tg: function(){ this.open = !this.open; try { localStorage.setItem('ikahub-nav-{{ section.label|slugify }}', this.open ? '1' : '0'); } catch (e) {} } }">
+      <p class="sidebar-section-label sidebar-collapsible nav-sec" @click="tg()"><span>{{ section.label }}{% if section.label == "Operacional" %}<span class="ikahub-lang" hidden data-lang-ptbr="Módulos"></span>{% elif section.label == "Minha organização" %}<span class="ikahub-lang" hidden data-lang-ptbr="Organização"></span>{% endif %}</span><i class="bi" :class="open ? 'bi-chevron-down' : 'bi-chevron-right'" style="font-size:.6rem;opacity:.7" aria-hidden="true"></i></p>
       {% for item in section.items %}
-      <a href="{{ item.url }}"
+      <a x-show="open" href="{{ item.url }}"
          title="{{ item.name }}"
          aria-label="{{ item.name }}"
          class="sidebar-item"
          hx-boost="{% if item.full_page %}false{% else %}true{% endif %}">
         <i class="bi {{ item.icon }} flex-shrink-0" aria-hidden="true"></i>
-        <span class="sidebar-collapsible">{{ item.name }}</span>
+        <span class="sidebar-collapsible">{{ item.name }}{% if item.name == "Dashboard" %}<span class="ikahub-lang" hidden data-lang-ptbr="Painéis"></span>{% elif item.name == "Painel do Jogo" %}<span class="ikahub-lang" hidden data-lang-ptbr="Painel de Contas"></span>{% elif item.name == "Fila de Jobs" %}<span class="ikahub-lang" hidden data-lang-ptbr="Fila de Tarefas"></span>{% endif %}</span>
       </a>
       {% endfor %}
     </div>
@@ -45,7 +60,7 @@
   {# User #}
   <div class="w-full p-4 sidebar-user">
     <div class="flex items-center gap-3">
-      {% if personal_profile.has_avatar %}<img src="{% url 'account-avatar' %}?v={{ personal_profile.avatar_version }}" alt="Sua foto" width="32" height="32" style="width:32px;height:32px;border-radius:50%;object-fit:cover;flex-shrink:0">{% else %}<i class="bi bi-person-circle text-xl flex-shrink-0" style="color: #8a7e66;"></i>{% endif %}
+      <span class="avatar-wrap" style="position:relative;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;flex-shrink:0"><svg class="avatar-ring" viewBox="62 16 720 720" aria-hidden="true" style="position:absolute;left:-8px;top:-8px;width:48px;height:48px;pointer-events:none;overflow:visible"><defs><linearGradient id="avrCyan" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#72faff"/><stop offset="48%" stop-color="#00d8eb"/><stop offset="100%" stop-color="#00a9c8"/></linearGradient><linearGradient id="avrTail" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#00d8eb" stop-opacity="0"/><stop offset="55%" stop-color="#00e5ff" stop-opacity="0.45"/><stop offset="100%" stop-color="#b8ffff" stop-opacity="0.95"/></linearGradient><radialGradient id="avrDot" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#eaffff"/><stop offset="45%" stop-color="#72faff" stop-opacity="0.95"/><stop offset="100%" stop-color="#00d8eb" stop-opacity="0"/></radialGradient><filter id="avrGlow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g fill="none" stroke="url(#avrCyan)"><circle cx="422" cy="376" r="342" stroke-width="6" opacity="0.55"/><g transform="translate(422,376)"><g><animateTransform id="avrRing" attributeName="transform" type="rotate" from="0" to="-360" begin="indefinite" dur="8.4s" fill="freeze" calcMode="spline" keySplines="0.42 0 0.58 1"/><circle cx="0" cy="0" r="322" stroke-width="22"/><g transform="translate(-422,-376)"><path d="M161 176A330 330 0 0 1 700 185M154 565A330 330 0 0 0 695 570" stroke-width="34" stroke-linecap="round"/></g></g></g></g><g transform="translate(422,376)"><g id="avrStart" transform="rotate(-90)"><g><animateTransform id="avrSpin" attributeName="transform" type="rotate" from="0" to="360" begin="indefinite" dur="6.05s" fill="freeze" calcMode="spline" keySplines="0.42 0 0.58 1"/><g opacity="0"><animate id="avrFade" attributeName="opacity" values="0;1;1;0.15;1;0.1;1;0" keyTimes="0;0.06;0.80;0.84;0.88;0.92;0.96;1" begin="indefinite" dur="8.4s" fill="freeze"/><path d="M 192 -270 A 330 330 0 0 1 330 0" fill="none" stroke="url(#avrTail)" stroke-width="22" stroke-linecap="round"/><path d="M 268 -192 A 330 330 0 0 1 330 0" fill="none" stroke="#9effff" stroke-width="10" stroke-linecap="round" filter="url(#avrGlow)"/><circle cx="330" cy="0" r="46" fill="url(#avrDot)"/><circle cx="330" cy="0" r="18" fill="#eaffff" filter="url(#avrGlow)"/></g></g></g></g></svg>{% if personal_profile.has_avatar %}<img src="{% url 'account-avatar' %}?v={{ personal_profile.avatar_version }}" alt="Sua foto" width="32" height="32" style="width:32px;height:32px;border-radius:50%;object-fit:cover;flex-shrink:0">{% else %}<i class="bi bi-person-circle text-xl flex-shrink-0" style="color: #8a7e66;"></i>{% endif %}</span>
       <div class="flex-1 min-w-0 sidebar-collapsible">
         <a href="/conta/" title="Minha conta" style="text-decoration: none;">
           <p class="text-sm font-medium truncate ik-pv" style="color: #c4b99a;">{{ personal_display_name }}</p>
@@ -64,4 +79,69 @@
     </div>
   </div>
 
+  {# second line with the translated name (Minha conta > Idioma); empty = the official look #}
+  <script>
+  (function () {
+    /* language -> data-lang-* attribute (English later: "en": "langEn" and data-lang-en on the items) */
+    var CHAVES = {"pt-BR": "langPtbr"};
+    window.ikahubApplyLanguage = function () {
+      var lang = "";
+      try { lang = localStorage.getItem("ikahub-lang") || ""; } catch (_) { /* no storage: the official look */ }
+      var chave = CHAVES[lang];
+      document.querySelectorAll("#main-sidebar .ikahub-lang").forEach(function (el) {
+        var t = chave ? (el.dataset[chave] || "") : "";
+        el.textContent = t;
+        el.hidden = !t;
+        el.style.display = t ? "block" : "";
+      });
+    };
+    window.ikahubApplyLanguage();
+    window.addEventListener("storage", function (e) { if (e.key === "ikahub-lang") window.ikahubApplyLanguage(); });
+  })();
+  </script>
+
+  <script>
+  /* tab icon: the ringed IkaHub logo while the Tecno theme is on; the official icon otherwise */
+  (function () {
+    var href = "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%2262 16 720 720%22%3E%3Cdefs%3E%3ClinearGradient id=%22c%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%2372faff%22/%3E%3Cstop offset=%22.48%22 stop-color=%22%2300d8eb%22/%3E%3Cstop offset=%221%22 stop-color=%22%2300a9c8%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx=%22422%22 cy=%22376%22 r=%22356%22 fill=%22%2300121b%22/%3E%3Cg fill=%22none%22 stroke=%22url%28%23c%29%22%3E%3Ccircle cx=%22422%22 cy=%22376%22 r=%22320%22 stroke-width=%2222%22/%3E%3Cpath d=%22M161 176A330 330 0 0 1 700 185M154 565A330 330 0 0 0 695 570%22 stroke-width=%2234%22 stroke-linecap=%22round%22 transform=%22translate%28422 376%29 scale%28.97%29 translate%28-422 -376%29%22/%3E%3C/g%3E%3Ccircle cx=%22655%22 cy=%22143%22 r=%2230%22 fill=%22%23eaffff%22/%3E%3Cpath d=%22M318 244Q328 235 348 236L374 240H468L494 236Q516 234 528 248Q557 291 575 385L585 426Q590 459 566 466Q546 473 524 452L486 414Q465 393 438 393H407Q380 393 359 414L321 452Q299 473 278 465Q254 457 260 426L270 379Q287 291 318 244Z%22 transform=%22translate%28422 350%29 scale%281.35%29 translate%28-422 -350%29%22 fill=%22none%22 stroke=%22%2352f3fb%22 stroke-width=%2220%22 stroke-linejoin=%22round%22/%3E%3Cg fill=%22%2352f3fb%22 transform=%22translate%28422 350%29 scale%281.35%29 translate%28-422 -350%29%22%3E%3Crect x=%22351%22 y=%22298%22 width=%2222%22 height=%2267%22 rx=%223%22/%3E%3Crect x=%22328%22 y=%22321%22 width=%2268%22 height=%2222%22 rx=%223%22/%3E%3Ccircle cx=%22463%22 cy=%22330%22 r=%2212%22/%3E%3Ccircle cx=%22509%22 cy=%22330%22 r=%2212%22/%3E%3Ccircle cx=%22486%22 cy=%22307%22 r=%2212%22/%3E%3Ccircle cx=%22486%22 cy=%22353%22 r=%2212%22/%3E%3C/g%3E%3C/svg%3E";
+    var original = null;
+    window.ikahubTabIcon = function (on) {
+      var l = document.querySelector("link[rel~='icon']");
+      if (on) {
+        if (!l) { l = document.createElement("link"); l.rel = "icon"; document.head.appendChild(l); }
+        if (original === null) { original = { href: l.getAttribute("href"), type: l.getAttribute("type") }; }
+        l.type = "image/svg+xml"; l.href = href;
+      } else if (l && original !== null) {
+        if (original.href) { l.setAttribute("href", original.href); } else { l.removeAttribute("href"); }
+        if (original.type) { l.setAttribute("type", original.type); } else { l.removeAttribute("type"); }
+        original = null;
+      }
+    };
+    var tema = "";
+    try { tema = localStorage.getItem("ikahub-theme") || ""; } catch (_) { /* no storage */ }
+    window.ikahubTabIcon(tema === "tecno");
+  })();
+  </script>
+  <script>
+  /* animated ring around the photo, Tecno theme only (random start, alternating direction) */
+  (function () {
+    var st = document.getElementById("avrStart"), sp = document.getElementById("avrSpin"),
+        rg = document.getElementById("avrRing"), fd = document.getElementById("avrFade");
+    if (!st || !sp || !fd || !fd.beginElement) return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var ultimo = null, horario = true;
+    function ciclo() {
+      var a; do { a = Math.floor(Math.random() * 360); } while (ultimo !== null && Math.abs(a - ultimo) < 25);
+      ultimo = a; horario = !horario;
+      st.setAttribute("transform", "rotate(" + a + ")");
+      sp.setAttribute("to", horario ? "360" : "-360");
+      if (rg) { rg.setAttribute("to", horario ? "-360" : "360"); rg.beginElement(); }
+      sp.beginElement(); fd.beginElement();
+    }
+    fd.addEventListener("endEvent", ciclo);
+    ciclo();
+  })();
+  </script>
+  {# the loading spinner shows a unit that matches the page being opened #}
+  <script>(function(){if(window.ikSpinner)return;window.ikSpinner=1;var U="{% static 'game/units/' %}";var M={'/':'barcoreparador','/game/':'medico','/intel/players/':'lancachamas','/game/actions/':'lanceiro','/game/construction/':'medico','/game/temples/':'barcocatapulta','/market/':'arqueiro','/market/black-market/':'cargueiro','/generais/':'girocoptero','/diplomacy/':'barco_mercante','/espionage/':'Espartano','/combat/':'trieme'};document.body.addEventListener('htmx:beforeRequest',function(e){try{var el=e.detail&&e.detail.elt;var sb=document.getElementById('main-sidebar');if(!el||!sb||!sb.contains(el))return;var a=el.closest('a');if(!a)return;var p=(a.getAttribute('href')||'').split('?')[0];var img=document.querySelector('.loading-spinner-icon');if(img)img.src=U+(M[p]||'trieme')+'.png';}catch(x){}});})();</script>
 </aside>

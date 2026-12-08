@@ -7,6 +7,7 @@ Returns an HTMX-compatible response that triggers a toast notification.
 """
 
 import json
+import random
 from datetime import timedelta
 
 from django.http import HttpResponse
@@ -24,11 +25,15 @@ ACTION_NAMES = {
     103: "Login Daily",
     602: "Dump Mundo",
     9002: "Revolta",
+    40: "Amigos",
 }
 
 
 CHECK_STATUS = 100
 CHECK_ALL_SPACING_SECONDS = 20     # one login every 20 s, so ikabotapi is never flooded
+# a drawn gap between the starts (instead of a fixed 20 s)
+CHECK_ALL_SPACING_MIN_SECONDS = 20
+CHECK_ALL_SPACING_MAX_SECONDS = 60
 
 
 class CheckAllStatusView(LoginRequiredMixin, View):
@@ -54,10 +59,13 @@ class CheckAllStatusView(LoginRequiredMixin, View):
                    .values_list("game_account_id", flat=True))
         now = timezone.now()
         started = 0
+        offset = 0
         for ga in game_accounts:
             if ga.pk in busy:
                 continue
-            when = now + timedelta(seconds=CHECK_ALL_SPACING_SECONDS * started) if started else None
+            if started:
+                offset += random.randint(CHECK_ALL_SPACING_MIN_SECONDS, CHECK_ALL_SPACING_MAX_SECONDS)
+            when = now + timedelta(seconds=offset) if started else None
             create_job_with_workflow(
                 account=ga.account,
                 game_account=ga,

@@ -134,6 +134,16 @@ class JobStatusView(APIView):
                     status=status.HTTP_409_CONFLICT,
                 )
 
+        # a trade between IP-sharing partners (or through a third account) is cancelled before it starts
+        if data["status"] == "running" and job.status in ("queued", "scheduled"):
+            from apps.diplomacy.trade_guard import cancel_if_blocked
+
+            if cancel_if_blocked(job):
+                return Response(
+                    {"error": "Blocked by the IP-sharing trade rule.", "reason": "ip_sharing_trade"},
+                    status=status.HTTP_409_CONFLICT,
+                )
+
         # N-72: a job does not start while its account is not in automation (manual
         # control, or being handed over). It stays as it is; the hub hands it back to
         # the agent when the control ends. 409 is what the agent already takes as

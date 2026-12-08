@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import random
 import re
 from datetime import datetime, timezone
 from math import ceil
@@ -753,6 +754,15 @@ class AlertWineRunner(BaseRunner):
             protect_hours=protect_hours,
             incoming_waits=incoming_waits,
         )
+        # random variation of the interval, so the times do not repeat
+        variation_minutes = _to_int(inputs.get("random_variation_minutes", 0), 0, 0)
+        if variation_minutes > 0:
+            next_seconds, offset = self._apply_random_variation(
+                next_seconds,
+                variation_seconds=variation_minutes * 60,
+                urgent=self._next_check_is_urgent(city_infos, protect_hours=protect_hours, chosen=next_seconds),
+            )
+            self.log(jid, "info", f"Variacao aleatoria aplicada: {offset // 60:+d} min (limite {variation_minutes} min)")
         self.checkpoint(
             jid,
             phase="rescheduled",
@@ -1199,6 +1209,27 @@ class AlertWineRunner(BaseRunner):
 
         chosen = min(candidates)
         return max(MIN_RECHECK_SECONDS, min(MAX_RECHECK_SECONDS, chosen))
+
+    def _next_check_is_urgent(self, city_infos: list[dict[str, Any]], *, protect_hours: int, chosen: int) -> bool:
+        """The chosen time comes from a city close to the wine minimum."""
+        for info in city_infos:
+            hours = info.get("hours")
+            if hours is None:
+                continue
+            seconds_to_protect = int(max(0.0, (float(hours) - float(protect_hours)) * 3600.0))
+            candidate = MIN_RECHECK_SECONDS if seconds_to_protect <= 0 else max(MIN_RECHECK_SECONDS, seconds_to_protect - PROTECT_LEAD_SECONDS)
+            if min(MAX_RECHECK_SECONDS, candidate) <= chosen:
+                return True
+        return False
+
+    def _apply_random_variation(self, seconds: int, *, variation_seconds: int, urgent: bool) -> tuple[int, int]:
+        """Adds a random value between -variation and +variation.
+        A city close to the minimum: only earlier. Never below MIN_RECHECK_SECONDS."""
+        offset = random.randint(-variation_seconds, variation_seconds)
+        if urgent and offset > 0:
+            offset = -offset
+        result = max(MIN_RECHECK_SECONDS, seconds + offset)
+        return result, result - seconds
 
 
 # ══════════════════════════════════════════════════════════════════

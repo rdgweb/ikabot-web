@@ -113,6 +113,29 @@ def execute_preset(preset: Preset, created_by=None) -> tuple[int, list[str]]:
         return 0, errors
     preset_ga_ids = {str(pga.game_account_id) for pga in preset_accounts}
 
+    # stagger the starts between accounts and skip the account that already has the action queued
+    import random as _random
+    from datetime import timedelta as _timedelta
+    from django.utils import timezone as _tz
+    from apps.jobs.models import Job as _Job
+
+    _stagger = {"offset": 0, "now": _tz.now(), "seen": set()}
+
+    def _stagger_kwargs(game_account) -> dict:
+        """The first account starts at once; each other one 20-60 s after the previous (drawn)."""
+        key = str(game_account.pk)
+        if key not in _stagger["seen"]:
+            if _stagger["seen"]:
+                _stagger["offset"] += _random.randint(20, 60)
+            _stagger["seen"].add(key)
+        if _stagger["offset"] <= 0:
+            return {"status": "queued"}
+        return {"status": "scheduled", "scheduled_for": _stagger["now"] + _timedelta(seconds=_stagger["offset"])}
+
+    def _already_pending(game_account, action_code) -> bool:
+        return _Job.objects.filter(game_account=game_account, action_code=int(action_code),
+                                   status__in=("queued", "scheduled", "running")).exists()
+
     for pa in preset_actions:
         if int(pa.action_code) == 35:
             try:
@@ -173,14 +196,27 @@ def execute_preset(preset: Preset, created_by=None) -> tuple[int, list[str]]:
                 inputs.pop("city", None)
                 inputs["game_account"] = str(ga.pk)
                 try:
+                    if _already_pending(ga, 1203):
+                        errors.append(f"{ga}: ação 1203 já está na fila; não foi criada outra.")
+                        continue
                     create_job_with_workflow(account=account, game_account=ga, node=node, profile=None,
-                                             action_code=1203, inputs=inputs, status="queued", start_new_run=True,
+                                             action_code=1203, inputs=inputs, **_stagger_kwargs(ga), start_new_run=True,
                                              trigger_type="manual", created_by=created_by)
                     jobs_created += 1
                 except Exception as exc:
                     msg = f"Erro ao criar job para {ga} / ac=1203: {exc}"
                     logger.warning(msg)
                     errors.append(msg)
+                continue
+
+            # a recurring job already active (same subaccount/action/city): its parameters are updated
+            # for the next cycle; a non-recurring one already queued: skipped, as before.
+            # Same rule as the creation form; the local import avoids a cycle.
+            from apps.jobs.views.create import JobSubmitView, _RECURRING_DUP_EXEMPT, _active_recurring_job
+            _recurring = (bool(ACTION_CATALOG.get(int(pa.action_code), {}).get("recurring"))
+                          and int(pa.action_code) not in _RECURRING_DUP_EXEMPT)
+            if not _recurring and _already_pending(ga, pa.action_code):
+                errors.append(f"{ga}: ação {pa.action_code} já está na fila; não foi criada outra.")
                 continue
 
             ga_key = str(ga.pk)
@@ -244,6 +280,14 @@ def execute_preset(preset: Preset, created_by=None) -> tuple[int, list[str]]:
 
             def _spawn(job_inputs: dict) -> None:
                 nonlocal jobs_created
+                if _recurring:
+                    meta = ACTION_CATALOG.get(int(pa.action_code), {})
+                    existing = _active_recurring_job(ga, pa.action_code, meta, job_inputs)
+                    if existing is not None:
+                        patch = {k: v for k, v in job_inputs.items() if k not in JobSubmitView._EDIT_PROTECTED_KEYS}
+                        JobSubmitView._write_pending_patch(existing, patch)
+                        errors.append(f"{ga}: ação {pa.action_code} já ativa; parâmetros atualizados (valem no próximo ciclo).")
+                        return
                 try:
                     create_job_with_workflow(
                         account=account,
@@ -252,7 +296,7 @@ def execute_preset(preset: Preset, created_by=None) -> tuple[int, list[str]]:
                         profile=None,
                         action_code=pa.action_code,
                         inputs=job_inputs,
-                        status="queued",
+                        **_stagger_kwargs(ga),
                         start_new_run=True,
                         trigger_type="manual",
                         created_by=created_by,

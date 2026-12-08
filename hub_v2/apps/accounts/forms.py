@@ -10,6 +10,31 @@ from apps.proxy.models import ProxyProfile
 from .models import Account, DockerHost, Node
 
 
+# A lobby e-mail can be in one account only. Compared without case or spaces, across every
+# organization and also against inactive accounts. The message does not name the other
+# account (it may belong to another organization).
+def _email_in_use(email, exclude_pk=None):
+    target = (email or "").strip().lower()
+    if not target:
+        return None
+    qs = Account._base_manager.all()   # without the OrgScopedManager organization filter
+    if exclude_pk:
+        qs = qs.exclude(pk=exclude_pk)
+    for label, existing in qs.values_list("label", "email"):
+        if (existing or "").strip().lower() == target:
+            return label or "sem nome"
+    return None
+
+
+def _clean_unique_email(form, exclude_pk=None, original=""):
+    email = (form.cleaned_data.get("email") or "").strip()
+    if original and email.lower() == (original or "").strip().lower():
+        return email   # editing without changing the e-mail: an older duplicate is not blocked
+    if _email_in_use(email, exclude_pk):
+        raise forms.ValidationError("Este e-mail já está cadastrado em outra conta do IkaHub.")
+    return email
+
+
 class DockerHostForm(forms.ModelForm):
     class Meta:
         model = DockerHost
@@ -150,6 +175,9 @@ class AccountCreateForm(forms.ModelForm):
         self.fields["gf_token"].widget.attrs["placeholder"] = "cole aqui o gf-token-production"
         self.fields["label"].widget.attrs["placeholder"] = "ex.: Principal"
 
+    def clean_email(self):
+        return _clean_unique_email(self)
+
     def save(self, commit=True):
         instance = super().save(commit=False)
         instance.password_enc = encrypt(self.cleaned_data["password"])
@@ -190,6 +218,10 @@ class AccountEditForm(forms.ModelForm):
         if self.instance.platform_agent:
             self.fields['node'].disabled = True
             self.fields['node'].help_text = 'Desative o agente da plataforma antes de trocar o no.'
+
+    def clean_email(self):
+        original = Account._base_manager.filter(pk=self.instance.pk).values_list("email", flat=True).first() if self.instance.pk else ""
+        return _clean_unique_email(self, exclude_pk=self.instance.pk, original=original or "")
 
     def save(self, commit=True):
         instance = super().save(commit=False)

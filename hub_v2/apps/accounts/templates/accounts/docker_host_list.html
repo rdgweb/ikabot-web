@@ -13,7 +13,7 @@
         <td>{% if host.is_online %}<span class="badge badge-success">Online</span>{% else %}<span class="badge badge-warning">Offline / não instalado</span>{% endif %}</td>
         <td class="font-mono text-xs">{{ host.supervisor_version|default:"—" }}</td>
         <td>{{ host.nodes.count }}</td>
-        <td class="text-right"><a href="{% url 'accounts:docker-host-edit' host.pk %}" class="btn btn-secondary btn-sm">Editar</a></td>
+        <td class="text-right"><a href="{% url 'accounts:docker-host-edit' host.pk %}" class="btn btn-secondary btn-sm">Editar</a>{% if user.is_superuser and not host.nodes.count %} <a href="/django-admin/accounts/dockerhost/{{ host.pk }}/delete/" class="btn btn-secondary btn-sm" style="color:#b42318;" title="Remover este host (sem nós ligados)"><i class="bi bi-trash"></i> Remover</a>{% endif %}</td>
       </tr>{% empty %}<tr><td colspan="5" class="py-8 text-center text-muted">Nenhum Host Docker cadastrado.</td></tr>{% endfor %}</tbody>
     </table>
   </div>

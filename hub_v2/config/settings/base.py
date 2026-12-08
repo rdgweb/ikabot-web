@@ -117,6 +117,7 @@ MIDDLEWARE = [
     "django_htmx.middleware.HtmxMiddleware",
     "core.middleware.HtmxBoostMiddleware",
     "apps.telemetry.middleware.TelemetryMiddleware",
+    "core.middleware.BrowserTimezoneMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"

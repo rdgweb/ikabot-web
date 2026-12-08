@@ -877,7 +877,14 @@ class TrainUnitsRunner(BaseRunner):
         mode = str(inputs.get("surplus_mode") or "keep")
         if mode not in ("gather", "gather_dismiss"):
             return []
-        main = _to_int(inputs.get("consolidate_city_id")) or self._largest_army_city(ga_id, city_target_map)
+        main_raw = str(inputs.get("consolidate_city_id") or "").strip()
+        if main_raw == "black_market":
+            main = self._black_market_city(ga_id, city_target_map)
+            if not main:
+                self.log(jid, "warn", "Excedente: nenhuma cidade com Mercado Negro; nada movido.")
+                return []
+        else:
+            main = _to_int(main_raw) or self._largest_army_city(ga_id, city_target_map)
         if not main:
             self.log(jid, "warn", "Excedente: sem exército principal (nenhuma cidade com tropas); nada movido.")
             return []
@@ -956,6 +963,29 @@ class TrainUnitsRunner(BaseRunner):
                 totals[cid] = sum(_to_int(q) for q in (city.get("troops") or {}).values())
         if not totals or max(totals.values()) <= 0:
             return 0
+        return max(sorted(totals), key=lambda cid: totals[cid])
+
+    def _black_market_city(self, ga_id, city_target_map) -> int:
+        """City with a Black Market in the last reading. With more than one, the one with the largest army."""
+        try:
+            snapshot = self.hub.get_snapshot(game_account_id=ga_id) or {}
+        except Exception:
+            snapshot = {}
+        bm_ids = []
+        for city in snapshot.get("cities") or []:
+            if any(str((b or {}).get("building") or "") == "blackMarket" for b in city.get("buildings") or []):
+                cid = _to_int(city.get("id"))
+                if cid:
+                    bm_ids.append(cid)
+        if not bm_ids:
+            return 0
+        if len(bm_ids) == 1:
+            return bm_ids[0]
+        totals = {cid: 0 for cid in bm_ids}
+        for city in ((snapshot.get("military") or {}).get("by_city") or []):
+            cid = _to_int(city.get("city_id"))
+            if cid in totals:
+                totals[cid] = sum(_to_int(q) for q in (city.get("troops") or {}).values())
         return max(sorted(totals), key=lambda cid: totals[cid])
 
     def _maintain_multi_city(self, jid, aid, ga_id, inputs, building_type, maintain_scope, recheck_minutes):
