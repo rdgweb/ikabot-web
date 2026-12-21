@@ -616,8 +616,10 @@ class CurrentSnapshotView(APIView):
                 base["embassy"] = current(base)
                 if base["embassy"]:
                     inputs = active_inputs(snapshot.game_account)
-                    base["embassy"]["follow_701"] = (
-                        inputs.get("attacks") == "701" and inputs.get("alliance_tag") == base["embassy"]["tag"]
+                    # An embassy left only with {"timeout": True} has no tag: nothing to follow.
+                    tag = base["embassy"].get("tag")
+                    base["embassy"]["follow_701"] = bool(
+                        tag and inputs.get("attacks") == "701" and inputs.get("alliance_tag") == tag
                     )
         return Response(
             CurrentSnapshotResponseSerializer(
