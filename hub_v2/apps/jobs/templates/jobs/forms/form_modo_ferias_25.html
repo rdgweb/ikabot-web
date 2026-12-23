@@ -2,10 +2,10 @@
 
 {% if action_code == 25 %}
 <div class="mb-5 rounded-[24px] border shadow-[0_12px_40px_rgba(20,12,8,0.14)]"
-     style="border-color: rgba(40,20,10,0.22); background:
-       radial-gradient(800px 280px at 0% 0%, rgba(95,140,78,0.12), transparent 60%),
-       radial-gradient(700px 240px at 100% 100%, rgba(201,156,78,0.10), transparent 60%),
-       linear-gradient(180deg, rgba(255,252,245,0.98), rgba(247,241,229,0.94));"
+     style="border-color: var(--l-28140a-220, rgba(40,20,10,0.22)); background:
+       radial-gradient(800px 280px at 0% 0%, var(--b-5f8c4e-120, rgba(95,140,78,0.12)), transparent 60%),
+       radial-gradient(700px 240px at 100% 100%, var(--b-c99c4e-100, rgba(201,156,78,0.10)), transparent 60%),
+       linear-gradient(180deg, var(--b-fffcf5-980, rgba(255,252,245,0.98)), var(--b-f7f1e5-940, rgba(247,241,229,0.94)));"
      x-data="{
        mode: '{% if form.enable.value|stringformat:"s" == "False" %}deactivate{% else %}activate{% endif %}',
        get isActivate() { return this.mode === 'activate'; }
@@ -15,14 +15,14 @@
 
   {# ── Header ── #}
   <div class="border-b px-5 py-5 md:px-6"
-       style="border-color: rgba(40,20,10,0.15); background: linear-gradient(180deg, rgba(255,255,255,0.56), rgba(255,255,255,0));">
+       style="border-color: var(--l-28140a-150, rgba(40,20,10,0.15)); background: linear-gradient(180deg, var(--b-ffffff-560, rgba(255,255,255,0.56)), var(--b-ffffff-0, rgba(255,255,255,0)));">
     <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
       <div>
         <div class="flex items-center gap-2">
           <div class="flex h-8 w-8 items-center justify-center rounded-xl transition-all"
                :style="isActivate
-                 ? 'background: linear-gradient(135deg, rgba(95,140,78,0.18), rgba(40,20,10,0.10));'
-                 : 'background: linear-gradient(135deg, rgba(187,81,67,0.18), rgba(40,20,10,0.10));'">
+                 ? 'background: linear-gradient(135deg, var(--b-5f8c4e-180, rgba(95,140,78,0.18)), var(--b-28140a-100, rgba(40,20,10,0.10)));'
+                 : 'background: linear-gradient(135deg, var(--b-bb5143-180, rgba(187,81,67,0.18)), var(--b-28140a-100, rgba(40,20,10,0.10)));'">
             <i class="bi bi-umbrella-fill text-sm transition-colors"
                :style="isActivate ? 'color: var(--ik-good);' : 'color: var(--ik-bad);'"></i>
           </div>
@@ -38,8 +38,8 @@
       {# Status badge #}
       <div class="shrink-0 rounded-2xl border px-4 py-3 md:min-w-[16rem] transition-all"
            :style="isActivate
-             ? 'border-color: rgba(95,140,78,0.25); background: rgba(95,140,78,0.07);'
-             : 'border-color: rgba(187,81,67,0.25); background: rgba(187,81,67,0.07);'">
+             ? 'border-color: var(--l-5f8c4e-250, rgba(95,140,78,0.25)); background: var(--b-5f8c4e-70, rgba(95,140,78,0.07));'
+             : 'border-color: var(--l-bb5143-250, rgba(187,81,67,0.25)); background: var(--b-bb5143-70, rgba(187,81,67,0.07));'">
         <div class="text-[10px] uppercase tracking-[0.16em] text-muted">Ação selecionada</div>
         <div class="mt-2 flex items-center gap-2">
           <i class="bi text-base transition-colors"
@@ -69,15 +69,15 @@
                 ? 'ring-2 ring-[var(--ik-good)] shadow-[0_8px_22px_rgba(95,140,78,0.18)] -translate-y-[1px]'
                 : 'hover:-translate-y-[1px] hover:shadow-[0_8px_16px_rgba(95,140,78,0.08)]'"
               :style="isActivate
-                ? 'border-color: var(--ik-good); background: linear-gradient(180deg, rgba(95,140,78,0.08), rgba(255,255,255,0.90));'
-                : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.84);'">
+                ? 'border-color: var(--ik-good); background: linear-gradient(180deg, var(--b-5f8c4e-80, rgba(95,140,78,0.08)), var(--b-ffffff-900, rgba(255,255,255,0.90)));'
+                : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-840, rgba(255,255,255,0.84));'">
         <div class="ik-top-band absolute inset-x-0 top-0 h-10"
-             style="background: linear-gradient(135deg, rgba(95,140,78,0.08), transparent);"></div>
+             style="background: linear-gradient(135deg, var(--b-5f8c4e-80, rgba(95,140,78,0.08)), transparent);"></div>
         <div class="relative flex flex-col items-center gap-2 py-2">
           <div class="flex h-12 w-12 items-center justify-center rounded-[16px]"
                :style="isActivate
-                 ? 'background: linear-gradient(135deg, rgba(95,140,78,0.18), rgba(95,140,78,0.06)); border: 1.5px solid rgba(95,140,78,0.3);'
-                 : 'background: rgba(255,255,255,0.6); border: 1.5px solid rgba(219,201,167,0.7);'">
+                 ? 'background: linear-gradient(135deg, var(--b-5f8c4e-180, rgba(95,140,78,0.18)), var(--b-5f8c4e-60, rgba(95,140,78,0.06))); border: 1.5px solid var(--l-5f8c4e-300, rgba(95,140,78,0.3));'
+                 : 'background: var(--b-ffffff-600, rgba(255,255,255,0.6)); border: 1.5px solid var(--l-dbc9a7-700, rgba(219,201,167,0.7));'">
             <i class="bi bi-umbrella-fill text-xl"
                :style="isActivate ? 'color: var(--ik-good);' : 'color: var(--ik-muted);'"></i>
           </div>
@@ -89,8 +89,8 @@
           </div>
           <div class="flex h-5 w-5 items-center justify-center rounded-full border transition-all"
                :style="isActivate
-                 ? 'border-color: var(--ik-good); color: white; background: var(--ik-good);'
-                 : 'border-color: rgba(95,140,78,0.3); color: var(--ik-good); background: rgba(95,140,78,0.06);'">
+                 ? 'border-color: var(--ik-good); color: white; background: var(--on-good, var(--ik-good));'
+                 : 'border-color: var(--l-5f8c4e-300, rgba(95,140,78,0.3)); color: var(--ik-good); background: var(--b-5f8c4e-60, rgba(95,140,78,0.06));'">
             <i class="bi text-[9px]" :class="isActivate ? 'bi-check-lg' : 'bi-circle'"></i>
           </div>
         </div>
@@ -103,15 +103,15 @@
                 ? 'ring-2 ring-[var(--ik-bad)] shadow-[0_8px_22px_rgba(187,81,67,0.18)] -translate-y-[1px]'
                 : 'hover:-translate-y-[1px] hover:shadow-[0_8px_16px_rgba(187,81,67,0.08)]'"
               :style="!isActivate
-                ? 'border-color: var(--ik-bad); background: linear-gradient(180deg, rgba(187,81,67,0.08), rgba(255,255,255,0.90));'
-                : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.84);'">
+                ? 'border-color: var(--ik-bad); background: linear-gradient(180deg, var(--b-bb5143-80, rgba(187,81,67,0.08)), var(--b-ffffff-900, rgba(255,255,255,0.90)));'
+                : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-840, rgba(255,255,255,0.84));'">
         <div class="ik-top-band absolute inset-x-0 top-0 h-10"
-             style="background: linear-gradient(135deg, rgba(187,81,67,0.06), transparent);"></div>
+             style="background: linear-gradient(135deg, var(--b-bb5143-60, rgba(187,81,67,0.06)), transparent);"></div>
         <div class="relative flex flex-col items-center gap-2 py-2">
           <div class="flex h-12 w-12 items-center justify-center rounded-[16px]"
                :style="!isActivate
-                 ? 'background: linear-gradient(135deg, rgba(187,81,67,0.16), rgba(187,81,67,0.05)); border: 1.5px solid rgba(187,81,67,0.3);'
-                 : 'background: rgba(255,255,255,0.6); border: 1.5px solid rgba(219,201,167,0.7);'">
+                 ? 'background: linear-gradient(135deg, var(--b-bb5143-160, rgba(187,81,67,0.16)), var(--b-bb5143-50, rgba(187,81,67,0.05))); border: 1.5px solid var(--l-bb5143-300, rgba(187,81,67,0.3));'
+                 : 'background: var(--b-ffffff-600, rgba(255,255,255,0.6)); border: 1.5px solid var(--l-dbc9a7-700, rgba(219,201,167,0.7));'">
             <i class="bi bi-sun-fill text-xl"
                :style="!isActivate ? 'color: var(--ik-bad);' : 'color: var(--ik-muted);'"></i>
           </div>
@@ -123,8 +123,8 @@
           </div>
           <div class="flex h-5 w-5 items-center justify-center rounded-full border transition-all"
                :style="!isActivate
-                 ? 'border-color: var(--ik-bad); color: white; background: var(--ik-bad);'
-                 : 'border-color: rgba(187,81,67,0.3); color: var(--ik-bad); background: rgba(187,81,67,0.06);'">
+                 ? 'border-color: var(--ik-bad); color: white; background: var(--on-bad, var(--ik-bad));'
+                 : 'border-color: var(--l-bb5143-300, rgba(187,81,67,0.3)); color: var(--ik-bad); background: var(--b-bb5143-60, rgba(187,81,67,0.06));'">
             <i class="bi text-[9px]" :class="!isActivate ? 'bi-check-lg' : 'bi-circle'"></i>
           </div>
         </div>
@@ -135,8 +135,8 @@
     {# ── Info card ── #}
     <div class="rounded-[18px] border px-4 py-3.5 transition-all"
          :style="isActivate
-           ? 'border-color: rgba(95,140,78,0.25); background: rgba(95,140,78,0.06);'
-           : 'border-color: rgba(187,81,67,0.25); background: rgba(187,81,67,0.06);'">
+           ? 'border-color: var(--l-5f8c4e-250, rgba(95,140,78,0.25)); background: var(--b-5f8c4e-60, rgba(95,140,78,0.06));'
+           : 'border-color: var(--l-bb5143-250, rgba(187,81,67,0.25)); background: var(--b-bb5143-60, rgba(187,81,67,0.06));'">
 
       <template x-if="isActivate">
         <div class="space-y-2">
@@ -193,8 +193,8 @@
     {# ── Summary bar ── #}
     <div class="rounded-[18px] border px-4 py-3"
          :style="isActivate
-           ? 'border-color: rgba(95,140,78,0.3); background: rgba(95,140,78,0.05);'
-           : 'border-color: rgba(187,81,67,0.3); background: rgba(187,81,67,0.05);'">
+           ? 'border-color: var(--l-5f8c4e-300, rgba(95,140,78,0.3)); background: var(--b-5f8c4e-50, rgba(95,140,78,0.05));'
+           : 'border-color: var(--l-bb5143-300, rgba(187,81,67,0.3)); background: var(--b-bb5143-50, rgba(187,81,67,0.05));'">
       <div class="flex flex-wrap items-center gap-3 text-sm">
         <i class="bi bi-check-circle-fill"
            :style="isActivate ? 'color: var(--ik-good);' : 'color: var(--ik-bad);'"></i>

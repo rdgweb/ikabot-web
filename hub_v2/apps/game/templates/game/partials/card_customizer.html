@@ -20,8 +20,8 @@
             mask-image: linear-gradient(to bottom, #000 30%, transparent), linear-gradient(225deg, #000 10%, rgba(0,0,0,.55) 36%, rgba(0,0,0,.12) 60%, transparent 78%); }
   /* a light veil on the left, under the name */
   .game-card.gc-card.gc-imaged > .gc-bg::after { content: ""; position: absolute; inset: 0;
-    background: linear-gradient(90deg, rgba(255,251,242,.7) 0, rgba(255,251,242,.35) 30%, rgba(255,251,242,0) 60%); }
-  .game-card.gc-card.gc-imaged.gc-dark-left > .gc-bg::after { background: linear-gradient(90deg, rgba(18,12,6,.6) 0, rgba(18,12,6,.3) 30%, rgba(18,12,6,0) 60%); }
+    background: linear-gradient(90deg, var(--b-fffbf2-700, rgba(255,251,242,.7)) 0, var(--b-fffbf2-350, rgba(255,251,242,.35)) 30%, var(--b-fffbf2-0, rgba(255,251,242,0)) 60%); }
+  .game-card.gc-card.gc-imaged.gc-dark-left > .gc-bg::after { background: linear-gradient(90deg, var(--b-120c06-600, rgba(18,12,6,.6)) 0, var(--b-120c06-300, rgba(18,12,6,.3)) 30%, var(--b-120c06-0, rgba(18,12,6,0)) 60%); }
   .game-card.gc-card.gc-imaged > .gc-bg { filter: saturate(.8); }
   .game-card.gc-card > .gc-bg { z-index: 0; transition: opacity .35s ease, background .35s ease; }
   .game-card.gc-card > .gc-tex, .game-card.gc-card > .gc-fx { z-index: 1; }   /* over the image; the content (z 1, later) over them */
@@ -40,12 +40,12 @@
   .game-card .gc-head > div:last-child > i { line-height: 26px; }
   .game-card.gc-imaged .gc-head { padding-top: 4px; }
   /* the tabs sit where the image fades: on an image the inactive ones get the same light pill as the indicators */
-  .game-card .gc-tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: 9999px; background: rgba(255,253,248,.94);
+  .game-card .gc-tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: 9999px; background: var(--b-fffdf8-940, rgba(255,253,248,.94));
     border: 1px solid var(--ik-line); box-shadow: 0 1px 6px rgba(30,20,8,.1); }
   .game-card .gc-tabs > button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 14px !important;
     border-radius: 9999px !important; font-size: 12px; line-height: 1; }
   .game-card .gc-tabs > button:not(.text-white) { color: var(--ik-ink); opacity: .72; }
-  .game-card .gc-tabs > button:not(.text-white):hover { opacity: 1; background: rgba(139,94,52,.09); }
+  .game-card .gc-tabs > button:not(.text-white):hover { opacity: 1; background: var(--b-8b5e34-90, rgba(139,94,52,.09)); }
   .game-card .gc-tabs > button.text-white { box-shadow: 0 1px 4px rgba(30,60,95,.35); }
   /* on a phone the three tabs share the card's width instead of running past its edge */
   @media (max-width: 480px) { .game-card .gc-tabs { display: flex; max-width: 100%; }
@@ -58,16 +58,16 @@
   [data-gc-off] { display: none !important; }
 
   /* contrast: on a dark band the header text turns light; the indicators sit on a light pill (the game's icons read) */
-  .game-card.gc-imaged .gc-stats { background: rgba(255,253,248,.9); border-radius: 9999px; height: 26px; padding: 0 12px; box-shadow: 0 2px 10px rgba(30,20,8,.18); color: var(--ik-ink);
+  .game-card.gc-imaged .gc-stats { background: var(--b-fffdf8-900, rgba(255,253,248,.9)); border-radius: 9999px; height: 26px; padding: 0 12px; box-shadow: 0 2px 10px rgba(30,20,8,.18); color: var(--ik-ink);
     -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
   .game-card.gc-dark-left .gc-head h3, .game-card.gc-dark-left .gc-head > div:first-child p, .game-card.gc-dark-left .gc-head > div:first-child .text-muted,
-  .game-card.gc-dark .gc-head > div:last-child > .text-muted, .game-card.gc-dark .gc-head > div:last-child > i { color: #fbf4e6 !important; text-shadow: 0 1px 3px rgba(0,0,0,.65); }
+  .game-card.gc-dark .gc-head > div:last-child > .text-muted, .game-card.gc-dark .gc-head > div:last-child > i { color: var(--t-fbf4e6, #fbf4e6) !important; text-shadow: 0 1px 3px rgba(0,0,0,.65); }
   .game-card.gc-imaged .gc-title h3, .game-card.gc-imaged .gc-title p { text-shadow: 0 0 2px rgba(255,251,242,.95), 0 0 10px rgba(255,251,242,.85); }
   .game-card.gc-dark-left .gc-title h3, .game-card.gc-dark-left .gc-title p { text-shadow: 0 1px 2px rgba(0,0,0,.85), 0 0 12px rgba(0,0,0,.55); }
   .game-card.gc-card.gc-imaged .gc-head [data-gc-ind="updated"] { color: var(--ik-ink) !important; text-shadow: 0 0 2px rgba(255,251,242,.95), 0 0 8px rgba(255,251,242,.9); }
-  .game-card.gc-card.gc-dark .gc-head [data-gc-ind="updated"] { color: #fbf4e6 !important; text-shadow: 0 1px 2px rgba(0,0,0,.85), 0 0 10px rgba(0,0,0,.55); }
+  .game-card.gc-card.gc-dark .gc-head [data-gc-ind="updated"] { color: var(--t-fbf4e6, #fbf4e6) !important; text-shadow: 0 1px 2px rgba(0,0,0,.85), 0 0 10px rgba(0,0,0,.55); }
   .game-card.gc-imaged .gc-head .gc-handle { color: inherit; }
-  .game-card.gc-dark-left .gc-head .gc-handle { color: #fbf4e6; }
+  .game-card.gc-dark-left .gc-head .gc-handle { color: var(--t-fbf4e6, #fbf4e6); }
 
   .gc-tag { display: inline-flex; align-items: center; flex-shrink: 0; height: 18px; border-radius: 9999px; padding: 0 9px; font-size: 10px; font-weight: 700;
     line-height: 1; letter-spacing: .02em; white-space: nowrap; color: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
@@ -86,15 +86,15 @@
   .gc-motto { display: block; width: 0; min-width: 100%; padding: 0; text-align: left; font-size: 11px; line-height: 16px; font-style: italic; color: var(--ik-ink); opacity: .85;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 0 2px rgba(255,251,242,.95), 0 0 8px rgba(255,251,242,.9); }
   .gc-motto[hidden] { display: none; }
-  .game-card.gc-dark .gc-motto { color: #fff8ea; text-shadow: 0 1px 2px rgba(0,0,0,.85), 0 0 10px rgba(0,0,0,.55); }
+  .game-card.gc-dark .gc-motto { color: var(--t-fff8ea, #fff8ea); text-shadow: 0 1px 2px rgba(0,0,0,.85), 0 0 10px rgba(0,0,0,.55); }
   /* the header's right side: everything on the name line's top, the motto falls on the second line */
   .game-card .gc-head > div:last-child { align-items: flex-start; }
   .gc-mottos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-  .gc-mottos button { font-size: 11px; font-style: italic; padding: 3px 9px; border-radius: 9999px; border: 1px solid var(--ik-line); background: rgba(255,253,248,.9); color: var(--ik-ink); }
+  .gc-mottos button { font-size: 11px; font-style: italic; padding: 3px 9px; border-radius: 9999px; border: 1px solid var(--ik-line); background: var(--b-fffdf8-900, rgba(255,253,248,.9)); color: var(--ik-ink); }
   .gc-mottos button:hover { border-color: var(--ik-sea); }
-  .gc-mottos button.on { background: var(--ik-sea); border-color: var(--ik-sea); color: #fff; }
+  .gc-mottos button.on { background: var(--on-sea, var(--ik-sea)); border-color: var(--ik-sea); color: #fff; }
   .game-card .gc-title [data-gc="player"] { font-weight: 600; color: var(--ik-ink); }
-  .game-card.gc-dark-left .gc-title [data-gc="player"] { color: #fff8ea; }
+  .game-card.gc-dark-left .gc-title [data-gc="player"] { color: var(--t-fff8ea, #fff8ea); }
   .gc-handle { cursor: grab; color: var(--ik-muted); padding: 4px 2px; touch-action: none; }
   .gc-handle:active { cursor: grabbing; }
   .game-card.gc-dragging { opacity: .45; }
@@ -125,7 +125,7 @@
   .game-card.gc-anim-glow { animation: gc-glow 3.4s ease-in-out infinite; }
   .game-card.gc-anim-shimmer > .gc-fx { background: linear-gradient(100deg, transparent 38%, rgba(255,255,255,calc(.18 + .5 * var(--gc-int))) 50%, transparent 62%); animation: gc-shine 4.8s ease-in-out infinite; }
   .game-card.gc-anim-embers > .gc-fx { filter: drop-shadow(0 0 3px rgba(255,120,30,.9));
-    background-image: radial-gradient(3.2px 3.2px at 20px 200px, #ff9a2e, transparent), radial-gradient(2.4px 2.4px at 90px 120px, #ff5a1f, transparent), radial-gradient(3.8px 3.8px at 150px 240px, #ffc04d, transparent);
+    background-image: radial-gradient(3.2px 3.2px at 20px 200px, var(--b-ff9a2e, #ff9a2e), transparent), radial-gradient(2.4px 2.4px at 90px 120px, var(--b-ff5a1f, #ff5a1f), transparent), radial-gradient(3.8px 3.8px at 150px 240px, var(--b-ffc04d, #ffc04d), transparent);
     background-size: 170px 220px, 130px 180px, 210px 260px; animation: gc-rise 5.5s linear infinite, gc-flicker 1.3s ease-in-out infinite; }
   .game-card.gc-dark.gc-anim-embers > .gc-fx, .game-card.gc-dark.gc-anim-sparkles > .gc-fx { mix-blend-mode: screen; }
   .game-card.gc-anim-embers > .gc-fx::after { content: ""; position: absolute; inset: auto 0 0 0; height: 55%; background: linear-gradient(to top, rgba(255,110,30,calc(.08 + .22 * var(--gc-int))), transparent); animation: gc-flicker 2.1s ease-in-out infinite; }
@@ -133,10 +133,10 @@
   .game-card.gc-anim-sparkles > .gc-fx { filter: drop-shadow(0 0 2px rgba(255,210,90,.95)); }
   .game-card.gc-anim-sparkles > .gc-fx::before, .game-card.gc-anim-sparkles > .gc-fx::after,
   .game-card.gc-anim-stars > .gc-fx::before, .game-card.gc-anim-stars > .gc-fx::after { content: ""; position: absolute; inset: 0; animation: gc-twinkle 2.6s ease-in-out infinite; }
-  .game-card.gc-anim-sparkles > .gc-fx::before { background-image: radial-gradient(3px 3px at 30px 30px, #f2c14e, transparent), radial-gradient(2.2px 2.2px at 120px 70px, #ffe08a, transparent), radial-gradient(3.4px 3.4px at 210px 20px, #d9a22e, transparent); background-size: 260px 90px; }
-  .game-card.gc-anim-sparkles > .gc-fx::after { background-image: radial-gradient(2.6px 2.6px at 70px 50px, #ffe08a, transparent), radial-gradient(3px 3px at 180px 80px, #e0a93a, transparent); background-size: 230px 100px; animation-delay: 1.3s; }
-  .game-card.gc-anim-stars > .gc-fx::before { background-image: radial-gradient(1.2px 1.2px at 20px 20px, #fff, transparent), radial-gradient(1px 1px at 90px 60px, #fff, transparent), radial-gradient(1.6px 1.6px at 160px 30px, #dfe9ff, transparent); background-size: 200px 80px; animation-duration: 3.6s; }
-  .game-card.gc-anim-stars > .gc-fx::after { background-image: radial-gradient(1px 1px at 50px 45px, #fff, transparent), radial-gradient(1.4px 1.4px at 130px 15px, #cfe0ff, transparent); background-size: 170px 70px; animation-duration: 4.4s; animation-delay: 1.8s; }
+  .game-card.gc-anim-sparkles > .gc-fx::before { background-image: radial-gradient(3px 3px at 30px 30px, var(--b-f2c14e, #f2c14e), transparent), radial-gradient(2.2px 2.2px at 120px 70px, var(--b-ffe08a, #ffe08a), transparent), radial-gradient(3.4px 3.4px at 210px 20px, var(--b-d9a22e, #d9a22e), transparent); background-size: 260px 90px; }
+  .game-card.gc-anim-sparkles > .gc-fx::after { background-image: radial-gradient(2.6px 2.6px at 70px 50px, var(--b-ffe08a, #ffe08a), transparent), radial-gradient(3px 3px at 180px 80px, var(--b-e0a93a, #e0a93a), transparent); background-size: 230px 100px; animation-delay: 1.3s; }
+  .game-card.gc-anim-stars > .gc-fx::before { background-image: radial-gradient(1.2px 1.2px at 20px 20px, var(--b-ffffff, #fff), transparent), radial-gradient(1px 1px at 90px 60px, var(--b-ffffff, #fff), transparent), radial-gradient(1.6px 1.6px at 160px 30px, var(--b-dfe9ff, #dfe9ff), transparent); background-size: 200px 80px; animation-duration: 3.6s; }
+  .game-card.gc-anim-stars > .gc-fx::after { background-image: radial-gradient(1px 1px at 50px 45px, var(--b-ffffff, #fff), transparent), radial-gradient(1.4px 1.4px at 130px 15px, var(--b-cfe0ff, #cfe0ff), transparent); background-size: 170px 70px; animation-duration: 4.4s; animation-delay: 1.8s; }
   .game-card.gc-anim-waves > .gc-fx { mix-blend-mode: soft-light;
     background-image: repeating-radial-gradient(ellipse 140px 40px at 30% 50%, rgba(255,255,255,calc(.1 + .45 * var(--gc-int))) 0 8px, transparent 8px 26px),
                       repeating-radial-gradient(ellipse 110px 30px at 70% 40%, rgba(255,255,255,calc(.08 + .35 * var(--gc-int))) 0 6px, transparent 6px 22px);
@@ -155,26 +155,26 @@
   .gc-panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(390px, 100vw); background: var(--ik-paper, #fffdf8); z-index: 60;
               box-shadow: -12px 0 40px rgba(40,30,15,.18); display: flex; flex-direction: column; }
   .gc-panel h4 { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; color: var(--ik-muted); margin: 1rem 0 .4rem; }
-  .gc-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; background: rgba(140,128,110,.12); border-radius: 9px; padding: 2px; }
+  .gc-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; background: var(--b-8c806e-120, rgba(140,128,110,.12)); border-radius: 9px; padding: 2px; }
   .gc-seg button { border-radius: 7px; padding: .3rem .4rem; font-size: 12px; color: var(--ik-ink); }
-  .gc-seg button.on { background: var(--ik-sea); color: #fff; }
+  .gc-seg button.on { background: var(--on-sea, var(--ik-sea)); color: #fff; }
   .gc-themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: .45rem; }
   .gc-theme { border: 2px solid var(--ik-line); border-radius: 10px; height: 62px; position: relative; overflow: hidden; font-size: 11px; font-weight: 700;
               display: flex; align-items: flex-end; padding: 0; background-size: cover; background-position: center; }
-  .gc-theme span { width: 100%; padding: 2px 6px; text-align: left; color: #fff; background: linear-gradient(to top, rgba(0,0,0,.65), transparent); text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+  .gc-theme span { width: 100%; padding: 2px 6px; text-align: left; color: #fff; background: linear-gradient(to top, var(--b-000000-650, rgba(0,0,0,.65)), transparent); text-shadow: 0 1px 2px rgba(0,0,0,.6); }
   .gc-theme.plain span { color: var(--ik-ink); background: none; text-shadow: none; }
   .gc-theme.on { border-color: var(--ik-sea); box-shadow: 0 0 0 2px rgba(79,134,185,.25); }
-  .gc-swatch { width: 26px; height: 26px; border-radius: 9999px; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--ik-line); }
+  .gc-swatch { width: 26px; height: 26px; border-radius: 9999px; border: 2px solid var(--l-ffffff, #fff); box-shadow: 0 0 0 1px var(--ik-line); }
   .gc-swatch.on { box-shadow: 0 0 0 2px var(--ik-sea); }
   .gc-thumb { width: 72px; height: 42px; border-radius: 8px; background-size: cover; background-position: center; border: 2px solid transparent; position: relative; flex-shrink: 0; }
   .gc-thumb.on { border-color: var(--ik-sea); }
-  .gc-thumb button { position: absolute; top: 1px; right: 1px; width: 18px; height: 18px; border-radius: 9999px; background: rgba(0,0,0,.55); color: #fff; font-size: 10px; line-height: 18px; }
+  .gc-thumb button { position: absolute; top: 1px; right: 1px; width: 18px; height: 18px; border-radius: 9999px; background: var(--b-000000-550, rgba(0,0,0,.55)); color: #fff; font-size: 10px; line-height: 18px; }
   .gc-tex-pick { height: 34px; border-radius: 8px; border: 2px solid var(--ik-line); font-size: 11px; color: var(--ik-ink); }
-  .gc-tex-pick.on { border-color: var(--ik-sea); background: rgba(79,134,185,.08); }
+  .gc-tex-pick.on { border-color: var(--ik-sea); background: var(--b-4f86b9-80, rgba(79,134,185,.08)); }
   .gc-advisors { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; }
-  .gc-advisor { border: 2px solid var(--ik-line); border-radius: 10px; overflow: hidden; text-align: left; font-size: 11px; font-weight: 700; color: var(--ik-ink); background: #fffdf8; }
+  .gc-advisor { border: 2px solid var(--ik-line); border-radius: 10px; overflow: hidden; text-align: left; font-size: 11px; font-weight: 700; color: var(--ik-ink); background: var(--b-fffdf8, #fffdf8); }
   .gc-advisor img { display: block; width: 100%; aspect-ratio: 10 / 3; object-fit: cover; }
-  .gc-advisor .gc-advisor-none { display: flex; align-items: center; justify-content: center; aspect-ratio: 10 / 3; color: var(--ik-muted); font-size: 18px; background: rgba(140,128,110,.10); }
+  .gc-advisor .gc-advisor-none { display: flex; align-items: center; justify-content: center; aspect-ratio: 10 / 3; color: var(--ik-muted); font-size: 18px; background: var(--b-8c806e-100, rgba(140,128,110,.10)); }
   .gc-advisor span { display: block; padding: 2px 6px; }
   .gc-advisor.on { border-color: var(--ik-sea); box-shadow: 0 0 0 2px rgba(79,134,185,.25); }
 </style>
@@ -182,7 +182,7 @@
 <div x-data="cardCustomizer()" @gc-open.window="openFor($event.detail.id)" @keydown.escape.window="close()">
   <template x-if="open">
     <div>
-      <div class="fixed inset-0" style="z-index: 59; background: rgba(40,30,15,.12);" @click="close()"></div>
+      <div class="fixed inset-0" style="z-index: 59; background: var(--b-281e0f-120, rgba(40,30,15,.12));" @click="close()"></div>
       <aside class="gc-panel" role="dialog" aria-label="Personalizar conta">
         <div class="flex items-center gap-2 px-4 pt-4 pb-2" style="border-bottom: 1px solid var(--ik-line);">
           <i class="bi bi-palette text-lg" style="color: var(--ik-sea);"></i>
@@ -213,7 +213,7 @@
             </div>
             <h4>Cor de destaque</h4>
             <div class="flex flex-wrap gap-2">
-              <button type="button" class="gc-swatch" :class="!s.accent && 'on'" style="background: repeating-linear-gradient(45deg,#eee 0 4px,#fff 4px 8px);" title="Sem cor" @click="s.accent = ''; preview()"></button>
+              <button type="button" class="gc-swatch" :class="!s.accent && 'on'" style="background: repeating-linear-gradient(45deg,var(--b-eeeeee, #eee) 0 4px,var(--b-ffffff, #fff) 4px 8px);" title="Sem cor" @click="s.accent = ''; preview()"></button>
               <template x-for="c in ui.accents" :key="c">
                 <button type="button" class="gc-swatch" :class="s.accent === c && 'on'" :style="`background:${c}`" @click="s.accent = c; preview()"></button>
               </template>
@@ -252,7 +252,7 @@
             <div class="gc-themes">
               <template x-for="(t, key) in ui.themes" :key="key">
                 <button type="button" class="gc-theme" :class="[s.theme === key && !imageId && 'on', !t.image_url && 'plain']" @click="pickTheme(key)"
-                        :style="t.image_url ? `background-image:url('${t.image_url}')` : 'background:#fffdf8'">
+                        :style="t.image_url ? `background-image:url('${t.image_url}')` : 'background:var(--b-fffdf8, #fffdf8)'">
                   <span x-text="t.label"></span>
                 </button>
               </template>
@@ -316,7 +316,7 @@
               </template>
             </div>
           </div>
-          <p x-show="error" class="mt-3 text-xs" style="color: #b5523b;" x-text="error"></p>
+          <p x-show="error" class="mt-3 text-xs" style="color: var(--t-b5523b, #b5523b);" x-text="error"></p>
         </div>
 
         <div class="flex items-center gap-2 px-4 py-3" style="border-top: 1px solid var(--ik-line);">

@@ -47,11 +47,11 @@
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2">
               <h3 class="text-sm font-semibold text-ink truncate">{{ preset.name }}</h3>
-              <span class="text-[9px] font-semibold px-1.5 py-0.5 rounded-full shrink-0" style="background: rgba(201,156,78,0.14); color: var(--ik-gold);">Preset</span>
+              <span class="text-[9px] font-semibold px-1.5 py-0.5 rounded-full shrink-0" style="background: var(--b-c99c4e-140, rgba(201,156,78,0.14)); color: var(--ik-gold);">Preset</span>
             </div>
             <p class="text-[11px] text-muted leading-relaxed mt-1 line-clamp-2">{{ preset.actions|join:" · " }}</p>
             <div class="flex items-center gap-1.5 mt-2">
-              <span class="text-[9px] font-medium px-1.5 py-0.5 rounded-full" style="background: rgba(79,134,185,0.12); color: var(--ik-sea);">
+              <span class="text-[9px] font-medium px-1.5 py-0.5 rounded-full" style="background: var(--b-4f86b9-120, rgba(79,134,185,0.12)); color: var(--ik-sea);">
                 <i class="bi bi-person text-[8px]"></i> {{ preset.accounts }} conta{{ preset.accounts|pluralize }}</span>
               <button type="button" class="ml-auto btn btn-primary btn-sm !py-0.5 !px-2 !text-[11px]"
                       onclick="return openConfirm({title: 'Executar preset', message: 'Executar {{ preset.name|escapejs }} em {{ preset.accounts }} conta{{ preset.accounts|pluralize }}?', action: '{% url 'profiles:preset-execute' preset.pk %}?next={{ request.path|urlencode }}', method: 'post', confirmLabel: 'Executar', style: 'primary', busyMessage: 'Executando o preset {{ preset.name|escapejs }}…', stay: true})">
@@ -88,7 +88,7 @@
               </span>
               {% if not action.ready %}
               <span class="text-[9px] font-medium px-1.5 py-0.5 rounded-full"
-                    style="background: rgba(0,0,0,0.06); color: var(--ik-muted);">
+                    style="background: var(--b-000000-60, rgba(0,0,0,0.06)); color: var(--ik-muted);">
                 Em breve
               </span>
               {% endif %}
@@ -100,19 +100,19 @@
             <div class="flex items-center gap-1.5 mt-2">
               {% if action.recurring %}
               <span class="text-[9px] font-medium px-1.5 py-0.5 rounded-full"
-                    style="background: rgba(95,140,78,0.12); color: var(--ik-good);">
+                    style="background: var(--b-5f8c4e-120, rgba(95,140,78,0.12)); color: var(--ik-good);">
                 <i class="bi bi-arrow-repeat text-[8px]"></i> Loop
               </span>
               {% endif %}
               {% if action.long_running %}
               <span class="text-[9px] font-medium px-1.5 py-0.5 rounded-full"
-                    style="background: rgba(79,134,185,0.12); color: var(--ik-sea);">
+                    style="background: var(--b-4f86b9-120, rgba(79,134,185,0.12)); color: var(--ik-sea);">
                 <i class="bi bi-clock text-[8px]"></i> Longa
               </span>
               {% endif %}
               {% if action.has_inputs %}
               <span class="text-[9px] font-medium px-1.5 py-0.5 rounded-full"
-                    style="background: rgba(201,156,78,0.12); color: var(--ik-gold);">
+                    style="background: var(--b-c99c4e-120, rgba(201,156,78,0.12)); color: var(--ik-gold);">
                 <i class="bi bi-sliders text-[8px]"></i> Config
               </span>
               {% endif %}

@@ -75,7 +75,7 @@
   </div>
   <div class="card !p-3 flex items-center gap-2 cursor-pointer hover:ring-2 hover:ring-[var(--ik-sea)]/30 transition-all" @click="kpiModal='income'">
     <i class="bi text-lg" :class="kpi.income >= 0 ? 'bi-graph-up-arrow' : 'bi-graph-down-arrow'"
-       :style="kpi.income >= 0 ? 'color:#4fb44e' : 'color:#bb5143'"></i>
+       :style="kpi.income >= 0 ? 'color:var(--t-4fb44e, #4fb44e)' : 'color:var(--t-bb5143, #bb5143)'"></i>
     <div>
       <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Renda/h</p>
       <p class="text-base font-bold" :class="kpi.income >= 0 ? 'text-green-600' : 'text-red-500'"
@@ -103,7 +103,7 @@
     </div>
   </div>
   <div class="card !p-3 flex items-center gap-2 cursor-pointer hover:ring-2 hover:ring-[var(--ik-sea)]/30 transition-all" @click="kpiModal='troops'">
-    <i class="bi bi-shield-shaded text-lg" style="color: #c9553e;"></i>
+    <i class="bi bi-shield-shaded text-lg" style="color: var(--t-c9553e, #c9553e);"></i>
     <div>
       <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Tropas</p>
       <p class="text-base font-bold text-ink" x-text="fmt(kpi.troops)">{{ kpi.troops|intcomma }}</p>
@@ -128,28 +128,28 @@
     body.sidebar-collapsed .gm-overlay { left: 4rem; }
   }
   /* N-337: login waiting — a solid band across the top of the card, above the card's own image and colours */
-  .game-card .gc-hold { margin: -1.5rem -1.5rem 1rem; border-radius: .75rem .75rem 0 0; background: #8a5a12; color: #fff8ea; position: relative; z-index: 3; }
+  .game-card .gc-hold { margin: -1.5rem -1.5rem 1rem; border-radius: .75rem .75rem 0 0; background: var(--b-8a5a12, #8a5a12); color: var(--t-fff8ea, #fff8ea); position: relative; z-index: 3; }
   .game-card .gc-hold-bar { display: flex; flex-wrap: wrap; align-items: center; column-gap: .6rem; row-gap: .15rem; width: 100%; padding: .45rem 1.5rem; font-size: 12px; text-align: left; color: inherit; border-radius: inherit; }
   .game-card .gc-hold-bar span, .game-card .gc-hold-bar b { white-space: nowrap; }
   .game-card .gc-hold-bar b { letter-spacing: .04em; font-size: 11px; }
   .game-card .gc-hold-bar .sep { opacity: .55; }
   .game-card .gc-hold-bar .more { margin-left: auto; font-size: 11px; opacity: .9; }
-  .game-card .gc-hold-body { background: var(--ik-paper); color: var(--ik-ink); border: 1px solid #c79a44; border-top: 0; padding: .75rem 1.5rem .85rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; }
+  .game-card .gc-hold-body { background: var(--ik-paper); color: var(--ik-ink); border: 1px solid var(--l-c79a44, #c79a44); border-top: 0; padding: .75rem 1.5rem .85rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; }
   .game-card .gc-hold-tile { background: var(--ik-sand-light); border: 1px solid var(--ik-line); border-radius: .5rem; padding: .45rem .6rem; }
   .game-card .gc-hold-tile .k { font-size: 10px; color: var(--ik-muted); }
   .game-card .gc-hold-tile .v { font-size: 12px; font-weight: 600; }
-  .game-card .gc-hold-tile .v .bi { color: #a86f17; }
+  .game-card .gc-hold-tile .v .bi { color: var(--t-a86f17, #a86f17); }
   .game-card .gc-hold-note { grid-column: 1 / -1; font-size: 11px; color: var(--ik-muted); margin: 0; }
-  .game-card .gc-hold.rest { background: #3f5f7d; }
+  .game-card .gc-hold.rest { background: var(--b-3f5f7d, #3f5f7d); }
   /* a card with its own colour: the rest band starts in that exact colour and turns into the side stripe,
      with a rounded inner corner, so band and stripe read as one piece */
   .game-card.gc-accented .gc-hold.rest { margin-left: calc(-1.5rem - 4px); border-top-left-radius: .75rem;
-    background: linear-gradient(90deg, var(--gc-accent) 0, var(--gc-accent) 30%, color-mix(in srgb, var(--gc-accent) 72%, #111827) 100%); }
+    background: linear-gradient(90deg, var(--gc-accent) 0, var(--gc-accent) 30%, color-mix(in srgb, var(--gc-accent) 72%, var(--b-111827, #111827)) 100%); }
   .game-card.gc-accented .gc-hold.rest .gc-hold-bar { text-shadow: 0 1px 2px rgba(0,0,0,.3); }
   .game-card.gc-accented .gc-hold.rest::after { content: ""; position: absolute; left: 4px; top: 100%; width: 12px; height: 12px; pointer-events: none;
     background: radial-gradient(circle at 100% 100%, transparent 11.5px, var(--gc-accent) 12px); }
-  .game-card .gc-hold-bar .wake { margin-left: auto; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35); border-radius: 9999px; padding: .1rem .6rem; font-size: 11px; font-weight: 600; color: inherit; }
-  .game-card .gc-hold-bar .wake:hover { background: rgba(255,255,255,.28); }
+  .game-card .gc-hold-bar .wake { margin-left: auto; background: var(--b-ffffff-160, rgba(255,255,255,.16)); border: 1px solid var(--l-ffffff-350, rgba(255,255,255,.35)); border-radius: 9999px; padding: .1rem .6rem; font-size: 11px; font-weight: 600; color: inherit; }
+  .game-card .gc-hold-bar .wake:hover { background: var(--b-ffffff-280, rgba(255,255,255,.28)); }
 </style>
 <template x-if="kpiModal">
   <div class="gm-overlay" @keydown.escape.window="kpiModal=null">
@@ -176,7 +176,7 @@
   <div class="card game-card {% if card.under_attack %}under-attack{% endif %}" x-data="{ tab: '{{ card.pref.default_tab|default:'cities' }}', open: {% if card.pref.collapsed %}false{% else %}true{% endif %} }" {% if forloop.first %}data-tour="game"{% endif %}
        data-pref="{{ card.pref_json }}" data-pref-image="{{ card.pref_image }}" data-pref-image-id="{{ card.pref_image_id }}"
        data-prefs-url="{% url 'game:card-prefs' card.game_account_id %}" {% if card.pirate_raids or card.on_vacation %}data-alert="1"{% endif %}
-       {% if card.under_attack %}style="border-color: var(--ik-bad); box-shadow: 0 0 0 2px rgba(187,81,67,0.35), 0 10px 30px rgba(187,81,67,0.18); background: linear-gradient(180deg, rgba(187,81,67,0.06), transparent 40%);"{% elif card.pirate_raids %}style="border-color: #6b4f2a; box-shadow: 0 0 0 2px rgba(107,79,42,0.30), 0 10px 30px rgba(107,79,42,0.14); background: linear-gradient(180deg, rgba(107,79,42,0.06), transparent 40%);"{% elif card.on_vacation %}style="border-color: var(--ik-sea); box-shadow: 0 0 0 2px rgba(79,134,185,0.30), 0 10px 30px rgba(79,134,185,0.14); background: linear-gradient(180deg, rgba(79,134,185,0.07), transparent 40%);"{% endif %}
+       {% if card.under_attack %}style="border-color: var(--ik-bad); box-shadow: 0 0 0 2px rgba(187,81,67,0.35), 0 10px 30px rgba(187,81,67,0.18); background: linear-gradient(180deg, var(--b-bb5143-60, rgba(187,81,67,0.06)), transparent 40%);"{% elif card.pirate_raids %}style="border-color: var(--l-6b4f2a, #6b4f2a); box-shadow: 0 0 0 2px rgba(107,79,42,0.30), 0 10px 30px rgba(107,79,42,0.14); background: linear-gradient(180deg, var(--b-6b4f2a-60, rgba(107,79,42,0.06)), transparent 40%);"{% elif card.on_vacation %}style="border-color: var(--ik-sea); box-shadow: 0 0 0 2px rgba(79,134,185,0.30), 0 10px 30px rgba(79,134,185,0.14); background: linear-gradient(180deg, var(--b-4f86b9-70, rgba(79,134,185,0.07)), transparent 40%);"{% endif %}
        data-node="{{ card.account.node_id }}"
        data-account="{{ card.account.pk }}"
        data-game-account="{{ card.game_account_id }}"
@@ -257,7 +257,7 @@
         <span class="gc-handle" title="Arrastar para reordenar" @click.stop><i class="bi bi-grip-vertical"></i></span>
         {# imagem da conta (N-88): clicar abre o seletor; sem imagem mostra as iniciais #}
         <button type="button" class="flex flex-shrink-0 items-center justify-center overflow-hidden text-sm font-bold"
-                style="width: 44px; height: 44px; border-radius: 9999px; padding: 0; {% if card.avatar_url %}border: 1px solid rgba(79,134,185,0.25); background: linear-gradient(180deg, #fffdf8, #f4ecda);{% else %}border: 0; background: linear-gradient(135deg, var(--ik-sea), var(--ik-sea-dark)); color: #fff;{% endif %}"
+                style="width: 44px; height: 44px; border-radius: 9999px; padding: 0; {% if card.avatar_url %}border: 1px solid var(--l-4f86b9-250, rgba(79,134,185,0.25)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));{% else %}border: 0; background: linear-gradient(135deg, var(--on-sea, var(--ik-sea)), var(--on-sea-dark, var(--ik-sea-dark))); color: #fff;{% endif %}"
                 title="Trocar a imagem de {{ card.player_name|default:card.account.label }}"
                 @click.stop="window.dispatchEvent(new CustomEvent('open-avatar-picker', {detail: {id: '{{ card.game_account_id }}', name: '{{ card.player_name|default:card.account.label|escapejs }}', url: '{{ card.avatar_url|escapejs }}'}}))">
           {% if card.avatar_url %}
@@ -277,27 +277,27 @@
             <span class="gc-tag" data-gc="tag" {% if not card.pref.tag %}hidden{% endif %} style="background: {{ card.pref.accent|default:'var(--ik-sea)' }};">{{ card.pref.tag }}</span>
             {% if card.under_attack %}
             <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold text-white animate-pulse cursor-pointer"
-                  style="background: var(--ik-bad);" title="{{ card.attack_hostile_count }} movimento(s) hostil(is) — ver em Movimentos"
+                  style="background: var(--on-bad, var(--ik-bad));" title="{{ card.attack_hostile_count }} movimento(s) hostil(is) — ver em Movimentos"
                   @click.stop="open = true; tab = 'moves'">
               <i class="bi bi-exclamation-triangle-fill"></i> SOB ATAQUE
             </span>
             {% endif %}
             {% if card.pirate_raids %}
             <span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold text-white cursor-pointer"
-                  style="background: #6b4f2a;" title="{{ card.pirate_raids }} assalto(s) pirata(s) a caminho: quem defende é a tripulação da Fortaleza dos Piratas — ver em Movimentos"
+                  style="background: var(--b-6b4f2a, #6b4f2a);" title="{{ card.pirate_raids }} assalto(s) pirata(s) a caminho: quem defende é a tripulação da Fortaleza dos Piratas — ver em Movimentos"
                   @click.stop="open = true; tab = 'moves'">
               <img src="{% static 'game/buildings/piratefortress.png' %}" alt="" class="h-4 w-4 object-contain"> ASSALTO PIRATA
             </span>
             {% endif %}
             {% if card.on_vacation %}
             <span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
-                  style="background: var(--ik-sea);"
+                  style="background: var(--on-sea, var(--ik-sea));"
                   title="Conta em modo férias{% if card.vacation_since %} desde {{ card.vacation_since|date:'d/m/Y H:i' }}{% endif %}. {% if card.vacation_mandatory_over %}O período obrigatório de 2 dias já passou: qualquer login tira a conta das férias.{% elif card.vacation_mandatory_until %}Período obrigatório até {{ card.vacation_mandatory_until|date:'d/m H:i' }} (no máximo); até lá o jogo bloqueia o login.{% endif %} Os jobs desta conta ficam em espera para não tira-la das férias. Para sair, use o botão ao lado (Modo Férias - desativar).">
               <i class="bi bi-umbrella-fill"></i> DE FÉRIAS{% if card.vacation_since %} &middot; desde {{ card.vacation_since|date:"d/m H:i" }}{% endif %}
             </span>
             <button type="button"
                     class="inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold"
-                    style="border-color: rgba(79,134,185,0.45); color: var(--ik-sea);"
+                    style="border-color: var(--l-4f86b9-450, rgba(79,134,185,0.45)); color: var(--ik-sea);"
                     title="Abrir a ação Modo Férias para tirar esta conta das férias (os jobs em espera voltam a rodar)"
                     hx-get="{% url 'jobs:job-form' %}?ga={{ card.game_account_id }}&action=25&input_enable=False"
                     hx-target="#job-modal-body" hx-swap="innerHTML" hx-push-url="false"
@@ -637,7 +637,7 @@
                         data-capacity="{{ resource.capacity }}"
                         data-snapshot-epoch="{{ resource.snapshot_epoch|default:card.snapshot_epoch|default:'' }}">{{ resource.current|intcomma }}</span>
                   {% if resource.in_transit_total %}
-                  <div class="text-[9px] font-bold leading-tight" style="color:#2d8a4a;">↑ {{ resource.in_transit_total|intcomma }}</div>
+                  <div class="text-[9px] font-bold leading-tight" style="color:var(--t-2d8a4a, #2d8a4a);">↑ {{ resource.in_transit_total|intcomma }}</div>
                   {% endif %}
               </td>
               {% endlocalize %}
@@ -670,128 +670,128 @@
       {# ── Ikariam-style tooltip (fixed position, outside overflow) ── #}
       <template x-if="tt">
         <div class="fixed z-50 w-60 rounded border-2 p-2.5 text-xs shadow-lg overflow-hidden"
-             :style="`left:${ttX}px;top:${ttY}px;background:#f5e6c8;border-color:#b8976a;`"
+             :style="`left:${ttX}px;top:${ttY}px;background:var(--b-f5e6c8, #f5e6c8);border-color:var(--l-b8976a, #b8976a);`"
              style="font-family: Arial, sans-serif;">
           <table class="w-full" style="border-collapse: collapse;">
             <tr>
-              <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:#5a4a2a;">No armazém:</td>
-              <td class="py-0.5 text-right font-mono font-bold" style="color:#3a2a0a;" x-text="new Intl.NumberFormat('pt-BR').format(tt.current)"></td>
+              <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:var(--t-5a4a2a, #5a4a2a);">No armazém:</td>
+              <td class="py-0.5 text-right font-mono font-bold" style="color:var(--t-3a2a0a, #3a2a0a);" x-text="new Intl.NumberFormat('pt-BR').format(tt.current)"></td>
             </tr>
             <template x-if="!tt.is_wine && tt.production_hour > 0">
               <tr>
-                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:#5a4a2a;">
+                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:var(--t-5a4a2a, #5a4a2a);">
                   <span x-text="'Produção por hora ' + tt.label + ':'"></span>
                 </td>
-                <td class="py-0.5 text-right font-mono font-bold" style="color:#2d6e2d;" x-text="new Intl.NumberFormat('pt-BR').format(Math.round(tt.production_hour))"></td>
+                <td class="py-0.5 text-right font-mono font-bold" style="color:var(--t-2d6e2d, #2d6e2d);" x-text="new Intl.NumberFormat('pt-BR').format(Math.round(tt.production_hour))"></td>
               </tr>
             </template>
             <template x-if="tt.is_wine && tt.production_hour > 0">
               <tr>
-                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:#5a4a2a;">Produção por hora:</td>
-                <td class="py-0.5 text-right font-mono font-bold" style="color:#2d6e2d;" x-text="new Intl.NumberFormat('pt-BR').format(Math.round(tt.production_hour))"></td>
+                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:var(--t-5a4a2a, #5a4a2a);">Produção por hora:</td>
+                <td class="py-0.5 text-right font-mono font-bold" style="color:var(--t-2d6e2d, #2d6e2d);" x-text="new Intl.NumberFormat('pt-BR').format(Math.round(tt.production_hour))"></td>
               </tr>
             </template>
             <template x-if="tt.is_wine && tt.production_hour > 0 && tt.consumption_hour > 0">
               <tr>
-                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:#5a4a2a;">Gastos por hora:</td>
-                <td class="py-0.5 text-right font-mono font-bold" style="color:#a33;" x-text="new Intl.NumberFormat('pt-BR').format(Math.round(tt.consumption_hour))"></td>
+                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:var(--t-5a4a2a, #5a4a2a);">Gastos por hora:</td>
+                <td class="py-0.5 text-right font-mono font-bold" style="color:var(--t-aa3333, #a33);" x-text="new Intl.NumberFormat('pt-BR').format(Math.round(tt.consumption_hour))"></td>
               </tr>
             </template>
             <template x-if="tt.is_wine && tt.production_hour <= 0 && tt.consumption_hour > 0">
               <tr>
-                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:#5a4a2a;">Gasto por hora:</td>
-                <td class="py-0.5 text-right font-mono font-bold" style="color:#a33;" x-text="new Intl.NumberFormat('pt-BR').format(Math.round(tt.consumption_hour))"></td>
+                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:var(--t-5a4a2a, #5a4a2a);">Gasto por hora:</td>
+                <td class="py-0.5 text-right font-mono font-bold" style="color:var(--t-aa3333, #a33);" x-text="new Intl.NumberFormat('pt-BR').format(Math.round(tt.consumption_hour))"></td>
               </tr>
             </template>
             <template x-if="tt.is_wine && tt.production_hour > 0">
               <tr>
-                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:#5a4a2a;">Saldo por hora:</td>
-                <td class="py-0.5 text-right font-mono font-bold" :style="tt.net_hour >= 0 ? 'color:#2d6e2d;' : 'color:#a33;'" x-text="new Intl.NumberFormat('pt-BR').format(Math.round(tt.net_hour))"></td>
+                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:var(--t-5a4a2a, #5a4a2a);">Saldo por hora:</td>
+                <td class="py-0.5 text-right font-mono font-bold" :style="tt.net_hour >= 0 ? 'color:var(--t-2d6e2d, #2d6e2d);' : 'color:var(--t-aa3333, #a33);'" x-text="new Intl.NumberFormat('pt-BR').format(Math.round(tt.net_hour))"></td>
               </tr>
             </template>
             <template x-if="!tt.is_wine && tt.net_hour < 0">
               <tr>
-                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:#5a4a2a;">Consumo por hora:</td>
-                <td class="py-0.5 text-right font-mono font-bold" style="color:#a33;" x-text="new Intl.NumberFormat('pt-BR').format(Math.abs(Math.round(tt.net_hour)))"></td>
+                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:var(--t-5a4a2a, #5a4a2a);">Consumo por hora:</td>
+                <td class="py-0.5 text-right font-mono font-bold" style="color:var(--t-aa3333, #a33);" x-text="new Intl.NumberFormat('pt-BR').format(Math.abs(Math.round(tt.net_hour)))"></td>
               </tr>
             </template>
             <tr>
-              <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:#5a4a2a;">Capacidade do Armazém:</td>
-              <td class="py-0.5 text-right font-mono font-bold" style="color:#3a2a0a;" x-text="new Intl.NumberFormat('pt-BR').format(tt.capacity)"></td>
+              <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:var(--t-5a4a2a, #5a4a2a);">Capacidade do Armazém:</td>
+              <td class="py-0.5 text-right font-mono font-bold" style="color:var(--t-3a2a0a, #3a2a0a);" x-text="new Intl.NumberFormat('pt-BR').format(tt.capacity)"></td>
             </tr>
             <template x-if="tt.market > 0">
               <tr>
-                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:#5a4a2a;">Mercado:</td>
-                <td class="py-0.5 text-right font-mono font-bold" style="color:#3a2a0a;" x-text="new Intl.NumberFormat('pt-BR').format(tt.market)"></td>
+                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:var(--t-5a4a2a, #5a4a2a);">Mercado:</td>
+                <td class="py-0.5 text-right font-mono font-bold" style="color:var(--t-3a2a0a, #3a2a0a);" x-text="new Intl.NumberFormat('pt-BR').format(tt.market)"></td>
               </tr>
             </template>
             <template x-if="tt.construction_reserved_local > 0">
               <tr>
-                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:#5a4a2a;">Reservado p/ obra:</td>
-                <td class="py-0.5 text-right font-mono font-bold" style="color:#7a4b17;" x-text="new Intl.NumberFormat('pt-BR').format(tt.construction_reserved_local)"></td>
+                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:var(--t-5a4a2a, #5a4a2a);">Reservado p/ obra:</td>
+                <td class="py-0.5 text-right font-mono font-bold" style="color:var(--t-7a4b17, #7a4b17);" x-text="new Intl.NumberFormat('pt-BR').format(tt.construction_reserved_local)"></td>
               </tr>
             </template>
             <template x-if="tt.construction_en_route > 0">
               <tr>
-                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:#5a4a2a;">A caminho p/ obra:</td>
-                <td class="py-0.5 text-right font-mono font-bold" style="color:#2d8a4a;" x-text="new Intl.NumberFormat('pt-BR').format(tt.construction_en_route)"></td>
+                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:var(--t-5a4a2a, #5a4a2a);">A caminho p/ obra:</td>
+                <td class="py-0.5 text-right font-mono font-bold" style="color:var(--t-2d8a4a, #2d8a4a);" x-text="new Intl.NumberFormat('pt-BR').format(tt.construction_en_route)"></td>
               </tr>
             </template>
             <template x-if="tt.construction_reserved_shortfall > 0">
               <tr>
-                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:#5a4a2a;">Falta p/ obra:</td>
-                <td class="py-0.5 text-right font-mono font-bold" style="color:#a33;" x-text="new Intl.NumberFormat('pt-BR').format(tt.construction_reserved_shortfall)"></td>
+                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:var(--t-5a4a2a, #5a4a2a);">Falta p/ obra:</td>
+                <td class="py-0.5 text-right font-mono font-bold" style="color:var(--t-aa3333, #a33);" x-text="new Intl.NumberFormat('pt-BR').format(tt.construction_reserved_shortfall)"></td>
               </tr>
             </template>
             {# N-309: which work the reservation is for (the next two levels) and what the plan still costs, held or not #}
             <template x-if="tt.construction_label">
               <tr>
-                <td colspan="2" class="pt-0.5 text-left text-[10px]" style="color:#7a4b17;"><i class="bi bi-hammer"></i> <span x-text="tt.construction_label"></span></td>
+                <td colspan="2" class="pt-0.5 text-left text-[10px]" style="color:var(--t-7a4b17, #7a4b17);"><i class="bi bi-hammer"></i> <span x-text="tt.construction_label"></span></td>
               </tr>
             </template>
             {# N-347: crystal the Workshop job holds for its next improvement #}
             <template x-if="tt.workshop_reserved_local > 0">
               <tr>
-                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:#5a4a2a;">Reservado p/ Oficina:</td>
-                <td class="py-0.5 text-right font-mono font-bold" style="color:#7a4b17;" x-text="new Intl.NumberFormat('pt-BR').format(tt.workshop_reserved_local)"></td>
+                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:var(--t-5a4a2a, #5a4a2a);">Reservado p/ Oficina:</td>
+                <td class="py-0.5 text-right font-mono font-bold" style="color:var(--t-7a4b17, #7a4b17);" x-text="new Intl.NumberFormat('pt-BR').format(tt.workshop_reserved_local)"></td>
               </tr>
             </template>
             <template x-if="tt.workshop_en_route > 0">
               <tr>
-                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:#5a4a2a;">A caminho p/ Oficina:</td>
-                <td class="py-0.5 text-right font-mono font-bold" style="color:#2d8a4a;" x-text="new Intl.NumberFormat('pt-BR').format(tt.workshop_en_route)"></td>
+                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:var(--t-5a4a2a, #5a4a2a);">A caminho p/ Oficina:</td>
+                <td class="py-0.5 text-right font-mono font-bold" style="color:var(--t-2d8a4a, #2d8a4a);" x-text="new Intl.NumberFormat('pt-BR').format(tt.workshop_en_route)"></td>
               </tr>
             </template>
             <template x-if="tt.workshop_reserved_shortfall > 0">
               <tr>
-                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:#5a4a2a;">Falta p/ Oficina:</td>
-                <td class="py-0.5 text-right font-mono font-bold" style="color:#a33;" x-text="new Intl.NumberFormat('pt-BR').format(tt.workshop_reserved_shortfall)"></td>
+                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:var(--t-5a4a2a, #5a4a2a);">Falta p/ Oficina:</td>
+                <td class="py-0.5 text-right font-mono font-bold" style="color:var(--t-aa3333, #a33);" x-text="new Intl.NumberFormat('pt-BR').format(tt.workshop_reserved_shortfall)"></td>
               </tr>
             </template>
             <template x-if="tt.workshop_label">
               <tr>
-                <td colspan="2" class="pt-0.5 text-left text-[10px]" style="color:#7a4b17;"><i class="bi bi-tools"></i> <span x-text="tt.workshop_label"></span></td>
+                <td colspan="2" class="pt-0.5 text-left text-[10px]" style="color:var(--t-7a4b17, #7a4b17);"><i class="bi bi-tools"></i> <span x-text="tt.workshop_label"></span></td>
               </tr>
             </template>
             <template x-if="tt.construction_plan_remaining > 0">
               <tr>
-                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:#8a7a60;">Restante do plano:</td>
-                <td class="py-0.5 text-right font-mono" style="color:#8a7a60;" x-text="new Intl.NumberFormat('pt-BR').format(tt.construction_plan_remaining)"></td>
+                <td class="py-0.5 pr-2 text-left whitespace-nowrap" style="color:var(--t-8a7a60, #8a7a60);">Restante do plano:</td>
+                <td class="py-0.5 text-right font-mono" style="color:var(--t-8a7a60, #8a7a60);" x-text="new Intl.NumberFormat('pt-BR').format(tt.construction_plan_remaining)"></td>
               </tr>
             </template>
           </table>
           {# Em rota #}
           <template x-if="tt.in_transit_routes && tt.in_transit_routes.length > 0">
             <div>
-              <div style="margin:6px 0 3px;border-top:1px solid #c8b48a;padding-top:4px;">
+              <div style="margin:6px 0 3px;border-top:1px solid var(--l-c8b48a, #c8b48a);padding-top:4px;">
                 <template x-for="(route, i) in tt.in_transit_routes" :key="'route-'+i">
                   <div class="flex items-center justify-between" style="margin-bottom:2px;">
-                    <span style="color:#2d6e2d;font-size:10px;">
+                    <span style="color:var(--t-2d6e2d, #2d6e2d);font-size:10px;">
                       🚢 <span x-text="route.from_name"></span>
                     </span>
-                    <span style="font-size:10px;font-family:monospace;color:#2d6e2d;font-weight:bold;"
+                    <span style="font-size:10px;font-family:monospace;color:var(--t-2d6e2d, #2d6e2d);font-weight:bold;"
                           x-text="'+' + new Intl.NumberFormat('pt-BR').format(route.amount)"></span>
-                    <span style="font-size:9px;color:#5a4a2a;"
+                    <span style="font-size:9px;color:var(--t-5a4a2a, #5a4a2a);"
                           x-text="!route.arrival_ts ? 'a caminho' : etaSecs(route.arrival_ts) > 0 ? fmtHours(etaSecs(route.arrival_ts)/3600) : '✓ chegando'"></span>
                   </div>
                 </template>
@@ -800,7 +800,7 @@
           </template>
 
           {# Fill bar #}
-          <div style="margin-top:6px;height:8px;width:100%;border-radius:9999px;background:#d4c4a0;overflow:hidden;">
+          <div style="margin-top:6px;height:8px;width:100%;border-radius:9999px;background:var(--b-d4c4a0, #d4c4a0);overflow:hidden;">
             <div :style="{
               height: '100%',
               borderRadius: '9999px',
@@ -808,15 +808,15 @@
               backgroundColor: tt.pct >= 95 ? '#dc2626' : tt.pct >= 80 ? '#f97316' : tt.pct >= 60 ? '#d97706' : '#16a34a'
             }"></div>
           </div>
-          <div class="mt-0.5 text-[10px] text-right font-mono font-bold" style="color:#5a4a2a;" x-text="tt.pct + '%'"></div>
+          <div class="mt-0.5 text-[10px] text-right font-mono font-bold" style="color:var(--t-5a4a2a, #5a4a2a);" x-text="tt.pct + '%'"></div>
           <template x-if="tt.fill_hours !== null && tt.fill_hours > 0 && tt.net_hour > 0">
-            <div class="text-[10px] text-right font-mono" style="color:#5a4a2a;">
+            <div class="text-[10px] text-right font-mono" style="color:var(--t-5a4a2a, #5a4a2a);">
               <span>Enche em: </span>
               <span class="font-bold" :class="tt.fill_hours < 24 ? 'text-red-600' : tt.fill_hours < 72 ? 'text-amber-600' : ''" x-text="fmtHours(tt.fill_hours)"></span>
             </div>
           </template>
           <template x-if="tt.fill_hours !== null && tt.net_hour < 0">
-            <div class="text-[10px] text-right font-mono" style="color:#5a4a2a;">
+            <div class="text-[10px] text-right font-mono" style="color:var(--t-5a4a2a, #5a4a2a);">
               <span>Esvazia em: </span>
               <span class="font-bold text-red-600" x-text="fmtHours(Math.abs(tt.current / tt.net_hour))"></span>
             </div>
@@ -871,7 +871,7 @@
       <div class="gm-tab">
         {# the two totals, like the panel's summary cards #}
         <div class="gm-sum">
-          <div class="gm-stat" style="--gm-c: #8b5e34; --gm-soft: rgba(139,94,52,.12);">
+          <div class="gm-stat" style="--gm-c: var(--t-8b5e34, #8b5e34); --gm-soft: var(--b-8b5e34-120, rgba(139,94,52,.12));">
             <span class="gm-stat-ic"><img src="{% static 'game/units/hoplita.png' %}" alt=""></span>
             <div class="min-w-0">
               <p class="gm-stat-l">Tropas</p>
@@ -879,7 +879,7 @@
               <p class="gm-stat-s">{% if card.transit.troops %}{{ card.garrison_troops|intcomma }} nas cidades · {{ card.transit.troops|intcomma }} em trânsito{% endif %}{% if card.troops_training %}{% if card.transit.troops %} · {% endif %}+{{ card.troops_training|intcomma }} em treino{% endif %}</p>
             </div>
           </div>
-          <div class="gm-stat" style="--gm-c: var(--ik-sea); --gm-soft: rgba(79,134,185,.12);">
+          <div class="gm-stat" style="--gm-c: var(--ik-sea); --gm-soft: var(--b-4f86b9-120, rgba(79,134,185,.12));">
             <span class="gm-stat-ic"><img src="{% static 'game/units/trieme.png' %}" alt=""></span>
             <div class="min-w-0">
               <p class="gm-stat-l">Frotas</p>
@@ -1054,7 +1054,7 @@
       {% endif %}
       <template x-if="mt">
         <div class="fixed z-50 w-64 rounded border-2 p-2.5 text-xs shadow-lg gm-mt"
-             :style="`left:${mtX}px;top:${mtY}px;background:#f5e6c8;border-color:#b8976a;`" style="font-family: Arial, sans-serif;">
+             :style="`left:${mtX}px;top:${mtY}px;background:var(--b-f5e6c8, #f5e6c8);border-color:var(--l-b8976a, #b8976a);`" style="font-family: Arial, sans-serif;">
           <p class="gm-mt-u" x-text="mt.unit"></p>
           <template x-if="live(mt.train).length">
             <div>
@@ -1357,27 +1357,27 @@
   .gm-tbl th.gm-unit { cursor: help; }
   .gm-tbl th.gm-unit:hover img { transform: scale(1.12); }
   .gm-stat-ic.gm-unit { cursor: help; }
-  .gm-uc { border-color: #b8976a; background: #f5e6c8; color: #3a2a0a; font-family: Arial, sans-serif; }
+  .gm-uc { border-color: var(--l-b8976a, #b8976a); background: var(--b-f5e6c8, #f5e6c8); color: var(--t-3a2a0a, #3a2a0a); font-family: Arial, sans-serif; }
   .gm-uc-pic { width: 34px; height: 34px; object-fit: contain; display: inline-block; }
   .gm-uc-name { font-weight: 700; font-size: 12px; line-height: 1.2; }
-  .gm-uc-type { font-size: 10px; color: #5a4a2a; }
-  .gm-uc-l { color: #5a4a2a; }
-  .gm-uc-v { color: #3a2a0a; }
-  .gm-uc-up { color: #2d6e2d; font-weight: 600; }
-  .gm-uc-wp { display: flex; gap: 6px; margin-top: 5px; padding-top: 5px; border-top: 1px solid #d4b98a; }
+  .gm-uc-type { font-size: 10px; color: var(--t-5a4a2a, #5a4a2a); }
+  .gm-uc-l { color: var(--t-5a4a2a, #5a4a2a); }
+  .gm-uc-v { color: var(--t-3a2a0a, #3a2a0a); }
+  .gm-uc-up { color: var(--t-2d6e2d, #2d6e2d); font-weight: 600; }
+  .gm-uc-wp { display: flex; gap: 6px; margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--l-d4b98a, #d4b98a); }
   .gm-uc-wimg { width: 34px; flex: none; }
-  .gm-uc-wimg img { width: 34px; height: 23px; object-fit: contain; display: inline-block; border: 1px solid #b8976a; }
-  .gm-uc-bar { width: 70px; height: 7px; background: #fff; border: 1px solid #8a7350; display: inline-block; }
-  .gm-uc-bar i { display: block; height: 100%; background: #e2403a; }
-  .gm-uc-sec { display: flex; align-items: center; gap: 4px; margin: 6px 0 3px; padding-top: 5px; border-top: 1px solid #d4b98a; font-weight: 700; color: #3a2a0a; }
+  .gm-uc-wimg img { width: 34px; height: 23px; object-fit: contain; display: inline-block; border: 1px solid var(--l-b8976a, #b8976a); }
+  .gm-uc-bar { width: 70px; height: 7px; background: var(--b-ffffff, #fff); border: 1px solid var(--l-8a7350, #8a7350); display: inline-block; }
+  .gm-uc-bar i { display: block; height: 100%; background: var(--b-e2403a, #e2403a); }
+  .gm-uc-sec { display: flex; align-items: center; gap: 4px; margin: 6px 0 3px; padding-top: 5px; border-top: 1px solid var(--l-d4b98a, #d4b98a); font-weight: 700; color: var(--t-3a2a0a, #3a2a0a); }
   .gm-uc-sec img { width: 16px; height: 16px; object-fit: contain; display: inline-block; }
-  .gm-uc-when { margin-left: auto; font-weight: 400; font-size: 10px; color: #7a6a4a; }
+  .gm-uc-when { margin-left: auto; font-weight: 400; font-size: 10px; color: var(--t-7a6a4a, #7a6a4a); }
   .gm-uc-br { padding: 2px 0; }
-  .gm-uc-blk { font-size: 10px; font-weight: 700; color: #a33; }
+  .gm-uc-blk { font-size: 10px; font-weight: 700; color: var(--t-aa3333, #a33); }
   .gm-uc-cost { display: flex; align-items: center; gap: 8px; font-size: 11px; font-family: ui-monospace, monospace; }
   .gm-uc-cost > span { display: inline-flex; align-items: center; gap: 2px; }
   .gm-uc-cost img { width: 13px; height: 13px; object-fit: contain; display: inline-block; }
-  .gm-uc-max { font-size: 10px; color: #2d6e2d; font-weight: 600; }
+  .gm-uc-max { font-size: 10px; color: var(--t-2d6e2d, #2d6e2d); font-weight: 600; }
 </style>
 {% endblock %}
 

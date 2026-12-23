@@ -15,7 +15,7 @@
   </form>
   {% else %}
   <h1 style="font-size: 1.2rem; font-weight: 700; margin-bottom: .4rem;">Link inválido ou vencido</h1>
-  <p class="pub-muted">O link vale 2 horas e só funciona uma vez. <a href="{% url 'password-reset' %}" style="color: #4f86b9;">Pedir outro</a>.</p>
+  <p class="pub-muted">O link vale 2 horas e só funciona uma vez. <a href="{% url 'password-reset' %}" style="color: var(--t-4f86b9, #4f86b9);">Pedir outro</a>.</p>
   {% endif %}
 </div>
 {% endblock %}

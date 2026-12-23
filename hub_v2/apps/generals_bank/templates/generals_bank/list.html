@@ -24,7 +24,7 @@
   {% if not banks_ctx %}
   <div class="flex flex-col items-center gap-4 py-16 text-center">
     <div class="h-20 w-20 flex items-center justify-center rounded-[24px] border"
-         style="border-color: rgba(201,156,78,0.25); background: linear-gradient(180deg, rgba(201,156,78,0.08), rgba(255,252,245,0.9));">
+         style="border-color: var(--l-c99c4e-250, rgba(201,156,78,0.25)); background: linear-gradient(180deg, var(--b-c99c4e-80, rgba(201,156,78,0.08)), var(--b-fffcf5-900, rgba(255,252,245,0.9)));">
       <i class="bi bi-shield-fill-check text-3xl opacity-40" style="color: var(--ik-gold);"></i>
     </div>
     <div>
@@ -39,11 +39,11 @@
     {% for item in banks_ctx %}
     {% with bank=item.bank %}
     <div class="overflow-hidden rounded-[20px] border transition-shadow hover:shadow-[0_8px_24px_rgba(20,12,8,0.10)]"
-         style="border-color: rgba(40,20,10,0.18); background: linear-gradient(180deg, rgba(255,252,245,0.98), rgba(247,241,229,0.94));">
+         style="border-color: var(--l-28140a-180, rgba(40,20,10,0.18)); background: linear-gradient(180deg, var(--b-fffcf5-980, rgba(255,252,245,0.98)), var(--b-f7f1e5-940, rgba(247,241,229,0.94)));">
       <div class="flex items-center gap-4 px-5 py-4">
 
         <div class="h-12 w-12 shrink-0 flex items-center justify-center rounded-[16px] border"
-             style="border-color: rgba(201,156,78,0.3); background: linear-gradient(180deg, rgba(201,156,78,0.12), rgba(255,252,245,0.9));">
+             style="border-color: var(--l-c99c4e-300, rgba(201,156,78,0.3)); background: linear-gradient(180deg, var(--b-c99c4e-120, rgba(201,156,78,0.12)), var(--b-fffcf5-900, rgba(255,252,245,0.9)));">
           <i class="bi bi-shield-fill-check text-xl" style="color: var(--ik-gold);"></i>
         </div>
 

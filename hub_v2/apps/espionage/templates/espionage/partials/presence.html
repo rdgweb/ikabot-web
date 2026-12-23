@@ -1,36 +1,36 @@
 {% if players %}
 <style>
-  .sp-box{border:1px solid var(--ik-line);border-radius:12px;background:#fffdf8;margin-bottom:18px;overflow:hidden}
+  .sp-box{border:1px solid var(--ik-line);border-radius:12px;background:var(--b-fffdf8, #fffdf8);margin-bottom:18px;overflow:hidden}
   .sp-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;background:var(--ik-sand);border-bottom:1px solid var(--ik-line)}
-  .sp-top h2{font-size:15px;font-weight:700;color:#3b2f22;margin:0 6px 0 0}
+  .sp-top h2{font-size:15px;font-weight:700;color:var(--t-3b2f22, #3b2f22);margin:0 6px 0 0}
   .sp-top.closed{border-bottom:0}
   .sp-fold{display:inline-flex;align-items:center;gap:6px;background:none;border:0;padding:0;cursor:pointer}
-  .sp-top input{margin-left:auto;font-size:13px;padding:4px 10px;border:1px solid var(--ik-line);border-radius:8px;background:#fff;min-width:200px}
+  .sp-top input{margin-left:auto;font-size:13px;padding:4px 10px;border:1px solid var(--ik-line);border-radius:8px;background:var(--b-ffffff, #fff);min-width:200px}
   .sp-list{max-height:460px;overflow:auto}
   .sp-cols,.sp-sum{display:grid;grid-template-columns:minmax(150px,1.4fr) minmax(120px,1fr) 70px minmax(140px,1fr) minmax(230px,1.5fr) 18px;gap:10px;align-items:center;padding:7px 12px}
-  .sp-cols{position:sticky;top:0;background:#f7f1e6;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#7a6a55;border-bottom:1px solid var(--ik-line);z-index:1}
+  .sp-cols{position:sticky;top:0;background:var(--b-f7f1e6, #f7f1e6);font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--t-7a6a55, #7a6a55);border-bottom:1px solid var(--ik-line);z-index:1}
   .sp-item{border-bottom:1px solid var(--ik-line)}
   .sp-item:last-child{border-bottom:0}
   .sp-sum{cursor:pointer;list-style:none;font-size:13px}
   .sp-sum::-webkit-details-marker{display:none}
-  .sp-sum:hover{background:#faf5ec}
+  .sp-sum:hover{background:var(--b-faf5ec, #faf5ec)}
   .sp-item.stale .sp-sum{opacity:.55}
-  .sp-who{font-weight:700;color:#3b2f22;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .sp-who small{font-weight:500;color:#7a6a55;margin-left:4px}
-  .sp-acc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#3b2f22}
-  .sp-acc.split{color:#8f2f2f;font-weight:600}
-  .sp-cities{font-variant-numeric:tabular-nums;color:#3b2f22}
-  .sp-cities.part{color:#9a6b12;font-weight:600}
+  .sp-who{font-weight:700;color:var(--t-3b2f22, #3b2f22);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sp-who small{font-weight:500;color:var(--t-7a6a55, #7a6a55);margin-left:4px}
+  .sp-acc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--t-3b2f22, #3b2f22)}
+  .sp-acc.split{color:var(--t-8f2f2f, #8f2f2f);font-weight:600}
+  .sp-cities{font-variant-numeric:tabular-nums;color:var(--t-3b2f22, #3b2f22)}
+  .sp-cities.part{color:var(--t-9a6b12, #9a6b12);font-weight:600}
   .sp-pill{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:600;padding:1px 7px;border-radius:999px;margin-right:3px;white-space:nowrap}
-  .sp-pill.in{background:#e6f2e8;color:#22573a}
-  .sp-pill.go{background:#e5eef8;color:#24507a}
-  .sp-pill.back{background:#f1ece4;color:#7a6a55}
-  .sp-time{font-size:12px;color:#5b4c3a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sp-pill.in{background:var(--b-e6f2e8, #e6f2e8);color:var(--t-22573a, #22573a)}
+  .sp-pill.go{background:var(--b-e5eef8, #e5eef8);color:var(--t-24507a, #24507a)}
+  .sp-pill.back{background:var(--b-f1ece4, #f1ece4);color:var(--t-7a6a55, #7a6a55)}
+  .sp-time{font-size:12px;color:var(--t-5b4c3a, #5b4c3a);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .sp-time span{margin-right:8px}
-  .sp-chev{color:#a8957a;transition:transform .15s}
+  .sp-chev{color:var(--t-a8957a, #a8957a);transition:transform .15s}
   details[open] .sp-chev{transform:rotate(90deg)}
-  .sp-rows{background:#fbf8f2;padding:4px 12px 8px 26px}
-  .sp-row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(120px,1fr) 90px 120px;gap:10px;font-size:12px;padding:3px 0;color:#5b4c3a}
+  .sp-rows{background:var(--b-fbf8f2, #fbf8f2);padding:4px 12px 8px 26px}
+  .sp-row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(120px,1fr) 90px 120px;gap:10px;font-size:12px;padding:3px 0;color:var(--t-5b4c3a, #5b4c3a)}
   .sp-row.stale{opacity:.55}
 </style>
 <section class="sp-box" x-data="{ q: '', open: localStorage.getItem('spy-presence-open') !== '0' }"

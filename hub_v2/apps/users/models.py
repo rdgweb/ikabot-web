@@ -17,6 +17,7 @@ class UserProfile(UUIDTimestampModel):
     signup_language = models.CharField(max_length=5, default="pt")
     compact_tables = models.BooleanField(default=False)
     reduced_motion = models.BooleanField(default=False)
+    theme = models.CharField(max_length=12, blank=True, default="")      # N-411: a key of core.themes, "" = official
     hide_private = models.BooleanField(default=False)     # N-204: personal data blurred on screen (for prints, lives)
 
     def email_is_verified(self):

@@ -18,7 +18,7 @@
   {% if mv.has_reading %}
   <div class="gm-sum">
     {% if mv.hostile %}
-    <div class="gm-stat" style="--gm-c: var(--ik-bad); --gm-soft: rgba(187,81,67,.12);">
+    <div class="gm-stat" style="--gm-c: var(--ik-bad); --gm-soft: var(--b-bb5143-120, rgba(187,81,67,.12));">
       <span class="gm-stat-ic" style="color: var(--ik-bad); font-size: 18px;"><i class="bi bi-exclamation-triangle-fill"></i></span>
       <div class="min-w-0">
         <p class="gm-stat-l">Hostis</p>
@@ -27,7 +27,7 @@
       </div>
     </div>
     {% endif %}
-    <div class="gm-stat" style="--gm-c: var(--ik-sea); --gm-soft: rgba(79,134,185,.12);">
+    <div class="gm-stat" style="--gm-c: var(--ik-sea); --gm-soft: var(--b-4f86b9-120, rgba(79,134,185,.12));">
       <span class="gm-stat-ic gm-unit" title="Barco Mercante" @mouseenter="$dispatch('unit-card', { ga: '{{ card.game_account_id }}', name: 'Barco Mercante', el: $el })" @mouseleave="$dispatch('unit-card-hide')"><img src="{% static 'game/units/barco_mercante.png' %}" alt=""></span>
       <div class="min-w-0">
         <p class="gm-stat-l">Mercantes em viagem</p>
@@ -37,7 +37,7 @@
     </div>
     {% if mv.raid_ships %}{% with rs=mv.raid_ships %}
     {# N-378: the part of the merchant ships each raid keeps; no other job loads them #}
-    <div class="gm-stat" style="--gm-c: var(--ik-bad); --gm-soft: rgba(187,81,67,.12);">
+    <div class="gm-stat" style="--gm-c: var(--ik-bad); --gm-soft: var(--b-bb5143-120, rgba(187,81,67,.12));">
       <span class="gm-stat-ic" style="color: var(--ik-bad); font-size: 18px;"><i class="bi bi-lock-fill"></i></span>
       <div class="min-w-0" style="flex: 1;">
         <p class="gm-stat-l">Mercantes reservados</p>
@@ -49,7 +49,7 @@
     </div>
     {% endwith %}{% endif %}
     {% if card.max_freighters %}
-    <div class="gm-stat" style="--gm-c: #8b5e34; --gm-soft: rgba(139,94,52,.12);">
+    <div class="gm-stat" style="--gm-c: var(--t-8b5e34, #8b5e34); --gm-soft: var(--b-8b5e34-120, rgba(139,94,52,.12));">
       <span class="gm-stat-ic gm-unit" title="Cargueiro" @mouseenter="$dispatch('unit-card', { ga: '{{ card.game_account_id }}', name: 'Cargueiro', el: $el })" @mouseleave="$dispatch('unit-card-hide')"><img src="{% static 'game/units/cargueiro.png' %}" alt=""></span>
       <div class="min-w-0">
         <p class="gm-stat-l">Cargueiros em viagem</p>
@@ -58,7 +58,7 @@
       </div>
     </div>
     {% endif %}
-    <div class="gm-stat" style="--gm-c: var(--ik-gold-dark, #b7893a); --gm-soft: rgba(183,137,58,.14);">
+    <div class="gm-stat" style="--gm-c: var(--ik-gold-dark, #b7893a); --gm-soft: var(--b-b7893a-140, rgba(183,137,58,.14));">
       <span class="gm-stat-ic"><img src="{% static 'game/premium/resource.png' %}" alt=""></span>
       <div class="min-w-0">
         <p class="gm-stat-l">Carga a caminho</p>

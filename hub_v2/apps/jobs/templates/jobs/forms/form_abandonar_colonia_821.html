@@ -24,18 +24,18 @@
   }"
 >
   <div class="overflow-hidden rounded-[24px] border shadow-[0_16px_42px_rgba(147,52,52,0.12)]"
-       style="border-color: rgba(199,120,102,0.44); background:
-         radial-gradient(680px 280px at 0% 0%, rgba(198,87,63,0.14), transparent 60%),
-         radial-gradient(560px 240px at 100% 100%, rgba(120,43,43,0.14), transparent 60%),
-         linear-gradient(180deg, rgba(255,251,247,0.98), rgba(249,239,232,0.95));">
-    <div class="border-b px-5 py-4" style="border-color: rgba(199,120,102,0.34);">
+       style="border-color: var(--l-c77866-440, rgba(199,120,102,0.44)); background:
+         radial-gradient(680px 280px at 0% 0%, var(--b-c6573f-140, rgba(198,87,63,0.14)), transparent 60%),
+         radial-gradient(560px 240px at 100% 100%, var(--b-782b2b-140, rgba(120,43,43,0.14)), transparent 60%),
+         linear-gradient(180deg, var(--b-fffbf7-980, rgba(255,251,247,0.98)), var(--b-f9efe8-950, rgba(249,239,232,0.95)));">
+    <div class="border-b px-5 py-4" style="border-color: var(--l-c77866-340, rgba(199,120,102,0.34));">
       <div class="flex items-start gap-4">
         <div class="flex h-12 w-12 items-center justify-center rounded-[18px] border"
-             style="border-color: rgba(199,120,102,0.34); background: linear-gradient(180deg, #fff8f4, #f6e4dc);">
-          <i class="bi bi-exclamation-octagon-fill text-lg" style="color: #b4553f;"></i>
+             style="border-color: var(--l-c77866-340, rgba(199,120,102,0.34)); background: linear-gradient(180deg, var(--b-fff8f4, #fff8f4), var(--b-f6e4dc, #f6e4dc));">
+          <i class="bi bi-exclamation-octagon-fill text-lg" style="color: var(--t-b4553f, #b4553f);"></i>
         </div>
         <div class="min-w-0 flex-1">
-          <div class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: #b4553f;">Ação irreversível</div>
+          <div class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--t-b4553f, #b4553f);">Ação irreversível</div>
           <div class="mt-1 text-base font-semibold text-ink">Abandonar colônia manualmente</div>
           <p class="mt-1 text-xs leading-relaxed text-muted">
             Use esta ação apenas para colônias descartáveis. O hub ainda resolve o captcha via sistema central,
@@ -46,17 +46,17 @@
     </div>
 
     <div class="grid gap-3 px-5 py-4 sm:grid-cols-3">
-      <div class="rounded-[18px] border px-4 py-3" style="border-color: rgba(199,120,102,0.24); background: rgba(255,255,255,0.76);">
+      <div class="rounded-[18px] border px-4 py-3" style="border-color: var(--l-c77866-240, rgba(199,120,102,0.24)); background: var(--b-ffffff-760, rgba(255,255,255,0.76));">
         <div class="text-[10px] uppercase tracking-[0.16em] text-muted">Colônias elegíveis</div>
         <div class="mt-1 text-xl font-semibold text-ink">{{ abandon_ui.colony_count }}</div>
       </div>
-      <div class="rounded-[18px] border px-4 py-3" style="border-color: rgba(199,120,102,0.24); background: rgba(255,255,255,0.76);">
+      <div class="rounded-[18px] border px-4 py-3" style="border-color: var(--l-c77866-240, rgba(199,120,102,0.24)); background: var(--b-ffffff-760, rgba(255,255,255,0.76));">
         <div class="text-[10px] uppercase tracking-[0.16em] text-muted">Captcha no jogo</div>
-        <div class="mt-1 text-sm font-semibold" style="color: #b4553f;">Obrigatório</div>
+        <div class="mt-1 text-sm font-semibold" style="color: var(--t-b4553f, #b4553f);">Obrigatório</div>
       </div>
-      <div class="rounded-[18px] border px-4 py-3" :style="ready ? 'border-color: rgba(95,140,78,0.32); background: rgba(255,255,255,0.76);' : 'border-color: rgba(199,120,102,0.24); background: rgba(255,255,255,0.76);'">
+      <div class="rounded-[18px] border px-4 py-3" :style="ready ? 'border-color: var(--l-5f8c4e-320, rgba(95,140,78,0.32)); background: var(--b-ffffff-760, rgba(255,255,255,0.76));' : 'border-color: var(--l-c77866-240, rgba(199,120,102,0.24)); background: var(--b-ffffff-760, rgba(255,255,255,0.76));'">
         <div class="text-[10px] uppercase tracking-[0.16em] text-muted">Liberação</div>
-        <div class="mt-1 text-sm font-semibold" :style="ready ? 'color: var(--ik-good);' : 'color: #b4553f;'">
+        <div class="mt-1 text-sm font-semibold" :style="ready ? 'color: var(--ik-good);' : 'color: var(--t-b4553f, #b4553f);'">
           <span x-text="ready ? 'Pronto para criar job' : 'Aguardando confirmações'"></span>
         </div>
       </div>
@@ -64,8 +64,8 @@
   </div>
 
   <div class="overflow-hidden rounded-[24px] border shadow-[0_10px_28px_rgba(87,66,24,0.08)]"
-       style="border-color: rgba(219,201,167,0.86); background: rgba(255,255,255,0.88);">
-    <div class="border-b px-4 py-3" style="border-color: rgba(219,201,167,0.82);">
+       style="border-color: var(--l-dbc9a7-860, rgba(219,201,167,0.86)); background: var(--b-ffffff-880, rgba(255,255,255,0.88));">
+    <div class="border-b px-4 py-3" style="border-color: var(--l-dbc9a7-820, rgba(219,201,167,0.82));">
       <div class="text-sm font-semibold text-ink">Escolha a colônia alvo</div>
       <p class="mt-1 text-xs text-muted">A capital é filtrada desta lista. O runner ainda valida isso de novo nó backend.</p>
     </div>
@@ -75,8 +75,8 @@
       <label
         class="group relative cursor-pointer overflow-hidden rounded-[20px] border transition-all duration-150 hover:translate-y-[-1px] hover:shadow-[0_10px_24px_rgba(180,85,63,0.12)]"
         :style="selectedCity === '{{ city.id|escapejs }}'
-          ? 'border-color: #b4553f; background: linear-gradient(180deg, rgba(180,85,63,0.10), rgba(255,255,255,0.96));'
-          : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.88);'"
+          ? 'border-color: var(--l-b4553f, #b4553f); background: linear-gradient(180deg, var(--b-b4553f-100, rgba(180,85,63,0.10)), var(--b-ffffff-960, rgba(255,255,255,0.96)));'
+          : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-880, rgba(255,255,255,0.88));'"
       >
         <input type="radio"
                class="sr-only"
@@ -85,12 +85,12 @@
                @change="syncSelection('{{ city.id|escapejs }}', '{{ city.name|escapejs }}')"
                {% if city.selected %}checked{% endif %}>
         <div class="ik-top-band absolute inset-x-0 top-0 h-14"
-             style="background: linear-gradient(135deg, rgba(180,85,63,0.12), rgba(180,85,63,0.02));"></div>
+             style="background: linear-gradient(135deg, var(--b-b4553f-120, rgba(180,85,63,0.12)), var(--b-b4553f-20, rgba(180,85,63,0.02)));"></div>
         <div class="relative p-4">
           <div class="flex items-start gap-3">
             <div class="relative shrink-0">
               <div class="flex h-12 w-12 items-center justify-center rounded-[16px] border"
-                   style="border-color: rgba(180,85,63,0.16); background: linear-gradient(180deg, #fffaf7, #f4e5dd);">
+                   style="border-color: var(--l-b4553f-160, rgba(180,85,63,0.16)); background: linear-gradient(180deg, var(--b-fffaf7, #fffaf7), var(--b-f4e5dd, #f4e5dd));">
                 <img src="{{ city.city_art }}" alt="" class="h-8 w-8 object-contain">
               </div>
               <div class="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-white shadow-sm">
@@ -108,15 +108,15 @@
                 </div>
                 <span class="inline-flex h-7 w-7 items-center justify-center rounded-full border"
                       :style="selectedCity === '{{ city.id|escapejs }}'
-                        ? 'border-color: #b4553f; color: white; background: #b4553f;'
-                        : 'border-color: rgba(180,85,63,0.20); color: #b4553f; background: rgba(180,85,63,0.06);'">
+                        ? 'border-color: var(--l-b4553f, #b4553f); color: white; background: var(--b-b4553f, #b4553f);'
+                        : 'border-color: var(--l-b4553f-200, rgba(180,85,63,0.20)); color: var(--t-b4553f, #b4553f); background: var(--b-b4553f-60, rgba(180,85,63,0.06));'">
                   <i class="bi" :class="selectedCity === '{{ city.id|escapejs }}' ? 'bi-check-lg' : 'bi-x-lg'"></i>
                 </span>
               </div>
               <div class="mt-3 flex flex-wrap gap-1.5">
                 {% for resource in city.resource_cards %}
                 <span class="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-medium"
-                      style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.86);">
+                      style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-860, rgba(255,255,255,0.86));">
                   <img src="{{ resource.icon }}" alt="{{ resource.label }}" class="h-3.5 w-3.5 object-contain">
                   <span>{{ resource.amount|default:0 }}</span>
                 </span>
@@ -128,7 +128,7 @@
       </label>
       {% empty %}
       <div class="rounded-[18px] border px-4 py-4 text-sm text-muted lg:col-span-2"
-           style="border-color: rgba(199,120,102,0.24); background: rgba(255,250,247,0.72);">
+           style="border-color: var(--l-c77866-240, rgba(199,120,102,0.24)); background: var(--b-fffaf7-720, rgba(255,250,247,0.72));">
         Nenhuma colônia elegível foi detectada nesta conta.
       </div>
       {% endfor %}
@@ -140,9 +140,9 @@
 
   <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.9fr)]">
     <div class="rounded-[24px] border p-4 shadow-[0_10px_28px_rgba(87,66,24,0.08)]"
-         style="border-color: rgba(199,120,102,0.32); background: rgba(255,250,247,0.86);">
+         style="border-color: var(--l-c77866-320, rgba(199,120,102,0.32)); background: var(--b-fffaf7-860, rgba(255,250,247,0.86));">
       <div class="flex items-start gap-3">
-        <div class="mt-0.5 flex h-9 w-9 items-center justify-center rounded-full" style="background: rgba(180,85,63,0.12); color: #b4553f;">
+        <div class="mt-0.5 flex h-9 w-9 items-center justify-center rounded-full" style="background: var(--b-b4553f-120, rgba(180,85,63,0.12)); color: var(--t-b4553f, #b4553f);">
           <i class="bi bi-shield-exclamation"></i>
         </div>
         <div>
@@ -155,13 +155,13 @@
 
       <div class="mt-4 space-y-3">
         <label class="flex items-start gap-3 rounded-[18px] border px-4 py-3"
-               :style="acknowledged ? 'border-color: rgba(95,140,78,0.30); background: rgba(95,140,78,0.07);' : 'border-color: rgba(199,120,102,0.24); background: rgba(255,255,255,0.86);'">
+               :style="acknowledged ? 'border-color: var(--l-5f8c4e-300, rgba(95,140,78,0.30)); background: var(--b-5f8c4e-70, rgba(95,140,78,0.07));' : 'border-color: var(--l-c77866-240, rgba(199,120,102,0.24)); background: var(--b-ffffff-860, rgba(255,255,255,0.86));'">
           <input type="checkbox" name="acknowledge_irreversible" class="mt-0.5 h-4 w-4 rounded border-[#b4553f]" x-model="acknowledged">
           <span class="text-sm text-ink">Entendo que a cidade selecionada será perdida e não será recuperada depois.</span>
         </label>
 
         <label class="flex items-start gap-3 rounded-[18px] border px-4 py-3"
-               :style="confirmColony ? 'border-color: rgba(95,140,78,0.30); background: rgba(95,140,78,0.07);' : 'border-color: rgba(199,120,102,0.24); background: rgba(255,255,255,0.86);'">
+               :style="confirmColony ? 'border-color: var(--l-5f8c4e-300, rgba(95,140,78,0.30)); background: var(--b-5f8c4e-70, rgba(95,140,78,0.07));' : 'border-color: var(--l-c77866-240, rgba(199,120,102,0.24)); background: var(--b-ffffff-860, rgba(255,255,255,0.86));'">
           <input type="checkbox" name="confirm_colony_only" class="mt-0.5 h-4 w-4 rounded border-[#b4553f]" x-model="confirmColony">
           <span class="text-sm text-ink">Confirmei que esta cidade é uma colônia descartável e não uma cidade principal da conta.</span>
         </label>
@@ -169,7 +169,7 @@
     </div>
 
     <div class="rounded-[24px] border p-4 shadow-[0_10px_28px_rgba(87,66,24,0.08)]"
-         style="border-color: rgba(219,201,167,0.86); background: rgba(255,255,255,0.88);">
+         style="border-color: var(--l-dbc9a7-860, rgba(219,201,167,0.86)); background: var(--b-ffffff-880, rgba(255,255,255,0.88));">
       <div class="text-sm font-semibold text-ink">Confirmação textual</div>
       <p class="mt-1 text-xs text-muted">Digite a frase de segurança e repita o nome exato da cidade selecionada.</p>
 
@@ -197,10 +197,10 @@
       </div>
 
       <div class="mt-4 rounded-[18px] border px-4 py-3"
-           :style="ready ? 'border-color: rgba(95,140,78,0.30); background: rgba(95,140,78,0.08);' : 'border-color: rgba(199,120,102,0.24); background: rgba(180,85,63,0.05);'">
+           :style="ready ? 'border-color: var(--l-5f8c4e-300, rgba(95,140,78,0.30)); background: var(--b-5f8c4e-80, rgba(95,140,78,0.08));' : 'border-color: var(--l-c77866-240, rgba(199,120,102,0.24)); background: var(--b-b4553f-50, rgba(180,85,63,0.05));'">
         <div class="text-[11px] uppercase tracking-[0.16em] text-muted">Alvo armado</div>
         <div class="mt-1 text-sm font-semibold text-ink" x-text="selectedCityName || 'Nenhuma cidade selecionada'"></div>
-        <div class="mt-1 text-xs" :style="ready ? 'color: var(--ik-good);' : 'color: #b4553f;'">
+        <div class="mt-1 text-xs" :style="ready ? 'color: var(--ik-good);' : 'color: var(--t-b4553f, #b4553f);'">
           <span x-text="ready ? 'Confirmações concluídas.' : 'Faltam confirmações para liberar o job.'"></span>
         </div>
       </div>
@@ -209,7 +209,7 @@
 
   {% if form.non_field_errors %}
   <div class="rounded-[18px] border px-4 py-3 text-sm"
-       style="border-color: rgba(199,120,102,0.30); background: rgba(180,85,63,0.06); color: #8b3a2c;">
+       style="border-color: var(--l-c77866-300, rgba(199,120,102,0.30)); background: var(--b-b4553f-60, rgba(180,85,63,0.06)); color: var(--t-8b3a2c, #8b3a2c);">
     {% for error in form.non_field_errors %}
     <div><i class="bi bi-exclamation-circle me-1"></i> {{ error }}</div>
     {% endfor %}

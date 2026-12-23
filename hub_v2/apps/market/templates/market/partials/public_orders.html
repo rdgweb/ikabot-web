@@ -1,8 +1,8 @@
 {% load static hub_tags humanize %}
 {% comment %}N-350: compras dos planos de construção no mercado geral -- uma ordem por cidade e recurso, cada viagem (vendedor, preço, barcos, ida e volta).{% endcomment %}
 {% if public_orders or public_searches %}
-<section class="rounded-2xl border" style="border-color: rgba(201,156,78,0.45); background: rgba(255,255,255,0.72);">
-  <div class="flex items-center justify-between gap-3 border-b px-4 py-3" style="border-color: rgba(201,156,78,0.30); background: rgba(244,236,218,0.45);">
+<section class="rounded-2xl border" style="border-color: var(--l-c99c4e-450, rgba(201,156,78,0.45)); background: var(--b-ffffff-720, rgba(255,255,255,0.72));">
+  <div class="flex items-center justify-between gap-3 border-b px-4 py-3" style="border-color: var(--l-c99c4e-300, rgba(201,156,78,0.30)); background: var(--b-f4ecda-450, rgba(244,236,218,0.45));">
     <div class="flex items-center gap-2">
       <i class="bi bi-globe2" style="color: var(--ik-gold);"></i>
       <span class="text-[11px] font-bold uppercase tracking-[0.14em]" style="color: var(--ik-gold-dark);">Compras no mercado geral</span>
@@ -10,7 +10,7 @@
   </div>
   <div class="grid gap-3 p-3" style="grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));">
     {% for search in public_searches %}{% with order=search.order %}
-    <div class="rounded-xl border p-3" style="order: 1; border-color: rgba(201,156,78,0.35);">
+    <div class="rounded-xl border p-3" style="order: 1; border-color: var(--l-c99c4e-350, rgba(201,156,78,0.35));">
       <div class="flex items-start gap-2.5">
         <img src="{% static order.resource_idx|resource_icon %}" alt="" class="h-8 w-8 shrink-0">
         <div class="min-w-0 flex-1">
@@ -32,7 +32,7 @@
     {% endwith %}{% endfor %}
     {% for order in public_orders %}
     <div class="rounded-xl border p-3"
-         style="order: {% if order.status == 'open' %}0{% else %}2{% endif %}; border-color: {% if order.status == 'open' %}rgba(79,134,185,0.40){% elif order.status == 'done' %}rgba(95,140,78,0.40){% elif order.status == 'failed' %}rgba(169,68,66,0.40){% else %}var(--ik-line){% endif %}; background: #fff;">
+         style="order: {% if order.status == 'open' %}0{% else %}2{% endif %}; border-color: {% if order.status == 'open' %}var(--l-4f86b9-400, rgba(79,134,185,0.40)){% elif order.status == 'done' %}var(--l-5f8c4e-400, rgba(95,140,78,0.40)){% elif order.status == 'failed' %}var(--l-a94442-400, rgba(169,68,66,0.40)){% else %}var(--ik-line){% endif %}; background: var(--b-ffffff, #fff);">
       <div class="flex items-start gap-2.5">
         <img src="{% static order.resource_idx|resource_icon %}" alt="" class="h-8 w-8 shrink-0">
         <div class="min-w-0 flex-1">
@@ -56,17 +56,17 @@
         <span class="font-mono font-semibold text-ink tabular-nums">{{ order.amount_delivered|intcomma }} <span class="text-muted">/ {{ order.amount_target|intcomma }}</span></span>
         <span class="font-mono tabular-nums" style="color: var(--ik-gold-dark);"><i class="bi bi-coin"></i> {{ order.gold_spent|intcomma }}</span>
       </div>
-      <div class="mt-1 h-1.5 overflow-hidden rounded-full" style="background: rgba(219,201,167,0.5);">
-        <div class="h-full rounded-full" style="width: {{ order.progress_pct }}%; background: linear-gradient(90deg, var(--ik-sea), var(--ik-good));"></div>
+      <div class="mt-1 h-1.5 overflow-hidden rounded-full" style="background: var(--b-dbc9a7-500, rgba(219,201,167,0.5));">
+        <div class="h-full rounded-full" style="width: {{ order.progress_pct }}%; background: linear-gradient(90deg, var(--on-sea, var(--ik-sea)), var(--on-good, var(--ik-good)));"></div>
       </div>
 
       {% if order.purchases.all %}
       <div class="mt-2.5 space-y-1">
         {% for trip in order.purchases.all %}
         <div class="flex items-center gap-2 rounded-lg px-2 py-1 text-[11px]"
-             style="background: {% if trip.status == 'delivered' %}rgba(95,140,78,0.07){% elif trip.status == 'failed' %}rgba(169,68,66,0.07){% else %}rgba(79,134,185,0.07){% endif %};">
+             style="background: {% if trip.status == 'delivered' %}var(--b-5f8c4e-70, rgba(95,140,78,0.07)){% elif trip.status == 'failed' %}var(--b-a94442-70, rgba(169,68,66,0.07)){% else %}var(--b-4f86b9-70, rgba(79,134,185,0.07)){% endif %};">
           {% if trip.status == 'delivered' %}<i class="bi bi-check-circle-fill" style="color: var(--ik-good);" title="Entregue"></i>
-          {% elif trip.status == 'failed' %}<i class="bi bi-x-circle-fill" style="color: #a94442;" title="Falhou"></i>
+          {% elif trip.status == 'failed' %}<i class="bi bi-x-circle-fill" style="color: var(--t-a94442, #a94442);" title="Falhou"></i>
           {% else %}<i class="bi bi-arrow-left-right" style="color: var(--ik-sea);" title="A caminho"></i>{% endif %}
           <span class="min-w-0 flex-1 truncate text-ink" title="{{ trip.seller_city_name }} ({{ trip.seller_player }})">{{ trip.seller_player|default:trip.seller_city_name }}</span>
           <span class="font-mono tabular-nums text-ink">{{ trip.amount|intcomma }}</span>

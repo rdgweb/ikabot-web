@@ -6,8 +6,8 @@
 
 <div class="mb-5 overflow-hidden rounded-[24px] border shadow-[0_12px_36px_rgba(60,45,18,0.10)]"
      style="border-color: var(--ik-line); background:
-       radial-gradient(760px 300px at 0% 0%, rgba(79,134,185,0.16), transparent 60%),
-       linear-gradient(180deg, rgba(255,252,245,0.98), rgba(247,241,229,0.94));"
+       radial-gradient(760px 300px at 0% 0%, var(--b-4f86b9-160, rgba(79,134,185,0.16)), transparent 60%),
+       linear-gradient(180deg, var(--b-fffcf5-980, rgba(255,252,245,0.98)), var(--b-f7f1e5-940, rgba(247,241,229,0.94)));"
      x-data="shipsForm()" x-init="init()">
 
   <input type="hidden" name="ship_kind" :value="kind">
@@ -16,12 +16,12 @@
 
   {# Header #}
   <div class="flex flex-wrap items-end justify-between gap-4 border-b px-6 py-5"
-       style="border-color: rgba(219,201,167,0.8); background: linear-gradient(180deg, rgba(255,255,255,0.6), rgba(255,255,255,0));">
+       style="border-color: var(--l-dbc9a7-800, rgba(219,201,167,0.8)); background: linear-gradient(180deg, var(--b-ffffff-600, rgba(255,255,255,0.6)), var(--b-ffffff-0, rgba(255,255,255,0)));">
     <div>
       <div class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--ik-sea);">Comprar Barcos</div>
       <h3 class="mt-1 text-xl font-bold text-ink">Amplie sua frota de transporte</h3>
     </div>
-    <div class="inline-flex items-center gap-2.5 rounded-xl border px-4 py-2.5" style="border-color: rgba(201,156,78,0.35); background: rgba(255,255,255,0.8);">
+    <div class="inline-flex items-center gap-2.5 rounded-xl border px-4 py-2.5" style="border-color: var(--l-c99c4e-350, rgba(201,156,78,0.35)); background: var(--b-ffffff-800, rgba(255,255,255,0.8));">
       <img src="{% static 'game/resources/icon_gold.png' %}" class="h-6 w-6 shrink-0">
       <div class="leading-tight">
         <div class="text-[10px] uppercase tracking-wide text-muted">Ouro disponível</div>
@@ -31,7 +31,7 @@
   </div>
 
   {% if not ships_ui.has_port %}
-  <div class="m-6 rounded-xl border px-4 py-3 text-sm" style="background: rgba(201,156,78,0.08); border-color: rgba(201,156,78,0.25); color: var(--ik-gold);">
+  <div class="m-6 rounded-xl border px-4 py-3 text-sm" style="background: var(--b-c99c4e-80, rgba(201,156,78,0.08)); border-color: var(--l-c99c4e-250, rgba(201,156,78,0.25)); color: var(--ik-gold);">
     <i class="bi bi-exclamation-triangle-fill"></i> Sem dados do porto ainda. Rode um <b>Verificar Status</b> nesta conta primeiro.
   </div>
   {% endif %}
@@ -43,10 +43,10 @@
         <button type="button" @click="kind = t.key"
                 class="rounded-2xl border p-4 text-left transition-all"
                 :class="kind===t.key ? 'translate-y-[-1px] ring-2 ring-[var(--ik-sea)] shadow-[0_10px_28px_rgba(79,134,185,0.18)]' : 'hover:translate-y-[-1px]'"
-                :style="kind===t.key ? 'border-color: rgba(79,134,185,0.5); background: linear-gradient(180deg, rgba(255,255,255,0.94), rgba(79,134,185,0.09));' : 'border-color: var(--ik-line); background: rgba(255,255,255,0.82);'">
+                :style="kind===t.key ? 'border-color: var(--l-4f86b9-500, rgba(79,134,185,0.5)); background: linear-gradient(180deg, var(--b-ffffff-940, rgba(255,255,255,0.94)), var(--b-4f86b9-90, rgba(79,134,185,0.09)));' : 'border-color: var(--ik-line); background: var(--b-ffffff-820, rgba(255,255,255,0.82));'">
           <div class="flex items-center gap-3">
             <div class="flex h-14 w-14 items-center justify-center rounded-2xl border"
-                 style="border-color: rgba(79,134,185,0.2); background: linear-gradient(180deg,#fffdf8,#f4ecda);">
+                 style="border-color: var(--l-4f86b9-200, rgba(79,134,185,0.2)); background: linear-gradient(180deg,var(--b-fffdf8, #fffdf8),var(--b-f4ecda, #f4ecda));">
               <img :src="t.img" :alt="t.label" class="h-11 w-11 object-contain">
             </div>
             <div class="min-w-0 flex-1">
@@ -68,13 +68,13 @@
 
     {# Cidade + quantidade #}
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      <label class="rounded-xl border p-3" style="border-color: var(--ik-line); background: rgba(255,255,255,0.8);">
+      <label class="rounded-xl border p-3" style="border-color: var(--ik-line); background: var(--b-ffffff-800, rgba(255,255,255,0.8));">
         <span class="mb-1 block text-[11px] uppercase tracking-[0.14em] text-muted">Cidade (porto)</span>
         <select x-model="cityId" class="form-input">
           <template x-for="c in cities" :key="c.id"><option :value="c.id" x-text="c.name"></option></template>
         </select>
       </label>
-      <div class="rounded-xl border p-3" style="border-color: var(--ik-line); background: rgba(255,255,255,0.8);">
+      <div class="rounded-xl border p-3" style="border-color: var(--ik-line); background: var(--b-ffffff-800, rgba(255,255,255,0.8));">
         <div class="mb-1 flex items-center justify-between">
           <span class="text-[11px] uppercase tracking-[0.14em] text-muted">Quantos comprar</span>
           <button type="button" @click="amount = maxAffordable()" class="text-[10px] rounded border px-1.5 py-0.5" style="border-color: var(--ik-line);"
@@ -93,7 +93,7 @@
 
     {# Preview de custo #}
     <div class="rounded-2xl border p-4"
-         :style="canAfford() ? 'border-color: rgba(95,140,78,0.3); background: linear-gradient(180deg, rgba(95,140,78,0.08), rgba(255,255,255,0.7));' : 'border-color: rgba(196,80,60,0.3); background: linear-gradient(180deg, rgba(196,80,60,0.08), rgba(255,255,255,0.7));'">
+         :style="canAfford() ? 'border-color: var(--l-5f8c4e-300, rgba(95,140,78,0.3)); background: linear-gradient(180deg, var(--b-5f8c4e-80, rgba(95,140,78,0.08)), var(--b-ffffff-700, rgba(255,255,255,0.7)));' : 'border-color: var(--l-c4503c-300, rgba(196,80,60,0.3)); background: linear-gradient(180deg, var(--b-c4503c-80, rgba(196,80,60,0.08)), var(--b-ffffff-700, rgba(255,255,255,0.7)));'">
       <div class="flex flex-wrap items-center gap-x-8 gap-y-2">
         <div>
           <div class="text-[10px] uppercase tracking-wide text-muted">Barcos</div>
@@ -112,7 +112,7 @@
       </div>
       <div class="mt-3 flex flex-wrap gap-1.5">
         <template x-for="(c, i) in perShipCosts()" :key="i">
-          <span class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] text-muted" style="border-color: var(--ik-line); background: rgba(255,255,255,0.7);">
+          <span class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] text-muted" style="border-color: var(--ik-line); background: var(--b-ffffff-700, rgba(255,255,255,0.7));">
             #<span x-text="port[kind].count + i + 1"></span>: <b class="text-ink" x-text="fmt(c)"></b>
           </span>
         </template>

@@ -5,24 +5,24 @@
   {# All steps complete #}
   <div class="flex items-center gap-2 mb-4">
     <span class="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold"
-          style="background: var(--ik-good); color: #fff;">
+          style="background: var(--on-good, var(--ik-good)); color: #fff;">
       <i class="bi bi-check text-xs"></i>
     </span>
-    <span class="flex-1 h-px" style="background: var(--ik-good);"></span>
+    <span class="flex-1 h-px" style="background: var(--on-good, var(--ik-good));"></span>
     <span class="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold"
-          style="background: var(--ik-good); color: #fff;">
+          style="background: var(--on-good, var(--ik-good)); color: #fff;">
       <i class="bi bi-check text-xs"></i>
     </span>
-    <span class="flex-1 h-px" style="background: var(--ik-good);"></span>
+    <span class="flex-1 h-px" style="background: var(--on-good, var(--ik-good));"></span>
     <span class="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold"
-          style="background: var(--ik-good); color: #fff;">
+          style="background: var(--on-good, var(--ik-good)); color: #fff;">
       <i class="bi bi-check text-xs"></i>
     </span>
   </div>
 
   <div class="text-center py-6">
     <div class="w-14 h-14 rounded-full mx-auto flex items-center justify-center mb-4"
-         style="background: rgba(95,140,78,0.12);">
+         style="background: var(--b-5f8c4e-120, rgba(95,140,78,0.12));">
       <i class="bi bi-check-circle-fill text-3xl text-[var(--ik-good)]"></i>
     </div>
     {% if edited %}
@@ -38,7 +38,7 @@
       {{ jobs_created }} job{{ jobs_created|pluralize }} criado{{ jobs_created|pluralize }}!
     </p>
     <p class="text-sm text-muted mt-1">{{ action_name }}</p>
-    {% if duplicates_skipped %}<p class="text-xs mt-2" style="color:#a8782a;"><i class="bi bi-files"></i> {{ duplicates_skipped }} já existia{{ duplicates_skipped|pluralize:"m" }} igual e não foi repetid{{ duplicates_skipped|pluralize:"o,os" }}</p>{% endif %}
+    {% if duplicates_skipped %}<p class="text-xs mt-2" style="color:var(--t-a8782a, #a8782a);"><i class="bi bi-files"></i> {{ duplicates_skipped }} já existia{{ duplicates_skipped|pluralize:"m" }} igual e não foi repetid{{ duplicates_skipped|pluralize:"o,os" }}</p>{% endif %}
     {% if duplicates_replaced %}<p class="text-xs mt-1 text-muted"><i class="bi bi-arrow-repeat"></i> {{ duplicates_replaced }} job{{ duplicates_replaced|pluralize }} antigo{{ duplicates_replaced|pluralize }} cancelado{{ duplicates_replaced|pluralize }}</p>{% endif %}
     {% endif %}
     <p class="text-[10px] text-muted mt-3">

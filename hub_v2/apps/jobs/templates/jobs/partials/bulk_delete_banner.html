@@ -4,7 +4,7 @@
      {% elif bulk_delete %}hx-get="{% url 'jobs:bulk-delete-status' %}" hx-trigger="every 20s" hx-target="this" hx-swap="outerHTML" hx-push-url="false"{% endif %}>
 {% if bulk_delete %}
 <div class="card mb-3 px-4 py-3 text-sm"
-     style="border-left: 4px solid {% if bulk_delete.status == 'error' %}#b04a3a{% elif bulk_delete.status == 'done' %}#5f8c4e{% elif bulk_delete.status == 'cancelled' %}#7a7264{% else %}var(--ik-sea){% endif %};">
+     style="border-left: 4px solid {% if bulk_delete.status == 'error' %}var(--l-b04a3a, #b04a3a){% elif bulk_delete.status == 'done' %}var(--l-5f8c4e, #5f8c4e){% elif bulk_delete.status == 'cancelled' %}var(--l-7a7264, #7a7264){% else %}var(--ik-sea){% endif %};">
   {% if bulk_delete.status == 'running' or bulk_delete.status == 'interrupted' %}
   <div class="flex items-center gap-3">
     <i class="bi bi-trash3" style="color: var(--ik-sea);"></i>
@@ -13,18 +13,18 @@
             hx-confirm="Cancelar a exclusão? O que já foi excluído não volta; o resto volta para a lista.">Cancelar</button>
   </div>
   <div style="height:4px;border-radius:2px;background:var(--ik-line);margin-top:.5rem;">
-    <div style="height:4px;border-radius:2px;background:var(--ik-sea);width:{% widthratio bulk_delete.done bulk_delete.total 100 %}%;transition:width .4s;"></div>
+    <div style="height:4px;border-radius:2px;background:var(--on-sea, var(--ik-sea));width:{% widthratio bulk_delete.done bulk_delete.total 100 %}%;transition:width .4s;"></div>
   </div>
   {% elif bulk_delete.status == 'done' %}
   {% if bulk_delete.failed %}
   <i class="bi bi-exclamation-circle" style="color: var(--ik-warn);"></i> Exclusão concluída: {{ bulk_delete.done }} de {{ bulk_delete.total }} {{ bulk_delete.kind }}. {{ bulk_delete.failed }} não {{ bulk_delete.failed|pluralize:"pôde,puderam" }} ser excluído{{ bulk_delete.failed|pluralize }} e {{ bulk_delete.failed|pluralize:"voltou,voltaram" }} para a lista.
   {% else %}
-  <i class="bi bi-check2-circle" style="color:#5f8c4e;"></i> Exclusão concluída: {{ bulk_delete.total }} {{ bulk_delete.kind }}.
+  <i class="bi bi-check2-circle" style="color:var(--t-5f8c4e, #5f8c4e);"></i> Exclusão concluída: {{ bulk_delete.total }} {{ bulk_delete.kind }}.
   {% endif %}
   {% elif bulk_delete.status == 'cancelled' %}
   <i class="bi bi-x-circle"></i> Exclusão cancelada: {{ bulk_delete.done }} de {{ bulk_delete.total }} excluídos.
   {% else %}
-  <i class="bi bi-exclamation-triangle" style="color:#b04a3a;"></i> {{ bulk_delete.error }} ({{ bulk_delete.done }} de {{ bulk_delete.total }})
+  <i class="bi bi-exclamation-triangle" style="color:var(--t-b04a3a, #b04a3a);"></i> {{ bulk_delete.error }} ({{ bulk_delete.done }} de {{ bulk_delete.total }})
   {% endif %}
 </div>
 {% endif %}

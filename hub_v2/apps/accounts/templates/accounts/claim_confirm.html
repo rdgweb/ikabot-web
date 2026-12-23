@@ -4,9 +4,9 @@
 
 {% block content %}
 <style>
-  .cl-list { margin: 1rem 0 1.2rem; border-top: 1px solid #ece0c8; }
-  .cl-list div { display: flex; justify-content: space-between; gap: .8rem; padding: .55rem .1rem; border-bottom: 1px solid #ece0c8; }
-  .cl-ok { font-size: 2rem; line-height: 1; color: #5f8c4e; margin-bottom: .6rem; }
+  .cl-list { margin: 1rem 0 1.2rem; border-top: 1px solid var(--l-ece0c8, #ece0c8); }
+  .cl-list div { display: flex; justify-content: space-between; gap: .8rem; padding: .55rem .1rem; border-bottom: 1px solid var(--l-ece0c8, #ece0c8); }
+  .cl-ok { font-size: 2rem; line-height: 1; color: var(--t-5f8c4e, #5f8c4e); margin-bottom: .6rem; }
 </style>
 <div class="pub-card">
   {% if step == "invalid" %}

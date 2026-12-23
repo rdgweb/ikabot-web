@@ -3,9 +3,9 @@
     {% if action_code == 902 or action_code == 1006 %}
     <div class="mb-4 overflow-hidden rounded-[22px] border shadow-[0_10px_30px_rgba(87,66,24,0.08)]"
          style="border-color: var(--ik-line); background:
-           radial-gradient(760px 220px at 0% 0%, rgba(95,140,78,0.10), transparent 60%),
-           radial-gradient(680px 220px at 100% 100%, rgba(201,156,78,0.12), transparent 60%),
-           linear-gradient(180deg, rgba(255,252,245,0.96), rgba(247,241,229,0.92));"
+           radial-gradient(760px 220px at 0% 0%, var(--b-5f8c4e-100, rgba(95,140,78,0.10)), transparent 60%),
+           radial-gradient(680px 220px at 100% 100%, var(--b-c99c4e-120, rgba(201,156,78,0.12)), transparent 60%),
+           linear-gradient(180deg, var(--b-fffcf5-960, rgba(255,252,245,0.96)), var(--b-f7f1e5-920, rgba(247,241,229,0.92)));"
          x-data="{
            selectedDonationTypes: [{% for selected in form.donation_type.value %}'{{ selected|escapejs }}'{% if not forloop.last %}, {% endif %}{% endfor %}],
            postProductionMode: '{{ form.post_production_mode.value|default:'preserve'|escapejs }}',
@@ -22,7 +22,7 @@
            }
          }">
       <div class="border-b px-4 py-4"
-           style="border-color: rgba(219,201,167,0.82); background: linear-gradient(180deg, rgba(255,255,255,0.52), rgba(255,255,255,0));">
+           style="border-color: var(--l-dbc9a7-820, rgba(219,201,167,0.82)); background: linear-gradient(180deg, var(--b-ffffff-520, rgba(255,255,255,0.52)), var(--b-ffffff-0, rgba(255,255,255,0)));">
         <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div class="max-w-2xl">
             <div class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--ik-good);">Loop da doação</div>
@@ -32,7 +32,7 @@
             </p>
           </div>
           <div class="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-medium"
-               style="border-color: rgba(95,140,78,0.20); color: var(--ik-good); background: rgba(95,140,78,0.08);">
+               style="border-color: var(--l-5f8c4e-200, rgba(95,140,78,0.20)); color: var(--ik-good); background: var(--b-5f8c4e-80, rgba(95,140,78,0.08));">
             <i class="bi bi-arrow-repeat"></i>
             <span>Ciclo automático</span>
           </div>
@@ -42,10 +42,10 @@
       <div class="px-4 py-4">
         <div class="grid grid-cols-1 gap-3 lg:grid-cols-[1.1fr_1.2fr]">
           <section class="rounded-[18px] border p-3"
-                   style="border-color: rgba(219,201,167,0.88); background: rgba(255,255,255,0.74);">
+                   style="border-color: var(--l-dbc9a7-880, rgba(219,201,167,0.88)); background: var(--b-ffffff-740, rgba(255,255,255,0.74));">
             <div class="mb-2 flex items-center gap-2">
               <span class="inline-flex h-8 w-8 items-center justify-center rounded-2xl"
-                    style="background: rgba(95,140,78,0.12); color: var(--ik-good);">
+                    style="background: var(--b-5f8c4e-120, rgba(95,140,78,0.12)); color: var(--ik-good);">
                 <i class="bi bi-signpost text-sm"></i>
               </span>
               <div>
@@ -57,8 +57,8 @@
               {% for choice in form.donation_type.field.choices %}
               <label class="relative flex items-center gap-3 rounded-[16px] border px-3 py-3 cursor-pointer transition-all hover:translate-y-[-1px] hover:border-[var(--ik-good)]/45 hover:shadow-[0_10px_24px_rgba(95,140,78,0.10)]"
                      :style="isDonationTypeSelected('{{ choice.0|stringformat:'s'|escapejs }}')
-                       ? 'border-color: var(--ik-good); background: linear-gradient(180deg, rgba(95,140,78,0.10), rgba(255,255,255,0.90));'
-                       : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.82);'">
+                       ? 'border-color: var(--ik-good); background: linear-gradient(180deg, var(--b-5f8c4e-100, rgba(95,140,78,0.10)), var(--b-ffffff-900, rgba(255,255,255,0.90)));'
+                       : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-820, rgba(255,255,255,0.82));'">
                 <input type="checkbox" name="{{ form.donation_type.html_name }}" value="{{ choice.0 }}" x-model="selectedDonationTypes" class="sr-only">
                 <button type="button"
                         class="absolute inset-0 z-10"
@@ -66,12 +66,12 @@
                         :aria-pressed="isDonationTypeSelected('{{ choice.0|stringformat:'s'|escapejs }}')"></button>
                 {% if choice.0|stringformat:"s" == "wood" %}
                 <span class="inline-flex h-10 w-10 items-center justify-center rounded-2xl shrink-0"
-                      style="background: rgba(95,140,78,0.12);">
+                      style="background: var(--b-5f8c4e-120, rgba(95,140,78,0.12));">
                   <img src="{% static 'game/resources/icon_wood.png' %}" alt="Madeira" class="h-5 w-5">
                 </span>
                 {% else %}
                 <span class="inline-flex h-10 w-10 items-center justify-center rounded-2xl shrink-0"
-                      style="background: rgba(201,156,78,0.12);">
+                      style="background: var(--b-c99c4e-120, rgba(201,156,78,0.12));">
                   <span class="grid grid-cols-2 gap-[2px]">
                     <img src="{% static 'game/resources/icon_wine.png' %}" alt="" class="h-3 w-3 object-contain">
                     <img src="{% static 'game/resources/icon_marble.png' %}" alt="" class="h-3 w-3 object-contain">
@@ -93,8 +93,8 @@
                 </div>
                 <span class="inline-flex h-7 w-7 items-center justify-center rounded-full border transition-colors shrink-0"
                       :style="isDonationTypeSelected('{{ choice.0|stringformat:'s'|escapejs }}')
-                        ? 'border-color: var(--ik-good); color: white; background: var(--ik-good);'
-                        : 'border-color: rgba(95,140,78,0.24); color: var(--ik-good); background: rgba(95,140,78,0.06);'">
+                        ? 'border-color: var(--ik-good); color: white; background: var(--on-good, var(--ik-good));'
+                        : 'border-color: var(--l-5f8c4e-240, rgba(95,140,78,0.24)); color: var(--ik-good); background: var(--b-5f8c4e-60, rgba(95,140,78,0.06));'">
                   <i class="bi" :class="isDonationTypeSelected('{{ choice.0|stringformat:'s'|escapejs }}') ? 'bi-check-lg' : 'bi-plus-lg'"></i>
                 </span>
               </label>
@@ -109,10 +109,10 @@
           </section>
 
           <section class="rounded-[18px] border p-3"
-                   style="border-color: rgba(219,201,167,0.88); background: rgba(255,255,255,0.74);">
+                   style="border-color: var(--l-dbc9a7-880, rgba(219,201,167,0.88)); background: var(--b-ffffff-740, rgba(255,255,255,0.74));">
             <div class="mb-2 flex items-center gap-2">
               <span class="inline-flex h-8 w-8 items-center justify-center rounded-2xl"
-                    style="background: rgba(79,134,185,0.12); color: var(--ik-sea);">
+                    style="background: var(--b-4f86b9-120, rgba(79,134,185,0.12)); color: var(--ik-sea);">
                 <i class="bi bi-calculator text-sm"></i>
               </span>
               <div>
@@ -151,7 +151,7 @@
 
         <div class="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-3">
           <div class="rounded-[16px] border px-3 py-3"
-               style="border-color: rgba(219,201,167,0.88); background: rgba(255,255,255,0.74);">
+               style="border-color: var(--l-dbc9a7-880, rgba(219,201,167,0.88)); background: var(--b-ffffff-740, rgba(255,255,255,0.74));">
             <label for="{{ form.method_value.id_for_label }}" class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-sea);">{{ form.method_value.label }}</label>
             {{ form.method_value }}
             <p class="mt-1 text-[11px] text-muted">Percentual ou quantidade, dependendo da regra escolhida.</p>
@@ -161,7 +161,7 @@
           </div>
 
           <div class="rounded-[16px] border px-3 py-3"
-               style="border-color: rgba(219,201,167,0.88); background: rgba(255,255,255,0.74);">
+               style="border-color: var(--l-dbc9a7-880, rgba(219,201,167,0.88)); background: var(--b-ffffff-740, rgba(255,255,255,0.74));">
             <label for="{{ form.interval_minutes.id_for_label }}" class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-good);">{{ form.interval_minutes.label }}</label>
             {{ form.interval_minutes }}
             <p class="mt-1 text-[11px] text-muted">Tempo base entre o fim de um ciclo e o início do próximo.</p>
@@ -171,7 +171,7 @@
           </div>
 
           <div class="rounded-[16px] border px-3 py-3"
-               style="border-color: rgba(219,201,167,0.88); background: rgba(255,255,255,0.74);">
+               style="border-color: var(--l-dbc9a7-880, rgba(219,201,167,0.88)); background: var(--b-ffffff-740, rgba(255,255,255,0.74));">
             <label for="{{ form.random_wait_minutes.id_for_label }}" class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-gold-dark);">{{ form.random_wait_minutes.label }}</label>
             {{ form.random_wait_minutes }}
             <p class="mt-1 text-[11px] text-muted">Atraso aleatório máximo somado ao intervalo base.</p>
@@ -183,10 +183,10 @@
 
         <div class="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-[0.9fr_1.1fr]">
           <section class="rounded-[18px] border p-3"
-                   style="border-color: rgba(219,201,167,0.88); background: rgba(255,255,255,0.74);">
+                   style="border-color: var(--l-dbc9a7-880, rgba(219,201,167,0.88)); background: var(--b-ffffff-740, rgba(255,255,255,0.74));">
             <div class="mb-2 flex items-center gap-2">
               <span class="inline-flex h-8 w-8 items-center justify-center rounded-2xl"
-                    style="background: rgba(201,156,78,0.12); color: var(--ik-gold-dark);">
+                    style="background: var(--b-c99c4e-120, rgba(201,156,78,0.12)); color: var(--ik-gold-dark);">
                 <i class="bi bi-bullseye text-sm"></i>
               </span>
               <div>
@@ -204,10 +204,10 @@
 
           {# N-283: accounts back from the graveyard; up to these levels the free balance completes each level #}
           <section class="rounded-[18px] border p-3"
-                   style="border-color: rgba(219,201,167,0.88); background: rgba(255,255,255,0.74);">
+                   style="border-color: var(--l-dbc9a7-880, rgba(219,201,167,0.88)); background: var(--b-ffffff-740, rgba(255,255,255,0.74));">
             <div class="mb-2 flex items-center gap-2">
               <span class="inline-flex h-8 w-8 items-center justify-center rounded-2xl"
-                    style="background: rgba(95,140,78,0.12); color: var(--ik-good);">
+                    style="background: var(--b-5f8c4e-120, rgba(95,140,78,0.12)); color: var(--ik-good);">
                 <i class="bi bi-lightning-charge text-sm"></i>
               </span>
               <div>
@@ -231,10 +231,10 @@
           </section>
 
           <section class="rounded-[18px] border p-3"
-                   style="border-color: rgba(219,201,167,0.88); background: rgba(255,255,255,0.74);">
+                   style="border-color: var(--l-dbc9a7-880, rgba(219,201,167,0.88)); background: var(--b-ffffff-740, rgba(255,255,255,0.74));">
             <div class="mb-2 flex items-center gap-2">
               <span class="inline-flex h-8 w-8 items-center justify-center rounded-2xl"
-                    style="background: rgba(79,134,185,0.12); color: var(--ik-sea);">
+                    style="background: var(--b-4f86b9-120, rgba(79,134,185,0.12)); color: var(--ik-sea);">
                 <i class="bi bi-sliders2 text-sm"></i>
               </span>
               <div>
@@ -246,8 +246,8 @@
               {% for choice in form.post_production_mode.field.choices %}
               <label class="rounded-[16px] border px-3 py-2 cursor-pointer transition-all hover:border-[var(--ik-sea)]/45"
                      :style="postProductionMode === '{{ choice.0|escapejs }}'
-                       ? 'border-color: var(--ik-sea); background: linear-gradient(180deg, rgba(79,134,185,0.10), rgba(255,255,255,0.90));'
-                       : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.82);'">
+                       ? 'border-color: var(--ik-sea); background: linear-gradient(180deg, var(--b-4f86b9-100, rgba(79,134,185,0.10)), var(--b-ffffff-900, rgba(255,255,255,0.90)));'
+                       : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-820, rgba(255,255,255,0.82));'">
                 <input type="radio" name="{{ form.post_production_mode.html_name }}" value="{{ choice.0 }}"
                        x-model="postProductionMode"
                        {% if form.post_production_mode.value == choice.0|stringformat:"s" or not form.post_production_mode.value and choice.0|stringformat:"s" == "preserve" %}checked{% endif %}
@@ -276,12 +276,12 @@
             </div>
             <div class="mt-2 flex flex-wrap gap-2" x-show="postProductionMode === 'custom'" x-cloak>
               <button type="button" class="rounded-full border px-3 py-1 text-[11px] font-medium text-ink transition hover:border-[var(--ik-sea)]/45"
-                      style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.86);"
+                      style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-860, rgba(255,255,255,0.86));"
                       onclick="document.getElementById('{{ form.post_sawmill_percent.id_for_label }}').value = 100; document.getElementById('{{ form.post_luxury_percent.id_for_label }}').value = 100;">
                 100% / 100%
               </button>
               <button type="button" class="rounded-full border px-3 py-1 text-[11px] font-medium text-ink transition hover:border-[var(--ik-sea)]/45"
-                      style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.86);"
+                      style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-860, rgba(255,255,255,0.86));"
                       onclick="document.getElementById('{{ form.post_sawmill_percent.id_for_label }}').value = 150; document.getElementById('{{ form.post_luxury_percent.id_for_label }}').value = 150;">
                 150% / 150%
               </button>

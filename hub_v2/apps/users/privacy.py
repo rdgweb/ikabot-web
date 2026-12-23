@@ -35,7 +35,7 @@ def personal(user):
                           email=user.email, date_joined=user.date_joined, last_login=user.last_login,
                           display_name=profile.display_name, email_verified=profile.email_is_verified(),
                           compact_tables=profile.compact_tables, reduced_motion=profile.reduced_motion,
-                          hide_private=profile.hide_private,
+                          hide_private=profile.hide_private, theme=profile.theme,
                           avatar_base64=base64.b64encode(profile.avatar).decode() if profile.avatar else None)]
     yield "vinculos", Membership._base_manager.filter(user=user).values("organization__name", "role")
     yield "sessoes", UserSession.objects.filter(user=user).values(

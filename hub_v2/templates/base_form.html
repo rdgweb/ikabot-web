@@ -12,9 +12,9 @@
       {% csrf_token %}
 
       {% if form.non_field_errors %}
-      <div class="mb-5 p-3 rounded-lg" style="background: #fde8e5; border: 1px solid #e8b4af;">
+      <div class="mb-5 p-3 rounded-lg" style="background: var(--b-fde8e5, #fde8e5); border: 1px solid var(--l-e8b4af, #e8b4af);">
         {% for error in form.non_field_errors %}
-        <p class="text-sm flex items-center gap-2" style="color: #8c3028;">
+        <p class="text-sm flex items-center gap-2" style="color: var(--t-8c3028, #8c3028);">
           <i class="bi bi-exclamation-triangle-fill"></i> {{ error }}
         </p>
         {% endfor %}
@@ -28,7 +28,7 @@
           {% if field.field.widget.input_type == "checkbox" %}
           <div class="flex items-center gap-3">
             {{ field }}
-            <label for="{{ field.id_for_label }}" class="text-sm font-semibold" style="color: #4a4639;">
+            <label for="{{ field.id_for_label }}" class="text-sm font-semibold" style="color: var(--t-4a4639, #4a4639);">
               {{ field.label }}
               {% if field.field.required %}<span style="color: var(--ik-bad);">*</span>{% endif %}
             </label>

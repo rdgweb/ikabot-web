@@ -33,9 +33,9 @@
           <button type="button" class="small351" @click="wrap('quote')"><i class="bi bi-quote"></i></button>
           <button type="button" class="small351" @click="wrap('align=center', 'align')"><i class="bi bi-text-center"></i></button>
           <button type="button" class="small351" @click="wrap('spoiler')">Spoiler</button>
-          <button type="button" class="small351" title="Vermelho" @click="wrap('color=\'#990000\'', 'color')" style="color:#990000"><i class="bi bi-fonts"></i></button>
-          <button type="button" class="small351" title="Verde" @click="wrap('color=\'#006600\'', 'color')" style="color:#006600"><i class="bi bi-fonts"></i></button>
-          <button type="button" class="small351" title="Azul" @click="wrap('color=\'#000099\'', 'color')" style="color:#000099"><i class="bi bi-fonts"></i></button>
+          <button type="button" class="small351" title="Vermelho" @click="wrap('color=\'#990000\'', 'color')" style="color:var(--t-990000, #990000)"><i class="bi bi-fonts"></i></button>
+          <button type="button" class="small351" title="Verde" @click="wrap('color=\'#006600\'', 'color')" style="color:var(--t-006600, #006600)"><i class="bi bi-fonts"></i></button>
+          <button type="button" class="small351" title="Azul" @click="wrap('color=\'#000099\'', 'color')" style="color:var(--t-000099, #000099)"><i class="bi bi-fonts"></i></button>
           {% for n, f in page_icons %}<button type="button" class="small351" title="{{ n }}" @click="put('[img_{{ n }}]')"><img src="{% static 'game/resources/' %}{{ f }}.png" width="16" height="16" alt="{{ n }}"></button>{% endfor %}
         </div>
         <textarea id="page-text" name="text" rows="12" x-model="draft" x-ref="editor" style="font:14px/1.55 Consolas,monospace"></textarea>

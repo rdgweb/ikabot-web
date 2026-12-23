@@ -6,21 +6,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Controle manual &middot; {{ account_label }}</title>
 <style>
-  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #f4ecda;
-         font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #3b2f1e; }
-  main { width: 100%; max-width: 30rem; margin: 1rem; padding: 1.5rem 1.75rem; background: #fffdf8; border: 1px solid #e0d2b4;
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--b-f4ecda, #f4ecda);
+         font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--t-3b2f1e, #3b2f1e); }
+  main { width: 100%; max-width: 30rem; margin: 1rem; padding: 1.5rem 1.75rem; background: var(--b-fffdf8, #fffdf8); border: 1px solid var(--l-e0d2b4, #e0d2b4);
          border-radius: .75rem; box-shadow: 0 10px 30px rgba(59, 47, 30, .12); }
   h1 { font-size: 1.05rem; margin: 0 0 .15rem; }
-  .account { font-size: .8rem; color: #8a7a60; margin: 0 0 1rem; }
+  .account { font-size: .8rem; color: var(--t-8a7a60, #8a7a60); margin: 0 0 1rem; }
   .line { font-size: .92rem; line-height: 1.45; margin: .35rem 0; }
-  .detail { font-size: .82rem; line-height: 1.45; color: #5f5240; margin: .35rem 0; }
+  .detail { font-size: .82rem; line-height: 1.45; color: var(--t-5f5240, #5f5240); margin: .35rem 0; }
   .spinner { display: inline-block; width: .85rem; height: .85rem; margin-right: .45rem; vertical-align: -.1rem; border-radius: 50%;
-             border: 2px solid #d8c8a4; border-top-color: #4f86b9; animation: spin 1s linear infinite; }
+             border: 2px solid var(--l-d8c8a4, #d8c8a4); border-top-color: var(--l-4f86b9, #4f86b9); animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .actions { margin-top: 1.1rem; display: flex; gap: .5rem; }
   button, a.button { font: inherit; font-size: .82rem; font-weight: 600; padding: .4rem .9rem; border-radius: 999px; cursor: pointer;
-                     border: 1px solid #c9b88f; background: #fffdf8; color: #3b2f1e; text-decoration: none; }
-  .bad { color: #a23b2a; }
+                     border: 1px solid var(--l-c9b88f, #c9b88f); background: var(--b-fffdf8, #fffdf8); color: var(--t-3b2f1e, #3b2f1e); text-decoration: none; }
+  .bad { color: var(--t-a23b2a, #a23b2a); }
 </style>
 </head>
 <body>

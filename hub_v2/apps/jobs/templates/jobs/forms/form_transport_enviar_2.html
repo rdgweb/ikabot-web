@@ -4,9 +4,9 @@
     {{ cities|json_script:"transport-cities-data" }}
     <div class="mb-5 rounded-[24px] border shadow-[0_12px_40px_rgba(87,66,24,0.10)]"
          style="border-color: var(--ik-line); background:
-           radial-gradient(900px 280px at 0% 0%, rgba(79,134,185,0.14), transparent 60%),
-           radial-gradient(760px 280px at 100% 100%, rgba(201,156,78,0.18), transparent 60%),
-           linear-gradient(180deg, rgba(255,252,245,0.98), rgba(247,241,229,0.92));"
+           radial-gradient(900px 280px at 0% 0%, var(--b-4f86b9-140, rgba(79,134,185,0.14)), transparent 60%),
+           radial-gradient(760px 280px at 100% 100%, var(--b-c99c4e-180, rgba(201,156,78,0.18)), transparent 60%),
+           linear-gradient(180deg, var(--b-fffcf5-980, rgba(255,252,245,0.98)), var(--b-f7f1e5-920, rgba(247,241,229,0.92)));"
          x-data="{
            cities: [],
            originId: '{{ form.from_city.value|default:''|escapejs }}',
@@ -90,7 +90,7 @@
       <input type="hidden" name="{{ form.transport_load_percent.html_name }}" x-model="loadPercent">
 
       <div class="border-b px-5 py-5 md:px-6"
-           style="border-color: rgba(219,201,167,0.8); background: linear-gradient(180deg, rgba(255,255,255,0.58), rgba(255,255,255,0));">
+           style="border-color: var(--l-dbc9a7-800, rgba(219,201,167,0.8)); background: linear-gradient(180deg, var(--b-ffffff-580, rgba(255,255,255,0.58)), var(--b-ffffff-0, rgba(255,255,255,0)));">
         <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div class="max-w-2xl">
             <div class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--ik-sea);">Remessa Manual</div>
@@ -101,11 +101,11 @@
             </p>
           </div>
           <div class="rounded-2xl border px-4 py-3 md:min-w-[16rem]"
-               style="border-color: rgba(79,134,185,0.18); background: rgba(255,255,255,0.76);">
+               style="border-color: var(--l-4f86b9-180, rgba(79,134,185,0.18)); background: var(--b-ffffff-760, rgba(255,255,255,0.76));">
             <div class="text-[10px] uppercase tracking-[0.16em] text-muted">Preview da rota</div>
             <div class="mt-2 flex items-center gap-2">
               <span class="inline-flex h-10 w-10 items-center justify-center rounded-2xl"
-                    style="background: linear-gradient(135deg, var(--ik-sea), var(--ik-sea-dark)); color: #fff;">
+                    style="background: linear-gradient(135deg, var(--on-sea, var(--ik-sea)), var(--on-sea-dark, var(--ik-sea-dark))); color: #fff;">
                 <i class="bi bi-signpost-split text-base"></i>
               </span>
               <div class="min-w-0">
@@ -114,7 +114,7 @@
               </div>
               <button type="button" x-show="routeReady()" x-cloak @click="swapRoute()"
                       class="ml-auto inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold"
-                      style="border-color: rgba(79,134,185,0.3); color: var(--ik-sea);" title="Inverter origem e destino">
+                      style="border-color: var(--l-4f86b9-300, rgba(79,134,185,0.3)); color: var(--ik-sea);" title="Inverter origem e destino">
                 <i class="bi bi-arrow-left-right"></i> Inverter
               </button>
             </div>
@@ -125,14 +125,14 @@
       <div class="px-5 py-5 md:px-6">
         <div class="grid grid-cols-1 gap-4">
           <section class="rounded-[22px] border p-4"
-                   style="border-color: rgba(79,134,185,0.25); background: linear-gradient(180deg, rgba(79,134,185,0.08), rgba(255,255,255,0.78));">
+                   style="border-color: var(--l-4f86b9-250, rgba(79,134,185,0.25)); background: linear-gradient(180deg, var(--b-4f86b9-80, rgba(79,134,185,0.08)), var(--b-ffffff-780, rgba(255,255,255,0.78)));">
             <div class="mb-3 flex items-center justify-between gap-3">
               <div>
                 <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-sea);">Origem</div>
                 <div class="mt-1 text-sm font-semibold text-ink">De onde a carga vai sair</div>
               </div>
               <div class="inline-flex h-10 w-10 items-center justify-center rounded-2xl"
-                   style="background: rgba(79,134,185,0.14); color: var(--ik-sea);">
+                   style="background: var(--b-4f86b9-140, rgba(79,134,185,0.14)); color: var(--ik-sea);">
                 <i class="bi bi-box-arrow-up-right text-base"></i>
               </div>
             </div>
@@ -149,16 +149,16 @@
                           ? 'translate-y-[-1px] ring-2 ring-[var(--ik-sea)] shadow-[0_10px_28px_rgba(79,134,185,0.18)]'
                           : 'hover:translate-y-[-1px] hover:border-[var(--ik-sea)]/45 hover:shadow-[0_10px_24px_rgba(79,134,185,0.12)]'"
                         :style="isBlocked('origin', city.id)
-                          ? 'opacity:.42; cursor:not-allowed; border-color: rgba(219,201,167,0.8); background: rgba(255,255,255,0.42);'
-                          : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.82);'"
+                          ? 'opacity:.42; cursor:not-allowed; border-color: var(--l-dbc9a7-800, rgba(219,201,167,0.8)); background: var(--b-ffffff-420, rgba(255,255,255,0.42));'
+                          : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-820, rgba(255,255,255,0.82));'"
                         @click="selectCity('origin', city.id)">
                   <div class="ik-top-band absolute inset-x-0 top-0 h-14"
-                       style="background: linear-gradient(135deg, rgba(79,134,185,0.16), rgba(79,134,185,0.02));"></div>
+                       style="background: linear-gradient(135deg, var(--b-4f86b9-160, rgba(79,134,185,0.16)), var(--b-4f86b9-20, rgba(79,134,185,0.02)));"></div>
                   <div class="relative p-3">
                     <div class="flex items-start gap-3">
                       <div class="relative shrink-0">
                         <div class="flex h-12 w-12 items-center justify-center rounded-[16px] border"
-                             style="border-color: rgba(79,134,185,0.18); background: linear-gradient(180deg, #fffdf8, #f4ecda);">
+                             style="border-color: var(--l-4f86b9-180, rgba(79,134,185,0.18)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));">
                           <img :src="city.city_art" alt="" class="h-8 w-8 object-contain">
                         </div>
                         <div class="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-white shadow-sm">
@@ -176,15 +176,15 @@
                           </div>
                           <span class="mt-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full border"
                                 :style="String(originId) === String(city.id)
-                                  ? 'border-color: var(--ik-sea); color: white; background: var(--ik-sea);'
-                                  : 'border-color: rgba(79,134,185,0.24); color: var(--ik-sea); background: rgba(79,134,185,0.06);'">
+                                  ? 'border-color: var(--ik-sea); color: white; background: var(--on-sea, var(--ik-sea));'
+                                  : 'border-color: var(--l-4f86b9-240, rgba(79,134,185,0.24)); color: var(--ik-sea); background: var(--b-4f86b9-60, rgba(79,134,185,0.06));'">
                             <i class="bi" :class="String(originId) === String(city.id) ? 'bi-check-lg' : 'bi-arrow-up-right'"></i>
                           </span>
                         </div>
                         <div class="mt-2 flex flex-wrap gap-1.5">
                           <template x-for="resource in city.resources" :key="`origin-${city.id}-${resource.key}`">
                             <span class="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px]"
-                                  style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.76);">
+                                  style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-760, rgba(255,255,255,0.76));">
                               <img :src="resource.icon" :alt="resource.label" class="h-3.5 w-3.5 object-contain">
                               <span x-text="new Intl.NumberFormat('pt-BR').format(Number(resource.amount || 0))"></span>
                             </span>
@@ -202,14 +202,14 @@
           </section>
 
           <section class="rounded-[22px] border p-4"
-                   style="border-color: rgba(201,156,78,0.28); background: linear-gradient(180deg, rgba(201,156,78,0.10), rgba(255,255,255,0.82));">
+                   style="border-color: var(--l-c99c4e-280, rgba(201,156,78,0.28)); background: linear-gradient(180deg, var(--b-c99c4e-100, rgba(201,156,78,0.10)), var(--b-ffffff-820, rgba(255,255,255,0.82)));">
             <div class="mb-3 flex items-center justify-between gap-3">
               <div>
                 <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-gold-dark);">Destino</div>
                 <div class="mt-1 text-sm font-semibold text-ink">Para onde a remessa vai chegar</div>
               </div>
               <div class="inline-flex h-10 w-10 items-center justify-center rounded-2xl"
-                   style="background: rgba(201,156,78,0.16); color: var(--ik-gold-dark);">
+                   style="background: var(--b-c99c4e-160, rgba(201,156,78,0.16)); color: var(--ik-gold-dark);">
                 <i class="bi bi-box-arrow-in-down-left text-base"></i>
               </div>
             </div>
@@ -226,16 +226,16 @@
                           ? 'translate-y-[-1px] ring-2 ring-[var(--ik-gold-dark)] shadow-[0_10px_28px_rgba(166,124,46,0.18)]'
                           : 'hover:translate-y-[-1px] hover:border-[var(--ik-gold-dark)]/45 hover:shadow-[0_10px_24px_rgba(166,124,46,0.12)]'"
                         :style="isBlocked('destination', city.id)
-                          ? 'opacity:.42; cursor:not-allowed; border-color: rgba(219,201,167,0.8); background: rgba(255,255,255,0.42);'
-                          : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.82);'"
+                          ? 'opacity:.42; cursor:not-allowed; border-color: var(--l-dbc9a7-800, rgba(219,201,167,0.8)); background: var(--b-ffffff-420, rgba(255,255,255,0.42));'
+                          : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-820, rgba(255,255,255,0.82));'"
                         @click="selectCity('destination', city.id)">
                   <div class="ik-top-band absolute inset-x-0 top-0 h-14"
-                       style="background: linear-gradient(135deg, rgba(201,156,78,0.18), rgba(201,156,78,0.03));"></div>
+                       style="background: linear-gradient(135deg, var(--b-c99c4e-180, rgba(201,156,78,0.18)), var(--b-c99c4e-30, rgba(201,156,78,0.03)));"></div>
                   <div class="relative p-3">
                     <div class="flex items-start gap-3">
                       <div class="relative shrink-0">
                         <div class="flex h-12 w-12 items-center justify-center rounded-[16px] border"
-                             style="border-color: rgba(201,156,78,0.18); background: linear-gradient(180deg, #fffdf8, #f7f1e5);">
+                             style="border-color: var(--l-c99c4e-180, rgba(201,156,78,0.18)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f7f1e5, #f7f1e5));">
                           <img :src="city.city_art" alt="" class="h-8 w-8 object-contain">
                         </div>
                         <div class="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-white shadow-sm">
@@ -253,15 +253,15 @@
                           </div>
                           <span class="mt-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full border"
                                 :style="String(destinationId) === String(city.id)
-                                  ? 'border-color: var(--ik-gold-dark); color: white; background: var(--ik-gold-dark);'
-                                  : 'border-color: rgba(166,124,46,0.24); color: var(--ik-gold-dark); background: rgba(201,156,78,0.08);'">
+                                  ? 'border-color: var(--ik-gold-dark); color: white; background: var(--on-gold-dark, var(--ik-gold-dark));'
+                                  : 'border-color: var(--l-a67c2e-240, rgba(166,124,46,0.24)); color: var(--ik-gold-dark); background: var(--b-c99c4e-80, rgba(201,156,78,0.08));'">
                             <i class="bi" :class="String(destinationId) === String(city.id) ? 'bi-check-lg' : 'bi-arrow-down-left'"></i>
                           </span>
                         </div>
                         <div class="mt-2 flex flex-wrap gap-1.5">
                           <template x-for="resource in city.resources" :key="`destination-${city.id}-${resource.key}`">
                             <span class="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px]"
-                                  style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.76);">
+                                  style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-760, rgba(255,255,255,0.76));">
                               <img :src="resource.icon" :alt="resource.label" class="h-3.5 w-3.5 object-contain">
                               <span x-text="new Intl.NumberFormat('pt-BR').format(Number(resource.amount || 0))"></span>
                             </span>
@@ -281,7 +281,7 @@
 
         <div class="mt-4 grid grid-cols-2 gap-2">
           <section class="rounded-[16px] border p-2.5"
-                   style="border-color: rgba(219,201,167,0.88); background: rgba(255,255,255,0.74);">
+                   style="border-color: var(--l-dbc9a7-880, rgba(219,201,167,0.88)); background: var(--b-ffffff-740, rgba(255,255,255,0.74));">
             <div class="mb-1.5 flex items-center justify-between gap-2">
               <div class="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Carga e ETA</div>
               <div class="text-[11px] font-medium text-ink">Perfil</div>
@@ -293,7 +293,7 @@
                       :class="String(loadPercent) === '{{ choice.0|escapejs }}'
                         ? 'translate-y-[-1px] ring-2 ring-[var(--ik-sea)]'
                         : 'hover:border-[var(--ik-sea)]/50 hover:bg-[rgba(79,134,185,0.05)]'"
-                      style="border-color: var(--ik-line); background: rgba(247,241,229,0.68);"
+                      style="border-color: var(--ik-line); background: var(--b-f7f1e5-680, rgba(247,241,229,0.68));"
                       @click="loadPercent='{{ choice.0|escapejs }}'">
                 <div class="text-xs font-bold text-ink">{{ choice.1 }}</div>
                 <div class="text-[9px] text-muted">por barco</div>
@@ -322,7 +322,7 @@
           </section>
 
           <section class="rounded-[16px] border p-2.5"
-                   style="border-color: rgba(219,201,167,0.88); background: rgba(255,255,255,0.74);">
+                   style="border-color: var(--l-dbc9a7-880, rgba(219,201,167,0.88)); background: var(--b-ffffff-740, rgba(255,255,255,0.74));">
             <div class="mb-1.5 flex items-center justify-between gap-2">
               <div class="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Pós-envio</div>
               <div class="text-[11px] font-medium text-ink">Chegada</div>
@@ -345,7 +345,7 @@
               <div class="flex items-center gap-2 rounded-lg border px-2.5 py-2"
                    style="border-color: var(--ik-line); background: var(--ik-sand-light);">
                 <div class="inline-flex h-7 w-7 items-center justify-center rounded-lg"
-                     style="background: rgba(95,140,78,0.10); color: var(--ik-good);">
+                     style="background: var(--b-5f8c4e-100, rgba(95,140,78,0.10)); color: var(--ik-good);">
                   <i class="bi bi-stopwatch text-[11px]"></i>
                 </div>
                 <div class="min-w-0 flex-1">
@@ -364,7 +364,7 @@
         </div>
 
         <section class="mt-4 rounded-[22px] border p-4"
-                 style="border-color: rgba(219,201,167,0.88); background: rgba(255,255,255,0.74);">
+                 style="border-color: var(--l-dbc9a7-880, rgba(219,201,167,0.88)); background: var(--b-ffffff-740, rgba(255,255,255,0.74));">
           <div class="mb-3 flex items-end justify-between gap-3">
             <div>
               <div class="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Carga</div>
@@ -373,7 +373,7 @@
             <div class="text-[11px] text-muted">Campos zerados ficam fora do envio</div>
           </div>
           <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
-            <div class="rounded-[20px] border px-3 py-3" data-load-key="wood" @input="loads.wood = Number($event.target.value || 0)" style="border-color: var(--ik-line); background: linear-gradient(180deg, rgba(247,241,229,0.72), rgba(255,255,255,0.92));">
+            <div class="rounded-[20px] border px-3 py-3" data-load-key="wood" @input="loads.wood = Number($event.target.value || 0)" style="border-color: var(--ik-line); background: linear-gradient(180deg, var(--b-f7f1e5-720, rgba(247,241,229,0.72)), var(--b-ffffff-920, rgba(255,255,255,0.92)));">
               <div class="flex items-center gap-3">
                 <img src="{% static 'game/resources/icon_wood.png' %}" alt="Madeira" class="h-6 w-6">
                 <div>
@@ -387,12 +387,12 @@
                 <button type="button" @click="setMax('wood')" class="rounded border px-1.5 py-0.5 font-semibold"
                         style="border-color: var(--ik-line); color: var(--ik-sea);" title="Usar todo o estoque da origem">Máx</button>
               </div>
-              <p class="mt-1 text-[11px]" style="color: #a15c07;" x-show="destinationFree('wood') !== null && loads.wood > destinationFree('wood')" x-cloak>
+              <p class="mt-1 text-[11px]" style="color: var(--t-a15c07, #a15c07);" x-show="destinationFree('wood') !== null && loads.wood > destinationFree('wood')" x-cloak>
                 <i class="bi bi-exclamation-triangle"></i> O destino só tem espaço para <span x-text="fmtNum(destinationFree('wood'))"></span>
               </p>
               {% for error in form.wood.errors %}<p class="form-error mt-1"><i class="bi bi-exclamation-circle text-[10px]"></i> {{ error }}</p>{% endfor %}
             </div>
-            <div class="rounded-[20px] border px-3 py-3" data-load-key="wine" @input="loads.wine = Number($event.target.value || 0)" style="border-color: var(--ik-line); background: linear-gradient(180deg, rgba(247,241,229,0.72), rgba(255,255,255,0.92));">
+            <div class="rounded-[20px] border px-3 py-3" data-load-key="wine" @input="loads.wine = Number($event.target.value || 0)" style="border-color: var(--ik-line); background: linear-gradient(180deg, var(--b-f7f1e5-720, rgba(247,241,229,0.72)), var(--b-ffffff-920, rgba(255,255,255,0.92)));">
               <div class="flex items-center gap-3">
                 <img src="{% static 'game/resources/icon_wine.png' %}" alt="Vinho" class="h-6 w-6">
                 <div>
@@ -406,12 +406,12 @@
                 <button type="button" @click="setMax('wine')" class="rounded border px-1.5 py-0.5 font-semibold"
                         style="border-color: var(--ik-line); color: var(--ik-sea);" title="Usar todo o estoque da origem">Máx</button>
               </div>
-              <p class="mt-1 text-[11px]" style="color: #a15c07;" x-show="destinationFree('wine') !== null && loads.wine > destinationFree('wine')" x-cloak>
+              <p class="mt-1 text-[11px]" style="color: var(--t-a15c07, #a15c07);" x-show="destinationFree('wine') !== null && loads.wine > destinationFree('wine')" x-cloak>
                 <i class="bi bi-exclamation-triangle"></i> O destino só tem espaço para <span x-text="fmtNum(destinationFree('wine'))"></span>
               </p>
               {% for error in form.wine.errors %}<p class="form-error mt-1"><i class="bi bi-exclamation-circle text-[10px]"></i> {{ error }}</p>{% endfor %}
             </div>
-            <div class="rounded-[20px] border px-3 py-3" data-load-key="marble" @input="loads.marble = Number($event.target.value || 0)" style="border-color: var(--ik-line); background: linear-gradient(180deg, rgba(247,241,229,0.72), rgba(255,255,255,0.92));">
+            <div class="rounded-[20px] border px-3 py-3" data-load-key="marble" @input="loads.marble = Number($event.target.value || 0)" style="border-color: var(--ik-line); background: linear-gradient(180deg, var(--b-f7f1e5-720, rgba(247,241,229,0.72)), var(--b-ffffff-920, rgba(255,255,255,0.92)));">
               <div class="flex items-center gap-3">
                 <img src="{% static 'game/resources/icon_marble.png' %}" alt="Mármore" class="h-6 w-6">
                 <div>
@@ -425,12 +425,12 @@
                 <button type="button" @click="setMax('marble')" class="rounded border px-1.5 py-0.5 font-semibold"
                         style="border-color: var(--ik-line); color: var(--ik-sea);" title="Usar todo o estoque da origem">Máx</button>
               </div>
-              <p class="mt-1 text-[11px]" style="color: #a15c07;" x-show="destinationFree('marble') !== null && loads.marble > destinationFree('marble')" x-cloak>
+              <p class="mt-1 text-[11px]" style="color: var(--t-a15c07, #a15c07);" x-show="destinationFree('marble') !== null && loads.marble > destinationFree('marble')" x-cloak>
                 <i class="bi bi-exclamation-triangle"></i> O destino só tem espaço para <span x-text="fmtNum(destinationFree('marble'))"></span>
               </p>
               {% for error in form.marble.errors %}<p class="form-error mt-1"><i class="bi bi-exclamation-circle text-[10px]"></i> {{ error }}</p>{% endfor %}
             </div>
-            <div class="rounded-[20px] border px-3 py-3" data-load-key="crystal" @input="loads.crystal = Number($event.target.value || 0)" style="border-color: var(--ik-line); background: linear-gradient(180deg, rgba(247,241,229,0.72), rgba(255,255,255,0.92));">
+            <div class="rounded-[20px] border px-3 py-3" data-load-key="crystal" @input="loads.crystal = Number($event.target.value || 0)" style="border-color: var(--ik-line); background: linear-gradient(180deg, var(--b-f7f1e5-720, rgba(247,241,229,0.72)), var(--b-ffffff-920, rgba(255,255,255,0.92)));">
               <div class="flex items-center gap-3">
                 <img src="{% static 'game/resources/icon_glass.png' %}" alt="Cristal" class="h-6 w-6">
                 <div>
@@ -444,12 +444,12 @@
                 <button type="button" @click="setMax('crystal')" class="rounded border px-1.5 py-0.5 font-semibold"
                         style="border-color: var(--ik-line); color: var(--ik-sea);" title="Usar todo o estoque da origem">Máx</button>
               </div>
-              <p class="mt-1 text-[11px]" style="color: #a15c07;" x-show="destinationFree('crystal') !== null && loads.crystal > destinationFree('crystal')" x-cloak>
+              <p class="mt-1 text-[11px]" style="color: var(--t-a15c07, #a15c07);" x-show="destinationFree('crystal') !== null && loads.crystal > destinationFree('crystal')" x-cloak>
                 <i class="bi bi-exclamation-triangle"></i> O destino só tem espaço para <span x-text="fmtNum(destinationFree('crystal'))"></span>
               </p>
               {% for error in form.crystal.errors %}<p class="form-error mt-1"><i class="bi bi-exclamation-circle text-[10px]"></i> {{ error }}</p>{% endfor %}
             </div>
-            <div class="rounded-[20px] border px-3 py-3" data-load-key="sulfur" @input="loads.sulfur = Number($event.target.value || 0)" style="border-color: var(--ik-line); background: linear-gradient(180deg, rgba(247,241,229,0.72), rgba(255,255,255,0.92));">
+            <div class="rounded-[20px] border px-3 py-3" data-load-key="sulfur" @input="loads.sulfur = Number($event.target.value || 0)" style="border-color: var(--ik-line); background: linear-gradient(180deg, var(--b-f7f1e5-720, rgba(247,241,229,0.72)), var(--b-ffffff-920, rgba(255,255,255,0.92)));">
               <div class="flex items-center gap-3">
                 <img src="{% static 'game/resources/icon_sulfur.png' %}" alt="Enxofre" class="h-6 w-6">
                 <div>
@@ -463,7 +463,7 @@
                 <button type="button" @click="setMax('sulfur')" class="rounded border px-1.5 py-0.5 font-semibold"
                         style="border-color: var(--ik-line); color: var(--ik-sea);" title="Usar todo o estoque da origem">Máx</button>
               </div>
-              <p class="mt-1 text-[11px]" style="color: #a15c07;" x-show="destinationFree('sulfur') !== null && loads.sulfur > destinationFree('sulfur')" x-cloak>
+              <p class="mt-1 text-[11px]" style="color: var(--t-a15c07, #a15c07);" x-show="destinationFree('sulfur') !== null && loads.sulfur > destinationFree('sulfur')" x-cloak>
                 <i class="bi bi-exclamation-triangle"></i> O destino só tem espaço para <span x-text="fmtNum(destinationFree('sulfur'))"></span>
               </p>
               {% for error in form.sulfur.errors %}<p class="form-error mt-1"><i class="bi bi-exclamation-circle text-[10px]"></i> {{ error }}</p>{% endfor %}

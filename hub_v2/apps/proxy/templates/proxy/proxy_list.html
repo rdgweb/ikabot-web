@@ -11,79 +11,79 @@
 <style>
   .px-head { display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:16px; }
   .px-head h1 { font-size:1.5rem; font-weight:700; color:var(--ik-ink); }
-  .px-head p { font-size:.85rem; color:#8a7b66; margin-top:2px; }
+  .px-head p { font-size:.85rem; color:var(--t-8a7b66, #8a7b66); margin-top:2px; }
   .px-acts { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
   .px-sum { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin-bottom:14px; }
-  .px-stat { display:flex; gap:12px; align-items:center; padding:14px 16px; border-radius:14px; border:1px solid var(--ik-line); border-left:4px solid var(--c); background:rgba(255,253,248,.95); }
+  .px-stat { display:flex; gap:12px; align-items:center; padding:14px 16px; border-radius:14px; border:1px solid var(--ik-line); border-left:4px solid var(--c); background:var(--b-fffdf8-950, rgba(255,253,248,.95)); }
   .px-stat > i { font-size:22px; color:var(--c); }
-  .px-l { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:#8a7b66; font-weight:600; }
-  .px-v { font-family:Rajdhani, sans-serif; font-size:26px; font-weight:700; line-height:1; color:#2b2117; }
-  .px-s { font-size:11px; color:#8a7b66; margin-top:2px; }
-  .px-bar { height:6px; border-radius:9999px; background:rgba(214,203,184,.5); overflow:hidden; margin-top:6px; display:flex; }
-  .px-pill { display:inline-flex; align-items:center; gap:5px; height:20px; padding:0 8px; border-radius:9999px; font-size:11px; font-weight:600; background:rgba(79,134,185,.12); color:#2f5f8a; white-space:nowrap; }
-  .px-pill.lobby { background:rgba(139,94,52,.12); color:#6b4423; }
-  .px-pill.bad { background:#fee2e2; color:#b91c1c; }
-  .px-pill.ok { background:rgba(22,163,74,.12); color:#15803d; }
-  .px-pill.mute { background:rgba(156,163,175,.18); color:#4b5563; }
-  .px-pill.warn { background:#fef3c7; color:#92400e; }
-  .px-pill.org { background:rgba(124,58,237,.1); color:#6d28d9; }
+  .px-l { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--t-8a7b66, #8a7b66); font-weight:600; }
+  .px-v { font-family:Rajdhani, sans-serif; font-size:26px; font-weight:700; line-height:1; color:var(--t-2b2117, #2b2117); }
+  .px-s { font-size:11px; color:var(--t-8a7b66, #8a7b66); margin-top:2px; }
+  .px-bar { height:6px; border-radius:9999px; background:var(--b-d6cbb8-500, rgba(214,203,184,.5)); overflow:hidden; margin-top:6px; display:flex; }
+  .px-pill { display:inline-flex; align-items:center; gap:5px; height:20px; padding:0 8px; border-radius:9999px; font-size:11px; font-weight:600; background:var(--b-4f86b9-120, rgba(79,134,185,.12)); color:var(--t-2f5f8a, #2f5f8a); white-space:nowrap; }
+  .px-pill.lobby { background:var(--b-8b5e34-120, rgba(139,94,52,.12)); color:var(--t-6b4423, #6b4423); }
+  .px-pill.bad { background:var(--b-fee2e2, #fee2e2); color:var(--t-b91c1c, #b91c1c); }
+  .px-pill.ok { background:var(--b-16a34a-120, rgba(22,163,74,.12)); color:var(--t-15803d, #15803d); }
+  .px-pill.mute { background:var(--b-9ca3af-180, rgba(156,163,175,.18)); color:var(--t-4b5563, #4b5563); }
+  .px-pill.warn { background:var(--b-fef3c7, #fef3c7); color:var(--t-92400e, #92400e); }
+  .px-pill.org { background:var(--b-7c3aed-100, rgba(124,58,237,.1)); color:var(--t-6d28d9, #6d28d9); }
   .px-ip { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12px; }
   .px-lab { font-weight:700; font-family:ui-monospace, monospace; }
-  .px-card { border-radius:16px; border:1px solid var(--ik-line); background:rgba(255,253,248,.95); padding:14px 16px 10px; margin-bottom:14px; }
-  .px-card h3 { display:flex; align-items:center; gap:8px; font-size:14px; font-weight:700; color:#2b2117; margin-bottom:10px; flex-wrap:wrap; }
-  .px-card h3 small { font-weight:500; color:#8a7b66; font-size:12px; }
-  .px-alert { display:grid; grid-template-columns:40px minmax(0,1fr) auto; gap:14px; align-items:center; padding:12px 16px; border-radius:14px; border:1px solid #f3c4bb; border-left:4px solid #b91c1c; background:#fff5f3; margin-bottom:10px; }
-  .px-alert .ic { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; background:#fee2e2; color:#b91c1c; font-size:18px; }
-  .px-alert .t1 { font-weight:700; color:#2b2117; font-size:14px; }
-  .px-alert .m { font-size:12px; color:#6b5c48; margin-top:4px; display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; }
+  .px-card { border-radius:16px; border:1px solid var(--ik-line); background:var(--b-fffdf8-950, rgba(255,253,248,.95)); padding:14px 16px 10px; margin-bottom:14px; }
+  .px-card h3 { display:flex; align-items:center; gap:8px; font-size:14px; font-weight:700; color:var(--t-2b2117, #2b2117); margin-bottom:10px; flex-wrap:wrap; }
+  .px-card h3 small { font-weight:500; color:var(--t-8a7b66, #8a7b66); font-size:12px; }
+  .px-alert { display:grid; grid-template-columns:40px minmax(0,1fr) auto; gap:14px; align-items:center; padding:12px 16px; border-radius:14px; border:1px solid var(--l-f3c4bb, #f3c4bb); border-left:4px solid var(--l-b91c1c, #b91c1c); background:var(--b-fff5f3, #fff5f3); margin-bottom:10px; }
+  .px-alert .ic { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; background:var(--b-fee2e2, #fee2e2); color:var(--t-b91c1c, #b91c1c); font-size:18px; }
+  .px-alert .t1 { font-weight:700; color:var(--t-2b2117, #2b2117); font-size:14px; }
+  .px-alert .m { font-size:12px; color:var(--t-6b5c48, #6b5c48); margin-top:4px; display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; }
   .px-slots { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:10px; }
-  .px-slot { border:1px solid var(--ik-line); border-radius:12px; padding:10px 12px; background:#fffdf8; }
-  .px-slot .h { display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px; font-size:13px; font-weight:700; color:#2b2117; }
-  .px-slot .h small { font-weight:500; color:#8a7b66; font-size:11px; text-align:right; }
+  .px-slot { border:1px solid var(--ik-line); border-radius:12px; padding:10px 12px; background:var(--b-fffdf8, #fffdf8); }
+  .px-slot .h { display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px; font-size:13px; font-weight:700; color:var(--t-2b2117, #2b2117); }
+  .px-slot .h small { font-weight:500; color:var(--t-8a7b66, #8a7b66); font-size:11px; text-align:right; }
   .px-pos { display:grid; grid-template-columns:26px minmax(0,1fr) auto; gap:8px; align-items:center; font-size:12px; padding:3px 0; }
-  .px-pos .n { width:22px; height:22px; border-radius:7px; display:grid; place-items:center; font-size:11px; font-weight:700; background:rgba(79,134,185,.12); color:#2f5f8a; }
-  .px-pos.empty { color:#9ca3af; }
-  .px-pos.empty .n { background:rgba(156,163,175,.15); color:#9ca3af; }
-  .px-foot { margin-top:6px; font-size:11px; color:#8a7b66; }
-  .px-grp { font-size:10px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#8a7b66; margin:6px 0 3px; }
+  .px-pos .n { width:22px; height:22px; border-radius:7px; display:grid; place-items:center; font-size:11px; font-weight:700; background:var(--b-4f86b9-120, rgba(79,134,185,.12)); color:var(--t-2f5f8a, #2f5f8a); }
+  .px-pos.empty { color:var(--t-9ca3af, #9ca3af); }
+  .px-pos.empty .n { background:var(--b-9ca3af-150, rgba(156,163,175,.15)); color:var(--t-9ca3af, #9ca3af); }
+  .px-foot { margin-top:6px; font-size:11px; color:var(--t-8a7b66, #8a7b66); }
+  .px-grp { font-size:10px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--t-8a7b66, #8a7b66); margin:6px 0 3px; }
   .px-row { display:grid; grid-template-columns:10px minmax(0,1fr) auto auto; gap:8px; align-items:center; font-size:12px; padding:3px 0; }
-  .px-row.use { padding:5px 8px; margin:0 -8px; border-radius:8px; background:rgba(22,163,74,.06); }
-  .px-row .d { width:8px; height:8px; border-radius:9999px; background:#9ca3af; }
-  .px-row .d.ok { background:#16a34a; } .px-row .d.bad { background:#dc2626; } .px-row .d.mute { background:#c4b8a4; }
+  .px-row.use { padding:5px 8px; margin:0 -8px; border-radius:8px; background:var(--b-16a34a-60, rgba(22,163,74,.06)); }
+  .px-row .d { width:8px; height:8px; border-radius:9999px; background:var(--b-9ca3af, #9ca3af); }
+  .px-row .d.ok { background:var(--b-16a34a, #16a34a); } .px-row .d.bad { background:var(--b-dc2626, #dc2626); } .px-row .d.mute { background:var(--b-c4b8a4, #c4b8a4); }
   .px-sw { display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px; margin-bottom:10px; }
-  .px-sw-k { border:1px solid var(--ik-line); border-radius:12px; padding:10px 12px; background:#fffdf8; display:flex; flex-direction:column; gap:2px; }
-  .px-sw-k span { font-size:11px; color:#8a7b66; font-weight:600; }
-  .px-sw-k b { font-size:22px; color:#2b2117; line-height:1.1; } .px-sw-k b small { font-size:12px; color:#8a7b66; font-weight:600; }
-  .px-sw-k em { font-style:normal; font-size:11px; color:#8a7b66; }
+  .px-sw-k { border:1px solid var(--ik-line); border-radius:12px; padding:10px 12px; background:var(--b-fffdf8, #fffdf8); display:flex; flex-direction:column; gap:2px; }
+  .px-sw-k span { font-size:11px; color:var(--t-8a7b66, #8a7b66); font-weight:600; }
+  .px-sw-k b { font-size:22px; color:var(--t-2b2117, #2b2117); line-height:1.1; } .px-sw-k b small { font-size:12px; color:var(--t-8a7b66, #8a7b66); font-weight:600; }
+  .px-sw-k em { font-style:normal; font-size:11px; color:var(--t-8a7b66, #8a7b66); }
   .px-swap { display:inline-flex; align-items:center; gap:4px; height:22px; padding:0 9px; border-radius:9999px; font-size:11px; font-weight:600;
-    border:1px solid rgba(124,58,237,.35); color:#6d28d9; background:rgba(124,58,237,.06); white-space:nowrap; cursor:pointer; }
-  .px-swap:hover { background:rgba(124,58,237,.14); }
+    border:1px solid var(--l-7c3aed-350, rgba(124,58,237,.35)); color:var(--t-6d28d9, #6d28d9); background:var(--b-7c3aed-60, rgba(124,58,237,.06)); white-space:nowrap; cursor:pointer; }
+  .px-swap:hover { background:var(--b-7c3aed-140, rgba(124,58,237,.14)); }
   .px-swap.sm { width:22px; padding:0; justify-content:center; }
   .px-swap[disabled] { opacity:.4; cursor:not-allowed; }
   .px-chips { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:2px 0 12px; }
-  .px-chip { height:28px; padding:0 12px; border-radius:9999px; font-size:12px; font-weight:600; border:1px solid var(--ik-line); background:#fffdf8; color:#5b4a36; display:inline-flex; align-items:center; gap:6px; }
-  .px-chip.on { background:var(--ik-sea, #4f86b9); color:#fff; border-color:transparent; }
+  .px-chip { height:28px; padding:0 12px; border-radius:9999px; font-size:12px; font-weight:600; border:1px solid var(--ik-line); background:var(--b-fffdf8, #fffdf8); color:var(--t-5b4a36, #5b4a36); display:inline-flex; align-items:center; gap:6px; }
+  .px-chip.on { background:var(--on-sea, var(--ik-sea, #4f86b9)); color:#fff; border-color:transparent; }
   .px-chip b { font-weight:700; opacity:.75; }
   table.px-t { width:100%; border-collapse:separate; border-spacing:0; font-size:12px; }
-  .px-t th { text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:#8a7b66; font-weight:600; padding:6px 10px; border-bottom:1px solid var(--ik-line); white-space:nowrap; }
-  .px-t td { padding:8px 10px; border-bottom:1px solid rgba(214,203,184,.5); color:#2b2117; vertical-align:middle; }
+  .px-t th { text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--t-8a7b66, #8a7b66); font-weight:600; padding:6px 10px; border-bottom:1px solid var(--ik-line); white-space:nowrap; }
+  .px-t td { padding:8px 10px; border-bottom:1px solid var(--l-d6cbb8-500, rgba(214,203,184,.5)); color:var(--t-2b2117, #2b2117); vertical-align:middle; }
   .px-t tr.row { cursor:pointer; }
-  .px-t tr.row:hover td { background:rgba(79,134,185,.05); }
-  .px-t tr.two td { background:#fff5f3; }
-  .px-t tr.open td { background:rgba(79,134,185,.07); border-bottom:0; }
-  .px-hist { padding:4px 10px 14px 46px !important; background:rgba(79,134,185,.04) !important; }
+  .px-t tr.row:hover td { background:var(--b-4f86b9-50, rgba(79,134,185,.05)); }
+  .px-t tr.two td { background:var(--b-fff5f3, #fff5f3); }
+  .px-t tr.open td { background:var(--b-4f86b9-70, rgba(79,134,185,.07)); border-bottom:0; }
+  .px-hist { padding:4px 10px 14px 46px !important; background:var(--b-4f86b9-40, rgba(79,134,185,.04)) !important; }
   .px-tl { display:flex; flex-direction:column; border-left:2px solid var(--ik-line); margin-left:6px; }
-  .px-tl-it { position:relative; padding:5px 0 5px 16px; display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; font-size:12px; color:#2b2117; }
-  .px-tl-it::before { content:""; position:absolute; left:-6px; top:10px; width:10px; height:10px; border-radius:50%; background:#fff; border:2px solid var(--c, #4f86b9); }
+  .px-tl-it { position:relative; padding:5px 0 5px 16px; display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; font-size:12px; color:var(--t-2b2117, #2b2117); }
+  .px-tl-it::before { content:""; position:absolute; left:-6px; top:10px; width:10px; height:10px; border-radius:50%; background:var(--b-ffffff, #fff); border:2px solid var(--c, #4f86b9); }
   .px-tl-it.now::before { background:var(--c, #4f86b9); }
-  .px-tl-it .when { color:#8a7b66; min-width:150px; }
-  .px-tl-it small { color:#8a7b66; }
-  .px-chev { color:#8a7b66; transition:.15s; display:inline-block; }
+  .px-tl-it .when { color:var(--t-8a7b66, #8a7b66); min-width:150px; }
+  .px-tl-it small { color:var(--t-8a7b66, #8a7b66); }
+  .px-chev { color:var(--t-8a7b66, #8a7b66); transition:.15s; display:inline-block; }
   tr.open .px-chev { transform:rotate(90deg); }
-  .px-switch { display:inline-flex; align-items:center; gap:8px; font-size:12px; color:#5b4a36; text-decoration:none; }
-  .px-switch .k { width:34px; height:20px; border-radius:9999px; background:#d6cbb8; position:relative; transition:.15s; }
-  .px-switch .k::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; transition:.15s; }
-  .px-switch.on .k { background:var(--ik-sea, #4f86b9); }
+  .px-switch { display:inline-flex; align-items:center; gap:8px; font-size:12px; color:var(--t-5b4a36, #5b4a36); text-decoration:none; }
+  .px-switch .k { width:34px; height:20px; border-radius:9999px; background:var(--b-d6cbb8, #d6cbb8); position:relative; transition:.15s; }
+  .px-switch .k::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:var(--b-ffffff, #fff); transition:.15s; }
+  .px-switch.on .k { background:var(--on-sea, var(--ik-sea, #4f86b9)); }
   .px-switch.on .k::after { left:16px; }
   .px-do { display:flex; gap:4px; justify-content:flex-end; }
   #px-table .px-t { transition:opacity .12s; }
@@ -147,11 +147,11 @@
 </div>
 
 <div class="px-sum">
-  <div class="px-stat" style="--c:#15803d;"><i class="bi bi-box-seam"></i><div style="flex:1; min-width:0;"><p class="px-l">Livres</p><p class="px-v">{{ stock.free }}</p><p class="px-s">nunca usados · plataforma</p>
-    <div class="px-bar"><span style="width:{{ stock.pct.free }}%;background:#15803d"></span><span style="width:{{ stock.pct.used }}%;background:#8b5e34"></span><span style="width:{{ stock.pct.parked }}%;background:#9ca3af"></span></div></div></div>
-  <div class="px-stat" style="--c:#8b5e34;"><i class="bi bi-person-badge"></i><div><p class="px-l">Em uso</p><p class="px-v">{{ stock.used }}</p><p class="px-s">{{ stock.lobbies }} lobb{{ stock.lobbies|pluralize:"y,ies" }}{% if stock.nodes %} · {{ stock.nodes }} de nó{% endif %}</p></div></div>
-  <div class="px-stat" style="--c:#6b7280;"><i class="bi bi-pause-circle"></i><div><p class="px-l">Parados</p><p class="px-v">{{ stock.parked }}</p><p class="px-s">liberados, presos ao dono</p></div></div>
-  <div class="px-stat" style="--c:#7c3aed;"><i class="bi bi-arrow-left-right"></i><div><p class="px-l">Trocas do provedor</p><p class="px-v">{{ stock.rotated }}</p><p class="px-s">endereços trocados em 30 dias</p></div></div>
+  <div class="px-stat" style="--c:var(--t-15803d, #15803d);"><i class="bi bi-box-seam"></i><div style="flex:1; min-width:0;"><p class="px-l">Livres</p><p class="px-v">{{ stock.free }}</p><p class="px-s">nunca usados · plataforma</p>
+    <div class="px-bar"><span style="width:{{ stock.pct.free }}%;background:var(--b-15803d, #15803d)"></span><span style="width:{{ stock.pct.used }}%;background:var(--b-8b5e34, #8b5e34)"></span><span style="width:{{ stock.pct.parked }}%;background:var(--b-9ca3af, #9ca3af)"></span></div></div></div>
+  <div class="px-stat" style="--c:var(--t-8b5e34, #8b5e34);"><i class="bi bi-person-badge"></i><div><p class="px-l">Em uso</p><p class="px-v">{{ stock.used }}</p><p class="px-s">{{ stock.lobbies }} lobb{{ stock.lobbies|pluralize:"y,ies" }}{% if stock.nodes %} · {{ stock.nodes }} de nó{% endif %}</p></div></div>
+  <div class="px-stat" style="--c:var(--t-6b7280, #6b7280);"><i class="bi bi-pause-circle"></i><div><p class="px-l">Parados</p><p class="px-v">{{ stock.parked }}</p><p class="px-s">liberados, presos ao dono</p></div></div>
+  <div class="px-stat" style="--c:var(--t-7c3aed, #7c3aed);"><i class="bi bi-arrow-left-right"></i><div><p class="px-l">Trocas do provedor</p><p class="px-v">{{ stock.rotated }}</p><p class="px-s">endereços trocados em 30 dias</p></div></div>
 </div>
 
 {% for alert in alerts %}
@@ -209,7 +209,7 @@
         <span><span class="px-lab">{{ u.label }}</span> <span class="px-ip">{{ u.address }}</span>{% if u.multi %} <span class="px-pill bad">+1 lobby</span>{% endif %}</span>
         <span class="px-pill ok">{% if u.node %}nó {{ u.node }}{% elif u.latency %}{{ u.latency }} ms{% else %}ok{% endif %}</span></div>
       {% empty %}
-      <div class="px-row use"><span class="d bad"></span><span style="color:#b91c1c;">nenhum funcionando</span><span class="px-pill mute">pega um na próxima entrada</span></div>
+      <div class="px-row use"><span class="d bad"></span><span style="color:var(--t-b91c1c, #b91c1c);">nenhum funcionando</span><span class="px-pill mute">pega um na próxima entrada</span></div>
       {% endfor %}
       {% if card.kept %}
       <div class="px-grp">Guardados do lobby</div>
@@ -221,7 +221,7 @@
         {% if not k.queued or k.queued.wait != 'pedida' %}{% include "proxy/partials/replace_button.html" with pk=k.pk label=k.label owner=card.account.label small=1 %}{% endif %}</div>
       {% endfor %}
       {% endif %}
-      {% if card.left %}<div class="px-foot"><span style="color:#b91c1c;">{% for l in card.left %}{{ l.label }} → hoje de {{ l.now }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></div>{% endif %}
+      {% if card.left %}<div class="px-foot"><span style="color:var(--t-b91c1c, #b91c1c);">{% for l in card.left %}{{ l.label }} → hoje de {{ l.now }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></div>{% endif %}
     </div>
     {% endfor %}
   </div>
@@ -249,7 +249,7 @@
         <td>{% if r.owner %}<span class="px-pill lobby">{{ r.owner }}</span>{% else %}<span class="text-muted">—</span>{% endif %}
           {% if r.lobbies > 1 %} <span class="px-pill bad">{{ r.lobbies }} lobbies{% if r.orgs > 1 %} · {{ r.orgs }} org.{% endif %}</span>{% endif %}</td>
         <td><span class="px-pill {% if r.kind == 'used' and r.use != 'falha' %}{% if r.use == 'reserva' %}mute{% else %}ok{% endif %}{% elif r.kind == 'parked' %}warn{% elif r.kind == 'gone' or r.use == 'falha' %}bad{% else %}ok{% endif %}">{{ r.situation }}</span>
-          {% if r.rotations %} <span class="px-pill" style="background:rgba(124,58,237,.1);color:#6d28d9;" title="trocas de endereço em 30 dias"><i class="bi bi-arrow-left-right"></i> {{ r.rotations }}</span>{% endif %}</td>
+          {% if r.rotations %} <span class="px-pill" style="background:var(--b-7c3aed-100, rgba(124,58,237,.1));color:var(--t-6d28d9, #6d28d9);" title="trocas de endereço em 30 dias"><i class="bi bi-arrow-left-right"></i> {{ r.rotations }}</span>{% endif %}</td>
         <td class="px-hide">{{ r.proxy.country_code|default:"—" }}</td>
         <td class="px-hide">{% if r.proxy.last_test_status %}<span class="px-pill ok" title="{{ r.proxy.last_test_at|date:'d/m H:i' }}">ok</span>{% elif r.proxy.last_test_status is None %}<span class="px-pill mute">—</span>{% else %}<span class="px-pill bad" title="{{ r.proxy.last_test_at|date:'d/m H:i' }}">falha</span>{% endif %}</td>
         <td class="px-hide">{% if r.proxy.last_test_latency_ms is not None %}{{ r.proxy.last_test_latency_ms }} ms{% else %}—{% endif %}</td>

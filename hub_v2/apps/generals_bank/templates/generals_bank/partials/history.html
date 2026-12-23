@@ -25,7 +25,7 @@
       <div class="flex items-center gap-2 flex-wrap">
         {% status_chip task.status task.get_status_display %}
         <span>{{ task.producer_game_account.name }} · {{ task.quantity_target|intcomma }}× {{ task.unit_id|unit_label }}</span>
-        {% if task.failure_reason %}<span style="color: #9a3b2e;">— {{ task.failure_reason }}</span>{% endif %}
+        {% if task.failure_reason %}<span style="color: var(--t-9a3b2e, #9a3b2e);">— {{ task.failure_reason }}</span>{% endif %}
       </div>
       {% endfor %}
     </div>

@@ -15,7 +15,7 @@
       <span class="ikl-cycle-name">{{ cycle.title }}{% if cycle.more_jobs %} <span style="font-weight:500;color:var(--ik-muted)">+ {{ cycle.more_jobs }} job{{ cycle.more_jobs|pluralize }}</span>{% endif %}</span>
       <span class="ikl-pill" style="--c:{{ cycle.color }}">{{ cycle.status_label }}</span>
       {% if cycle.errors %}<span class="ikl-pill ikl-soft" style="--c:var(--ik-bad)"><i class="bi bi-x-circle-fill"></i>{{ cycle.errors }} erro{{ cycle.errors|pluralize }}</span>{% endif %}
-      {% if cycle.warnings %}<span class="ikl-pill ikl-soft" style="--c:#d97706"><i class="bi bi-exclamation-triangle-fill"></i>{{ cycle.warnings }} aviso{{ cycle.warnings|pluralize }}</span>{% endif %}
+      {% if cycle.warnings %}<span class="ikl-pill ikl-soft" style="--c:var(--t-d97706, #d97706)"><i class="bi bi-exclamation-triangle-fill"></i>{{ cycle.warnings }} aviso{{ cycle.warnings|pluralize }}</span>{% endif %}
       <span class="ikl-cycle-meta">
         <span title="Primeira e última linha deste ciclo"><i class="bi bi-calendar3"></i> {{ cycle.first_at|localtime_format:"%d/%m %H:%M:%S" }} → {% if cycle.same_day %}{{ cycle.last_at|localtime_format:"%H:%M:%S" }}{% else %}{{ cycle.last_at|localtime_format:"%d/%m %H:%M:%S" }}{% endif %}</span>
         <span title="Tempo entre a primeira e a última linha"><i class="bi bi-stopwatch"></i> {{ cycle.duration }}</span>

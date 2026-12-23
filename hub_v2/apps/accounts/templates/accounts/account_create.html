@@ -14,20 +14,20 @@
   .ac-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
   @media (max-width: 1100px) { .ac-grid { grid-template-columns: 1fr; } }
   .ac-step { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; font-size: .78rem; font-weight: 700;
-             background: rgba(201,156,78,.2); color: #7a5618; flex-shrink: 0; }
+             background: var(--b-c99c4e-200, rgba(201,156,78,.2)); color: var(--t-7a5618, #7a5618); flex-shrink: 0; }
   .ac-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .9rem 1rem; }
   .ac-fields .form-group { margin: 0; }
   .ac-who { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: .75rem; }
   .ac-choice { display: flex; flex-direction: column; gap: .45rem; padding: 1rem 1.05rem; border-radius: 14px; border: 1px solid var(--ik-line);
-               background: rgba(255,255,255,.45); color: var(--ik-ink); text-decoration: none; text-align: left; cursor: pointer; width: 100%; font: inherit; }
-  .ac-choice:hover { border-color: rgba(201,156,78,.65); background: rgba(201,156,78,.07); }
-  .ac-choice.main { border-color: rgba(201,156,78,.55); background: linear-gradient(135deg, rgba(201,156,78,.14), rgba(201,156,78,.03)); }
+               background: var(--b-ffffff-450, rgba(255,255,255,.45)); color: var(--ik-ink); text-decoration: none; text-align: left; cursor: pointer; width: 100%; font: inherit; }
+  .ac-choice:hover { border-color: var(--l-c99c4e-650, rgba(201,156,78,.65)); background: var(--b-c99c4e-70, rgba(201,156,78,.07)); }
+  .ac-choice.main { border-color: var(--l-c99c4e-550, rgba(201,156,78,.55)); background: linear-gradient(135deg, var(--b-c99c4e-140, rgba(201,156,78,.14)), var(--b-c99c4e-30, rgba(201,156,78,.03))); }
   .ac-choice b { display: flex; align-items: center; gap: .5rem; font-size: .95rem; }
-  .ac-choice b i { font-size: 1.2rem; color: #b4863a; }
+  .ac-choice b i { font-size: 1.2rem; color: var(--t-b4863a, #b4863a); }
   .ac-choice span { font-size: .78rem; color: var(--ik-muted); line-height: 1.4; }
   .ac-actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1rem; }
   .ac-note { display: flex; gap: .55rem; align-items: flex-start; margin-top: .75rem; padding: .65rem .8rem; border-radius: 10px; font-size: .8rem;
-             background: rgba(95,140,78,.1); color: #2f5f2a; }
+             background: var(--b-5f8c4e-100, rgba(95,140,78,.1)); color: var(--t-2f5f2a, #2f5f2a); }
 </style>
 
 <div class="org-head">
@@ -36,7 +36,7 @@
 </div>
 
 {% for message in messages %}
-<div class="org-panel" style="margin-bottom: 1rem; padding: .7rem .9rem; border-left: 4px solid {% if message.tags == 'error' %}#b3402f{% else %}#2d7a2d{% endif %}; font-size: .85rem;">{{ message }}</div>
+<div class="org-panel" style="margin-bottom: 1rem; padding: .7rem .9rem; border-left: 4px solid {% if message.tags == 'error' %}var(--l-b3402f, #b3402f){% else %}var(--l-2d7a2d, #2d7a2d){% endif %}; font-size: .85rem;">{{ message }}</div>
 {% endfor %}
 
 {# N-318: "Agente da plataforma" asks for the node without reloading, so what was typed stays #}
@@ -58,7 +58,7 @@
   } }">
   {% csrf_token %}
   {% if form.non_field_errors %}
-  <div class="org-panel" style="margin-bottom: 1rem; border-left: 4px solid #b3402f;">{% for e in form.non_field_errors %}<p class="text-sm" style="margin: 0; color: #8c3028;">{{ e }}</p>{% endfor %}</div>
+  <div class="org-panel" style="margin-bottom: 1rem; border-left: 4px solid var(--l-b3402f, #b3402f);">{% for e in form.non_field_errors %}<p class="text-sm" style="margin: 0; color: var(--t-8c3028, #8c3028);">{{ e }}</p>{% endfor %}</div>
   {% endif %}
 
   <div class="ac-grid">
@@ -139,7 +139,7 @@
       </section>
 
       <details class="org-panel" {% if form.notes.value %}open{% endif %}>
-        <summary class="text-sm font-semibold" style="cursor: pointer; color: var(--ik-ink);"><i class="bi bi-journal-text" style="color: #b4863a;"></i> Observações</summary>
+        <summary class="text-sm font-semibold" style="cursor: pointer; color: var(--ik-ink);"><i class="bi bi-journal-text" style="color: var(--t-b4863a, #b4863a);"></i> Observações</summary>
         <div style="margin-top: .7rem;">{{ form.notes }}</div>
       </details>
     </div>

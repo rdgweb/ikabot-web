@@ -1,7 +1,7 @@
 {# N-91: estilo e comportamento dos logs de execucao. Incluir uma vez por pagina, depois do bloco de logs. #}
 <style>
   .ikl-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:10px}
-  .ikl-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--ik-line);border-radius:999px;padding:3px 10px;font-size:11px;font-weight:600;line-height:1.5;color:var(--ik-ink);background:#fff;cursor:pointer;user-select:none;transition:opacity .15s,background .15s}
+  .ikl-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--ik-line);border-radius:999px;padding:3px 10px;font-size:11px;font-weight:600;line-height:1.5;color:var(--ik-ink);background:var(--b-ffffff, #fff);cursor:pointer;user-select:none;transition:opacity .15s,background .15s}
   .ikl-chip:hover{background:var(--ik-sand-light)}
   .ikl-chip i{color:var(--c);font-size:12px}
   .ikl-chip b{font-weight:700;font-variant-numeric:tabular-nums;color:var(--ik-muted)}
@@ -20,8 +20,8 @@
   .ikl-row{display:flex;align-items:flex-start;gap:10px;padding:5px 10px;border-radius:10px;border-left:3px solid transparent}
   .ikl-row + .ikl-row{margin-top:2px}
   .ikl-row:hover{background:var(--ik-sand-light)}
-  .ikl-row[data-level="error"]{border-left-color:var(--ik-bad);background:color-mix(in srgb,var(--ik-bad) 8%,transparent)}
-  .ikl-row[data-level="warn"]{border-left-color:#d97706;background:color-mix(in srgb,#d97706 9%,transparent)}
+  .ikl-row[data-level="error"]{border-left-color:var(--ik-bad);background:color-mix(in srgb,var(--on-bad, var(--ik-bad)) 8%,transparent)}
+  .ikl-row[data-level="warn"]{border-left-color:var(--l-d97706, #d97706);background:color-mix(in srgb,var(--b-d97706, #d97706) 9%,transparent)}
   .ikl-row[data-level="debug"] .ikl-title{font-weight:500;color:var(--ik-muted)}
   .ikl-ico{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:14px;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent)}
   .ikl-ico img{width:22px;height:22px;object-fit:contain}
@@ -31,7 +31,7 @@
   .ikl-tag{display:inline-block;margin-right:6px;border-radius:5px;padding:0 6px;font-size:10.5px;font-weight:600;vertical-align:1px;color:var(--ik-muted);background:var(--ik-sand-light);border:1px solid var(--ik-line)}
   a.ikl-tag:hover{color:var(--ik-sea)}
   .ikl-fields{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:3px}
-  .ikl-f{display:inline-flex;align-items:center;gap:5px;max-width:100%;border:1px solid var(--ik-line);border-radius:7px;padding:1px 8px;font-size:11.5px;line-height:1.6;color:var(--ik-ink);background:#fff}
+  .ikl-f{display:inline-flex;align-items:center;gap:5px;max-width:100%;border:1px solid var(--ik-line);border-radius:7px;padding:1px 8px;font-size:11.5px;line-height:1.6;color:var(--ik-ink);background:var(--b-ffffff, #fff)}
   .ikl-f > span{color:var(--ik-muted)}
   .ikl-f b{font-weight:600;font-variant-numeric:tabular-nums;word-break:break-word}
   .ikl-f img{width:15px;height:15px;object-fit:contain}
@@ -55,7 +55,7 @@
   .ikl-cycle > summary:hover{filter:brightness(.98)}
   .ikl-cycle-caret{flex:none;font-size:11px;color:var(--ik-muted);transition:transform .15s}
   .ikl-cycle[open] > summary .ikl-cycle-caret{transform:rotate(90deg)}
-  .ikl-cycle-art{flex:none;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:#fff;border:1px solid var(--ik-line);color:var(--ik-sea)}
+  .ikl-cycle-art{flex:none;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:var(--b-ffffff, #fff);border:1px solid var(--ik-line);color:var(--ik-sea)}
   .ikl-cycle-art img{width:28px;height:28px;object-fit:contain}
   .ikl-cycle-num{font-size:13px;font-weight:700;color:var(--ik-ink);white-space:nowrap}
   .ikl-cycle-name{font-size:12.5px;font-weight:600;color:var(--ik-ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -63,7 +63,7 @@
   .ikl-pill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 8px;font-size:10.5px;font-weight:700;color:#fff;background:var(--c)}
   .ikl-pill.ikl-soft{color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent)}
   .ikl-cycle-body{padding:8px 10px 12px}
-  .ikl-job{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 4px 4px;padding:5px 10px;border-radius:8px;border:1px solid var(--ik-line);background:#fff;font-size:12px}
+  .ikl-job{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 4px 4px;padding:5px 10px;border-radius:8px;border:1px solid var(--ik-line);background:var(--b-ffffff, #fff);font-size:12px}
   .ikl-job:first-child{margin-top:2px}
   .ikl-job-name{font-weight:600;color:var(--ik-ink);min-width:0}
   .ikl-job-meta{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:11px;color:var(--ik-muted);font-variant-numeric:tabular-nums}

@@ -115,7 +115,7 @@
   {# ── Marcas (N-174/N-175) ── #}
   <div class="grid gap-3" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));">
     <form method="post" action="{% url 'worldintel:player-mark' %}" class="card !p-4"
-          style="{% if mark_multi %}border-color: rgba(187,81,67,.45); background: rgba(187,81,67,.05);{% endif %}">
+          style="{% if mark_multi %}border-color: var(--l-bb5143-450, rgba(187,81,67,.45)); background: var(--b-bb5143-50, rgba(187,81,67,.05));{% endif %}">
       {% csrf_token %}
       <input type="hidden" name="dump" value="{{ selected_dump.pk }}">
       <input type="hidden" name="kind" value="multi">
@@ -144,7 +144,7 @@
       {% endif %}
     </form>
     <form method="post" action="{% url 'worldintel:player-mark' %}" class="card !p-4"
-          style="{% if mark_pirate %}border-color: rgba(201,156,78,.6); background: rgba(201,156,78,.07);{% endif %}">
+          style="{% if mark_pirate %}border-color: var(--l-c99c4e-600, rgba(201,156,78,.6)); background: var(--b-c99c4e-70, rgba(201,156,78,.07));{% endif %}">
       {% csrf_token %}
       <input type="hidden" name="dump" value="{{ selected_dump.pk }}">
       <input type="hidden" name="kind" value="pirate_target">

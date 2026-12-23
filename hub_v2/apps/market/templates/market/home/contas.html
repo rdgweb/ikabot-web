@@ -6,7 +6,7 @@
       <a href="?tab=contas&view=geral" class="{% if view == 'geral' %}on{% endif %}">Compram no geral</a>
       <a href="?tab=contas&view=fechadas" class="{% if view == 'fechadas' %}on{% endif %}">Fechadas</a>
     </div>
-    <div class="mk-legend"><span><i style="background:#c9a25a"></i>reservado</span><span><i style="background:#9aa7b4"></i>Res. Ouro</span><span><i style="background:var(--ik-good)"></i>disponível</span></div>
+    <div class="mk-legend"><span><i style="background:var(--b-c9a25a, #c9a25a)"></i>reservado</span><span><i style="background:var(--b-9aa7b4, #9aa7b4)"></i>Res. Ouro</span><span><i style="background:var(--on-good, var(--ik-good))"></i>disponível</span></div>
   </div>
 
   <div class="mk-tbl">
@@ -30,8 +30,8 @@
           <td class="r">{% url 'accounts:game-account-market-gold' ga.pk as u %}{% include "market/home/edit_reserve.html" with url=u name="market_min_gold" val=ga.market_min_gold pct=ga.market_min_gold_pct step=100000 hint="do ouro da conta" %}</td>
           <td class="r">
             {% if row.has_snapshot %}
-            <b class="num" style="color:{% if row.available %}#4b7a3c{% else %}var(--ik-bad){% endif %}">{{ row.available|intcomma }}</b>
-            <div class="mk-stack" title="atual {{ row.current|intcomma }} · reservado {{ row.reserved|intcomma }} · Res. Ouro {{ row.minimum|intcomma }}"><i style="width:{{ row.bar.reserved }}%;background:#c9a25a"></i><i style="width:{{ row.bar.minimum }}%;background:#9aa7b4"></i><i style="width:{{ row.bar.free }}%;background:var(--ik-good)"></i></div>
+            <b class="num" style="color:{% if row.available %}var(--t-4b7a3c, #4b7a3c){% else %}var(--ik-bad){% endif %}">{{ row.available|intcomma }}</b>
+            <div class="mk-stack" title="atual {{ row.current|intcomma }} · reservado {{ row.reserved|intcomma }} · Res. Ouro {{ row.minimum|intcomma }}"><i style="width:{{ row.bar.reserved }}%;background:var(--b-c9a25a, #c9a25a)"></i><i style="width:{{ row.bar.minimum }}%;background:var(--b-9aa7b4, #9aa7b4)"></i><i style="width:{{ row.bar.free }}%;background:var(--on-good, var(--ik-good))"></i></div>
             <span class="mk-sub">de {{ row.current|intcomma }}</span>
             {% else %}<span class="mk-sub">sem leitura</span>{% endif %}
           </td>

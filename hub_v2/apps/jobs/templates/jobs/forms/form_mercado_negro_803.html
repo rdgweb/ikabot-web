@@ -7,10 +7,10 @@
 {{ black_market_ui.price_limits|json_script:"bm-price-limits-data" }}
 
 <div class="mb-5 rounded-[24px] border shadow-[0_12px_40px_rgba(20,12,8,0.14)]"
-     style="border-color: rgba(40,20,10,0.22); background:
-       radial-gradient(800px 280px at 0% 0%, rgba(187,81,67,0.14), transparent 60%),
-       radial-gradient(700px 240px at 100% 100%, rgba(80,50,20,0.10), transparent 60%),
-       linear-gradient(180deg, rgba(255,252,245,0.98), rgba(247,241,229,0.94));"
+     style="border-color: var(--l-28140a-220, rgba(40,20,10,0.22)); background:
+       radial-gradient(800px 280px at 0% 0%, var(--b-bb5143-140, rgba(187,81,67,0.14)), transparent 60%),
+       radial-gradient(700px 240px at 100% 100%, var(--b-503214-100, rgba(80,50,20,0.10)), transparent 60%),
+       linear-gradient(180deg, var(--b-fffcf5-980, rgba(255,252,245,0.98)), var(--b-f7f1e5-940, rgba(247,241,229,0.94)));"
      x-data="{
        cities: JSON.parse(document.getElementById('bm-cities-data')?.textContent || '[]'),
        troopsUnits: JSON.parse(document.getElementById('bm-troops-data')?.textContent || '[]'),
@@ -71,12 +71,12 @@
 
   {# ── Header ── #}
   <div class="border-b px-5 py-5 md:px-6"
-       style="border-color: rgba(40,20,10,0.15); background: linear-gradient(180deg, rgba(255,255,255,0.56), rgba(255,255,255,0));">
+       style="border-color: var(--l-28140a-150, rgba(40,20,10,0.15)); background: linear-gradient(180deg, var(--b-ffffff-560, rgba(255,255,255,0.56)), var(--b-ffffff-0, rgba(255,255,255,0)));">
     <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
       <div>
         <div class="flex items-center gap-2">
           <div class="flex h-8 w-8 items-center justify-center rounded-xl"
-               style="background: linear-gradient(135deg, rgba(187,81,67,0.18), rgba(40,20,10,0.10));">
+               style="background: linear-gradient(135deg, var(--b-bb5143-180, rgba(187,81,67,0.18)), var(--b-28140a-100, rgba(40,20,10,0.10)));">
             <i class="bi bi-bag-dash-fill text-sm" style="color: var(--ik-bad);"></i>
           </div>
           <div class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--ik-bad);">Mercado Negro</div>
@@ -87,7 +87,7 @@
         </p>
       </div>
       <div class="shrink-0 rounded-2xl border px-4 py-3 md:min-w-[18rem]"
-           style="border-color: rgba(187,81,67,0.18); background: rgba(255,255,255,0.78);">
+           style="border-color: var(--l-bb5143-180, rgba(187,81,67,0.18)); background: var(--b-ffffff-780, rgba(255,255,255,0.78));">
         <div class="text-[10px] uppercase tracking-[0.16em] text-muted">Cidade selecionada</div>
         <div class="mt-2 text-sm font-semibold text-ink"
              x-text="selectedCity() ? selectedCity().name : 'Nenhuma cidade selecionada'"></div>
@@ -105,7 +105,7 @@
       <div class="mb-3">
         <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-bad);">
           <span class="inline-flex h-5 w-5 items-center justify-center rounded-full text-white text-[9px] font-bold mr-1.5"
-                style="background: var(--ik-bad);">1</span>
+                style="background: var(--on-bad, var(--ik-bad));">1</span>
           Cidade com Mercado Negro
         </div>
         <p class="mt-1 text-[11px] text-muted">Somente cidades com o edifício construído aparecem aqui.</p>
@@ -128,14 +128,14 @@
                     ? 'ring-2 ring-[var(--ik-bad)] shadow-[0_8px_22px_rgba(187,81,67,0.18)] translate-y-[-1px]'
                     : 'hover:translate-y-[-1px] hover:border-[rgba(187,81,67,0.4)] hover:shadow-[0_8px_16px_rgba(187,81,67,0.08)]'"
                   :style="String(selectedCityId) === String(city.id)
-                    ? 'border-color: var(--ik-bad); background: linear-gradient(180deg, rgba(187,81,67,0.08), rgba(255,255,255,0.90));'
-                    : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.84);'">
+                    ? 'border-color: var(--ik-bad); background: linear-gradient(180deg, var(--b-bb5143-80, rgba(187,81,67,0.08)), var(--b-ffffff-900, rgba(255,255,255,0.90)));'
+                    : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-840, rgba(255,255,255,0.84));'">
             <div class="ik-top-band absolute inset-x-0 top-0 h-12"
-                 style="background: linear-gradient(135deg, rgba(187,81,67,0.12), transparent);"></div>
+                 style="background: linear-gradient(135deg, var(--b-bb5143-120, rgba(187,81,67,0.12)), transparent);"></div>
             <div class="relative flex items-start gap-2.5">
               <div class="relative shrink-0">
                 <div class="flex h-11 w-11 items-center justify-center rounded-[14px] border"
-                     style="border-color: rgba(187,81,67,0.18); background: linear-gradient(180deg, #fffdf8, #f4ecda);">
+                     style="border-color: var(--l-bb5143-180, rgba(187,81,67,0.18)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));">
                   <img :src="city.city_art || '{% static 'game/buildings/townhall.png' %}'" alt="" class="h-8 w-8 object-contain">
                 </div>
                 <template x-if="city.tradegood_icon">
@@ -152,13 +152,13 @@
                   </div>
                   <span class="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-all"
                         :style="String(selectedCityId) === String(city.id)
-                          ? 'border-color: var(--ik-bad); color: white; background: var(--ik-bad);'
-                          : 'border-color: rgba(187,81,67,0.24); color: var(--ik-bad); background: rgba(187,81,67,0.06);'">
+                          ? 'border-color: var(--ik-bad); color: white; background: var(--on-bad, var(--ik-bad));'
+                          : 'border-color: var(--l-bb5143-240, rgba(187,81,67,0.24)); color: var(--ik-bad); background: var(--b-bb5143-60, rgba(187,81,67,0.06));'">
                     <i class="bi text-[10px]" :class="String(selectedCityId) === String(city.id) ? 'bi-check-lg' : 'bi-bag-dash-fill'"></i>
                   </span>
                 </div>
                 <div class="mt-2 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px]"
-                     style="border-color: rgba(187,81,67,0.2); background: rgba(187,81,67,0.05);">
+                     style="border-color: var(--l-bb5143-200, rgba(187,81,67,0.2)); background: var(--b-bb5143-50, rgba(187,81,67,0.05));">
                   <i class="bi bi-building text-[9px]" style="color: var(--ik-bad);"></i>
                   <span class="text-muted" x-text="`pos ${city.black_market_pos}`"></span>
                 </div>
@@ -175,7 +175,7 @@
       <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-bad);">
           <span class="inline-flex h-5 w-5 items-center justify-center rounded-full text-white text-[9px] font-bold mr-1.5"
-                style="background: var(--ik-bad);">2</span>
+                style="background: var(--on-bad, var(--ik-bad));">2</span>
           Unidade para listar
         </div>
         {# Unit type toggle #}
@@ -209,20 +209,20 @@
                     : 'hover:translate-y-[-1px]'"
                   :style="selectedUnitId === unit.id
                     ? (unitType==='fleet'
-                        ? 'border-color: var(--ik-sea); background: linear-gradient(180deg, rgba(79,134,185,0.08), rgba(255,255,255,0.90));'
-                        : 'border-color: var(--ik-bad); background: linear-gradient(180deg, rgba(187,81,67,0.08), rgba(255,255,255,0.90));')
+                        ? 'border-color: var(--ik-sea); background: linear-gradient(180deg, var(--b-4f86b9-80, rgba(79,134,185,0.08)), var(--b-ffffff-900, rgba(255,255,255,0.90)));'
+                        : 'border-color: var(--ik-bad); background: linear-gradient(180deg, var(--b-bb5143-80, rgba(187,81,67,0.08)), var(--b-ffffff-900, rgba(255,255,255,0.90)));')
                     : (isAlreadyListed(unit.id)
-                        ? 'border-color: rgba(201,156,78,0.6); background: rgba(201,156,78,0.06);'
-                        : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.84);')">
+                        ? 'border-color: var(--l-c99c4e-600, rgba(201,156,78,0.6)); background: var(--b-c99c4e-60, rgba(201,156,78,0.06));'
+                        : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-840, rgba(255,255,255,0.84));')">
             <div class="ik-top-band absolute inset-x-0 top-0 h-8"
                  :style="unitType==='fleet'
-                   ? 'background: linear-gradient(135deg, rgba(79,134,185,0.10), transparent);'
-                   : 'background: linear-gradient(135deg, rgba(187,81,67,0.10), transparent);'"></div>
+                   ? 'background: linear-gradient(135deg, var(--b-4f86b9-100, rgba(79,134,185,0.10)), transparent);'
+                   : 'background: linear-gradient(135deg, var(--b-bb5143-100, rgba(187,81,67,0.10)), transparent);'"></div>
 
             {# "Já listada" badge #}
             <template x-if="isAlreadyListed(unit.id) && selectedUnitId !== unit.id">
               <div class="absolute right-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[8px] font-bold"
-                   style="background: rgba(201,156,78,0.18); color: var(--ik-gold); border: 1px solid rgba(201,156,78,0.4);">
+                   style="background: var(--b-c99c4e-180, rgba(201,156,78,0.18)); color: var(--ik-gold); border: 1px solid var(--l-c99c4e-400, rgba(201,156,78,0.4));">
                 <i class="bi bi-tag-fill text-[7px]"></i>
                 <span x-text="`${listedAmount(unit.id)} listada${listedAmount(unit.id)>1?'s':''}`"></span>
               </div>
@@ -231,8 +231,8 @@
             <div class="relative flex items-center gap-2 mb-2">
               <div class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[12px] border"
                    :style="unitType==='fleet'
-                     ? 'border-color: rgba(79,134,185,0.18); background: linear-gradient(180deg, #fffdf8, #f4ecda);'
-                     : 'border-color: rgba(187,81,67,0.18); background: linear-gradient(180deg, #fffdf8, #f4ecda);'">
+                     ? 'border-color: var(--l-4f86b9-180, rgba(79,134,185,0.18)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));'
+                     : 'border-color: var(--l-bb5143-180, rgba(187,81,67,0.18)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));'">
                 <template x-if="unit.icon">
                   <img :src="`/static/${unit.icon}`" :alt="unit.name" class="h-9 w-9 object-contain">
                 </template>
@@ -272,9 +272,9 @@
               <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-all"
                     :style="selectedUnitId === unit.id
                       ? (unitType==='fleet'
-                          ? 'border-color: var(--ik-sea); color: white; background: var(--ik-sea);'
-                          : 'border-color: var(--ik-bad); color: white; background: var(--ik-bad);')
-                      : 'border-color: rgba(219,201,167,0.9); color: var(--ik-muted, #9a8a72);'">
+                          ? 'border-color: var(--ik-sea); color: white; background: var(--on-sea, var(--ik-sea));'
+                          : 'border-color: var(--ik-bad); color: white; background: var(--on-bad, var(--ik-bad));')
+                      : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); color: var(--ik-muted, #9a8a72);'">
                 <i class="bi text-[9px]" :class="selectedUnitId === unit.id ? 'bi-check-lg' : 'bi-circle'"></i>
               </span>
             </div>
@@ -287,7 +287,7 @@
     <section x-show="selectedCityId && selectedUnitId">
       <div class="mb-3 text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-bad);">
         <span class="inline-flex h-5 w-5 items-center justify-center rounded-full text-white text-[9px] font-bold mr-1.5"
-              style="background: var(--ik-bad);">3</span>
+              style="background: var(--on-bad, var(--ik-bad));">3</span>
         Quantidade e preço
       </div>
 
@@ -295,7 +295,7 @@
 
         {# Quantidade #}
         <div class="rounded-[20px] border p-4"
-             style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.82);">
+             style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-820, rgba(255,255,255,0.82));">
           <div class="mb-3 flex items-center justify-between">
             <div>
               <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Quantidade</div>
@@ -305,7 +305,7 @@
               <button type="button"
                       @click="amount = garrisonOf(selectedUnitName)"
                       class="rounded-full border px-2.5 py-1 text-[10px] font-semibold transition-all hover:shadow-sm"
-                      style="border-color: rgba(187,81,67,0.3); color: var(--ik-bad); background: rgba(187,81,67,0.06);">
+                      style="border-color: var(--l-bb5143-300, rgba(187,81,67,0.3)); color: var(--ik-bad); background: var(--b-bb5143-60, rgba(187,81,67,0.06));">
                 tudo
                 <span class="ml-0.5 opacity-70" x-text="`(${garrisonOf(selectedUnitName)})`"></span>
               </button>
@@ -315,22 +315,22 @@
             <button type="button"
                     @click="amount = Math.max(1, amount - 1)"
                     class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border text-sm font-bold text-ink transition-colors hover:bg-red-50"
-                    style="border-color: rgba(219,201,167,0.9);">−</button>
+                    style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9));">−</button>
             <input type="number" min="1" :max="maxAmount()"
                    x-model.number="amount"
                    class="flex-1 rounded-[12px] border py-2 text-center text-sm font-bold text-ink outline-none focus:ring-2"
-                   style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.95); focus:ring-color: rgba(187,81,67,0.4);"
+                   style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-950, rgba(255,255,255,0.95)); focus:ring-color: rgba(187,81,67,0.4);"
                    placeholder="1">
             <button type="button"
                     @click="amount = Math.min(maxAmount(), amount + 1)"
                     class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border text-sm font-bold text-ink transition-colors hover:bg-green-50"
-                    style="border-color: rgba(219,201,167,0.9);">+</button>
+                    style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9));">+</button>
           </div>
           <template x-if="garrisonOf(selectedUnitName) > 0">
             <div class="mt-2 flex items-center gap-1.5">
-              <div class="h-1.5 flex-1 overflow-hidden rounded-full" style="background: rgba(219,201,167,0.5);">
+              <div class="h-1.5 flex-1 overflow-hidden rounded-full" style="background: var(--b-dbc9a7-500, rgba(219,201,167,0.5));">
                 <div class="h-full rounded-full transition-all duration-200"
-                     style="background: var(--ik-bad);"
+                     style="background: var(--on-bad, var(--ik-bad));"
                      :style="`width: ${Math.min(100, (amount / garrisonOf(selectedUnitName)) * 100)}%`"></div>
               </div>
               <span class="text-[10px] text-muted"
@@ -341,7 +341,7 @@
 
         {# Preço #}
         <div class="rounded-[20px] border p-4"
-             style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.82);">
+             style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-820, rgba(255,255,255,0.82));">
           <div class="mb-3">
             <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Preço por unidade</div>
             <div class="mt-0.5 flex items-center gap-1.5">
@@ -353,22 +353,22 @@
             <button type="button"
                     @click="unitPrice = Math.max(1, unitPrice - 100)"
                     class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border text-sm font-bold text-ink transition-colors hover:bg-red-50"
-                    style="border-color: rgba(219,201,167,0.9);">−</button>
+                    style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9));">−</button>
             <input type="number" min="1"
                    x-model.number="unitPrice"
                    class="flex-1 rounded-[12px] border py-2 text-center text-sm font-bold text-ink outline-none focus:ring-2"
-                   style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.95);"
+                   style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-950, rgba(255,255,255,0.95));"
                    placeholder="500">
             <button type="button"
                     @click="unitPrice = unitPrice + 100"
                     class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border text-sm font-bold text-ink transition-colors hover:bg-green-50"
-                    style="border-color: rgba(219,201,167,0.9);">+</button>
+                    style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9));">+</button>
           </div>
           <div class="mt-2 space-y-1.5">
             {# Price limits from last captured quote #}
             <template x-if="limitsFor(selectedUnitId)">
               <div class="rounded-[10px] border px-2.5 py-2 text-[10px]"
-                   style="border-color: rgba(187,81,67,0.25); background: rgba(187,81,67,0.04);">
+                   style="border-color: var(--l-bb5143-250, rgba(187,81,67,0.25)); background: var(--b-bb5143-40, rgba(187,81,67,0.04));">
                 <div class="flex items-center justify-between gap-2">
                   <div>
                     <i class="bi bi-arrow-left-right text-[9px]" style="color: var(--ik-bad);"></i>
@@ -384,11 +384,11 @@
                     <button type="button"
                             @click="unitPrice = limitsFor(selectedUnitId).min"
                             class="rounded-full border px-1.5 py-0.5 text-[9px] font-semibold transition-all hover:shadow-sm"
-                            style="border-color: rgba(187,81,67,0.3); color: var(--ik-bad); background: rgba(187,81,67,0.06);">mín</button>
+                            style="border-color: var(--l-bb5143-300, rgba(187,81,67,0.3)); color: var(--ik-bad); background: var(--b-bb5143-60, rgba(187,81,67,0.06));">mín</button>
                     <button type="button"
                             @click="unitPrice = limitsFor(selectedUnitId).max"
                             class="rounded-full border px-1.5 py-0.5 text-[9px] font-semibold transition-all hover:shadow-sm"
-                            style="border-color: rgba(95,140,78,0.35); color: var(--ik-good); background: rgba(95,140,78,0.06);">máx</button>
+                            style="border-color: var(--l-5f8c4e-350, rgba(95,140,78,0.35)); color: var(--ik-good); background: var(--b-5f8c4e-60, rgba(95,140,78,0.06));">máx</button>
                   </div>
                 </div>
               </div>
@@ -396,7 +396,7 @@
             {# Avg price hint #}
             <template x-if="visibleUnits().find(u => u.id === selectedUnitId)?.avg_price">
               <div class="rounded-[10px] border px-2.5 py-2 text-[10px]"
-                   style="border-color: rgba(79,134,185,0.25); background: rgba(79,134,185,0.05);">
+                   style="border-color: var(--l-4f86b9-250, rgba(79,134,185,0.25)); background: var(--b-4f86b9-50, rgba(79,134,185,0.05));">
                 <i class="bi bi-graph-up text-[9px]" style="color: var(--ik-sea);"></i>
                 Preço médio histórico:
                 <span class="font-semibold" style="color: var(--ik-sea);"
@@ -416,7 +416,7 @@
           {# Total estimate #}
           <template x-if="amount > 0 && unitPrice > 0">
             <div class="mt-3 rounded-[12px] border px-3 py-2.5"
-                 style="border-color: rgba(201,156,78,0.3); background: rgba(201,156,78,0.07);">
+                 style="border-color: var(--l-c99c4e-300, rgba(201,156,78,0.3)); background: var(--b-c99c4e-70, rgba(201,156,78,0.07));">
               <div class="text-[10px] uppercase tracking-[0.14em] text-muted">Total estimado</div>
               <div class="mt-1 flex items-center gap-1.5">
                 <img src="{% static 'game/resources/icon_gold.png' %}" alt="Ouro" class="h-4 w-4 object-contain">
@@ -434,7 +434,7 @@
     {# ── Summary when ready ── #}
     <template x-if="selectedCityId && selectedUnitId && amount > 0 && unitPrice > 0">
       <div class="rounded-[18px] border px-4 py-3"
-           style="border-color: rgba(95,140,78,0.3); background: rgba(95,140,78,0.05);">
+           style="border-color: var(--l-5f8c4e-300, rgba(95,140,78,0.3)); background: var(--b-5f8c4e-50, rgba(95,140,78,0.05));">
         <div class="flex flex-wrap items-center gap-3 text-sm">
           <i class="bi bi-check-circle-fill" style="color: var(--ik-good);"></i>
           <span class="font-semibold text-ink">Pronto para listar:</span>

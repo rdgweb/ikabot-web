@@ -8,8 +8,8 @@
 
 <div class="mb-5 rounded-[24px] border shadow-[0_12px_36px_rgba(60,45,18,0.10)]"
      style="border-color: var(--ik-line); background:
-       radial-gradient(760px 280px at 0% 0%, rgba(140,90,180,0.12), transparent 60%),
-       linear-gradient(180deg, rgba(255,252,245,0.98), rgba(247,241,229,0.94));"
+       radial-gradient(760px 280px at 0% 0%, var(--b-8c5ab4-120, rgba(140,90,180,0.12)), transparent 60%),
+       linear-gradient(180deg, var(--b-fffcf5-980, rgba(255,252,245,0.98)), var(--b-f7f1e5-940, rgba(247,241,229,0.94)));"
      x-data="premiumForm()" x-init="init()">
 
   <input type="hidden" name="premium_mode" :value="mode">
@@ -19,8 +19,8 @@
   <input type="hidden" name="premium_receive_json" :value="mode === 'trade' ? JSON.stringify(receiveAmt) : ''">
 
   <div class="border-b px-5 py-5 md:px-6"
-       style="border-color: rgba(219,201,167,0.8); background: linear-gradient(180deg, rgba(255,255,255,0.58), rgba(255,255,255,0));">
-    <div class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: #8c5ab4;">Recursos Premium</div>
+       style="border-color: var(--l-dbc9a7-800, rgba(219,201,167,0.8)); background: linear-gradient(180deg, var(--b-ffffff-580, rgba(255,255,255,0.58)), var(--b-ffffff-0, rgba(255,255,255,0)));">
+    <div class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--t-8c5ab4, #8c5ab4);">Recursos Premium</div>
     <h3 class="mt-2 text-xl font-bold text-ink">Use um item do inventário ou troque recursos no negociante</h3>
     <p class="mt-2 text-sm leading-relaxed text-muted">
       Os itens vem do inventário lido no Verificar Status. Por ora aparecem apenas os
@@ -29,23 +29,23 @@
 
     {% if not premium_ui.has_data %}
     <div class="mt-4 rounded-xl border px-3 py-2.5 text-sm"
-         style="background: rgba(201,156,78,0.08); border-color: rgba(201,156,78,0.25); color: var(--ik-gold);">
+         style="background: var(--b-c99c4e-80, rgba(201,156,78,0.08)); border-color: var(--l-c99c4e-250, rgba(201,156,78,0.25)); color: var(--ik-gold);">
       <i class="bi bi-info-circle"></i> Sem dados de inventário ainda. Rode um <b>Verificar Status</b> nesta conta primeiro.
     </div>
     {% endif %}
 
     {# Alternador de modo #}
-    <div class="mt-4 inline-flex rounded-xl border p-1" style="border-color: var(--ik-line); background: rgba(255,255,255,0.7);">
+    <div class="mt-4 inline-flex rounded-xl border p-1" style="border-color: var(--ik-line); background: var(--b-ffffff-700, rgba(255,255,255,0.7));">
       <button type="button" @click="mode = 'use_item'"
               class="px-4 py-1.5 text-sm rounded-lg transition"
               :class="mode === 'use_item' ? 'font-semibold text-white' : 'text-muted'"
-              :style="mode === 'use_item' ? 'background: #8c5ab4;' : ''">
+              :style="mode === 'use_item' ? 'background: var(--b-8c5ab4, #8c5ab4);' : ''">
         <i class="bi bi-box2-heart"></i> Usar item
       </button>
       <button type="button" @click="mode = 'trade'"
               class="px-4 py-1.5 text-sm rounded-lg transition"
               :class="mode === 'trade' ? 'font-semibold text-white' : 'text-muted'"
-              :style="mode === 'trade' ? 'background: #8c5ab4;' : ''">
+              :style="mode === 'trade' ? 'background: var(--b-8c5ab4, #8c5ab4);' : ''">
         <i class="bi bi-arrow-left-right"></i> Negociante
       </button>
     </div>
@@ -54,11 +54,11 @@
   {# ── Usar item ── #}
   <div x-show="mode === 'use_item'" class="px-5 py-5 md:px-6">
     <div class="mb-3 flex items-center justify-between">
-      <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: #8c5ab4;">Itens usáveis direto</div>
+      <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--t-8c5ab4, #8c5ab4);">Itens usáveis direto</div>
       <div class="text-[11px] text-muted"><span x-text="items.length"></span> item(ns)</div>
     </div>
     <div x-show="items.length === 0" class="rounded-xl border px-3 py-4 text-sm text-muted"
-         style="border-color: var(--ik-line); background: rgba(255,255,255,0.7);">
+         style="border-color: var(--ik-line); background: var(--b-ffffff-700, rgba(255,255,255,0.7));">
       Nenhum item usável direto no inventário desta conta.
     </div>
     <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
@@ -69,16 +69,16 @@
                   ? 'translate-y-[-1px] ring-2 shadow-[0_10px_28px_rgba(140,90,180,0.18)]'
                   : 'hover:translate-y-[-1px]'"
                 :style="String(itemId) === String(it.item_id)
-                  ? 'border-color: rgba(140,90,180,0.5); background: linear-gradient(180deg, rgba(255,255,255,0.94), rgba(140,90,180,0.08)); --tw-ring-color: #8c5ab4;'
-                  : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.82);'">
+                  ? 'border-color: var(--l-8c5ab4-500, rgba(140,90,180,0.5)); background: linear-gradient(180deg, var(--b-ffffff-940, rgba(255,255,255,0.94)), var(--b-8c5ab4-80, rgba(140,90,180,0.08))); --tw-ring-color: #8c5ab4;'
+                  : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-820, rgba(255,255,255,0.82));'">
           <div class="flex items-start gap-3">
             <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] border"
-                 style="border-color: rgba(140,90,180,0.18); background: linear-gradient(180deg, #fffdf8, #f4ecda);">
+                 style="border-color: var(--l-8c5ab4-180, rgba(140,90,180,0.18)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));">
               <template x-if="it.has_icon">
                 <img :src="it.icon_static" :alt="it.name" class="h-8 w-8 object-contain">
               </template>
               <template x-if="!it.has_icon">
-                <i class="bi bi-gift text-lg" style="color: #8c5ab4;"></i>
+                <i class="bi bi-gift text-lg" style="color: var(--t-8c5ab4, #8c5ab4);"></i>
               </template>
             </div>
             <div class="min-w-0 flex-1">
@@ -87,8 +87,8 @@
             </div>
             <span class="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border"
                   :style="String(itemId) === String(it.item_id)
-                    ? 'border-color: #8c5ab4; color: white; background: #8c5ab4;'
-                    : 'border-color: rgba(140,90,180,0.24); color: #8c5ab4; background: rgba(140,90,180,0.06);'">
+                    ? 'border-color: var(--l-8c5ab4, #8c5ab4); color: white; background: var(--b-8c5ab4, #8c5ab4);'
+                    : 'border-color: var(--l-8c5ab4-240, rgba(140,90,180,0.24)); color: var(--t-8c5ab4, #8c5ab4); background: var(--b-8c5ab4-60, rgba(140,90,180,0.06));'">
               <i class="bi" :class="String(itemId) === String(it.item_id) ? 'bi-check-lg' : 'bi-plus-lg'"></i>
             </span>
           </div>
@@ -98,8 +98,8 @@
     </div>
     <template x-if="selectedItem()">
       <div class="mt-4 rounded-xl border px-4 py-3 text-sm"
-           style="border-color: rgba(140,90,180,0.25); background: rgba(140,90,180,0.06);">
-        <i class="bi bi-check-circle-fill" style="color: #8c5ab4;"></i>
+           style="border-color: var(--l-8c5ab4-250, rgba(140,90,180,0.25)); background: var(--b-8c5ab4-60, rgba(140,90,180,0.06));">
+        <i class="bi bi-check-circle-fill" style="color: var(--t-8c5ab4, #8c5ab4);"></i>
         Vai ativar <b x-text="selectedItem().name"></b> ao rodar o job.
       </div>
     </template>
@@ -108,10 +108,10 @@
   {# ── Negociante premium (troca 1:1, multiplos recursos, por %) ── #}
   <div x-show="mode === 'trade'" x-cloak class="px-5 py-5 md:px-6">
     <div class="mb-4 flex flex-wrap items-center gap-3">
-      <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: #8c5ab4;">Negociante premium</div>
+      <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--t-8c5ab4, #8c5ab4);">Negociante premium</div>
       <template x-if="trader.payment_method">
         <span class="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px]"
-              style="border-color: rgba(140,90,180,0.25); background: rgba(255,255,255,0.8);">
+              style="border-color: var(--l-8c5ab4-250, rgba(140,90,180,0.25)); background: var(--b-ffffff-800, rgba(255,255,255,0.8));">
           <i class="bi" :class="trader.payment_method === 'item' ? 'bi-box' : 'bi-gem'"></i>
           <span x-text="trader.payment_method === 'item'
             ? `Paga ${trader.payment_price} item (você tem ${trader.payment_available})`
@@ -132,22 +132,22 @@
     </label>
 
     <div x-show="!currentCity()" class="rounded-xl border px-3 py-4 text-sm text-muted"
-         style="border-color: var(--ik-line); background: rgba(255,255,255,0.7);">Selecione uma cidade.</div>
+         style="border-color: var(--ik-line); background: var(--b-ffffff-700, rgba(255,255,255,0.7));">Selecione uma cidade.</div>
 
     {# Resumo do pool #}
     <div x-show="currentCity()" class="mb-4 flex flex-wrap items-center gap-3 rounded-xl border px-4 py-2.5"
-         style="border-color: rgba(140,90,180,0.22); background: rgba(255,255,255,0.7);">
+         style="border-color: var(--l-8c5ab4-220, rgba(140,90,180,0.22)); background: var(--b-ffffff-700, rgba(255,255,255,0.7));">
       <span class="text-[11px] text-muted">Liberado para receber (o que tirei do enviar):</span>
-      <span class="text-sm font-bold" style="color: #8c5ab4;" x-text="fmt(pool())"></span>
+      <span class="text-sm font-bold" style="color: var(--t-8c5ab4, #8c5ab4);" x-text="fmt(pool())"></span>
       <span class="text-[11px] text-muted">· já alocado <b class="text-ink" x-text="fmt(totalReceive())"></b></span>
       <span class="text-[11px]" :class="poolFree() === 0 ? 'text-[var(--ik-good)]' : 'text-muted'">· restante <b x-text="fmt(poolFree())"></b></span>
     </div>
 
     <div x-show="currentCity()" class="grid grid-cols-1 gap-4 lg:grid-cols-2">
       {# ENVIAR: slider comeca 100%, reduzir libera pool #}
-      <section class="rounded-[20px] border p-4" style="border-color: rgba(196,80,60,0.22); background: linear-gradient(180deg, rgba(196,80,60,0.07), rgba(255,255,255,0.82));">
+      <section class="rounded-[20px] border p-4" style="border-color: var(--l-c4503c-220, rgba(196,80,60,0.22)); background: linear-gradient(180deg, var(--b-c4503c-70, rgba(196,80,60,0.07)), var(--b-ffffff-820, rgba(255,255,255,0.82)));">
         <div class="mb-1 flex items-center justify-between">
-          <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: #b34a3a;"><i class="bi bi-box-arrow-up"></i> Enviar</div>
+          <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--t-b34a3a, #b34a3a);"><i class="bi bi-box-arrow-up"></i> Enviar</div>
           <div class="text-[11px] text-muted">Reduza para liberar recebimento</div>
         </div>
         <template x-for="r in resources" :key="'s-'+r.key">
@@ -158,12 +158,12 @@
               </span>
               <span class="text-[11px] text-muted">
                 envia <b class="text-ink" x-text="fmt(sendKeep(r.key))"></b>
-                · liberei <b style="color:#8c5ab4;" x-text="fmt(released(r.key))"></b>
+                · liberei <b style="color:var(--t-8c5ab4, #8c5ab4);" x-text="fmt(released(r.key))"></b>
               </span>
             </div>
             <div class="flex items-center gap-2">
               <input type="range" min="0" max="100" step="1" x-model.number="sendPct[r.key]"
-                     class="flex-1" style="accent-color: #b34a3a;">
+                     class="flex-1" style="accent-color: var(--t-b34a3a, #b34a3a);">
               <input type="number" min="0" :max="currentCity().stock[r.key]"
                      :value="sendKeep(r.key)"
                      @input="setSendKeep(r.key, $event.target.value)"
@@ -178,7 +178,7 @@
       </section>
 
       {# RECEBER: valor livre por recurso, limitado por pool E espaco do armazem #}
-      <section class="rounded-[20px] border p-4" style="border-color: rgba(95,140,78,0.22); background: linear-gradient(180deg, rgba(95,140,78,0.08), rgba(255,255,255,0.82));">
+      <section class="rounded-[20px] border p-4" style="border-color: var(--l-5f8c4e-220, rgba(95,140,78,0.22)); background: linear-gradient(180deg, var(--b-5f8c4e-80, rgba(95,140,78,0.08)), var(--b-ffffff-820, rgba(255,255,255,0.82)));">
         <div class="mb-1 flex items-center justify-between">
           <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-good);"><i class="bi bi-box-arrow-in-down"></i> Receber</div>
           <div class="text-[11px] text-muted">Limite: pool e espaço do armazém</div>
@@ -212,8 +212,8 @@
 
     <div x-show="currentCity()" class="mt-4 rounded-xl border px-4 py-3 text-[11px]"
          :style="totalReceive() === pool() && pool() > 0
-           ? 'border-color: rgba(95,140,78,0.3); background: rgba(95,140,78,0.06); color: var(--ik-good);'
-           : 'border-color: rgba(201,156,78,0.3); background: rgba(201,156,78,0.06); color: var(--ik-gold);'">
+           ? 'border-color: var(--l-5f8c4e-300, rgba(95,140,78,0.3)); background: var(--b-5f8c4e-60, rgba(95,140,78,0.06)); color: var(--ik-good);'
+           : 'border-color: var(--l-c99c4e-300, rgba(201,156,78,0.3)); background: var(--b-c99c4e-60, rgba(201,156,78,0.06)); color: var(--ik-gold);'">
       <template x-if="pool() === 0"><span><i class="bi bi-info-circle"></i> Reduza o envio de algum recurso para liberar quanto pode receber.</span></template>
       <template x-if="pool() > 0 && totalReceive() < pool()">
         <span><i class="bi bi-exclamation-triangle"></i> Sobrou <b x-text="fmt(poolFree())"></b> do pool para alocar no recebimento (troca é 1:1). O runner recalcula pelos valores reais na hora.</span>

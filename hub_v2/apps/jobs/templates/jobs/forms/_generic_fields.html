@@ -67,9 +67,9 @@
           {% if action_code == 901 or action_code == 902 or action_code == 1006 or action_code == 3 or action_code == 1003 %}
           <div class="overflow-hidden rounded-[22px] border shadow-[0_10px_30px_rgba(87,66,24,0.08)]"
                style="border-color: var(--ik-line); background:
-                 radial-gradient(700px 220px at 0% 0%, rgba(79,134,185,0.10), transparent 60%),
-                 radial-gradient(620px 220px at 100% 100%, rgba(201,156,78,0.14), transparent 60%),
-                 linear-gradient(180deg, rgba(255,252,245,0.96), rgba(247,241,229,0.92));"
+                 radial-gradient(700px 220px at 0% 0%, var(--b-4f86b9-100, rgba(79,134,185,0.10)), transparent 60%),
+                 radial-gradient(620px 220px at 100% 100%, var(--b-c99c4e-140, rgba(201,156,78,0.14)), transparent 60%),
+                 linear-gradient(180deg, var(--b-fffcf5-960, rgba(255,252,245,0.96)), var(--b-f7f1e5-920, rgba(247,241,229,0.92)));"
                x-data="{
                  selectedCities: [{% for selected in field.value %}'{{ selected|escapejs }}'{% if not forloop.last %}, {% endif %}{% endfor %}],
                  isSelected(cityId) {
@@ -91,7 +91,7 @@
                  }
                }">
             <div class="border-b px-4 py-4"
-                 style="border-color: rgba(219,201,167,0.82); background: linear-gradient(180deg, rgba(255,255,255,0.52), rgba(255,255,255,0));">
+                 style="border-color: var(--l-dbc9a7-820, rgba(219,201,167,0.82)); background: linear-gradient(180deg, var(--b-ffffff-520, rgba(255,255,255,0.52)), var(--b-ffffff-0, rgba(255,255,255,0)));">
               <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
                 <div class="max-w-2xl">
                   <div class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--ik-sea);">
@@ -109,13 +109,13 @@
                 <div class="flex items-center gap-3">
                   <button type="button"
                           class="rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors hover:text-ink"
-                          style="border-color: rgba(79,134,185,0.24); color: var(--ik-sea); background: rgba(79,134,185,0.08);"
+                          style="border-color: var(--l-4f86b9-240, rgba(79,134,185,0.24)); color: var(--ik-sea); background: var(--b-4f86b9-80, rgba(79,134,185,0.08));"
                           @click="selectAll()">
                     Selecionar todas
                   </button>
                   <button type="button"
                           class="rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors hover:text-ink"
-                          style="border-color: rgba(219,201,167,0.88); color: var(--ik-muted, #7a6a52); background: rgba(255,255,255,0.66);"
+                          style="border-color: var(--l-dbc9a7-880, rgba(219,201,167,0.88)); color: var(--ik-muted, #7a6a52); background: var(--b-ffffff-660, rgba(255,255,255,0.66));"
                           @click="clearAll()">
                     Limpar
                   </button>
@@ -132,8 +132,8 @@
                 <label class="group relative cursor-pointer rounded-[18px] border text-left transition-all duration-150 hover:translate-y-[-1px] hover:border-[var(--ik-sea)]/45 hover:shadow-[0_10px_24px_rgba(79,134,185,0.12)]"
                        :class="isSelected('{{ choice_value|escapejs }}') ? 'translate-y-[-1px] shadow-[0_10px_28px_rgba(79,134,185,0.18)]' : ''"
                        :style="isSelected('{{ choice_value|escapejs }}')
-                         ? 'border-color: var(--ik-sea); background: linear-gradient(180deg, rgba(79,134,185,0.10), rgba(255,255,255,0.88));'
-                         : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.84);'">
+                         ? 'border-color: var(--ik-sea); background: linear-gradient(180deg, var(--b-4f86b9-100, rgba(79,134,185,0.10)), var(--b-ffffff-880, rgba(255,255,255,0.88)));'
+                         : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-840, rgba(255,255,255,0.84));'">
                   <input type="checkbox"
                          name="{{ field.html_name }}"
                          value="{{ choice.0 }}"
@@ -144,12 +144,12 @@
                           @click.prevent="toggleCity('{{ choice_value|escapejs }}')"
                           :aria-pressed="isSelected('{{ choice_value|escapejs }}')"></button>
                   <div class="ik-top-band absolute inset-x-0 top-0 h-14"
-                       style="background: linear-gradient(135deg, rgba(79,134,185,0.16), rgba(79,134,185,0.02));"></div>
+                       style="background: linear-gradient(135deg, var(--b-4f86b9-160, rgba(79,134,185,0.16)), var(--b-4f86b9-20, rgba(79,134,185,0.02)));"></div>
                   <div class="relative p-3">
                     <div class="flex items-start gap-3">
                       <div class="relative shrink-0">
                         <div class="flex h-12 w-12 items-center justify-center rounded-[16px] border"
-                             style="border-color: rgba(79,134,185,0.18); background: linear-gradient(180deg, #fffdf8, #f4ecda);">
+                             style="border-color: var(--l-4f86b9-180, rgba(79,134,185,0.18)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));">
                           <img src="{{ city.city_art }}" alt="" class="h-8 w-8 object-contain">
                         </div>
                         <div class="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-white shadow-sm">
@@ -167,8 +167,8 @@
                           </div>
                           <span class="mt-0.5 inline-flex h-7 w-7 items-center justify-center rounded-full border transition-colors"
                                 :style="isSelected('{{ choice_value|escapejs }}')
-                                  ? 'border-color: var(--ik-sea); color: white; background: var(--ik-sea);'
-                                  : 'border-color: rgba(79,134,185,0.24); color: var(--ik-sea); background: rgba(79,134,185,0.06);'">
+                                  ? 'border-color: var(--ik-sea); color: white; background: var(--on-sea, var(--ik-sea));'
+                                  : 'border-color: var(--l-4f86b9-240, rgba(79,134,185,0.24)); color: var(--ik-sea); background: var(--b-4f86b9-60, rgba(79,134,185,0.06));'">
                             <i class="bi" :class="isSelected('{{ choice_value|escapejs }}') ? 'bi-check-lg' : '{% if action_code == 3 or action_code == 1003 %}bi-arrows-expand{% else %}bi-tree{% endif %}'"></i>
                           </span>
                         </div>
@@ -177,8 +177,8 @@
                           {% if action_code == 3 or action_code == 1003 or resource.key == "wood" %}
                           <span class="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-medium"
                                 :style="isSelected('{{ choice_value|escapejs }}')
-                                  ? 'border-color: rgba(79,134,185,0.22); background: rgba(255,255,255,0.94);'
-                                  : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.76);'">
+                                  ? 'border-color: var(--l-4f86b9-220, rgba(79,134,185,0.22)); background: var(--b-ffffff-940, rgba(255,255,255,0.94));'
+                                  : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-760, rgba(255,255,255,0.76));'">
                             <img src="{{ resource.icon }}" alt="{{ resource.label }}" class="h-3.5 w-3.5 object-contain">
                             <span>{{ resource.amount|default:0 }}</span>
                           </span>
@@ -490,7 +490,7 @@
         <i class="bi bi-arrow-left text-[10px]"></i> Voltar
       </button>
       {% if action_code == 1303 %}
-      <button type="submit" class="btn btn-sm" style="color: #fff; background: var(--ik-bad); border-color: var(--ik-bad);">
+      <button type="submit" class="btn btn-sm" style="color: #fff; background: var(--on-bad, var(--ik-bad)); border-color: var(--ik-bad);">
         <i class="bi bi-trash3"></i> Demolir
       </button>
       {% else %}

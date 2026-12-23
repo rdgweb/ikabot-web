@@ -5,9 +5,9 @@
 {{ daily_login_ui.cities|json_script:"cinema-cities-data" }}
 <div class="mb-5 rounded-[24px] border shadow-[0_12px_36px_rgba(60,45,18,0.10)]"
      style="border-color: var(--ik-line); background:
-       radial-gradient(780px 280px at 0% 0%, rgba(122,84,160,0.13), transparent 60%),
-       radial-gradient(700px 260px at 100% 100%, rgba(201,156,78,0.14), transparent 60%),
-       linear-gradient(180deg, rgba(255,252,245,0.98), rgba(247,241,229,0.94));"
+       radial-gradient(780px 280px at 0% 0%, var(--b-7a54a0-130, rgba(122,84,160,0.13)), transparent 60%),
+       radial-gradient(700px 260px at 100% 100%, var(--b-c99c4e-140, rgba(201,156,78,0.14)), transparent 60%),
+       linear-gradient(180deg, var(--b-fffcf5-980, rgba(255,252,245,0.98)), var(--b-f7f1e5-940, rgba(247,241,229,0.94)));"
      x-data="{
        cities: [],
        cityId: '{{ form.city.value|default:''|escapejs }}',
@@ -34,24 +34,24 @@
 
   {# ── Cabeçalho ── #}
   <div class="border-b px-5 py-5 md:px-6"
-       style="border-color: rgba(219,201,167,0.8); background: linear-gradient(180deg, rgba(255,255,255,0.58), rgba(255,255,255,0));">
+       style="border-color: var(--l-dbc9a7-800, rgba(219,201,167,0.8)); background: linear-gradient(180deg, var(--b-ffffff-580, rgba(255,255,255,0.58)), var(--b-ffffff-0, rgba(255,255,255,0)));">
     <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
       <div class="flex items-center gap-3">
         <span class="inline-flex h-12 w-12 items-center justify-center rounded-[16px] border"
-              style="border-color: rgba(122,84,160,0.25); background: linear-gradient(135deg, rgba(122,84,160,0.16), rgba(201,156,78,0.10));">
-          <i class="bi bi-film text-xl" style="color: #7a54a0;"></i>
+              style="border-color: var(--l-7a54a0-250, rgba(122,84,160,0.25)); background: linear-gradient(135deg, var(--b-7a54a0-160, rgba(122,84,160,0.16)), var(--b-c99c4e-100, rgba(201,156,78,0.10)));">
+          <i class="bi bi-film text-xl" style="color: var(--t-7a54a0, #7a54a0);"></i>
         </span>
         <div>
-          <div class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: #7a54a0;">Cineteatro</div>
+          <div class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--t-7a54a0, #7a54a0);">Cineteatro</div>
           <h3 class="mt-1 text-xl font-bold text-ink">Recompensas do Cineteatro em loop</h3>
         </div>
       </div>
       <div class="grid grid-cols-2 gap-3 lg:min-w-[20rem]">
-        <div class="rounded-2xl border px-4 py-3" style="border-color: rgba(122,84,160,0.18); background: rgba(255,255,255,0.76);">
+        <div class="rounded-2xl border px-4 py-3" style="border-color: var(--l-7a54a0-180, rgba(122,84,160,0.18)); background: var(--b-ffffff-760, rgba(255,255,255,0.76));">
           <div class="text-[10px] uppercase tracking-[0.16em] text-muted">Cidade</div>
           <div class="mt-1 truncate text-sm font-semibold text-ink" x-text="selectedName()"></div>
         </div>
-        <div class="rounded-2xl border px-4 py-3" style="border-color: rgba(201,156,78,0.22); background: rgba(255,255,255,0.76);">
+        <div class="rounded-2xl border px-4 py-3" style="border-color: var(--l-c99c4e-220, rgba(201,156,78,0.22)); background: var(--b-ffffff-760, rgba(255,255,255,0.76));">
           <div class="text-[10px] uppercase tracking-[0.16em] text-muted">Recompensas</div>
           <div class="mt-1 text-sm font-semibold text-ink"><span x-text="chosen()"></span> de 4</div>
         </div>
@@ -64,9 +64,9 @@
 
       {# ── Cidade ── #}
       <section class="rounded-[22px] border p-4"
-               style="border-color: rgba(122,84,160,0.20); background: linear-gradient(180deg, rgba(122,84,160,0.06), rgba(255,255,255,0.82));">
+               style="border-color: var(--l-7a54a0-200, rgba(122,84,160,0.20)); background: linear-gradient(180deg, var(--b-7a54a0-60, rgba(122,84,160,0.06)), var(--b-ffffff-820, rgba(255,255,255,0.82)));">
         <div class="mb-3 flex items-center justify-between gap-3">
-          <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: #7a54a0;">Cidade</div>
+          <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--t-7a54a0, #7a54a0);">Cidade</div>
           <input type="text" x-model="query" class="form-input text-sm" style="max-width: 14rem;" placeholder="Buscar cidade">
         </div>
         <div class="grid max-h-[22rem] grid-cols-2 gap-2 overflow-y-auto p-1 xl:grid-cols-3">
@@ -74,12 +74,12 @@
           <button type="button" @click="cityId = ''"
                   class="relative rounded-[18px] border p-3 text-left transition-all duration-150"
                   :class="!cityId ? 'ring-2 shadow-[0_10px_28px_rgba(79,134,185,0.18)] -translate-y-[1px]' : 'hover:-translate-y-[1px]'"
-                  :style="!cityId ? '--tw-ring-color: #7a54a0; border-color: rgba(122,84,160,0.5); background: linear-gradient(180deg, #fff, rgba(122,84,160,0.08));'
-                                  : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.82);'">
+                  :style="!cityId ? '--tw-ring-color: #7a54a0; border-color: var(--l-7a54a0-500, rgba(122,84,160,0.5)); background: linear-gradient(180deg, var(--b-ffffff, #fff), var(--b-7a54a0-80, rgba(122,84,160,0.08)));'
+                                  : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-820, rgba(255,255,255,0.82));'">
             <div class="flex items-center gap-3">
               <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] border"
-                    style="border-color: rgba(122,84,160,0.18); background: linear-gradient(180deg, #fffdf8, #f4ecda);">
-                <i class="bi bi-1-circle text-xl" style="color: #7a54a0;"></i>
+                    style="border-color: var(--l-7a54a0-180, rgba(122,84,160,0.18)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));">
+                <i class="bi bi-1-circle text-xl" style="color: var(--t-7a54a0, #7a54a0);"></i>
               </span>
               <div class="min-w-0">
                 <div class="text-sm font-semibold text-ink">Primeira cidade</div>
@@ -91,12 +91,12 @@
             <button type="button" @click="cityId = String(city.id || '')"
                     class="relative rounded-[18px] border p-3 text-left transition-all duration-150"
                     :class="String(cityId) === String(city.id) ? 'ring-2 shadow-[0_10px_28px_rgba(79,134,185,0.18)] -translate-y-[1px]' : 'hover:-translate-y-[1px]'"
-                    :style="String(cityId) === String(city.id) ? '--tw-ring-color: #7a54a0; border-color: rgba(122,84,160,0.5); background: linear-gradient(180deg, #fff, rgba(122,84,160,0.08));'
-                                                              : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.82);'">
+                    :style="String(cityId) === String(city.id) ? '--tw-ring-color: #7a54a0; border-color: var(--l-7a54a0-500, rgba(122,84,160,0.5)); background: linear-gradient(180deg, var(--b-ffffff, #fff), var(--b-7a54a0-80, rgba(122,84,160,0.08)));'
+                                                              : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-820, rgba(255,255,255,0.82));'">
               <div class="flex items-center gap-3">
                 <div class="relative shrink-0">
                   <div class="flex h-12 w-12 items-center justify-center rounded-[16px] border"
-                       style="border-color: rgba(122,84,160,0.18); background: linear-gradient(180deg, #fffdf8, #f4ecda);">
+                       style="border-color: var(--l-7a54a0-180, rgba(122,84,160,0.18)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));">
                     <img :src="city.city_art" alt="" class="h-8 w-8 object-contain">
                   </div>
                   <div x-show="city.tradegood_icon" class="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-white shadow-sm">
@@ -117,16 +117,16 @@
       <section class="space-y-4">
         {# ── Recompensas ── #}
         <div class="rounded-[22px] border p-4"
-             style="border-color: rgba(201,156,78,0.24); background: linear-gradient(180deg, rgba(201,156,78,0.10), rgba(255,255,255,0.84));">
+             style="border-color: var(--l-c99c4e-240, rgba(201,156,78,0.24)); background: linear-gradient(180deg, var(--b-c99c4e-100, rgba(201,156,78,0.10)), var(--b-ffffff-840, rgba(255,255,255,0.84)));">
           <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-gold-dark);">Recompensas</div>
           <div class="mt-3 grid grid-cols-2 gap-2">
             {% with field=form.collect_resource key="resource" title="Produção" detail="+10% por 12 h" %}
             <label class="relative cursor-pointer rounded-[18px] border p-3 transition-all duration-150"
                    :class="rewards.{{ key }} ? 'ring-2 ring-[var(--ik-good)] -translate-y-[1px]' : 'opacity-70'"
-                   :style="rewards.{{ key }} ? 'border-color: var(--ik-good); background: linear-gradient(180deg, #fff, rgba(95,140,78,0.08));' : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.8);'">
+                   :style="rewards.{{ key }} ? 'border-color: var(--ik-good); background: linear-gradient(180deg, var(--b-ffffff, #fff), var(--b-5f8c4e-80, rgba(95,140,78,0.08)));' : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-800, rgba(255,255,255,0.8));'">
               <input type="checkbox" name="{{ field.html_name }}" x-model="rewards.{{ key }}" class="sr-only">
               <div class="flex items-center gap-2.5">
-                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px]" style="background: rgba(201,156,78,0.12);">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px]" style="background: var(--b-c99c4e-120, rgba(201,156,78,0.12));">
                   <img src="{% static 'game/resources/icon_wood.png' %}" alt="" class="h-6 w-6 object-contain">
                 </span>
                 <span class="min-w-0">
@@ -140,10 +140,10 @@
             {% with field=form.collect_luxury key="luxury" title="Luxo" detail="+10% por 12 h" %}
             <label class="relative cursor-pointer rounded-[18px] border p-3 transition-all duration-150"
                    :class="rewards.{{ key }} ? 'ring-2 ring-[var(--ik-good)] -translate-y-[1px]' : 'opacity-70'"
-                   :style="rewards.{{ key }} ? 'border-color: var(--ik-good); background: linear-gradient(180deg, #fff, rgba(95,140,78,0.08));' : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.8);'">
+                   :style="rewards.{{ key }} ? 'border-color: var(--ik-good); background: linear-gradient(180deg, var(--b-ffffff, #fff), var(--b-5f8c4e-80, rgba(95,140,78,0.08)));' : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-800, rgba(255,255,255,0.8));'">
               <input type="checkbox" name="{{ field.html_name }}" x-model="rewards.{{ key }}" class="sr-only">
               <div class="flex items-center gap-2.5">
-                <span class="grid h-10 w-10 shrink-0 grid-cols-2 rounded-[14px] p-1" style="place-items: center; background: rgba(201,156,78,0.12);">
+                <span class="grid h-10 w-10 shrink-0 grid-cols-2 rounded-[14px] p-1" style="place-items: center; background: var(--b-c99c4e-120, rgba(201,156,78,0.12));">
                   <img src="{% static 'game/resources/icon_wine.png' %}" alt="" class="h-3.5 w-3.5 object-contain">
                   <img src="{% static 'game/resources/icon_marble.png' %}" alt="" class="h-3.5 w-3.5 object-contain">
                   <img src="{% static 'game/resources/icon_glass.png' %}" alt="" class="h-3.5 w-3.5 object-contain">
@@ -160,10 +160,10 @@
             {% with field=form.collect_favor key="favor" title="Favor" detail="dos deuses" %}
             <label class="relative cursor-pointer rounded-[18px] border p-3 transition-all duration-150"
                    :class="rewards.{{ key }} ? 'ring-2 ring-[var(--ik-good)] -translate-y-[1px]' : 'opacity-70'"
-                   :style="rewards.{{ key }} ? 'border-color: var(--ik-good); background: linear-gradient(180deg, #fff, rgba(95,140,78,0.08));' : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.8);'">
+                   :style="rewards.{{ key }} ? 'border-color: var(--ik-good); background: linear-gradient(180deg, var(--b-ffffff, #fff), var(--b-5f8c4e-80, rgba(95,140,78,0.08)));' : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-800, rgba(255,255,255,0.8));'">
               <input type="checkbox" name="{{ field.html_name }}" x-model="rewards.{{ key }}" class="sr-only">
               <div class="flex items-center gap-2.5">
-                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px]" style="background: rgba(201,156,78,0.12);">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px]" style="background: var(--b-c99c4e-120, rgba(201,156,78,0.12));">
                   <img src="{% static 'game/gods/favor.png' %}" alt="" class="h-6 w-6 object-contain">
                 </span>
                 <span class="min-w-0">
@@ -177,11 +177,11 @@
             {% with field=form.collect_ambrosia key="ambrosia" title="Ambrosia" detail="moeda premium" %}
             <label class="relative cursor-pointer rounded-[18px] border p-3 transition-all duration-150"
                    :class="rewards.{{ key }} ? 'ring-2 ring-[var(--ik-good)] -translate-y-[1px]' : 'opacity-70'"
-                   :style="rewards.{{ key }} ? 'border-color: var(--ik-good); background: linear-gradient(180deg, #fff, rgba(95,140,78,0.08));' : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.8);'">
+                   :style="rewards.{{ key }} ? 'border-color: var(--ik-good); background: linear-gradient(180deg, var(--b-ffffff, #fff), var(--b-5f8c4e-80, rgba(95,140,78,0.08)));' : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-800, rgba(255,255,255,0.8));'">
               <input type="checkbox" name="{{ field.html_name }}" x-model="rewards.{{ key }}" class="sr-only">
               <div class="flex items-center gap-2.5">
-                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px]" style="background: rgba(201,156,78,0.12);">
-                  <i class="bi bi-droplet-half text-xl" style="color: #b8860b;"></i>
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px]" style="background: var(--b-c99c4e-120, rgba(201,156,78,0.12));">
+                  <i class="bi bi-droplet-half text-xl" style="color: var(--t-b8860b, #b8860b);"></i>
                 </span>
                 <span class="min-w-0">
                   <span class="block text-sm font-semibold text-ink">{{ title }}</span>
@@ -197,11 +197,11 @@
 
         {# ── Ritmo ── #}
         <div class="rounded-[22px] border p-4"
-             style="border-color: rgba(79,134,185,0.22); background: linear-gradient(180deg, rgba(79,134,185,0.08), rgba(255,255,255,0.84));">
+             style="border-color: var(--l-4f86b9-220, rgba(79,134,185,0.22)); background: linear-gradient(180deg, var(--b-4f86b9-80, rgba(79,134,185,0.08)), var(--b-ffffff-840, rgba(255,255,255,0.84)));">
           <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-sea);">Ritmo</div>
           <div class="mt-3 space-y-3">
             <div>
-              <div class="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-ink"><i class="bi bi-play-circle" style="color: #7a54a0;"></i> Vídeo (s)</div>
+              <div class="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-ink"><i class="bi bi-play-circle" style="color: var(--t-7a54a0, #7a54a0);"></i> Vídeo (s)</div>
               <div class="grid items-center gap-2" style="grid-template-columns: 1fr auto 1fr;">
                 {{ form.video_min_seconds }}<span class="text-muted">–</span>{{ form.video_max_seconds }}
               </div>

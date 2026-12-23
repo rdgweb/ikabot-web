@@ -9,9 +9,9 @@
     {{ market_ui.cities|json_script:"market-job-cities-data" }}
     <div class="mb-5 rounded-[24px] border shadow-[0_12px_40px_rgba(87,66,24,0.10)]"
          style="border-color: var(--ik-line); background:
-           radial-gradient(900px 280px at 0% 0%, rgba(79,134,185,0.14), transparent 60%),
-           radial-gradient(760px 280px at 100% 100%, rgba(201,156,78,0.18), transparent 60%),
-           linear-gradient(180deg, rgba(255,252,245,0.98), rgba(247,241,229,0.92));"
+           radial-gradient(900px 280px at 0% 0%, var(--b-4f86b9-140, rgba(79,134,185,0.14)), transparent 60%),
+           radial-gradient(760px 280px at 100% 100%, var(--b-c99c4e-180, rgba(201,156,78,0.18)), transparent 60%),
+           linear-gradient(180deg, var(--b-fffcf5-980, rgba(255,252,245,0.98)), var(--b-f7f1e5-920, rgba(247,241,229,0.92)));"
          x-data="{
            cities: JSON.parse(document.getElementById('market-job-cities-data')?.textContent || '[]'),
            selectedCityId: '{% if action_code == 8 %}{{ form.buyer_city_id.value|default:''|escapejs }}{% else %}{{ form.city_id.value|default:''|escapejs }}{% endif %}',
@@ -46,7 +46,7 @@
 
       {# ── cabecalho + resumo ao vivo ── #}
       <div class="border-b px-5 py-5 md:px-6"
-           style="border-color: rgba(219,201,167,0.8); background: linear-gradient(180deg, rgba(255,255,255,0.58), rgba(255,255,255,0));">
+           style="border-color: var(--l-dbc9a7-800, rgba(219,201,167,0.8)); background: linear-gradient(180deg, var(--b-ffffff-580, rgba(255,255,255,0.58)), var(--b-ffffff-0, rgba(255,255,255,0)));">
         <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div class="max-w-2xl">
             <div class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--ik-sea);">
@@ -66,11 +66,11 @@
             </p>
           </div>
           <div class="rounded-2xl border px-4 py-3 md:min-w-[18rem]"
-               style="border-color: rgba(79,134,185,0.18); background: rgba(255,255,255,0.76);">
+               style="border-color: var(--l-4f86b9-180, rgba(79,134,185,0.18)); background: var(--b-ffffff-760, rgba(255,255,255,0.76));">
             <div class="text-[10px] uppercase tracking-[0.16em] text-muted">Resumo</div>
             <div class="mt-2 flex items-center gap-2">
               <span class="inline-flex h-10 w-10 items-center justify-center rounded-2xl"
-                    style="background: linear-gradient(135deg, var(--ik-sea), var(--ik-sea-dark)); color: #fff;">
+                    style="background: linear-gradient(135deg, var(--on-sea, var(--ik-sea)), var(--on-sea-dark, var(--ik-sea-dark))); color: #fff;">
                 <i class="bi {% if action_code == 8 %}bi-cart-plus{% elif action_code == 811 %}bi-cash-coin{% else %}bi-cart-dash{% endif %} text-base"></i>
               </span>
               <div class="min-w-0">
@@ -96,7 +96,7 @@
 
           {# ── cidade ── #}
           <section class="rounded-[22px] border p-4"
-                   style="border-color: rgba(79,134,185,0.25); background: linear-gradient(180deg, rgba(79,134,185,0.08), rgba(255,255,255,0.78));">
+                   style="border-color: var(--l-4f86b9-250, rgba(79,134,185,0.25)); background: linear-gradient(180deg, var(--b-4f86b9-80, rgba(79,134,185,0.08)), var(--b-ffffff-780, rgba(255,255,255,0.78)));">
             <div class="mb-3 flex items-center justify-between gap-3">
               <div>
                 <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-sea);">
@@ -108,7 +108,7 @@
                 </div>
               </div>
               <div class="inline-flex h-10 w-10 items-center justify-center rounded-2xl"
-                   style="background: rgba(79,134,185,0.14); color: var(--ik-sea);">
+                   style="background: var(--b-4f86b9-140, rgba(79,134,185,0.14)); color: var(--ik-sea);">
                 <i class="bi {% if action_code == 8 %}bi-box-arrow-in-down-left{% else %}bi-box-arrow-up-right{% endif %} text-base"></i>
               </div>
             </div>
@@ -123,15 +123,15 @@
                         :class="String(selectedCityId) === String(city.id)
                           ? 'translate-y-[-1px] ring-2 ring-[var(--ik-sea)] shadow-[0_10px_28px_rgba(79,134,185,0.18)]'
                           : 'hover:translate-y-[-1px] hover:border-[var(--ik-sea)]/45 hover:shadow-[0_10px_24px_rgba(79,134,185,0.12)]'"
-                        style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.82);"
+                        style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-820, rgba(255,255,255,0.82));"
                         @click="selectedCityId = String(city.id)">
                   <div class="ik-top-band absolute inset-x-0 top-0 h-14"
-                       style="background: linear-gradient(135deg, rgba(79,134,185,0.16), rgba(79,134,185,0.02));"></div>
+                       style="background: linear-gradient(135deg, var(--b-4f86b9-160, rgba(79,134,185,0.16)), var(--b-4f86b9-20, rgba(79,134,185,0.02)));"></div>
                   <div class="relative p-3">
                     <div class="flex items-start gap-3">
                       <div class="relative shrink-0">
                         <div class="flex h-12 w-12 items-center justify-center rounded-[16px] border"
-                             style="border-color: rgba(79,134,185,0.18); background: linear-gradient(180deg, #fffdf8, #f4ecda);">
+                             style="border-color: var(--l-4f86b9-180, rgba(79,134,185,0.18)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));">
                           <img :src="city.city_art" alt="" class="h-8 w-8 object-contain">
                         </div>
                         <div class="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-white shadow-sm">
@@ -149,8 +149,8 @@
                           </div>
                           <span class="mt-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full border"
                                 :style="String(selectedCityId) === String(city.id)
-                                  ? 'border-color: var(--ik-sea); color: white; background: var(--ik-sea);'
-                                  : 'border-color: rgba(79,134,185,0.24); color: var(--ik-sea); background: rgba(79,134,185,0.06);'">
+                                  ? 'border-color: var(--ik-sea); color: white; background: var(--on-sea, var(--ik-sea));'
+                                  : 'border-color: var(--l-4f86b9-240, rgba(79,134,185,0.24)); color: var(--ik-sea); background: var(--b-4f86b9-60, rgba(79,134,185,0.06));'">
                             <i class="bi" :class="String(selectedCityId) === String(city.id) ? 'bi-check-lg' : 'bi-shop'"></i>
                           </span>
                         </div>
@@ -158,8 +158,8 @@
                           <template x-for="resource in city.resources" :key="`market-city-${city.id}-${resource.key}`">
                             <span class="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px]"
                                   :style="resource.key === resourceKey()
-                                    ? 'border-color: var(--ik-sea); background: rgba(79,134,185,0.12); font-weight: 600;'
-                                    : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.76);'">
+                                    ? 'border-color: var(--ik-sea); background: var(--b-4f86b9-120, rgba(79,134,185,0.12)); font-weight: 600;'
+                                    : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-760, rgba(255,255,255,0.76));'">
                               <img :src="resource.icon" :alt="resource.label" class="h-3.5 w-3.5 object-contain">
                               <span x-text="fmt(resource.amount)"></span>
                             </span>
@@ -181,7 +181,7 @@
 
           {# ── oferta / pedido ── #}
           <section class="rounded-[22px] border p-4"
-                   style="border-color: rgba(201,156,78,0.28); background: linear-gradient(180deg, rgba(201,156,78,0.10), rgba(255,255,255,0.82));">
+                   style="border-color: var(--l-c99c4e-280, rgba(201,156,78,0.28)); background: linear-gradient(180deg, var(--b-c99c4e-100, rgba(201,156,78,0.10)), var(--b-ffffff-820, rgba(255,255,255,0.82)));">
             <div class="mb-3 flex items-center justify-between gap-3">
               <div>
                 <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-gold-dark);">
@@ -192,7 +192,7 @@
                 </div>
               </div>
               <div class="inline-flex h-10 w-10 items-center justify-center rounded-2xl"
-                   style="background: rgba(201,156,78,0.16); color: var(--ik-gold-dark);">
+                   style="background: var(--b-c99c4e-160, rgba(201,156,78,0.16)); color: var(--ik-gold-dark);">
                 <i class="bi bi-coin text-base"></i>
               </div>
             </div>
@@ -230,7 +230,7 @@
                 <button type="button"
                         class="flex items-center gap-1.5 rounded-lg border px-3 py-2 transition-all"
                         :class="String(selectedResource) === '{{ choice.0|escapejs }}' ? 'border-[var(--ik-sea)] bg-[var(--ik-sea)]/10' : 'border-[var(--ik-line)] hover:border-[var(--ik-sea)]/60'"
-                        :style="String(selectedResource) === '{{ choice.0|escapejs }}' ? '' : 'background: rgba(255,255,255,0.72);'"
+                        :style="String(selectedResource) === '{{ choice.0|escapejs }}' ? '' : 'background: var(--b-ffffff-720, rgba(255,255,255,0.72));'"
                         @click="selectedResource = '{{ choice.0|escapejs }}'">
                   <img src="{% static choice.0|resource_icon %}" alt="" class="h-4 w-4 object-contain">
                   <span class="text-xs font-medium"
@@ -314,14 +314,14 @@
               <div class="flex flex-wrap gap-1.5">
                 <button type="button" class="flex items-center gap-1.5 rounded-lg border px-3 py-2 transition-all"
                         :class="!dryRun ? 'border-[var(--ik-sea)] bg-[var(--ik-sea)]/10' : 'border-[var(--ik-line)] hover:border-[var(--ik-sea)]/60'"
-                        :style="!dryRun ? '' : 'background: rgba(255,255,255,0.72);'"
+                        :style="!dryRun ? '' : 'background: var(--b-ffffff-720, rgba(255,255,255,0.72));'"
                         @click="dryRun = false">
                   <i class="bi bi-send text-xs" :class="!dryRun ? 'text-[var(--ik-sea)]' : 'text-muted'"></i>
                   <span class="text-xs font-medium" :class="!dryRun ? 'text-[var(--ik-sea)] font-semibold' : 'text-muted'">Vender de verdade</span>
                 </button>
                 <button type="button" class="flex items-center gap-1.5 rounded-lg border px-3 py-2 transition-all"
                         :class="dryRun ? 'border-[var(--ik-sea)] bg-[var(--ik-sea)]/10' : 'border-[var(--ik-line)] hover:border-[var(--ik-sea)]/60'"
-                        :style="dryRun ? '' : 'background: rgba(255,255,255,0.72);'"
+                        :style="dryRun ? '' : 'background: var(--b-ffffff-720, rgba(255,255,255,0.72));'"
                         @click="dryRun = true">
                   <i class="bi bi-eye text-xs" :class="dryRun ? 'text-[var(--ik-sea)]' : 'text-muted'"></i>
                   <span class="text-xs font-medium" :class="dryRun ? 'text-[var(--ik-sea)] font-semibold' : 'text-muted'">Simulação</span>

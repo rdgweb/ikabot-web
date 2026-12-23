@@ -150,11 +150,11 @@
           <template x-for="i in ui.islands" :key="i.id">
             <div class="relative rounded-[18px] border text-left transition-all duration-150"
                  :class="islands.includes(i.id) ? 'ring-2 ring-[var(--ik-sea)] shadow-[0_10px_28px_rgba(79,134,185,0.18)]' : 'hover:border-[var(--ik-sea)]/45'"
-                 :style="islands.includes(i.id) ? 'border-color: rgba(79,134,185,0.50); background: linear-gradient(180deg, rgba(255,255,255,0.94), rgba(79,134,185,0.10));' : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.82);'">
+                 :style="islands.includes(i.id) ? 'border-color: var(--l-4f86b9-500, rgba(79,134,185,0.50)); background: linear-gradient(180deg, var(--b-ffffff-940, rgba(255,255,255,0.94)), var(--b-4f86b9-100, rgba(79,134,185,0.10)));' : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-820, rgba(255,255,255,0.82));'">
               <button type="button" class="relative w-full p-3 text-left" @click="toggleIsland(i.id)">
                 <div class="flex items-start gap-2">
                   <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] border"
-                       style="border-color: rgba(79,134,185,0.18); background: linear-gradient(180deg, #fffdf8, #f4ecda);">
+                       style="border-color: var(--l-4f86b9-180, rgba(79,134,185,0.18)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));">
                     <img :src="i.icon" alt="" class="h-6 w-6 object-contain">
                   </div>
                   <div class="min-w-0 flex-1">
@@ -291,7 +291,7 @@
           </div>
         </div>
         <div class="mt-3 rounded-lg border px-3 py-2 text-[11px]" x-show="maxLevel >= 10"
-             style="border-color: rgba(187,81,67,0.35); background: rgba(187,81,67,0.06); color: var(--ik-bad);">
+             style="border-color: var(--l-bb5143-350, rgba(187,81,67,0.35)); background: var(--b-bb5143-60, rgba(187,81,67,0.06)); color: var(--ik-bad);">
           <i class="bi bi-exclamation-triangle-fill"></i> Do nível 10 em diante os bárbaros podem se vingar: atacar a cidade ou ocupar a mina.
         </div>
       </div>

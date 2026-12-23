@@ -4,9 +4,9 @@
     {{ miracle_ui.cities|json_script:"miracle-cities-data" }}
     <div class="mb-5 rounded-[24px] border shadow-[0_12px_36px_rgba(60,45,18,0.10)]"
          style="border-color: var(--ik-line); background:
-           radial-gradient(780px 280px at 0% 0%, rgba(79,134,185,0.14), transparent 60%),
-           radial-gradient(700px 260px at 100% 100%, rgba(204,107,74,0.14), transparent 60%),
-           linear-gradient(180deg, rgba(255,252,245,0.98), rgba(247,241,229,0.94));"
+           radial-gradient(780px 280px at 0% 0%, var(--b-4f86b9-140, rgba(79,134,185,0.14)), transparent 60%),
+           radial-gradient(700px 260px at 100% 100%, var(--b-cc6b4a-140, rgba(204,107,74,0.14)), transparent 60%),
+           linear-gradient(180deg, var(--b-fffcf5-980, rgba(255,252,245,0.98)), var(--b-f7f1e5-940, rgba(247,241,229,0.94)));"
          x-data="{
            cities: [],
            cityId: '{{ form.city_id.value|default:''|escapejs }}',
@@ -33,7 +33,7 @@
          x-init="cities = JSON.parse(document.getElementById('miracle-cities-data')?.textContent || '[]')">
       <input type="hidden" name="{{ form.city_id.html_name }}" :value="cityId">
       <div class="border-b px-5 py-5 md:px-6"
-           style="border-color: rgba(219,201,167,0.8); background: linear-gradient(180deg, rgba(255,255,255,0.58), rgba(255,255,255,0));">
+           style="border-color: var(--l-dbc9a7-800, rgba(219,201,167,0.8)); background: linear-gradient(180deg, var(--b-ffffff-580, rgba(255,255,255,0.58)), var(--b-ffffff-0, rgba(255,255,255,0)));">
         <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div class="max-w-2xl">
             <div class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--ik-sea);">Ativar Milagre</div>
@@ -44,12 +44,12 @@
           </div>
           <div class="grid grid-cols-2 gap-3 lg:min-w-[21rem]">
             <div class="rounded-2xl border px-4 py-3"
-                 style="border-color: rgba(79,134,185,0.18); background: rgba(255,255,255,0.76);">
+                 style="border-color: var(--l-4f86b9-180, rgba(79,134,185,0.18)); background: var(--b-ffffff-760, rgba(255,255,255,0.76));">
               <div class="text-[10px] uppercase tracking-[0.16em] text-muted">Cidade</div>
               <template x-if="selectedCity()">
                 <div class="mt-2 flex items-center gap-3">
                   <span class="inline-flex h-10 w-10 items-center justify-center rounded-2xl border"
-                        style="border-color: rgba(79,134,185,0.18); background: linear-gradient(180deg, #fffdf8, #f4ecda);">
+                        style="border-color: var(--l-4f86b9-180, rgba(79,134,185,0.18)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));">
                     <img src="{{ miracle_ui.summary.temple_icon }}" alt="Templo" class="h-7 w-7 object-contain">
                   </span>
                   <div class="min-w-0">
@@ -63,14 +63,14 @@
               </template>
             </div>
             <div class="rounded-2xl border px-4 py-3"
-                 style="border-color: rgba(204,107,74,0.18); background: rgba(255,255,255,0.76);">
+                 style="border-color: var(--l-cc6b4a-180, rgba(204,107,74,0.18)); background: var(--b-ffffff-760, rgba(255,255,255,0.76));">
               <div class="text-[10px] uppercase tracking-[0.16em] text-muted">Leitura conhecida</div>
               <template x-if="selectedCity() && selectedCity().miracle_state && selectedCity().miracle_state.wonder_name">
                 <div class="mt-2">
                   <div class="text-sm font-semibold text-ink" x-text="selectedCity().miracle_state.wonder_name"></div>
                   <div class="mt-1 text-[11px] text-muted" x-text="selectedCity().miracle_state.activate_state === 'enabled' ? 'Última leitura: ativável' : 'Última leitura: indisponível'"></div>
                   <div class="mt-2 rounded-xl border px-2.5 py-2 text-[11px]"
-                       style="border-color: rgba(219,201,167,0.9); background: rgba(247,241,229,0.72);"
+                       style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-f7f1e5-720, rgba(247,241,229,0.72));"
                        x-text="selectedCity().miracle_state.cooldown_text || selectedCity().miracle_state.wonder_effect || 'Sem detalhe extra na última leitura'"></div>
                 </div>
               </template>
@@ -85,7 +85,7 @@
       <div class="px-5 py-5 md:px-6">
         <div class="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(20rem,0.95fr)]">
           <section class="rounded-[22px] border p-4"
-                   style="border-color: rgba(79,134,185,0.22); background: linear-gradient(180deg, rgba(79,134,185,0.08), rgba(255,255,255,0.8));">
+                   style="border-color: var(--l-4f86b9-220, rgba(79,134,185,0.22)); background: linear-gradient(180deg, var(--b-4f86b9-80, rgba(79,134,185,0.08)), var(--b-ffffff-800, rgba(255,255,255,0.8)));">
             <div class="mb-3 flex items-center justify-between gap-3">
               <div>
                 <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-sea);">Cidades com templo</div>
@@ -105,16 +105,16 @@
                           ? 'translate-y-[-1px] ring-2 ring-[var(--ik-sea)] shadow-[0_10px_28px_rgba(79,134,185,0.18)]'
                           : 'hover:translate-y-[-1px] hover:border-[var(--ik-sea)]/45 hover:shadow-[0_10px_24px_rgba(79,134,185,0.12)]'"
                         :style="String(cityId) === String(city.id)
-                          ? 'border-color: rgba(79,134,185,0.50); background: linear-gradient(180deg, rgba(255,255,255,0.94), rgba(79,134,185,0.10));'
-                          : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.82);'"
+                          ? 'border-color: var(--l-4f86b9-500, rgba(79,134,185,0.50)); background: linear-gradient(180deg, var(--b-ffffff-940, rgba(255,255,255,0.94)), var(--b-4f86b9-100, rgba(79,134,185,0.10)));'
+                          : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-820, rgba(255,255,255,0.82));'"
                         @click="cityId = String(city.id || '')">
                   <div class="ik-top-band absolute inset-x-0 top-0 h-14"
-                       style="background: linear-gradient(135deg, rgba(79,134,185,0.16), rgba(79,134,185,0.02));"></div>
+                       style="background: linear-gradient(135deg, var(--b-4f86b9-160, rgba(79,134,185,0.16)), var(--b-4f86b9-20, rgba(79,134,185,0.02)));"></div>
                   <div class="relative p-3">
                     <div class="flex items-start gap-3">
                       <div class="relative shrink-0">
                         <div class="flex h-12 w-12 items-center justify-center rounded-[16px] border"
-                             style="border-color: rgba(79,134,185,0.18); background: linear-gradient(180deg, #fffdf8, #f4ecda);">
+                             style="border-color: var(--l-4f86b9-180, rgba(79,134,185,0.18)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));">
                           <img src="{{ miracle_ui.summary.temple_icon }}" alt="Templo" class="h-7 w-7 object-contain">
                         </div>
                         <div class="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-white shadow-sm">
@@ -129,8 +129,8 @@
                           </div>
                           <span class="mt-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full border"
                                 :style="String(cityId) === String(city.id)
-                                  ? 'border-color: var(--ik-sea); color: white; background: var(--ik-sea);'
-                                  : 'border-color: rgba(79,134,185,0.24); color: var(--ik-sea); background: rgba(79,134,185,0.06);'">
+                                  ? 'border-color: var(--ik-sea); color: white; background: var(--on-sea, var(--ik-sea));'
+                                  : 'border-color: var(--l-4f86b9-240, rgba(79,134,185,0.24)); color: var(--ik-sea); background: var(--b-4f86b9-60, rgba(79,134,185,0.06));'">
                             <i class="bi" :class="String(cityId) === String(city.id) ? 'bi-check-lg' : 'bi-lightning-charge'"></i>
                           </span>
                         </div>
@@ -142,10 +142,10 @@
                         </div>
                         <div class="mt-2 flex flex-wrap gap-1.5" x-show="city.miracle_state && city.miracle_state.activate_state">
                           <span class="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px]"
-                                style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.76);"
+                                style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-760, rgba(255,255,255,0.76));"
                                 x-text="city.miracle_state.activate_state === 'enabled' ? 'Ativavel' : 'Indisponivel'"></span>
                           <span class="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px]"
-                                style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.76);"
+                                style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-760, rgba(255,255,255,0.76));"
                                 x-show="city.miracle_state.belief_percent"
                                 x-text="`${city.miracle_state.belief_percent}% fe`"></span>
                         </div>
@@ -162,19 +162,19 @@
 
           <section class="space-y-4">
             <div class="rounded-[22px] border p-4"
-                 style="border-color: rgba(204,107,74,0.24); background: linear-gradient(180deg, rgba(204,107,74,0.10), rgba(255,255,255,0.84));">
-              <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: #a45c43;">Painel do milagre</div>
+                 style="border-color: var(--l-cc6b4a-240, rgba(204,107,74,0.24)); background: linear-gradient(180deg, var(--b-cc6b4a-100, rgba(204,107,74,0.10)), var(--b-ffffff-840, rgba(255,255,255,0.84)));">
+              <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--t-a45c43, #a45c43);">Painel do milagre</div>
               <template x-if="selectedCity() && selectedCity().miracle_state && selectedCity().miracle_state.wonder_name">
                 <div class="mt-3 space-y-3">
                   <div>
                     <div class="text-sm font-semibold text-ink" x-text="selectedCity().miracle_state.wonder_name"></div>
                     <div class="mt-1 text-[11px] text-muted" x-text="selectedCity().miracle_state.island_name ? `Ilha ${selectedCity().miracle_state.island_name}` : 'Ilha lida no runner'"></div>
                   </div>
-                  <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: rgba(255,255,255,0.78);">
+                  <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: var(--b-ffffff-780, rgba(255,255,255,0.78));">
                     <div class="text-[11px] uppercase tracking-[0.12em] text-muted">Efeito</div>
                     <div class="mt-1 text-sm font-medium text-ink" x-text="selectedCity().miracle_state.wonder_effect || 'Sem descrição de efeito na última leitura'"></div>
                   </div>
-                  <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: rgba(255,255,255,0.78);">
+                  <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: var(--b-ffffff-780, rgba(255,255,255,0.78));">
                     <div class="text-[11px] uppercase tracking-[0.12em] text-muted">Estado conhecido</div>
                     <div class="mt-1 text-sm font-medium text-ink" x-text="selectedCity().miracle_state.activate_state === 'enabled' ? 'Pronto para ativar' : (selectedCity().miracle_state.cooldown_text || selectedCity().miracle_state.wonder_effect || 'Indisponivel')"></div>
                   </div>
@@ -186,7 +186,7 @@
             </div>
 
             <div class="rounded-[22px] border p-4"
-                 style="border-color: rgba(95,140,78,0.24); background: linear-gradient(180deg, rgba(95,140,78,0.10), rgba(255,255,255,0.84));">
+                 style="border-color: var(--l-5f8c4e-240, rgba(95,140,78,0.24)); background: linear-gradient(180deg, var(--b-5f8c4e-100, rgba(95,140,78,0.10)), var(--b-ffffff-840, rgba(255,255,255,0.84)));">
               <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-good);">Comportamento</div>
               <div class="mt-2 space-y-2 text-sm text-muted">
                 <div class="flex items-start gap-2">

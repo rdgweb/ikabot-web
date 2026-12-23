@@ -78,8 +78,8 @@
                 <span class="font-semibold truncate gm-text-player" x-text="c.player"></span>
                 <span class="font-mono font-bold" :class="c.income>=0?'gm-text-positive':'gm-text-negative'" x-text="signedFmt(c.income)"></span>
               </div>
-              <div class="gm-bar-track-sm mt-1 rounded-full overflow-hidden" style="background:#d6e5d0;">
-                <div class="h-full rounded-full" :style="'background:linear-gradient(90deg,#77b35d,#2d7a2d); width:' + Math.max(c.incomeWidth,2) + '%'"></div>
+              <div class="gm-bar-track-sm mt-1 rounded-full overflow-hidden" style="background:var(--b-d6e5d0, #d6e5d0);">
+                <div class="h-full rounded-full" :style="'background:linear-gradient(90deg,var(--b-77b35d, #77b35d),var(--b-2d7a2d, #2d7a2d)); width:' + Math.max(c.incomeWidth,2) + '%'"></div>
               </div>
               <div class="mt-1 flex items-center justify-between text-[10px] gm-text-label">
                 <span x-text="'Bruta ' + signedFmt(c.grossIncome)"></span>
@@ -130,10 +130,10 @@
           <thead>
             <tr>
               <th class="text-left py-2 px-3">Conta</th>
-              <th class="text-right py-2 px-2" style="color:#5f8b52;">Bruta</th>
-              <th class="text-right py-2 px-2" style="color:#b36a2c;">Militar</th>
-              <th class="text-right py-2 px-2" style="color:#5f8b52;" title="Ouro saqueado das vilas de bárbaros nas últimas 24 h, por hora">Bárbaros</th>
-              <th class="text-right py-2 px-2" style="color:#a44738;">Cientistas</th>
+              <th class="text-right py-2 px-2" style="color:var(--t-5f8b52, #5f8b52);">Bruta</th>
+              <th class="text-right py-2 px-2" style="color:var(--t-b36a2c, #b36a2c);">Militar</th>
+              <th class="text-right py-2 px-2" style="color:var(--t-5f8b52, #5f8b52);" title="Ouro saqueado das vilas de bárbaros nas últimas 24 h, por hora">Bárbaros</th>
+              <th class="text-right py-2 px-2" style="color:var(--t-a44738, #a44738);">Cientistas</th>
               <th class="text-right py-2 px-3">Liquido/h</th>
             </tr>
           </thead>

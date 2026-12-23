@@ -4,9 +4,9 @@
     {{ scientists_ui.cities|json_script:"scientists-cities-data" }}
     <div class="mb-5 rounded-[24px] border shadow-[0_12px_36px_rgba(60,45,18,0.10)]"
          style="border-color: var(--ik-line); background:
-           radial-gradient(780px 280px at 0% 0%, rgba(95,140,78,0.14), transparent 60%),
-           radial-gradient(700px 260px at 100% 100%, rgba(79,134,185,0.14), transparent 60%),
-           linear-gradient(180deg, rgba(255,252,245,0.98), rgba(247,241,229,0.94));"
+           radial-gradient(780px 280px at 0% 0%, var(--b-5f8c4e-140, rgba(95,140,78,0.14)), transparent 60%),
+           radial-gradient(700px 260px at 100% 100%, var(--b-4f86b9-140, rgba(79,134,185,0.14)), transparent 60%),
+           linear-gradient(180deg, var(--b-fffcf5-980, rgba(255,252,245,0.98)), var(--b-f7f1e5-940, rgba(247,241,229,0.94)));"
          x-data="{
            cities: [],
            selectedCities: {% if form.cities.value %}{{ form.cities.value|safe }}{% else %}[]{% endif %},
@@ -45,7 +45,7 @@
          }"
          x-init="cities = JSON.parse(document.getElementById('scientists-cities-data')?.textContent || '[]')">
       <div class="border-b px-5 py-5 md:px-6"
-           style="border-color: rgba(219,201,167,0.8); background: linear-gradient(180deg, rgba(255,255,255,0.58), rgba(255,255,255,0));">
+           style="border-color: var(--l-dbc9a7-800, rgba(219,201,167,0.8)); background: linear-gradient(180deg, var(--b-ffffff-580, rgba(255,255,255,0.58)), var(--b-ffffff-0, rgba(255,255,255,0)));">
         <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div class="max-w-2xl">
             <div class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--ik-sea);">Ajustar Cientistas</div>
@@ -54,11 +54,11 @@
               Selecione as cidades, escolha o modo do alvo e deixe o runner confirmar na academia real o total aplicado em cada uma.
             </p>
           </div>
-          <div class="rounded-2xl border px-4 py-3 lg:min-w-[17rem]" style="border-color: rgba(79,134,185,0.18); background: rgba(255,255,255,0.76);">
+          <div class="rounded-2xl border px-4 py-3 lg:min-w-[17rem]" style="border-color: var(--l-4f86b9-180, rgba(79,134,185,0.18)); background: var(--b-ffffff-760, rgba(255,255,255,0.76));">
             <div class="text-[10px] uppercase tracking-[0.16em] text-muted">Cobertura</div>
             <div class="mt-2 flex items-center gap-3">
               <span class="inline-flex h-10 w-10 items-center justify-center rounded-2xl border"
-                    style="border-color: rgba(79,134,185,0.18); background: linear-gradient(180deg, #fffdf8, #f4ecda);">
+                    style="border-color: var(--l-4f86b9-180, rgba(79,134,185,0.18)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));">
                 <img src="{{ scientists_ui.summary.academy_icon }}" alt="Academia" class="h-7 w-7 object-contain">
               </span>
               <div>
@@ -73,15 +73,15 @@
       <div class="px-5 py-5 md:px-6">
         <div class="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(20rem,0.9fr)]">
           <section class="rounded-[22px] border p-4"
-                   style="border-color: rgba(95,140,78,0.22); background: linear-gradient(180deg, rgba(95,140,78,0.08), rgba(255,255,255,0.8));">
+                   style="border-color: var(--l-5f8c4e-220, rgba(95,140,78,0.22)); background: linear-gradient(180deg, var(--b-5f8c4e-80, rgba(95,140,78,0.08)), var(--b-ffffff-800, rgba(255,255,255,0.8)));">
             <div class="mb-3 flex items-center justify-between gap-3">
               <div>
                 <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-good);">Academias</div>
                 <div class="mt-1 text-sm font-semibold text-ink">Marque as cidades que receber&atilde;o o ajuste</div>
               </div>
               <div class="flex items-center gap-2">
-                <button type="button" class="rounded-full border px-3 py-1.5 text-[11px] font-semibold text-ink transition hover:border-[var(--ik-good)] hover:text-[var(--ik-good)]" style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.82);" @click="selectAllVisible()">Selecionar vis&iacute;veis</button>
-                <button type="button" class="rounded-full border px-3 py-1.5 text-[11px] font-semibold text-ink transition hover:border-[var(--ik-bad)] hover:text-[var(--ik-bad)]" style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.82);" @click="clearSelection()">Limpar</button>
+                <button type="button" class="rounded-full border px-3 py-1.5 text-[11px] font-semibold text-ink transition hover:border-[var(--ik-good)] hover:text-[var(--ik-good)]" style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-820, rgba(255,255,255,0.82));" @click="selectAllVisible()">Selecionar vis&iacute;veis</button>
+                <button type="button" class="rounded-full border px-3 py-1.5 text-[11px] font-semibold text-ink transition hover:border-[var(--ik-bad)] hover:text-[var(--ik-bad)]" style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-820, rgba(255,255,255,0.82));" @click="clearSelection()">Limpar</button>
               </div>
             </div>
             <label class="mb-3 block">
@@ -99,15 +99,15 @@
                           ? 'translate-y-[-1px] ring-2 ring-[var(--ik-good)] shadow-[0_10px_28px_rgba(95,140,78,0.18)]'
                           : 'hover:translate-y-[-1px] hover:border-[var(--ik-good)]/45 hover:shadow-[0_10px_24px_rgba(95,140,78,0.12)]'"
                         :style="isSelected(city.id)
-                          ? 'border-color: rgba(95,140,78,0.50); background: linear-gradient(180deg, rgba(255,255,255,0.94), rgba(95,140,78,0.10));'
-                          : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.82);'"
+                          ? 'border-color: var(--l-5f8c4e-500, rgba(95,140,78,0.50)); background: linear-gradient(180deg, var(--b-ffffff-940, rgba(255,255,255,0.94)), var(--b-5f8c4e-100, rgba(95,140,78,0.10)));'
+                          : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-820, rgba(255,255,255,0.82));'"
                         @click="toggleCity(city.id)">
-                  <div class="ik-top-band absolute inset-x-0 top-0 h-14" style="background: linear-gradient(135deg, rgba(95,140,78,0.16), rgba(95,140,78,0.02));"></div>
+                  <div class="ik-top-band absolute inset-x-0 top-0 h-14" style="background: linear-gradient(135deg, var(--b-5f8c4e-160, rgba(95,140,78,0.16)), var(--b-5f8c4e-20, rgba(95,140,78,0.02)));"></div>
                   <div class="relative p-3">
                     <div class="flex items-start gap-3">
                       <div class="relative shrink-0">
                         <div class="flex h-12 w-12 items-center justify-center rounded-[16px] border"
-                             style="border-color: rgba(95,140,78,0.18); background: linear-gradient(180deg, #fffdf8, #f4ecda);">
+                             style="border-color: var(--l-5f8c4e-180, rgba(95,140,78,0.18)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));">
                           <img src="{{ scientists_ui.summary.academy_icon }}" alt="Academia" class="h-7 w-7 object-contain">
                         </div>
                         <div class="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-white shadow-sm">
@@ -122,14 +122,14 @@
                           </div>
                           <span class="mt-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full border"
                                 :style="isSelected(city.id)
-                                  ? 'border-color: var(--ik-good); color: white; background: var(--ik-good);'
-                                  : 'border-color: rgba(95,140,78,0.24); color: var(--ik-good); background: rgba(95,140,78,0.06);'">
+                                  ? 'border-color: var(--ik-good); color: white; background: var(--on-good, var(--ik-good));'
+                                  : 'border-color: var(--l-5f8c4e-240, rgba(95,140,78,0.24)); color: var(--ik-good); background: var(--b-5f8c4e-60, rgba(95,140,78,0.06));'">
                             <i class="bi" :class="isSelected(city.id) ? 'bi-check-lg' : 'bi-plus-lg'"></i>
                           </span>
                         </div>
                         <div class="mt-2 flex flex-wrap gap-1.5">
-                          <span class="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px]" style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.76);" x-text="`${city.scientists_current || 0}/${city.scientists_max || 0} cient.`"></span>
-                          <span class="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px]" style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.76);" x-text="city.scientists_production ? `+${city.scientists_production}/h` : 'Sem produção salva'"></span>
+                          <span class="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px]" style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-760, rgba(255,255,255,0.76));" x-text="`${city.scientists_current || 0}/${city.scientists_max || 0} cient.`"></span>
+                          <span class="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px]" style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-760, rgba(255,255,255,0.76));" x-text="city.scientists_production ? `+${city.scientists_production}/h` : 'Sem produção salva'"></span>
                         </div>
                       </div>
                     </div>
@@ -144,7 +144,7 @@
 
           <section class="space-y-4">
             <div class="rounded-[22px] border p-4"
-                 style="border-color: rgba(79,134,185,0.24); background: linear-gradient(180deg, rgba(79,134,185,0.10), rgba(255,255,255,0.84));">
+                 style="border-color: var(--l-4f86b9-240, rgba(79,134,185,0.24)); background: linear-gradient(180deg, var(--b-4f86b9-100, rgba(79,134,185,0.10)), var(--b-ffffff-840, rgba(255,255,255,0.84)));">
               <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-sea);">Alvo do ajuste</div>
               <div class="mt-3">
                 <label for="{{ form.target_mode.id_for_label }}" class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-sea);">{{ form.target_mode.label }}</label>
@@ -163,7 +163,7 @@
               </div>
             </div>
             <div class="rounded-[22px] border p-4"
-                 style="border-color: rgba(95,140,78,0.24); background: linear-gradient(180deg, rgba(95,140,78,0.10), rgba(255,255,255,0.84));">
+                 style="border-color: var(--l-5f8c4e-240, rgba(95,140,78,0.24)); background: linear-gradient(180deg, var(--b-5f8c4e-100, rgba(95,140,78,0.10)), var(--b-ffffff-840, rgba(255,255,255,0.84)));">
               <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-good);">Comportamento</div>
               <div class="mt-2 space-y-2 text-sm text-muted">
                 <div class="flex items-start gap-2">

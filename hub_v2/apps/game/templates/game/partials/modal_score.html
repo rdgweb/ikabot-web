@@ -23,7 +23,7 @@
               :style="'font-weight:700;color:' + (scoreSummary().delta > 0 ? '#2d7a2d' : (scoreSummary().delta < 0 ? '#b3402f' : '#8a7a60'))"
               x-text="(scoreSummary().delta > 0 ? '▲ ' : (scoreSummary().delta < 0 ? '▼ ' : '')) + fmt(Math.abs(scoreSummary().delta || 0)) + ' no período'"></span>
       </div>
-      <div style="display:flex;height:14px;border-radius:999px;overflow:hidden;background:rgba(0,0,0,0.06);">
+      <div style="display:flex;height:14px;border-radius:999px;overflow:hidden;background:var(--b-000000-60, rgba(0,0,0,0.06));">
         <template x-for="part in scoreSummary().parts" :key="'sc-bar-' + part.key">
           <div :style="'width:' + part.share + '%;background:' + part.color" :title="part.label + ': ' + part.share.toFixed(1) + '%'"></div>
         </template>
@@ -59,7 +59,7 @@
       </div>
       <template x-if="historyState('score').available">
         <div>
-          <div class="h-48 rounded-lg p-2" style="background: rgba(142,111,176,0.06);">
+          <div class="h-48 rounded-lg p-2" style="background: var(--b-8e6fb0-60, rgba(142,111,176,0.06));">
             <canvas id="score-history-chart"></canvas>
           </div>
           <div class="gm-chart-footer mt-2 flex items-center justify-between text-[11px]">
@@ -103,7 +103,7 @@
                       x-text="(account.delta > 0 ? '+' : '−') + compactFmt(Math.abs(account.delta || 0))"></span>
               </span>
             </div>
-            <div class="mt-1.5" :style="'width:' + Math.max(account.width, 3) + '%;display:flex;height:8px;border-radius:999px;overflow:hidden;background:rgba(0,0,0,0.06);'">
+            <div class="mt-1.5" :style="'width:' + Math.max(account.width, 3) + '%;display:flex;height:8px;border-radius:999px;overflow:hidden;background:var(--b-000000-60, rgba(0,0,0,0.06));'">
               <template x-for="bar in account.bars" :key="account.uid + bar.key">
                 <div :style="'width:' + bar.width + '%;background:' + bar.color" :title="bar.label + ': ' + fmt(bar.value)"></div>
               </template>

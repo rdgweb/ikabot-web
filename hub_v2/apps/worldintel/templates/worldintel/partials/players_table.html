@@ -1,7 +1,7 @@
 {% load humanize hub_tags %}
 {% if selected_dump %}
 {% if island_filter %}
-<div class="mb-3 flex flex-wrap items-center gap-2 rounded-xl border px-4 py-2 text-sm" style="border-color: var(--ik-line); background: rgba(255,255,255,0.7);">
+<div class="mb-3 flex flex-wrap items-center gap-2 rounded-xl border px-4 py-2 text-sm" style="border-color: var(--ik-line); background: var(--b-ffffff-700, rgba(255,255,255,0.7));">
   <i class="bi bi-geo-alt-fill text-sea"></i>
   <b class="text-ink">{{ island_filter.name|default:"Ilha" }}</b>
   <span class="font-mono text-muted"><span class="ik-pv">[{{ island_filter.x }}:{{ island_filter.y }}]</span></span>

@@ -38,13 +38,13 @@
     {% for ga in all_gas %}
     <label class="relative cursor-pointer rounded-xl border p-3 transition-all duration-150 hover:border-[var(--ik-sea)]/60"
            :class="isSelected('{{ ga.pk }}') ? 'border-[var(--ik-sea)] bg-[var(--ik-sea)]/5' : ''"
-           style="{% if ga.pk in selected_ga_pks %}border-color: var(--ik-sea); background: rgba(79,134,185,0.05);{% else %}border-color: var(--ik-line);{% endif %}">
+           style="{% if ga.pk in selected_ga_pks %}border-color: var(--ik-sea); background: var(--b-4f86b9-50, rgba(79,134,185,0.05));{% else %}border-color: var(--ik-line);{% endif %}">
       <input type="checkbox" class="sr-only"
              :checked="isSelected('{{ ga.pk }}')"
              @change="toggle('{{ ga.pk }}')">
       <div class="flex items-center gap-2">
         <span class="flex h-6 w-6 items-center justify-center rounded-full transition-colors"
-              :style="isSelected('{{ ga.pk }}') ? 'background: var(--ik-sea); color: white;' : 'background: rgba(79,134,185,0.08); color: var(--ik-sea);'">
+              :style="isSelected('{{ ga.pk }}') ? 'background: var(--on-sea, var(--ik-sea)); color: white;' : 'background: var(--b-4f86b9-80, rgba(79,134,185,0.08)); color: var(--ik-sea);'">
           <i class="bi bi-controller text-[10px]"></i>
         </span>
         <div class="min-w-0">

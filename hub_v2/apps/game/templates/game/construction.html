@@ -22,24 +22,24 @@
     .cb-acc-head .cb-right { margin-left: auto; display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
     .cb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: .7rem; }
     .cb-cc { display: flex; flex-direction: column; gap: .55rem; padding: .7rem .8rem; border: 1px solid var(--ik-line); border-top-width: 4px; border-radius: 16px; background: var(--ik-paper); min-width: 0; }
-    .cb-cc.working { border-top-color: #4f86b9; }
-    .cb-cc.waiting { border-top-color: #c9662e; background: rgba(201, 102, 46, .05); }
-    .cb-cc.queued { border-top-color: #c9a23e; }
-    .cb-cc.idle { border-top-color: #a9a294; background: rgba(120, 113, 100, .06); }
+    .cb-cc.working { border-top-color: var(--l-4f86b9, #4f86b9); }
+    .cb-cc.waiting { border-top-color: var(--l-c9662e, #c9662e); background: var(--b-c9662e-50, rgba(201, 102, 46, .05)); }
+    .cb-cc.queued { border-top-color: var(--l-c9a23e, #c9a23e); }
+    .cb-cc.idle { border-top-color: var(--l-a9a294, #a9a294); background: var(--b-787164-60, rgba(120, 113, 100, .06)); }
     .cb-cc-top { display: flex; align-items: center; gap: .4rem; min-width: 0; }
     .cb-cc-top img { width: 16px; height: 16px; object-fit: contain; flex-shrink: 0; }
     .cb-cc-top b { flex: 1; min-width: 0; font-size: .84rem; color: var(--ik-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .cb-cc-main { display: flex; align-items: center; gap: .65rem; min-width: 0; }
-    .cb-cc-icon { width: 52px; height: 52px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 14px; border: 1px solid var(--ik-line); background: linear-gradient(180deg, #fffdf8, #f4ecda); }
+    .cb-cc-icon { width: 52px; height: 52px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 14px; border: 1px solid var(--ik-line); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda)); }
     .cb-cc-icon img { max-width: 40px; max-height: 40px; object-fit: contain; }
     .cb-cc-main strong { display: block; font-size: .86rem; color: var(--ik-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .cb-lv { display: inline-flex; align-items: center; gap: .3rem; margin-top: .2rem; font-family: ui-monospace, monospace; font-size: .74rem; }
-    .cb-lv span { padding: .05rem .4rem; border-radius: 6px; background: rgba(0, 0, 0, .06); color: var(--ik-ink); }
-    .cb-lv span.to { color: #fff; font-weight: 700; background: var(--ik-sea); }
-    .cb-cc-timer { display: flex; align-items: center; justify-content: space-between; padding: .35rem .6rem; border-radius: 10px; background: rgba(79, 134, 185, .09); font-size: .7rem; font-weight: 600; color: #3d74a6; }
+    .cb-lv span { padding: .05rem .4rem; border-radius: 6px; background: var(--b-000000-60, rgba(0, 0, 0, .06)); color: var(--ik-ink); }
+    .cb-lv span.to { color: #fff; font-weight: 700; background: var(--on-sea, var(--ik-sea)); }
+    .cb-cc-timer { display: flex; align-items: center; justify-content: space-between; padding: .35rem .6rem; border-radius: 10px; background: var(--b-4f86b9-90, rgba(79, 134, 185, .09)); font-size: .7rem; font-weight: 600; color: var(--t-3d74a6, #3d74a6); }
     .cb-cc-timer b { font-family: ui-monospace, monospace; font-size: .86rem; color: var(--ik-ink); }
-    .cb-cc-miss { padding: .4rem .6rem; border-radius: 10px; background: rgba(201, 102, 46, .1); }
-    .cb-cc-miss > span { display: block; margin-bottom: .2rem; font-size: .66rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #b3521f; }
+    .cb-cc-miss { padding: .4rem .6rem; border-radius: 10px; background: var(--b-c9662e-100, rgba(201, 102, 46, .1)); }
+    .cb-cc-miss > span { display: block; margin-bottom: .2rem; font-size: .66rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--t-b3521f, #b3521f); }
     .cb-cc-foot { font-size: .74rem; color: var(--ik-muted); }
     .cb-cc-queue { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .35rem; font-size: .7rem; color: var(--ik-muted); }
     .cb-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .75rem; margin-bottom: .9rem; }
@@ -52,44 +52,44 @@
     .cb-split i { display: block; height: 100%; }
     .cb-legend { display: flex; flex-wrap: wrap; gap: .3rem 1rem; margin-top: .45rem; font-size: .74rem; color: var(--ik-muted); }
     .cb-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: .3rem; vertical-align: -1px; }
-    .cb-working { background: #4f86b9; } .cb-waiting { background: #c9662e; } .cb-queued { background: #c9a23e; } .cb-idle { background: #a9a294; }
+    .cb-working { background: var(--b-4f86b9, #4f86b9); } .cb-waiting { background: var(--b-c9662e, #c9662e); } .cb-queued { background: var(--b-c9a23e, #c9a23e); } .cb-idle { background: var(--b-a9a294, #a9a294); }
     .cb-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: .9rem; }
     .cb-card { border: 1px solid var(--ik-line); border-radius: 18px; background: var(--ik-paper); min-width: 0; overflow: hidden; }
     .cb-pill { display: inline-flex; align-items: center; gap: .3rem; padding: .12rem .55rem; border-radius: 999px; font-size: .7rem; font-weight: 600; white-space: nowrap; }
     .cb-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-    .cb-pill.working { color: #3d74a6; background: rgba(79, 134, 185, .13); }
-    .cb-pill.waiting { color: #b3521f; background: rgba(201, 102, 46, .14); }
-    .cb-pill.queued { color: #8f7016; background: rgba(201, 162, 62, .18); }
-    .cb-pill.idle { color: #6f6a5f; background: rgba(120, 113, 100, .14); }
+    .cb-pill.working { color: var(--t-3d74a6, #3d74a6); background: var(--b-4f86b9-130, rgba(79, 134, 185, .13)); }
+    .cb-pill.waiting { color: var(--t-b3521f, #b3521f); background: var(--b-c9662e-140, rgba(201, 102, 46, .14)); }
+    .cb-pill.queued { color: var(--t-8f7016, #8f7016); background: var(--b-c9a23e-180, rgba(201, 162, 62, .18)); }
+    .cb-pill.idle { color: var(--t-6f6a5f, #6f6a5f); background: var(--b-787164-140, rgba(120, 113, 100, .14)); }
     .cb-pill.plain::before { display: none; }
     .cb-chip img, .cb-res img { width: 16px; height: 16px; object-fit: contain; flex-shrink: 0; }
-    .cb-chip { display: inline-flex; align-items: center; gap: .3rem; padding: .1rem .5rem; border: 1px solid var(--ik-line); border-radius: 999px; font-size: .72rem; color: var(--ik-ink); background: rgba(255, 255, 255, .6); white-space: nowrap; }
+    .cb-chip { display: inline-flex; align-items: center; gap: .3rem; padding: .1rem .5rem; border: 1px solid var(--ik-line); border-radius: 999px; font-size: .72rem; color: var(--ik-ink); background: var(--b-ffffff-600, rgba(255, 255, 255, .6)); white-space: nowrap; }
     .cb-chip code { font-family: ui-monospace, monospace; font-size: .7rem; color: var(--ik-muted); background: none; padding: 0; }
     .cb-res { display: inline-flex; align-items: center; gap: .25rem; font-size: .74rem; font-weight: 600; color: var(--ik-ink); white-space: nowrap; }
-    .cb-res.miss { color: #b3402f; }
+    .cb-res.miss { color: var(--t-b3402f, #b3402f); }
     /* "em obra" on a level of the map: at the corner, never over the number */
-    .cb-up { position: absolute; top: -7px; right: -7px; z-index: 1; font-size: 13px; line-height: 1; color: #f59e0b; background: var(--ik-paper, #fffdf7); border-radius: 50%; box-shadow: 0 0 0 1px var(--ik-paper, #fffdf7); }
+    .cb-up { position: absolute; top: -7px; right: -7px; z-index: 1; font-size: 13px; line-height: 1; color: var(--t-f59e0b, #f59e0b); background: var(--ik-paper, #fffdf7); border-radius: 50%; box-shadow: 0 0 0 1px var(--ik-paper, #fffdf7); }
     span:has(> .cb-up), button:has(> .cb-up) { position: relative; box-shadow: 0 0 0 2px #f5b301; }
     .cb-lm-city { display: flex; align-items: center; gap: .35rem; min-width: 9.5rem; }
     .cb-lm-city > span { flex: 1; min-width: 0; }
     .cb-lm-move { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; flex-shrink: 0; border-radius: 8px; border: 1px solid transparent; font-size: .8rem; color: var(--ik-muted); background: transparent; cursor: pointer; transition: all .15s; }
-    tr:hover .cb-lm-move { color: var(--ik-sea); border-color: rgba(79, 134, 185, .45); background: rgba(79, 134, 185, .1); }
-    .cb-lm-move:hover, .cb-lm-move:focus-visible { color: #fff !important; background: var(--ik-sea) !important; border-color: var(--ik-sea) !important; }
-    .cb-step-city { display: flex; align-items: center; gap: .35rem; margin: 0 0 .25rem; padding: .2rem .4rem; border-radius: 8px; font-size: .72rem; color: var(--ik-ink); background: linear-gradient(rgba(79, 134, 185, .16), rgba(79, 134, 185, .16)), var(--ik-paper, #fffdf8); position: sticky; top: 0; z-index: 2; box-shadow: 0 2px 4px rgba(0, 0, 0, .06); }
+    tr:hover .cb-lm-move { color: var(--ik-sea); border-color: var(--l-4f86b9-450, rgba(79, 134, 185, .45)); background: var(--b-4f86b9-100, rgba(79, 134, 185, .1)); }
+    .cb-lm-move:hover, .cb-lm-move:focus-visible { color: #fff !important; background: var(--on-sea, var(--ik-sea)) !important; border-color: var(--ik-sea) !important; }
+    .cb-step-city { display: flex; align-items: center; gap: .35rem; margin: 0 0 .25rem; padding: .2rem .4rem; border-radius: 8px; font-size: .72rem; color: var(--ik-ink); background: linear-gradient(var(--b-4f86b9-160, rgba(79, 134, 185, .16)), var(--b-4f86b9-160, rgba(79, 134, 185, .16))), var(--ik-paper, #fffdf8); position: sticky; top: 0; z-index: 2; box-shadow: 0 2px 4px rgba(0, 0, 0, .06); }
     .cb-step-city img { width: 14px; height: 14px; object-fit: contain; }
     .cb-step-city span { margin-left: auto; font-size: .64rem; color: var(--ik-muted); }
-    .cb-step { display: flex; align-items: center; gap: .45rem; padding: .3rem .5rem; border: 1px solid var(--ik-line); border-radius: 10px; background: rgba(255, 255, 255, .8); }
+    .cb-step { display: flex; align-items: center; gap: .45rem; padding: .3rem .5rem; border: 1px solid var(--ik-line); border-radius: 10px; background: var(--b-ffffff-800, rgba(255, 255, 255, .8)); }
     .cb-step.on { border-color: var(--ik-sea); box-shadow: 0 0 0 1px var(--ik-sea) inset; }
-    .cb-step-badge { display: inline-flex; align-items: center; gap: .2rem; padding: .1rem .5rem; border-radius: 999px; font-size: .66rem; color: #fff; background: var(--ik-sea); white-space: nowrap; }
+    .cb-step-badge { display: inline-flex; align-items: center; gap: .2rem; padding: .1rem .5rem; border-radius: 999px; font-size: .66rem; color: #fff; background: var(--on-sea, var(--ik-sea)); white-space: nowrap; }
     .cb-step-level { height: 24px; padding: 0 .3rem; border: 1px solid var(--ik-line); border-radius: 7px; font-size: .68rem; font-family: ui-monospace, monospace; color: var(--ik-ink); background: var(--ik-paper); }
-    .cb-step-btn { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; flex-shrink: 0; border-radius: 7px; border: 1px solid rgba(79, 134, 185, .45); font-size: .7rem; color: var(--ik-sea); background: transparent; cursor: pointer; }
-    .cb-step-btn:hover { color: #fff; background: var(--ik-sea); }
-    .cb-step-btn.active { color: #fff; background: var(--ik-sea); border-color: var(--ik-sea); }
+    .cb-step-btn { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; flex-shrink: 0; border-radius: 7px; border: 1px solid var(--l-4f86b9-450, rgba(79, 134, 185, .45)); font-size: .7rem; color: var(--ik-sea); background: transparent; cursor: pointer; }
+    .cb-step-btn:hover { color: #fff; background: var(--on-sea, var(--ik-sea)); }
+    .cb-step-btn.active { color: #fff; background: var(--on-sea, var(--ik-sea)); border-color: var(--ik-sea); }
     .cb-step-btn.off { position: relative; border-color: var(--ik-line); color: var(--ik-muted); }
     .cb-step-btn.off .bi-slash-lg { position: absolute; font-size: .95rem; }
     .cb-step-btn.off:hover { color: #fff; background: var(--ik-muted); border-color: var(--ik-muted); }
-    .cb-step-btn.cut { border-color: rgba(185, 79, 79, .45); color: #b94f4f; }
-    .cb-step-btn.cut:hover { color: #fff; background: #b94f4f; }
+    .cb-step-btn.cut { border-color: var(--l-b94f4f-450, rgba(185, 79, 79, .45)); color: var(--t-b94f4f, #b94f4f); }
+    .cb-step-btn.cut:hover { color: #fff; background: var(--b-b94f4f, #b94f4f); }
     .cb-step-btn:disabled { opacity: .45; cursor: default; }
     .cb-empty { border: 1px dashed var(--ik-line); border-radius: 18px; padding: 1.4rem; text-align: center; font-size: .85rem; color: var(--ik-muted); }
     .cb-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: .7rem; }
@@ -98,14 +98,14 @@
     .cb-note h4 small { font-size: .72rem; font-weight: 400; color: var(--ik-muted); }
     .cb-note p { margin: 0; font-size: .76rem; color: var(--ik-muted); }
     .cb-row { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; }
-    .cb-btn { display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .7rem; border-radius: 999px; border: 1px solid var(--ik-sea); font-size: .74rem; font-weight: 600; color: #fff; background: var(--ik-sea); cursor: pointer; white-space: nowrap; }
+    .cb-btn { display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .7rem; border-radius: 999px; border: 1px solid var(--ik-sea); font-size: .74rem; font-weight: 600; color: #fff; background: var(--on-sea, var(--ik-sea)); cursor: pointer; white-space: nowrap; }
     .cb-btn.ghost { color: var(--ik-sea); background: transparent; }
     .cb-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .5rem .9rem; margin-top: .75rem; }
     .cb-fact > span { display: block; font-size: .62rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ik-muted); }
     .cb-fact b { display: block; font-size: .9rem; font-weight: 700; color: var(--ik-ink); }
     .cb-fact em { font-size: .72rem; font-style: normal; font-weight: 400; color: var(--ik-muted); }
-    .cb-issue { margin-top: .7rem; display: flex; gap: .5rem; padding: .5rem .65rem; border-radius: 12px; font-size: .76rem; color: var(--ik-ink); background: rgba(201, 102, 46, .09); border: 1px solid rgba(201, 102, 46, .3); }
-    .cb-issue i { color: #b3521f; }
+    .cb-issue { margin-top: .7rem; display: flex; gap: .5rem; padding: .5rem .65rem; border-radius: 12px; font-size: .76rem; color: var(--ik-ink); background: var(--b-c9662e-90, rgba(201, 102, 46, .09)); border: 1px solid var(--l-c9662e-300, rgba(201, 102, 46, .3)); }
+    .cb-issue i { color: var(--t-b3521f, #b3521f); }
     @media (max-width: 700px) {
       .cb-cards { grid-template-columns: 1fr; }
     }
@@ -119,7 +119,7 @@
     </div>
     <a href="{% url 'jobs:job-create' %}?action=1002"
        class="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
-       style="background: var(--ik-sea);">
+       style="background: var(--on-sea, var(--ik-sea));">
       <i class="bi bi-building-gear"></i> Novo plano
     </a>
   </div>
@@ -127,27 +127,27 @@
   {# ===== Resumo: as cidades, num relance ===== #}
   <section class="cb-section" id="cb-summary">
     <div class="cb-tiles">
-      <div class="cb-tile" style="border-left-color: #4f86b9;">
-        <span style="color: #3d74a6;">Em obra agora</span>
+      <div class="cb-tile" style="border-left-color: var(--l-4f86b9, #4f86b9);">
+        <span style="color: var(--t-3d74a6, #3d74a6);">Em obra agora</span>
         <b>{{ kpi_cities.working }} <small>de {{ kpi_cities.total }} cidades</small></b>
         <em>{% if kpi_next_eta %}próxima conclusão em <strong class="font-mono" x-text="countdown({{ kpi_next_eta }})"></strong>{% else %}nenhuma obra em andamento{% endif %}</em>
       </div>
-      <div class="cb-tile" style="border-left-color: #c9662e;">
-        <span style="color: #b3521f;">Paradas por recurso</span>
+      <div class="cb-tile" style="border-left-color: var(--l-c9662e, #c9662e);">
+        <span style="color: var(--t-b3521f, #b3521f);">Paradas por recurso</span>
         <b>{{ kpi_cities.waiting }} <small>cidade{{ kpi_cities.waiting|pluralize }}</small></b>
         <em>{% if kpi_missing %}para começar faltam {% for item in kpi_missing %}<span class="cb-res miss" title="{{ item.label }}" style="display: inline-flex;"><img src="{{ item.icon }}" alt="{{ item.label }}">{{ item.text }}</span> {% endfor %}{% else %}nenhuma parada por recurso{% endif %}</em>
       </div>
-      <div class="cb-tile" style="border-left-color: #c9a23e;">
-        <span style="color: #8f7016;">Na fila do plano</span>
+      <div class="cb-tile" style="border-left-color: var(--l-c9a23e, #c9a23e);">
+        <span style="color: var(--t-8f7016, #8f7016);">Na fila do plano</span>
         <b>{{ kpi_cities.queued }} <small>cidade{{ kpi_cities.queued|pluralize }}</small></b>
         <em>têm recurso, começam no próximo ciclo</em>
       </div>
-      <div class="cb-tile" style="border-left-color: #a9a294;{% if kpi_cities.idle %} background: rgba(120, 113, 100, .08);{% endif %}">
-        <span style="color: #6f6a5f;">Ociosas</span>
+      <div class="cb-tile" style="border-left-color: var(--l-a9a294, #a9a294);{% if kpi_cities.idle %} background: var(--b-787164-80, rgba(120, 113, 100, .08));{% endif %}">
+        <span style="color: var(--t-6f6a5f, #6f6a5f);">Ociosas</span>
         <b>{{ kpi_cities.idle }} <small>cidade{{ kpi_cities.idle|pluralize }}</small></b>
         <em>{% if kpi_cities.idle %}sem obra e sem plano{% else %}toda cidade tem obra ou plano{% endif %}</em>
       </div>
-      <div class="cb-tile" style="border-left-color: #5f8c4e;">
+      <div class="cb-tile" style="border-left-color: var(--l-5f8c4e, #5f8c4e);">
         <span style="color: var(--ik-good);">Planos ativos</span>
         <b>{{ kpi_active_plans }}</b>
         <em>{% if kpi_plans_waiting %}{{ kpi_plans_waiting }} com cidade parada por recurso{% else %}nenhum com cidade parada{% endif %}</em>
@@ -205,7 +205,7 @@
             <span class="cb-cc-icon"><img src="{{ city.next.icon }}" alt=""></span>
             <div style="min-width: 0;">
               <strong title="{{ city.next.name }}">{{ city.next.name }}</strong>
-              <div class="cb-lv"><span>Lv {{ city.next.cur }}</span><i class="bi bi-arrow-right" style="font-size: .6rem;"></i><span class="to" style="background: {% if city.missing %}#c9662e{% else %}#c9a23e{% endif %};">Lv {{ city.next.target }}</span></div>
+              <div class="cb-lv"><span>Lv {{ city.next.cur }}</span><i class="bi bi-arrow-right" style="font-size: .6rem;"></i><span class="to" style="background: {% if city.missing %}var(--b-c9662e, #c9662e){% else %}var(--b-c9a23e, #c9a23e){% endif %};">Lv {{ city.next.target }}</span></div>
             </div>
           </div>
           {% if city.missing %}
@@ -239,13 +239,13 @@
 
   {# ===== Paradas: sem plano, ou sem recurso para a próxima obra ===== #}
   <section class="cb-section" id="cb-stopped">
-    <h2 class="cb-h2"><i class="bi bi-sign-stop" style="color: #b3521f;"></i> Paradas
+    <h2 class="cb-h2"><i class="bi bi-sign-stop" style="color: var(--t-b3521f, #b3521f);"></i> Paradas
       <small>{{ kpi_cities.idle }} sem obra e sem plano · {{ kpi_cities.waiting }} por recurso</small></h2>
 
     {% if bottlenecks %}
     <div class="cb-list" style="margin-bottom: .9rem;">
       {% for b in bottlenecks %}
-      <div class="cb-note" style="border-left-color: #c9662e;">
+      <div class="cb-note" style="border-left-color: var(--l-c9662e, #c9662e);">
         <h4>{{ b.city_name }} <small>· {{ b.ga_name }}</small>
           {% if b.job_id %}<a class="cb-btn ghost" style="margin-left: auto;" href="{% url 'jobs:job-detail' b.job_id %}">Ver plano</a>{% endif %}</h4>
         <p>Para começar {% if b.next %}<strong style="color: var(--ik-ink);">{{ b.next.name }} {{ b.next.cur }}→{{ b.next.target }}</strong>{% else %}a próxima obra{% endif %} falta:</p>
@@ -260,7 +260,7 @@
     {% if idle_groups or idle_strays %}
     <div class="cb-list">
       {% for acc in idle_groups %}
-      <div class="cb-note" style="border-left-color: #a9a294;">
+      <div class="cb-note" style="border-left-color: var(--l-a9a294, #a9a294);">
         <h4>{{ acc.name }} <small>· {{ acc.counts.total }} cidade{{ acc.counts.total|pluralize }} sem obra e sem plano{% if acc.counts.free_slots %} · {{ acc.counts.free_slots }} espaço{{ acc.counts.free_slots|pluralize }} livre{{ acc.counts.free_slots|pluralize }}{% endif %}</small></h4>
         <div class="cb-row">
           {% for city in acc.cities %}<span class="cb-chip"><img src="{{ city.tradegood_icon }}" alt=""><span class="ik-pv">{{ city.name }}</span></span>{% endfor %}
@@ -274,7 +274,7 @@
       </div>
       {% endfor %}
       {% if idle_strays %}
-      <div class="cb-note" style="border-left-color: #a9a294;">
+      <div class="cb-note" style="border-left-color: var(--l-a9a294, #a9a294);">
         <h4>Fora do plano <small>· {{ idle_strays|length }} cidade{{ idle_strays|length|pluralize }} sem obra, em conta que tem plano</small></h4>
         <div class="cb-row">
           {% for city in idle_strays %}<span class="cb-chip" title="{{ city.ga_name }}"><img src="{{ city.tradegood_icon }}" alt=""><span class="ik-pv">{{ city.name }} <code>{{ city.ga_name }}</code></span></span>{% endfor %}
@@ -299,14 +299,14 @@
         <div class="cb-row" style="justify-content: space-between; align-items: flex-start;">
           <div style="min-width: 0;">
             <div class="text-sm font-bold text-ink">{{ p.ga_name }} <span class="font-normal text-muted">· {{ p.account }}</span></div>
-            <div class="text-[12px] text-muted">{{ p.cities_pending }} de {{ p.cities_total }} cidade{{ p.cities_total|pluralize }} com obra a fazer{% if p.cities_waiting %} · <span style="color: #b3521f; font-weight: 600;">{{ p.cities_waiting }} parada{{ p.cities_waiting|pluralize }} por recurso</span>{% endif %}</div>
+            <div class="text-[12px] text-muted">{{ p.cities_pending }} de {{ p.cities_total }} cidade{{ p.cities_total|pluralize }} com obra a fazer{% if p.cities_waiting %} · <span style="color: var(--t-b3521f, #b3521f); font-weight: 600;">{{ p.cities_waiting }} parada{{ p.cities_waiting|pluralize }} por recurso</span>{% endif %}</div>
           </div>
           <div class="cb-row">
             {% if p.running %}<span class="cb-pill working">Rodando agora</span>
             {% elif p.next_run_in %}<span class="cb-pill queued plain"><i class="bi bi-clock"></i> próximo ciclo em {{ p.next_run_in }}</span>{% endif %}
             <select x-model="strategy" @change="setStrategy()"
                     class="rounded-full border px-2 py-0.5 text-[10px] font-semibold"
-                    style="border-color: rgba(95,140,78,0.35); color: var(--ik-good); background: rgba(95,140,78,0.08);"
+                    style="border-color: var(--l-5f8c4e-350, rgba(95,140,78,0.35)); color: var(--ik-good); background: var(--b-5f8c4e-80, rgba(95,140,78,0.08));"
                     title="Prioridade do plano">
               <option value="smart">Balanceado</option>
               <option value="eta_first">Menor ETA</option>
@@ -320,7 +320,7 @@
           <span class="font-mono font-semibold text-ink">{{ p.pct }}%</span>
         </div>
         <div class="h-2 overflow-hidden rounded-full bg-black/10">
-          <div class="h-full rounded-full" style="background: var(--ik-good); width: {{ p.pct }}%;"></div>
+          <div class="h-full rounded-full" style="background: var(--on-good, var(--ik-good)); width: {{ p.pct }}%;"></div>
         </div>
 
         <div class="cb-row" style="margin-top: .7rem;">
@@ -351,12 +351,12 @@
         <div class="mt-3 flex flex-wrap items-center gap-2 border-t pt-3" style="border-color: var(--ik-line);">
           <button type="button" @click="tab = tab==='steps' ? null : 'steps'"
                   class="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition"
-                  :style="tab==='steps' ? 'border-color: var(--ik-sea); color: white; background: var(--ik-sea);' : 'border-color: var(--ik-line); color: var(--ik-sea);'">
+                  :style="tab==='steps' ? 'border-color: var(--ik-sea); color: white; background: var(--on-sea, var(--ik-sea));' : 'border-color: var(--ik-line); color: var(--ik-sea);'">
             <i class="bi bi-sliders"></i> Editar etapas
           </button>
           <button type="button" @click="tab = tab==='send' ? null : 'send'"
                   class="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition"
-                  :style="tab==='send' ? 'border-color: var(--ik-gold-dark); color: white; background: var(--ik-gold-dark);' : 'border-color: var(--ik-line); color: var(--ik-gold-dark);'">
+                  :style="tab==='send' ? 'border-color: var(--ik-gold-dark); color: white; background: var(--on-gold-dark, var(--ik-gold-dark));' : 'border-color: var(--ik-line); color: var(--ik-gold-dark);'">
             <i class="bi bi-truck"></i> Enviar recursos
           </button>
           <a href="{% url 'jobs:job-detail' p.job_id %}" class="ml-auto inline-flex items-center gap-1 text-[12px] font-semibold" style="color: var(--ik-sea);">
@@ -365,7 +365,7 @@
         </div>
 
         {# Editor de etapas (N-108): prioridade até um nível, em ordem; tirar de um nível para cima #}
-        <div x-show="tab==='steps'" x-transition class="mt-2 rounded-[14px] border p-2" style="border-color: rgba(79,134,185,0.25); background: rgba(79,134,185,0.04);">
+        <div x-show="tab==='steps'" x-transition class="mt-2 rounded-[14px] border p-2" style="border-color: var(--l-4f86b9-250, rgba(79,134,185,0.25)); background: var(--b-4f86b9-40, rgba(79,134,185,0.04));">
           <template x-if="steps.length === 0"><div class="py-3 text-center text-[11px] text-muted">Nenhuma etapa pendente.</div></template>
           <div style="max-height: 24rem; overflow-y: auto; display: flex; flex-direction: column; gap: .55rem;">
             {# by city: the order of the priorities (1ª, 2ª...) is the order inside that city #}
@@ -404,7 +404,7 @@
         </div>
 
         {# Enviar recursos #}
-        <div x-show="tab==='send'" x-transition class="mt-2 rounded-[14px] border p-3" style="border-color: rgba(201,156,78,0.3); background: rgba(201,156,78,0.06);">
+        <div x-show="tab==='send'" x-transition class="mt-2 rounded-[14px] border p-3" style="border-color: var(--l-c99c4e-300, rgba(201,156,78,0.3)); background: var(--b-c99c4e-60, rgba(201,156,78,0.06));">
           <div class="grid grid-cols-2 gap-2">
             <label class="block">
               <span class="mb-0.5 block text-[10px] uppercase tracking-wide text-muted">Origem</span>
@@ -431,7 +431,7 @@
           </div>
           <button type="button" @click="sendResources()" :disabled="sending"
                   class="mt-2 inline-flex w-full items-center justify-center gap-1 rounded-lg px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-50"
-                  style="background: var(--ik-gold-dark);">
+                  style="background: var(--on-gold-dark, var(--ik-gold-dark));">
             <i class="bi bi-truck"></i> <span x-text="sending ? 'Enviando…' : 'Enviar transporte'"></span>
           </button>
         </div>
@@ -451,7 +451,7 @@
       <span class="text-[11px] text-muted">todos os edifícios de cada cidade · <i class="bi bi-arrow-up-circle-fill text-amber-500"></i> em obra · <i class="bi bi-arrows-move"></i> reorganizar os edifícios da cidade</span>
     </div>
     {% for acc in level_map %}
-    <div class="mb-4 rounded-[18px] border p-3" style="border-color: var(--ik-line); background: rgba(255,255,255,0.85);">
+    <div class="mb-4 rounded-[18px] border p-3" style="border-color: var(--ik-line); background: var(--b-ffffff-850, rgba(255,255,255,0.85));">
       <div class="mb-2 flex items-center gap-2 text-[13px] font-semibold text-ink">
         <i class="bi bi-person-badge" style="color: var(--ik-sea);"></i> {{ acc.ga_name }} <span class="font-normal text-muted">· {{ acc.account }}</span>
       </div>
@@ -487,7 +487,7 @@
                 {% elif cell.count == 1 %}
                 {% with inst=cell.instances.0 %}
                 <span class="relative inline-flex h-7 w-8 items-center justify-center rounded-md font-mono font-bold text-white {% if inst.is_upgrading %}ring-2 ring-amber-400{% endif %}"
-                      style="background: {% if inst.level >= 30 %}#3d6a2f{% elif inst.level >= 20 %}#5f8c4e{% elif inst.level >= 10 %}#8ab06f{% else %}#c2d0a8{% endif %};">{{ inst.level }}{% if inst.is_upgrading %}<i class="bi bi-arrow-up-circle-fill cb-up" title="Em obra"></i>{% endif %}</span>
+                      style="background: {% if inst.level >= 30 %}var(--b-3d6a2f, #3d6a2f){% elif inst.level >= 20 %}var(--b-5f8c4e, #5f8c4e){% elif inst.level >= 10 %}var(--b-8ab06f, #8ab06f){% else %}var(--b-c2d0a8, #c2d0a8){% endif %};">{{ inst.level }}{% if inst.is_upgrading %}<i class="bi bi-arrow-up-circle-fill cb-up" title="Em obra"></i>{% endif %}</span>
                 {% endwith %}
                 {% else %}
                 {# clique troca: soma <-> instancias lado a lado #}
@@ -496,7 +496,7 @@
                   <button type="button" x-show="!open" @click="open=true"
                           x-transition:enter="transition ease-out duration-150" x-transition:enter-start="opacity-0 scale-90" x-transition:enter-end="opacity-100 scale-100"
                           class="relative inline-flex h-7 min-w-8 items-center justify-center rounded-md px-1 font-mono font-bold text-white {% if cell.any_upgrading %}ring-2 ring-amber-400{% endif %}"
-                          style="background: {% if cell.total >= 30 %}#3d6a2f{% elif cell.total >= 20 %}#5f8c4e{% elif cell.total >= 10 %}#8ab06f{% else %}#c2d0a8{% endif %};"
+                          style="background: {% if cell.total >= 30 %}var(--b-3d6a2f, #3d6a2f){% elif cell.total >= 20 %}var(--b-5f8c4e, #5f8c4e){% elif cell.total >= 10 %}var(--b-8ab06f, #8ab06f){% else %}var(--b-c2d0a8, #c2d0a8){% endif %};"
                           title="{{ cell.count }} unidades · soma {{ cell.total }} — clique para detalhar">
                     {{ cell.total }}<sup class="ml-0.5 text-[9px] font-bold leading-none opacity-90">{{ cell.count }}</sup>
                     {% if cell.any_upgrading %}<i class="bi bi-arrow-up-circle-fill cb-up" title="Em obra"></i>{% endif %}
@@ -507,7 +507,7 @@
                        class="flex cursor-pointer items-center gap-0.5" title="clique para recolher">
                     {% for inst in cell.instances %}
                     <span class="relative inline-flex h-7 w-8 items-center justify-center rounded-md font-mono font-bold text-white {% if inst.is_upgrading %}ring-2 ring-amber-400{% endif %}"
-                          style="background: {% if inst.level >= 30 %}#3d6a2f{% elif inst.level >= 20 %}#5f8c4e{% elif inst.level >= 10 %}#8ab06f{% else %}#c2d0a8{% endif %};">{{ inst.level }}{% if inst.is_upgrading %}<i class="bi bi-arrow-up-circle-fill cb-up" title="Em obra"></i>{% endif %}</span>
+                          style="background: {% if inst.level >= 30 %}var(--b-3d6a2f, #3d6a2f){% elif inst.level >= 20 %}var(--b-5f8c4e, #5f8c4e){% elif inst.level >= 10 %}var(--b-8ab06f, #8ab06f){% else %}var(--b-c2d0a8, #c2d0a8){% endif %};">{{ inst.level }}{% if inst.is_upgrading %}<i class="bi bi-arrow-up-circle-fill cb-up" title="Em obra"></i>{% endif %}</span>
                     {% endfor %}
                   </div>
                 </div>
@@ -565,7 +565,7 @@
               <p class="mb-2 text-[11px]" :class="notice.type === 'warn' ? '' : 'text-muted'" :style="`min-height:16px;${notice.type === 'warn' ? 'color:var(--ik-bad);' : ''}`" x-text="notice.text"></p>
 
               {# Mapa da cidade como no jogo: recorte da area 1920x1200 na escala da tela #}
-              <div x-ref="mapWrap" class="relative w-full overflow-hidden rounded-[14px] border select-none" :style="`height:${view[3] * scale}px;border-color:var(--ik-line);background:#5d8f3a;`">
+              <div x-ref="mapWrap" class="relative w-full overflow-hidden rounded-[14px] border select-none" :style="`height:${view[3] * scale}px;border-color:var(--ik-line);background:var(--b-5d8f3a, #5d8f3a);`">
                 <div class="absolute top-0" :style="`transform-origin:0 0;left:${offsetX}px;width:1920px;height:1200px;transform:scale(${scale}) translate(${-view[0]}px, ${-view[1]}px);`">
                   <template x-for="tile in (meta.bg || [])" :key="tile.src">
                     <img :src="tile.src" alt="" class="pointer-events-none absolute select-none" draggable="false" :style="`max-width:none;left:${tile.x}px;top:${tile.y}px;width:960px;height:600px;`">
@@ -833,11 +833,11 @@ function reorderModal() {
     markerStyle(idx) {
       const origin = this.origin();
       if (origin === null) return '';
-      if (origin === idx) return 'background:rgba(79,134,185,0.35);box-shadow:0 0 0 3px rgba(79,134,185,0.9);';
+      if (origin === idx) return 'background:var(--b-4f86b9-350, rgba(79,134,185,0.35));box-shadow:0 0 0 3px rgba(79,134,185,0.9);';
       if (this.rejection(origin, idx)) return '';
       return this.hovered === idx
-        ? 'background:rgba(120,200,90,0.5);box-shadow:0 0 0 4px rgba(120,200,90,1);'
-        : 'background:rgba(120,200,90,0.28);box-shadow:0 0 0 2px rgba(120,200,90,0.8);';
+        ? 'background:var(--b-78c85a-500, rgba(120,200,90,0.5));box-shadow:0 0 0 4px rgba(120,200,90,1);'
+        : 'background:var(--b-78c85a-280, rgba(120,200,90,0.28));box-shadow:0 0 0 2px rgba(120,200,90,0.8);';
     },
     spriteStyle(slot, idx) {
       const sp = slot.sp;
@@ -914,7 +914,7 @@ function reorderModal() {
       const d = small ? 13 : 20;
       const edge = slot.u ? '#e08a1e' : '#5b3a12';
       return `width:${this.px(d)};height:${this.px(d)};left:${this.px(-d / 2)};top:${this.px(-d / 2)};font-size:${this.px(small ? 8 : 11)};`
-        + `border:${this.px(1.5)} solid ${edge};color:#fff8e6;background:radial-gradient(circle at 35% 30%, #c9964a, #7a4f1c);`
+        + `border:${this.px(1.5)} solid ${edge};color:var(--t-fff8e6, #fff8e6);background:radial-gradient(circle at 35% 30%, var(--b-c9964a, #c9964a), var(--b-7a4f1c, #7a4f1c));`
         + `box-shadow:0 ${this.px(1)} ${this.px(3)} rgba(0,0,0,0.45);`;
     },
     showName(idx) {
@@ -922,7 +922,7 @@ function reorderModal() {
     },
     nameStyle() {
       return `left:0;top:${this.px(14)};transform:translateX(-50%);font-size:${this.px(12)};padding:${this.px(2)} ${this.px(8)};`
-        + `border-width:${this.px(1)};border-color:#c9a86a;background:rgba(253,240,206,0.95);color:#3a2a12;`;
+        + `border-width:${this.px(1)};border-color:var(--l-c9a86a, #c9a86a);background:var(--b-fdf0ce-950, rgba(253,240,206,0.95));color:var(--t-3a2a12, #3a2a12);`;
     },
     slotTitle(slot, idx) {
       return slot.b === 'empty' ? `#${idx} livre` : `#${idx} ${slot.n} (nivel ${slot.l})${slot.u ? ' — em obra' : ''}`;

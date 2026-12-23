@@ -17,7 +17,7 @@
     <div class="mb-4"><label for="id_password2">Repita a senha</label><input id="id_password2" name="password2" type="password" class="form-input" autocomplete="new-password" required></div>
     <label class="flex items-start gap-2 mb-4" style="font-weight: 400;">
       <input type="checkbox" name="accept_terms" value="1" required style="margin-top: .25rem;">
-      <span class="text-sm">Li e aceito os <a href="{% url 'terms' %}" target="_blank" rel="noopener" style="color: #4f86b9; font-weight: 600;">termos de uso do beta</a>, inclusive o risco de a automação violar as regras do Ikariam.</span>
+      <span class="text-sm">Li e aceito os <a href="{% url 'terms' %}" target="_blank" rel="noopener" style="color: var(--t-4f86b9, #4f86b9); font-weight: 600;">termos de uso do beta</a>, inclusive o risco de a automação violar as regras do Ikariam.</span>
     </label>
     <button type="submit" class="btn btn-primary w-full"><i class="bi bi-check-lg"></i> Criar minha conta</button>
   </form>

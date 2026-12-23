@@ -20,7 +20,7 @@
   <span class="badge {{ object.status|status_badge_class }} ml-2">{{ object.get_status_display }}</span>
   {% if is_stuck %}
   <span class="ml-2 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide"
-        style="background: var(--ik-gold); color: white;">
+        style="background: var(--on-gold, var(--ik-gold)); color: white;">
     <i class="bi bi-exclamation-triangle-fill"></i> Travado
   </span>
   {% endif %}
@@ -55,8 +55,8 @@
       <div class="fixed inset-0 bg-black/50 backdrop-blur-sm" @click="showUnstuck = false"></div>
       <div class="relative z-10 mx-4 w-full max-w-md overflow-hidden rounded-xl border shadow-2xl"
            style="border-color: var(--ik-line); background: var(--ik-paper);">
-        <div class="flex items-center gap-3 px-5 py-4 border-b" style="border-color: var(--ik-line); background: linear-gradient(135deg, rgba(201,156,78,0.12), rgba(201,156,78,0.04));">
-          <div class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full" style="background: var(--ik-gold);">
+        <div class="flex items-center gap-3 px-5 py-4 border-b" style="border-color: var(--ik-line); background: linear-gradient(135deg, var(--b-c99c4e-120, rgba(201,156,78,0.12)), var(--b-c99c4e-40, rgba(201,156,78,0.04)));">
+          <div class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full" style="background: var(--on-gold, var(--ik-gold));">
             <i class="bi bi-wrench-adjustable text-lg text-white"></i>
           </div>
           <div class="flex-1 min-w-0">
@@ -632,7 +632,7 @@
         {% if daily_login_display.collected_tasks %}
         <div class="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
           {% for task in daily_login_display.collected_tasks %}
-          <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: rgba(95,140,78,0.08);">
+          <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: var(--b-5f8c4e-80, rgba(95,140,78,0.08));">
             <div class="text-sm font-semibold text-ink">{{ task.name }}</div>
             <div class="mt-1 text-xs text-muted">Task {{ task.task_id }}</div>
           </div>
@@ -672,7 +672,7 @@
 
 {% if world_spy_campaign_lazy %}
 <div hx-get="{% url 'jobs:world-spy-campaign-panel' object.pk %}" hx-trigger="load" hx-target="this" hx-swap="outerHTML" hx-push-url="false"
-     class="rounded-[24px] border p-5 text-sm text-muted" style="border-color: var(--ik-line); background: rgba(255,255,255,0.6);">
+     class="rounded-[24px] border p-5 text-sm text-muted" style="border-color: var(--ik-line); background: var(--b-ffffff-600, rgba(255,255,255,0.6));">
   <i class="bi bi-hourglass-split"></i> Somando a campanha de espionagem…
 </div>
 {% endif %}
@@ -715,7 +715,7 @@
     {% if attack_alert_display.events %}
     <div class="mt-2 grid grid-cols-1 gap-2">
       {% for event in attack_alert_display.events %}
-      <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: rgba(187,81,67,0.06);">
+      <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: var(--b-bb5143-60, rgba(187,81,67,0.06));">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="text-sm font-semibold text-ink">{{ event.mission }}</div>
           <span class="badge badge-danger">{{ event.eta }}</span>
@@ -731,7 +731,7 @@
   </div>
 
   {% if attack_alert_display.last_error %}
-  <div class="mt-4 rounded-xl border px-3 py-3" style="border-color: rgba(187,81,67,0.35); background: rgba(187,81,67,0.06);">
+  <div class="mt-4 rounded-xl border px-3 py-3" style="border-color: var(--l-bb5143-350, rgba(187,81,67,0.35)); background: var(--b-bb5143-60, rgba(187,81,67,0.06));">
     <div class="text-[11px] uppercase tracking-wide text-muted">Último erro</div>
     <div class="mt-1 text-sm font-medium text-ink">{{ attack_alert_display.last_error }}</div>
   </div>
@@ -758,7 +758,7 @@
         <div class="mt-3 flex flex-wrap gap-2">
           {% for branch in research_display.selected_branches %}
           <span class="inline-flex items-center gap-2 rounded-full border px-2 py-1 text-xs text-ink"
-                style="border-color: var(--ik-line); background: rgba(255,255,255,0.82);">
+                style="border-color: var(--ik-line); background: var(--b-ffffff-820, rgba(255,255,255,0.82));">
             <i class="bi {{ branch.icon }}"></i>
             <span>{{ branch.label }}</span>
           </span>
@@ -768,7 +768,7 @@
       </div>
 
       {% if research_display.discovered_name %}
-      <div class="mt-4 rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: rgba(95,140,78,0.08);">
+      <div class="mt-4 rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: var(--b-5f8c4e-80, rgba(95,140,78,0.08));">
         <div class="text-[11px] uppercase tracking-wide text-muted">Descoberta nesta execução</div>
         <div class="mt-1 text-sm font-medium text-ink">{{ research_display.discovered_name }}</div>
         {% if research_display.next_name %}
@@ -776,7 +776,7 @@
         {% endif %}
       </div>
       {% else %}
-      <div class="mt-4 rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: rgba(79,134,185,0.08);">
+      <div class="mt-4 rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: var(--b-4f86b9-80, rgba(79,134,185,0.08));">
         <div class="text-[11px] uppercase tracking-wide text-muted">Próxima prioridade</div>
         <div class="mt-1 text-sm font-medium text-ink">{% if research_display.branch_name %}{{ research_display.branch_name }}{% else %}—{% endif %}</div>
         {% if research_display.next_name %}
@@ -785,7 +785,7 @@
       </div>
       {% endif %}
       {% if research_display.branch_summary %}
-      <div class="mt-4 rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: rgba(255,255,255,0.82);">
+      <div class="mt-4 rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: var(--b-ffffff-820, rgba(255,255,255,0.82));">
         <div class="text-[11px] uppercase tracking-wide text-muted">Painel lido do jogo</div>
         <div class="mt-1 text-sm text-ink">{{ research_display.branch_summary }}</div>
       </div>
@@ -812,13 +812,13 @@
         </div>
       </div>
       {% if research_display.next_check_human %}
-      <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: rgba(201,156,78,0.08);">
+      <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: var(--b-c99c4e-80, rgba(201,156,78,0.08));">
         <div class="text-[11px] uppercase tracking-wide text-muted">Próximo check</div>
         <div class="mt-1 text-sm font-medium text-ink">{{ research_display.next_check_human }}</div>
       </div>
       {% endif %}
       {% if research_display.reason %}
-      <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: rgba(201,156,78,0.08);">
+      <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: var(--b-c99c4e-80, rgba(201,156,78,0.08));">
         <div class="text-[11px] uppercase tracking-wide text-muted">Observação</div>
         <div class="mt-1 text-sm font-medium text-ink">{{ research_display.reason }}</div>
       </div>
@@ -846,7 +846,7 @@
         <div class="mt-1 text-xs text-muted">Pergaminho de Atena: {{ experiment_display.use_athena_scroll }} • Ambrosia: {{ experiment_display.pay_with_ambrosia }}</div>
       </div>
       {% if experiment_display.reason %}
-      <div class="mt-4 rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: rgba(201,156,78,0.08);">
+      <div class="mt-4 rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: var(--b-c99c4e-80, rgba(201,156,78,0.08));">
         <div class="text-[11px] uppercase tracking-wide text-muted">Estado do experimento</div>
         <div class="mt-1 text-sm font-medium text-ink">{{ experiment_display.reason }}</div>
       </div>
@@ -897,7 +897,7 @@
         <div class="text-xs text-muted">Cidades ajustadas</div>
         <div class="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
           {% for item in scientists_display.changed %}
-          <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: rgba(95,140,78,0.08);">
+          <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: var(--b-5f8c4e-80, rgba(95,140,78,0.08));">
             <div class="text-sm font-semibold text-ink">{{ item.city_name }}</div>
             <div class="mt-1 text-xs text-muted">{{ item.before }} → {{ item.after }} cientistas</div>
           </div>
@@ -910,7 +910,7 @@
         <div class="text-xs text-muted">Falhas</div>
         <div class="mt-2 space-y-2">
           {% for item in scientists_display.failed %}
-          <div class="rounded-xl border px-3 py-3" style="border-color: #f2c3b4; background: rgba(204,107,74,0.08);">
+          <div class="rounded-xl border px-3 py-3" style="border-color: var(--l-f2c3b4, #f2c3b4); background: var(--b-cc6b4a-80, rgba(204,107,74,0.08));">
             <div class="text-sm font-semibold text-ink">{{ item.city_name }}</div>
             <div class="mt-1 text-xs text-muted">{{ item.reason }}</div>
           </div>
@@ -963,7 +963,7 @@
       </div>
 
       {% if miracle_display.effect %}
-      <div class="mt-4 rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: rgba(95,140,78,0.08);">
+      <div class="mt-4 rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: var(--b-5f8c4e-80, rgba(95,140,78,0.08));">
         <div class="text-[11px] uppercase tracking-wide text-muted">Efeito registrado</div>
         <div class="mt-1 text-sm font-medium text-ink">{{ miracle_display.effect }}</div>
       </div>
@@ -976,7 +976,7 @@
         <div class="mt-1 text-base font-semibold text-ink">Nível {{ miracle_display.temple_level|default:"—" }}</div>
       </div>
       {% if miracle_display.reason %}
-      <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: rgba(201,156,78,0.08);">
+      <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: var(--b-c99c4e-80, rgba(201,156,78,0.08));">
         <div class="text-[11px] uppercase tracking-wide text-muted">Motivo / regeneração</div>
         <div class="mt-1 text-sm font-medium text-ink">{{ miracle_display.reason }}</div>
       </div>
@@ -1028,7 +1028,7 @@
       {% endif %}
 
       {% if shrine_display.activated_names %}
-      <div class="mt-4 rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: rgba(95,140,78,0.08);">
+      <div class="mt-4 rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: var(--b-5f8c4e-80, rgba(95,140,78,0.08));">
         <div class="text-[11px] uppercase tracking-wide text-muted">Ativados nesta execução</div>
         <div class="mt-2 flex flex-wrap gap-2">
           {% for name in shrine_display.activated_names %}
@@ -1064,7 +1064,7 @@
         </div>
       </div>
       {% if shrine_display.wait_reason %}
-      <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: rgba(201,156,78,0.08);">
+      <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: var(--b-c99c4e-80, rgba(201,156,78,0.08));">
         <div class="text-[11px] uppercase tracking-wide text-muted">Estado</div>
         <div class="mt-1 text-sm font-medium text-ink">{{ shrine_display.wait_reason }}</div>
       </div>
@@ -1114,7 +1114,7 @@
       {% if piracy_display.has_state %}
       <div class="text-lg font-bold text-ink">{{ piracy_display.complete_crew_points|intcomma }}</div>
       <div class="mt-1 h-1.5 rounded-full overflow-hidden" style="background: var(--ik-sand-light);" title="{{ piracy_display.crew_created_pct }}% criada por este job">
-        <div class="h-full rounded-full" style="width: {{ piracy_display.crew_created_pct }}%; background: var(--ik-sea);"></div>
+        <div class="h-full rounded-full" style="width: {{ piracy_display.crew_created_pct }}%; background: var(--on-sea, var(--ik-sea));"></div>
       </div>
       <div class="text-[10px] text-muted mt-1">disponível: {{ piracy_display.crew_points|default:0|intcomma }}</div>
       {% else %}
@@ -1130,13 +1130,13 @@
       </div>
       <div class="text-[10px] text-muted">{{ piracy_display.points_spent|intcomma }} pontos{% if piracy_display.stats_since %} · desde {{ piracy_display.stats_since|date:"d/m" }}{% endif %}</div>
     </div>
-    <div class="rounded-xl border px-3 py-2.5" style="{% if piracy_display.final_phase_active %}border-color: rgba(201,156,78,.6); background: rgba(201,156,78,.08);{% else %}border-color: var(--ik-line);{% endif %}">
+    <div class="rounded-xl border px-3 py-2.5" style="{% if piracy_display.final_phase_active %}border-color: var(--l-c99c4e-600, rgba(201,156,78,.6)); background: var(--b-c99c4e-80, rgba(201,156,78,.08));{% else %}border-color: var(--ik-line);{% endif %}">
       <div class="text-[10px] uppercase tracking-wide text-muted mb-1">Fim do ranking</div>
       {% if piracy_display.ranking_left %}
       <div class="text-lg font-bold text-ink">{{ piracy_display.ranking_left_human }}</div>
       <div class="text-[10px] text-muted">{{ piracy_display.ranking_ends_at|date:"d/m H:i" }}</div>
       {% if piracy_display.final_phase_active %}
-      <div class="mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold" style="background: rgba(201,156,78,.18); color: var(--ik-gold-dark);"><i class="bi bi-piggy-bank-fill"></i> acumulando pontos</div>
+      <div class="mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold" style="background: var(--b-c99c4e-180, rgba(201,156,78,.18)); color: var(--ik-gold-dark);"><i class="bi bi-piggy-bank-fill"></i> acumulando pontos</div>
       {% elif piracy_display.final_phase_enabled %}
       <div class="mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px]" style="background: var(--ik-sand-light); color: var(--ik-muted);"><i class="bi bi-hourglass-split"></i> fase final em {{ piracy_display.final_phase_in_human }}</div>
       {% endif %}
@@ -1175,7 +1175,7 @@
     <div class="flex gap-2 overflow-x-auto p-1 -m-1">
       {% for entry in piracy_display.highscore_entries %}
       {% if piracy_display.highscore_self.place and entry.place == piracy_display.highscore_self.place %}
-      <div class="min-w-[140px] rounded-xl px-2.5 py-2 ring-2 ring-[var(--ik-sea)]" style="background: rgba(79,134,185,0.07);">
+      <div class="min-w-[140px] rounded-xl px-2.5 py-2 ring-2 ring-[var(--ik-sea)]" style="background: var(--b-4f86b9-70, rgba(79,134,185,0.07));">
         <div class="flex items-center justify-between gap-1 mb-1">
           <span class="text-[10px] font-bold" style="color:var(--ik-sea);">#{{ entry.place }}</span>
           <span class="text-[10px] font-bold" style="color:var(--ik-sea);">{{ entry.score|intcomma }}</span>
@@ -1199,7 +1199,7 @@
 
   {# ── Ciclo especial ── #}
   {% if piracy_display.enable_targeted_cycle or piracy_display.highscore_self.place %}
-  <div class="rounded-xl border border-[var(--ik-line)] px-3 py-3" style="border-color: rgba(79,134,185,0.22); background: linear-gradient(180deg, rgba(79,134,185,0.04), transparent);">
+  <div class="rounded-xl border border-[var(--ik-line)] px-3 py-3" style="border-color: var(--l-4f86b9-220, rgba(79,134,185,0.22)); background: linear-gradient(180deg, var(--b-4f86b9-40, rgba(79,134,185,0.04)), transparent);">
     <div class="flex items-start justify-between gap-4">
       {# Sua posição #}
       {% if piracy_display.highscore_self.place or piracy_display.highscore_self.score %}
@@ -1341,7 +1341,7 @@
   {# ── ETA das missões de inteligência (quando ainda acumulando) ── #}
   {% if spy_display.missions_eta_human %}
   <div class="rounded-xl border px-3 py-2.5 flex items-center gap-2.5"
-       style="border-color:rgba(201,156,78,0.4);background:rgba(201,156,78,0.07);">
+       style="border-color:var(--l-c99c4e-400, rgba(201,156,78,0.4));background:var(--b-c99c4e-70, rgba(201,156,78,0.07));">
     <i class="bi bi-clock-history text-base" style="color:var(--ik-gold);"></i>
     <div class="flex-1 min-w-0">
       <div class="text-xs font-semibold text-ink">Missões executam em {{ spy_display.missions_eta_human }}</div>
@@ -1477,7 +1477,7 @@
 
   {# ── Header: titulo + estrategia + progresso grande + ETA ── #}
   <div class="rounded-2xl border p-4"
-       style="border-color: var(--ik-line); background: linear-gradient(135deg, rgba(95,140,78,0.08), rgba(79,134,185,0.05));">
+       style="border-color: var(--ik-line); background: linear-gradient(135deg, var(--b-5f8c4e-80, rgba(95,140,78,0.08)), var(--b-4f86b9-50, rgba(79,134,185,0.05)));">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="min-w-0">
         <div class="flex items-center gap-2">
@@ -1487,7 +1487,7 @@
         <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
           <span><i class="bi bi-hammer text-[10px]"></i> {{ construction_display.step_count }} obras</span>
           <span><i class="bi bi-buildings text-[10px]"></i> {{ construction_display.city_count }} cidade{% if construction_display.city_count != 1 %}s{% endif %}</span>
-          <span class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5" style="border-color: rgba(79,134,185,0.3); color: var(--ik-sea); background: rgba(79,134,185,0.06);">
+          <span class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5" style="border-color: var(--l-4f86b9-300, rgba(79,134,185,0.3)); color: var(--ik-sea); background: var(--b-4f86b9-60, rgba(79,134,185,0.06));">
             <i class="bi bi-sort-down text-[10px]"></i> {{ construction_display.queue_strategy_label }}
           </span>
           {% if construction_display.auto_transport == "Sim" %}
@@ -1508,9 +1508,9 @@
       {% endif %}
     </div>
     {% if construction_display.levels_total_all %}
-    <div class="mt-3 h-2 overflow-hidden rounded-full" style="background: rgba(219,201,167,0.5);">
+    <div class="mt-3 h-2 overflow-hidden rounded-full" style="background: var(--b-dbc9a7-500, rgba(219,201,167,0.5));">
       <div class="h-full rounded-full transition-all duration-500"
-           style="width: {{ construction_display.levels_progress_pct_all }}%; background: linear-gradient(90deg, var(--ik-good), #7fa96b);"></div>
+           style="width: {{ construction_display.levels_progress_pct_all }}%; background: linear-gradient(90deg, var(--on-good, var(--ik-good)), var(--b-7fa96b, #7fa96b));"></div>
     </div>
     {% endif %}
   </div>
@@ -1521,17 +1521,17 @@
   <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
 
     {# EXECUTANDO AGORA #}
-    <div class="overflow-hidden rounded-xl border" style="border-color: rgba(95,140,78,0.30); background: rgba(95,140,78,0.04);">
-      <div class="flex items-center gap-2 border-b px-3 py-2" style="border-color: rgba(95,140,78,0.20); background: rgba(95,140,78,0.08);">
+    <div class="overflow-hidden rounded-xl border" style="border-color: var(--l-5f8c4e-300, rgba(95,140,78,0.30)); background: var(--b-5f8c4e-40, rgba(95,140,78,0.04));">
+      <div class="flex items-center gap-2 border-b px-3 py-2" style="border-color: var(--l-5f8c4e-200, rgba(95,140,78,0.20)); background: var(--b-5f8c4e-80, rgba(95,140,78,0.08));">
         <span class="relative flex h-2 w-2">
-          <span class="absolute inline-flex h-full w-full animate-ping rounded-full opacity-70" style="background: var(--ik-good);"></span>
-          <span class="relative inline-flex h-2 w-2 rounded-full" style="background: var(--ik-good);"></span>
+          <span class="absolute inline-flex h-full w-full animate-ping rounded-full opacity-70" style="background: var(--on-good, var(--ik-good));"></span>
+          <span class="relative inline-flex h-2 w-2 rounded-full" style="background: var(--on-good, var(--ik-good));"></span>
         </span>
         <span class="text-[10px] font-bold uppercase tracking-wide" style="color: var(--ik-good);">Executando agora</span>
         <span class="ml-auto text-[10px] text-muted">{{ construction_display.active_steps|length }}</span>
       </div>
       {% if construction_display.active_steps %}
-      <div class="divide-y" style="border-color: rgba(95,140,78,0.12);">
+      <div class="divide-y" style="border-color: var(--l-5f8c4e-120, rgba(95,140,78,0.12));">
         {% for step in construction_display.active_steps %}
         <div class="px-3 py-2.5">
           <div class="flex items-center gap-3">
@@ -1540,14 +1540,14 @@
                  class="h-9 w-9 shrink-0 rounded-lg border object-contain p-0.5"
                  style="border-color: var(--ik-line); background: var(--ik-sand-light);">
             {% else %}
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg" style="background: rgba(95,140,78,0.10); color: var(--ik-good);"><i class="bi bi-hammer"></i></span>
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg" style="background: var(--b-5f8c4e-100, rgba(95,140,78,0.10)); color: var(--ik-good);"><i class="bi bi-hammer"></i></span>
             {% endif %}
             <div class="min-w-0 flex-1">
               <div class="text-[10px] font-semibold uppercase tracking-wide" style="color: var(--ik-good);">{{ step.city_name }}</div>
               <div class="flex flex-wrap items-baseline gap-x-2">
                 <span class="text-sm font-bold text-ink">{{ step.building_name }}</span>
                 {% if step.active_transition.from_level is not None %}
-                <span class="rounded-md px-1.5 py-0.5 text-[11px] font-bold text-white" style="background: var(--ik-good);">Lv {{ step.active_transition.from_level }} → {{ step.active_transition.to_level }}</span>
+                <span class="rounded-md px-1.5 py-0.5 text-[11px] font-bold text-white" style="background: var(--on-good, var(--ik-good));">Lv {{ step.active_transition.from_level }} → {{ step.active_transition.to_level }}</span>
                 {% endif %}
               </div>
             </div>
@@ -1558,7 +1558,7 @@
           {% if step.active_resources %}
           <div class="mt-1.5 ml-12 flex flex-wrap gap-1">
             {% for item in step.active_resources %}
-            <span class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px]" style="border-color: var(--ik-line); background: rgba(255,255,255,0.8);">
+            <span class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px]" style="border-color: var(--ik-line); background: var(--b-ffffff-800, rgba(255,255,255,0.8));">
               <img src="{% static item.icon %}" alt="" class="h-3 w-3">{{ item.amount|intcomma }}
             </span>
             {% endfor %}
@@ -1573,14 +1573,14 @@
     </div>
 
     {# PROXIMAS NA FILA (uma por cidade) #}
-    <div class="overflow-hidden rounded-xl border" style="border-color: rgba(79,134,185,0.25); background: rgba(79,134,185,0.04);">
-      <div class="flex items-center gap-2 border-b px-3 py-2" style="border-color: rgba(79,134,185,0.15); background: rgba(79,134,185,0.07);">
+    <div class="overflow-hidden rounded-xl border" style="border-color: var(--l-4f86b9-250, rgba(79,134,185,0.25)); background: var(--b-4f86b9-40, rgba(79,134,185,0.04));">
+      <div class="flex items-center gap-2 border-b px-3 py-2" style="border-color: var(--l-4f86b9-150, rgba(79,134,185,0.15)); background: var(--b-4f86b9-70, rgba(79,134,185,0.07));">
         <i class="bi bi-arrow-right-circle text-xs" style="color: var(--ik-sea);"></i>
         <span class="text-[10px] font-bold uppercase tracking-wide" style="color: var(--ik-sea);">Próxima na fila</span>
         <span class="ml-auto text-[10px] text-muted">por cidade</span>
       </div>
       {% if construction_display.next_steps %}
-      <div class="divide-y" style="border-color: rgba(79,134,185,0.10);">
+      <div class="divide-y" style="border-color: var(--l-4f86b9-100, rgba(79,134,185,0.10));">
         {% for step in construction_display.next_steps %}
         <div class="px-3 py-2.5">
           <div class="flex items-start gap-3">
@@ -1589,14 +1589,14 @@
                  class="mt-0.5 h-9 w-9 shrink-0 rounded-lg border object-contain p-0.5"
                  style="border-color: var(--ik-line); background: var(--ik-sand-light);">
             {% else %}
-            <span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg" style="background: rgba(79,134,185,0.10); color: var(--ik-sea);"><i class="bi bi-arrow-right"></i></span>
+            <span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg" style="background: var(--b-4f86b9-100, rgba(79,134,185,0.10)); color: var(--ik-sea);"><i class="bi bi-arrow-right"></i></span>
             {% endif %}
             <div class="min-w-0 flex-1">
               <div class="text-[10px] font-semibold uppercase tracking-wide" style="color: var(--ik-sea);">{{ step.city_name }}</div>
               <div class="flex flex-wrap items-baseline gap-x-2">
                 <span class="text-sm font-bold text-ink">{{ step.building_name }}</span>
                 {% if step.next_transition %}
-                <span class="rounded-md px-1.5 py-0.5 text-[11px] font-semibold" style="background: rgba(79,134,185,0.12); color: var(--ik-sea);">{{ step.next_level_label }}</span>
+                <span class="rounded-md px-1.5 py-0.5 text-[11px] font-semibold" style="background: var(--b-4f86b9-120, rgba(79,134,185,0.12)); color: var(--ik-sea);">{{ step.next_level_label }}</span>
                 <span class="text-[10px] text-muted">meta Lv {{ step.target_level }}</span>
                 {% else %}
                 <span class="text-[11px] text-muted">{{ step.level_label }}</span>
@@ -1608,7 +1608,7 @@
               {% if step.next_resources %}
               <div class="mt-1 flex flex-wrap gap-1">
                 {% for item in step.next_resources %}
-                <span class="inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px]" style="border-color: var(--ik-line); background: rgba(255,255,255,0.8);">
+                <span class="inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px]" style="border-color: var(--ik-line); background: var(--b-ffffff-800, rgba(255,255,255,0.8));">
                   <img src="{% static item.icon %}" alt="" class="h-3 w-3">{{ item.amount|intcomma }}
                 </span>
                 {% endfor %}
@@ -1653,23 +1653,23 @@
               <span class="text-sm font-semibold text-ink truncate">{{ city.city_name }}</span>
               {% if city.active_step %}
               <span class="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded"
-                    style="background: rgba(95,140,78,0.12); color: var(--ik-good);">
+                    style="background: var(--b-5f8c4e-120, rgba(95,140,78,0.12)); color: var(--ik-good);">
                 <i class="bi bi-hammer"></i> {{ city.active_step.building_name }}
                 {% with t=city.active_step.active_transition %}{% if t.from_level is not None %} {{ t.from_level }}→{{ t.to_level }}{% endif %}{% endwith %}
               </span>
               {% endif %}
               {% if city.shortfall_count %}
               <span class="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded"
-                    style="background: rgba(196,155,79,0.12); color: var(--ik-gold);">
+                    style="background: var(--b-c49b4f-120, rgba(196,155,79,0.12)); color: var(--ik-gold);">
                 <i class="bi bi-exclamation-triangle-fill"></i> {{ city.shortfall_count }} sem recurso
               </span>
               {% endif %}
             </div>
             {% if city.levels_total %}
             <div class="mt-1.5 flex items-center gap-2">
-              <div class="flex-1 h-1.5 rounded-full overflow-hidden" style="background: rgba(219,201,167,0.5);">
+              <div class="flex-1 h-1.5 rounded-full overflow-hidden" style="background: var(--b-dbc9a7-500, rgba(219,201,167,0.5));">
                 <div class="h-full rounded-full transition-all"
-                     style="width: {{ city.levels_progress_pct }}%; background: var(--ik-good);"></div>
+                     style="width: {{ city.levels_progress_pct }}%; background: var(--on-good, var(--ik-good));"></div>
               </div>
               <span class="text-[10px] font-mono text-muted shrink-0 tabular-nums">
                 {{ city.levels_done }}/{{ city.levels_total }}
@@ -1691,23 +1691,23 @@
       <div x-show="open" x-cloak>
 
         {# Toggle de visão #}
-        <div class="flex items-center gap-1 border-t px-3 py-2" style="border-color: var(--ik-line); background: rgba(255,255,255,0.5);">
+        <div class="flex items-center gap-1 border-t px-3 py-2" style="border-color: var(--ik-line); background: var(--b-ffffff-500, rgba(255,255,255,0.5));">
           <span class="mr-1 text-[10px] uppercase tracking-wide text-muted">Ver:</span>
           <button type="button" @click="view='order'"
                   class="rounded-md px-2 py-0.5 text-[11px] font-semibold transition"
-                  :style="view==='order' ? 'background: var(--ik-sea); color: white;' : 'color: var(--ik-sea);'">
+                  :style="view==='order' ? 'background: var(--on-sea, var(--ik-sea)); color: white;' : 'color: var(--ik-sea);'">
             <i class="bi bi-sort-numeric-down"></i> Ordem estimada
           </button>
           <button type="button" @click="view='building'"
                   class="rounded-md px-2 py-0.5 text-[11px] font-semibold transition"
-                  :style="view==='building' ? 'background: var(--ik-sea); color: white;' : 'color: var(--ik-sea);'">
+                  :style="view==='building' ? 'background: var(--on-sea, var(--ik-sea)); color: white;' : 'color: var(--ik-sea);'">
             <i class="bi bi-buildings"></i> Por edifício
           </button>
         </div>
 
         {# ── ORDEM ESTIMADA (aproxima como o runner constroi nivel a nivel) ── #}
         <div x-show="view==='order'">
-        <div class="flex items-start gap-1.5 px-3 py-2 text-[10px] text-muted" style="background: rgba(201,156,78,0.08);">
+        <div class="flex items-start gap-1.5 px-3 py-2 text-[10px] text-muted" style="background: var(--b-c99c4e-80, rgba(201,156,78,0.08));">
           <i class="bi bi-info-circle mt-0.5"></i>
           <span>
             Menor <b>score</b> = construído primeiro.
@@ -1724,10 +1724,10 @@
         <div class="divide-y" style="border-color: var(--ik-line);">
           {% for it in city.execution_order.items %}
           <div class="flex items-center gap-2 px-3 py-1.5 {% if it.is_current %}border-l-2{% endif %}"
-               style="{% if it.is_current %}border-left-color: var(--ik-good); background: linear-gradient(90deg, rgba(95,140,78,0.12), transparent);{% endif %}">
+               style="{% if it.is_current %}border-left-color: var(--ik-good); background: linear-gradient(90deg, var(--b-5f8c4e-120, rgba(95,140,78,0.12)), transparent);{% endif %}">
             <span class="w-6 shrink-0 text-center text-[10px] font-mono text-muted">{{ it.seq }}</span>
             {% if it.building_icon %}
-            <img src="{% static 'game/buildings/'|add:it.building_icon %}" alt="" class="h-6 w-6 shrink-0 rounded border object-contain p-0.5" style="border-color: var(--ik-line); background: rgba(255,255,255,0.85);">
+            <img src="{% static 'game/buildings/'|add:it.building_icon %}" alt="" class="h-6 w-6 shrink-0 rounded border object-contain p-0.5" style="border-color: var(--ik-line); background: var(--b-ffffff-850, rgba(255,255,255,0.85));">
             {% else %}
             <i class="bi bi-building shrink-0 text-sm text-sea"></i>
             {% endif %}
@@ -1735,7 +1735,7 @@
               <div class="flex flex-wrap items-baseline gap-x-2">
                 <span class="text-xs font-semibold text-ink">{{ it.building_name }}</span>
                 <span class="text-[11px] font-medium {% if it.is_current %}font-bold{% endif %}" style="color: {% if it.is_current %}var(--ik-good){% else %}var(--ik-sea){% endif %};">Lv {{ it.from_level }} → {{ it.to_level }}</span>
-                {% if it.is_current %}<span class="rounded px-1 py-0.5 text-[9px] font-bold text-white" style="background: var(--ik-good);"><i class="bi bi-hammer"></i> agora</span>{% endif %}
+                {% if it.is_current %}<span class="rounded px-1 py-0.5 text-[9px] font-bold text-white" style="background: var(--on-good, var(--ik-good));"><i class="bi bi-hammer"></i> agora</span>{% endif %}
               </div>
               {% if it.costs %}
               <div class="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
@@ -1746,7 +1746,7 @@
             <div class="flex shrink-0 flex-col items-end gap-0.5">
               {% if it.adjusted_duration %}<span class="text-[10px] text-muted">{{ it.adjusted_duration }}</span>{% endif %}
               <span class="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink"
-                    style="border-color: var(--ik-line); background: rgba(79,134,185,0.06);"
+                    style="border-color: var(--ik-line); background: var(--b-4f86b9-60, rgba(79,134,185,0.06));"
                     title="Score {{ it.score }}{% if construction_display.queue_strategy == 'smart' %} = tempo {{ it.sc_base }}s + falta {{ it.sc_missing|intcomma }}×2 + penal.custo {{ it.sc_cost_pen }} (custo total {{ it.sc_cost|intcomma }}){% elif construction_display.queue_strategy == 'fifo' %} = posição no plano{% else %} indicativo: tempo {{ it.sc_base }}s + penal.custo {{ it.sc_cost_pen }}; ordena por falta {{ it.sc_missing|intcomma }} primeiro{% endif %}">
                 <i class="bi bi-speedometer2 text-[9px]" style="color: var(--ik-sea);"></i> {{ it.score|intcomma }}
               </span>
@@ -1769,7 +1769,7 @@
           {% if step.building_icon %}
           <img src="{% static 'game/buildings/'|add:step.building_icon %}" alt=""
                class="h-6 w-6 shrink-0 rounded border object-contain p-0.5"
-               style="border-color: var(--ik-line); background: rgba(255,255,255,0.85);">
+               style="border-color: var(--ik-line); background: var(--b-ffffff-850, rgba(255,255,255,0.85));">
           {% else %}
           <i class="bi bi-building shrink-0 text-sea text-sm"></i>
           {% endif %}
@@ -1783,19 +1783,19 @@
             </div>
           </div>
           {% if step.status == 'done' %}
-          <span class="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded" style="background: rgba(95,140,78,0.15); color: var(--ik-good);">
+          <span class="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded" style="background: var(--b-5f8c4e-150, rgba(95,140,78,0.15)); color: var(--ik-good);">
             <i class="bi bi-check-circle-fill"></i> concluído
           </span>
           {% elif step.status == 'blocked' %}
-          <span class="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded" style="background: rgba(180,60,60,0.15); color: var(--ik-bad);">
+          <span class="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded" style="background: var(--b-b43c3c-150, rgba(180,60,60,0.15)); color: var(--ik-bad);">
             <i class="bi bi-x-circle-fill"></i> bloqueado
           </span>
           {% elif step.status == 'active' %}
-          <span class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded" style="background: var(--ik-good); color: white;">
+          <span class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded" style="background: var(--on-good, var(--ik-good)); color: white;">
             <i class="bi bi-hammer"></i> em obra
           </span>
           {% else %}
-          <span class="inline-flex items-center gap-1 text-[10px] text-muted px-1.5 py-0.5 rounded" style="background: rgba(219,201,167,0.3);">
+          <span class="inline-flex items-center gap-1 text-[10px] text-muted px-1.5 py-0.5 rounded" style="background: var(--b-dbc9a7-300, rgba(219,201,167,0.3));">
             <i class="bi bi-clock"></i> aguarda
           </span>
           {% endif %}
@@ -1805,7 +1805,7 @@
         {% if step.has_level_queue and step.levels_done > 0 and step.status != 'done' %}
         <button type="button" @click="showDone = !showDone"
                 class="flex w-full items-center gap-2 border-t px-6 py-1 text-[10px] text-muted transition-colors hover:bg-[var(--ik-sand)]"
-                style="border-color: rgba(219,201,167,0.35);">
+                style="border-color: var(--l-dbc9a7-350, rgba(219,201,167,0.35));">
           <i class="bi transition-transform" :class="showDone ? 'bi-chevron-down' : 'bi-chevron-right'"></i>
           <span x-show="!showDone">Ver {{ step.levels_done }} nível(is) concluído(s)</span>
           <span x-show="showDone" x-cloak>Esconder concluídos</span>
@@ -1817,7 +1817,7 @@
         {# DONE: riscado + opacidade + check verde. Colapsado quando step ainda em progresso #}
         <div {% if step.status != 'done' %}x-show="showDone" x-cloak{% endif %}
              class="flex items-center gap-3 border-t px-6 py-1 opacity-60"
-             style="border-color: rgba(219,201,167,0.35);">
+             style="border-color: var(--l-dbc9a7-350, rgba(219,201,167,0.35));">
           <div class="w-4 shrink-0 text-center">
             <i class="bi bi-check-circle-fill text-[10px]" style="color: var(--ik-good);"></i>
           </div>
@@ -1830,7 +1830,7 @@
         {% elif lrow.is_current %}
         {# CURRENT: fundo verde vibrante, martelo pulsando, destaque forte #}
         <div class="relative flex items-center gap-3 border-t px-6 py-2 border-l-2"
-             style="border-color: rgba(219,201,167,0.35); border-left-color: var(--ik-good); background: linear-gradient(90deg, rgba(95,140,78,0.14), rgba(95,140,78,0.04));">
+             style="border-color: var(--l-dbc9a7-350, rgba(219,201,167,0.35)); border-left-color: var(--ik-good); background: linear-gradient(90deg, var(--b-5f8c4e-140, rgba(95,140,78,0.14)), var(--b-5f8c4e-40, rgba(95,140,78,0.04)));">
           <div class="w-4 shrink-0 text-center">
             <i class="bi bi-hammer text-[11px] animate-pulse" style="color: var(--ik-good);"></i>
           </div>
@@ -1843,7 +1843,7 @@
         {% else %}
         {# WAITING: cinza neutro #}
         <div class="flex items-center gap-3 border-t px-6 py-1"
-             style="border-color: rgba(219,201,167,0.35);">
+             style="border-color: var(--l-dbc9a7-350, rgba(219,201,167,0.35));">
           <div class="w-4 shrink-0 text-center">
             <span class="text-[9px] text-muted">·</span>
           </div>
@@ -1873,7 +1873,7 @@
       <i class="bi bi-box-seam text-sm" style="color: var(--ik-gold-dark);"></i>
       <span class="text-xs font-semibold text-ink">Recursos do plano</span>
       {% if construction_display.missing_by_resource %}
-      <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold" style="background: rgba(185,79,79,0.12); color:#b94f4f;"><i class="bi bi-exclamation-triangle-fill"></i> falta recurso</span>
+      <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold" style="background: var(--b-b94f4f-120, rgba(185,79,79,0.12)); color:var(--t-b94f4f, #b94f4f);"><i class="bi bi-exclamation-triangle-fill"></i> falta recurso</span>
       {% endif %}
       <i class="bi ml-auto text-muted transition-transform" :class="showResources ? 'bi-chevron-up' : 'bi-chevron-down'"></i>
     </button>

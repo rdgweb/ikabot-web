@@ -19,13 +19,13 @@
   .pl-tier .p { font-size: 1.3rem; font-weight: 700; color: var(--ik-ink); white-space: nowrap; }
   .pl-tier .p small { font-size: .74rem; color: var(--ik-muted); font-weight: 600; }
   .pl-tier.off { opacity: .4; cursor: not-allowed; }
-  .pl-tier:has(input:checked) { border-color: #c99c4e; box-shadow: 0 0 0 3px rgba(201, 156, 78, .25); }
+  .pl-tier:has(input:checked) { border-color: var(--l-c99c4e, #c99c4e); box-shadow: 0 0 0 3px rgba(201, 156, 78, .25); }
   .pl-tag { position: absolute; top: -.6rem; left: 50%; transform: translateX(-50%); font-size: .64rem; font-weight: 700; padding: .12rem .55rem; border-radius: 999px; white-space: nowrap; }
-  .pl-tag.cur { background: #2d7a2d; color: #fff; }
-  .pl-tag.sug { background: #c99c4e; color: #fff; }
+  .pl-tag.cur { background: var(--b-2d7a2d, #2d7a2d); color: #fff; }
+  .pl-tag.sug { background: var(--b-c99c4e, #c99c4e); color: #fff; }
   .pl-msg { display: flex; gap: .6rem; align-items: flex-start; padding: .7rem .9rem; border-radius: .65rem; margin-bottom: 1rem; font-size: .85rem; color: var(--ik-ink); }
-  .pl-msg.error { border: 1px solid rgba(179, 64, 47, .45); border-left: 4px solid #b3402f; background: rgba(179, 64, 47, .07); }
-  .pl-msg.success, .pl-msg.info { border: 1px solid rgba(45, 122, 45, .35); border-left: 4px solid #2d7a2d; background: rgba(45, 122, 45, .07); }
+  .pl-msg.error { border: 1px solid var(--l-b3402f-450, rgba(179, 64, 47, .45)); border-left: 4px solid var(--l-b3402f, #b3402f); background: var(--b-b3402f-70, rgba(179, 64, 47, .07)); }
+  .pl-msg.success, .pl-msg.info { border: 1px solid var(--l-2d7a2d-350, rgba(45, 122, 45, .35)); border-left: 4px solid var(--l-2d7a2d, #2d7a2d); background: var(--b-2d7a2d-70, rgba(45, 122, 45, .07)); }
 </style>
 
 {% for message in messages %}

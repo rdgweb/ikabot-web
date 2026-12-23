@@ -18,7 +18,7 @@ no navegador para 128px antes de enviar.
     <div class="flex items-center justify-between gap-3 px-5 py-4" style="border-bottom: 1px solid var(--ik-line);">
       <div class="flex items-center gap-3 min-w-0">
         <span class="flex flex-shrink-0 items-center justify-center overflow-hidden"
-              style="width: 56px; height: 56px; border-radius: 9999px; border: 1px solid rgba(79,134,185,0.25); background: linear-gradient(180deg, #fffdf8, #f4ecda);">
+              style="width: 56px; height: 56px; border-radius: 9999px; border: 1px solid var(--l-4f86b9-250, rgba(79,134,185,0.25)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));">
           <img x-show="preview" :src="preview" alt="" style="width: 100%; height: 100%;" :style="'object-fit:' + (previewCover ? 'cover' : 'contain')">
           <i x-show="!preview" class="bi bi-person text-2xl text-muted"></i>
         </span>
@@ -49,7 +49,7 @@ no navegador para 128px antes de enviar.
           <button type="button" title="{{ item.label }}"
                   class="flex items-center justify-center rounded-xl border transition-all"
                   :class="choice === '{{ item.path|escapejs }}' ? 'ring-2 ring-[var(--ik-sea)] border-[var(--ik-sea)]' : 'hover:border-[var(--ik-sea)]/60'"
-                  style="width: 60px; height: 60px; border-color: var(--ik-line); background: linear-gradient(180deg, #fffdf8, #f4ecda);"
+                  style="width: 60px; height: 60px; border-color: var(--ik-line); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));"
                   @click="pick('{{ item.path|escapejs }}', '{{ item.url|escapejs }}')">
             <img src="{{ item.url }}" alt="{{ item.label }}" loading="lazy" style="width: 50px; height: 50px; object-fit: contain;">
           </button>

@@ -6,9 +6,9 @@
     {% if action_code == 1005 %}{{ training_initial|json_script:"training-initial-data" }}{% endif %}
     <div class="mb-5 rounded-[24px] border shadow-[0_12px_36px_rgba(60,45,18,0.10)]"
          style="border-color: var(--ik-line); background:
-           radial-gradient(780px 280px at 0% 0%, rgba(187,81,67,0.10), transparent 60%),
-           radial-gradient(700px 260px at 100% 100%, rgba(201,156,78,0.14), transparent 60%),
-           linear-gradient(180deg, rgba(255,252,245,0.98), rgba(247,241,229,0.94));"
+           radial-gradient(780px 280px at 0% 0%, var(--b-bb5143-100, rgba(187,81,67,0.10)), transparent 60%),
+           radial-gradient(700px 260px at 100% 100%, var(--b-c99c4e-140, rgba(201,156,78,0.14)), transparent 60%),
+           linear-gradient(180deg, var(--b-fffcf5-980, rgba(255,252,245,0.98)), var(--b-f7f1e5-940, rgba(247,241,229,0.94)));"
          x-data="{
            cities: [],
            buildingType: '{{ form.building_type.value|default:'troops'|escapejs }}',
@@ -306,7 +306,7 @@
 
       {# ── Header with toggles ── #}
       <div class="border-b px-5 py-4 md:px-6"
-           style="border-color: rgba(219,201,167,0.8); background: linear-gradient(180deg, rgba(255,255,255,0.58), rgba(255,255,255,0));">
+           style="border-color: var(--l-dbc9a7-800, rgba(219,201,167,0.8)); background: linear-gradient(180deg, var(--b-ffffff-580, rgba(255,255,255,0.58)), var(--b-ffffff-0, rgba(255,255,255,0)));">
         <div class="flex flex-wrap items-center justify-between gap-4">
           <div>
             <div class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--ik-bad);">
@@ -406,7 +406,7 @@
         </div>
         {# N-159: the surplus after the targets — leave it, gather it in the main army, or gather and dismiss the crumbs #}
         <div x-show="mode==='maintain' && maintainScope!=='local'" class="mt-3 rounded-2xl border px-4 py-3"
-             style="border-color: rgba(201,156,78,0.35); background: rgba(255,255,255,0.7);">
+             style="border-color: var(--l-c99c4e-350, rgba(201,156,78,0.35)); background: var(--b-ffffff-700, rgba(255,255,255,0.7));">
           <input type="hidden" name="surplus_mode" :value="surplusMode">
           <input type="hidden" name="surplus_min_pct" :value="surplusMinPct">
           <input type="hidden" name="consolidate_city_id" :value="surplusMode === 'keep' ? '' : consolidateCityId">
@@ -467,8 +467,8 @@
           <template x-for="kind in ['troops', 'fleet']" :key="'summary-' + kind">
             <div class="rounded-[16px] border p-3"
                  :style="kind === 'troops'
-                   ? 'border-color: rgba(187,81,67,0.30); background: rgba(187,81,67,0.04);'
-                   : 'border-color: rgba(79,134,185,0.30); background: rgba(79,134,185,0.04);'">
+                   ? 'border-color: var(--l-bb5143-300, rgba(187,81,67,0.30)); background: var(--b-bb5143-40, rgba(187,81,67,0.04));'
+                   : 'border-color: var(--l-4f86b9-300, rgba(79,134,185,0.30)); background: var(--b-4f86b9-40, rgba(79,134,185,0.04));'">
               <div class="flex items-center gap-2">
                 <i class="bi" :class="kind === 'troops' ? 'bi-shield-shaded' : 'bi-water'"
                    :style="kind === 'troops' ? 'color: var(--ik-bad);' : 'color: var(--ik-sea);'"></i>
@@ -492,7 +492,7 @@
                     </template>
                   </div>
                 </template>
-                <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-2 text-[10px] text-muted" style="border-color: rgba(219,201,167,0.7);">
+                <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-2 text-[10px] text-muted" style="border-color: var(--l-dbc9a7-700, rgba(219,201,167,0.7));">
                   <span x-show="!(isPreset && mode === 'maintain')"><b class="text-ink" x-text="fmt(summaryCost(kind).units)"></b> <span x-text="mode === 'maintain' ? 'a treinar' : 'unidades'"></span></span>
                   <span x-show="summaryCost(kind).citizens" :title="'cidadãos a treinar' + (summaryCities().length ? ' · livres agora: ' + fmt(freeCitizens()) : '')"
                         :class="summaryCities().length && summaryCost(kind).citizens > freeCitizens() ? 'font-semibold text-[#bb5143]' : ''">
@@ -538,14 +538,14 @@
                 class="relative rounded-[18px] border text-left transition-all duration-150 p-3 hover:translate-y-[-1px]"
                 :class="!canTrainIn(city) ? 'opacity-45 cursor-not-allowed' : (String(cityId) === String(city.id) ? 'ring-2 ring-[var(--ik-sea)] translate-y-[-1px] shadow-[0_8px_20px_rgba(79,134,185,0.18)]' : 'hover:border-[rgba(79,134,185,0.4)]')"
                 :style="String(cityId) === String(city.id)
-                  ? 'border-color: var(--ik-sea); background: linear-gradient(180deg, rgba(79,134,185,0.10), rgba(255,255,255,0.88));'
-                  : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.84);'">
+                  ? 'border-color: var(--ik-sea); background: linear-gradient(180deg, var(--b-4f86b9-100, rgba(79,134,185,0.10)), var(--b-ffffff-880, rgba(255,255,255,0.88)));'
+                  : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-840, rgba(255,255,255,0.84));'">
                 <div class="ik-top-band absolute inset-x-0 top-0 h-14"
-                     style="background: linear-gradient(135deg, rgba(79,134,185,0.16), rgba(79,134,185,0.02));"></div>
+                     style="background: linear-gradient(135deg, var(--b-4f86b9-160, rgba(79,134,185,0.16)), var(--b-4f86b9-20, rgba(79,134,185,0.02)));"></div>
                 <div class="relative flex items-start gap-3">
                   <div class="relative shrink-0">
                     <div class="flex h-12 w-12 items-center justify-center rounded-[16px] border"
-                         style="border-color: rgba(79,134,185,0.18); background: linear-gradient(180deg, #fffdf8, #f4ecda);">
+                         style="border-color: var(--l-4f86b9-180, rgba(79,134,185,0.18)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));">
                       <img :src="city.city_art" alt="" class="h-8 w-8 object-contain">
                     </div>
                     <div class="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-white shadow-sm">
@@ -563,19 +563,19 @@
                       </div>
                       <span class="mt-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full border"
                             :style="String(cityId) === String(city.id)
-                              ? 'border-color: var(--ik-sea); color: white; background: var(--ik-sea);'
-                              : 'border-color: rgba(79,134,185,0.24); color: var(--ik-sea); background: rgba(79,134,185,0.06);'">
+                              ? 'border-color: var(--ik-sea); color: white; background: var(--on-sea, var(--ik-sea));'
+                              : 'border-color: var(--l-4f86b9-240, rgba(79,134,185,0.24)); color: var(--ik-sea); background: var(--b-4f86b9-60, rgba(79,134,185,0.06));'">
                         <i class="bi" :class="String(cityId) === String(city.id) ? 'bi-check-lg' : (buildingType==='troops' ? 'bi-shield-shaded' : 'bi-water')"></i>
                       </span>
                     </div>
                     <div class="mt-2 flex flex-wrap gap-1.5">
                       <span class="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px]"
-                            style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.76);">
+                            style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-760, rgba(255,255,255,0.76));">
                         <i class="bi" :class="buildingType === 'troops' ? 'bi-people-fill' : 'bi-water'"></i>
                         <span x-text="new Intl.NumberFormat('pt-BR').format(Object.values((buildingType === 'fleet' ? city.fleet : city.troops) || {}).reduce((s,v)=>s+(parseInt(v)||0),0))"></span>
                       </span>
                       <span class="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px]"
-                            style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.76);">
+                            style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-760, rgba(255,255,255,0.76));">
                         <i class="bi" :class="buildingType === 'troops' ? 'bi-hammer' : 'bi-anchor'"></i>
                         <span x-text="buildingType === 'troops' ? `Quartel ${city.barracks_pos ?? '-'}` : `Estaleiro ${city.shipyard_pos ?? '-'}`"></span>
                       </span>
@@ -612,15 +612,15 @@
               <label class="relative rounded-[18px] border text-left transition-all duration-150 cursor-pointer p-3 hover:translate-y-[-1px]"
                      :class="isSourceSelected(city.id) ? 'ring-2 ring-[var(--ik-sea)] shadow-[0_8px_20px_rgba(79,134,185,0.18)]' : 'hover:border-[rgba(79,134,185,0.4)]'"
                      :style="isSourceSelected(city.id)
-                       ? 'border-color: var(--ik-sea); background: linear-gradient(180deg, rgba(79,134,185,0.10), rgba(255,255,255,0.88));'
-                       : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.84);'">
+                       ? 'border-color: var(--ik-sea); background: linear-gradient(180deg, var(--b-4f86b9-100, rgba(79,134,185,0.10)), var(--b-ffffff-880, rgba(255,255,255,0.88)));'
+                       : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-840, rgba(255,255,255,0.84));'">
                 <input type="checkbox" name="city_ids" :value="String(city.id)" x-model="selectedCities" class="sr-only">
                 <div class="ik-top-band absolute inset-x-0 top-0 h-14"
-                     style="background: linear-gradient(135deg, rgba(79,134,185,0.16), rgba(79,134,185,0.02));"></div>
+                     style="background: linear-gradient(135deg, var(--b-4f86b9-160, rgba(79,134,185,0.16)), var(--b-4f86b9-20, rgba(79,134,185,0.02)));"></div>
                 <div class="relative flex items-start gap-3">
                   <div class="relative shrink-0">
                     <div class="flex h-12 w-12 items-center justify-center rounded-[16px] border"
-                         style="border-color: rgba(79,134,185,0.18); background: linear-gradient(180deg, #fffdf8, #f4ecda);">
+                         style="border-color: var(--l-4f86b9-180, rgba(79,134,185,0.18)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));">
                       <img :src="city.city_art" alt="" class="h-8 w-8 object-contain">
                     </div>
                     <div class="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-white shadow-sm">
@@ -638,8 +638,8 @@
                       </div>
                       <span class="mt-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full border"
                             :style="isSourceSelected(city.id)
-                              ? 'border-color: var(--ik-sea); color: white; background: var(--ik-sea);'
-                              : 'border-color: rgba(79,134,185,0.24); color: var(--ik-sea); background: rgba(79,134,185,0.06);'">
+                              ? 'border-color: var(--ik-sea); color: white; background: var(--on-sea, var(--ik-sea));'
+                              : 'border-color: var(--l-4f86b9-240, rgba(79,134,185,0.24)); color: var(--ik-sea); background: var(--b-4f86b9-60, rgba(79,134,185,0.06));'">
                         <i class="bi" :class="isSourceSelected(city.id) ? 'bi-check-lg' : 'bi-diagram-3'"></i>
                       </span>
                     </div>
@@ -648,7 +648,7 @@
                     </div>
                     <div class="mt-2 flex flex-wrap gap-1.5">
                       <span class="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px]"
-                            style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.76);">
+                            style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-760, rgba(255,255,255,0.76));">
                         <i class="bi" :class="buildingType === 'troops' ? 'bi-people-fill' : 'bi-water'"></i>
                         <span x-text="new Intl.NumberFormat('pt-BR').format(Object.values((buildingType === 'fleet' ? city.fleet : city.troops) || {}).reduce((s,v)=>s+(parseInt(v)||0),0))"></span>
                       </span>
@@ -734,18 +734,18 @@
             {% for unit in training_ui.troops_units %}
             <div class="relative rounded-[18px] border transition-all duration-200 flex flex-col"
                  :class="total('{{ unit.id }}') > 0 ? 'ring-2 ring-[rgba(187,81,67,0.55)] shadow-[0_10px_28px_rgba(187,81,67,0.18)]' : 'hover:shadow-[0_6px_20px_rgba(187,81,67,0.10)] hover:translate-y-[-1px]'"
-                 style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.92);">
+                 style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-920, rgba(255,255,255,0.92));">
               <input type="hidden" name="units_{{ unit.id }}" :value="total('{{ unit.id }}')">
               {# Banner: badge top-left, image top-right (overflows below gradient), name + stats left #}
               <div class="relative px-3 pt-2.5 pb-2"
-                   style="background: linear-gradient(160deg, rgba(187,81,67,0.10) 0%, rgba(247,241,229,0.55) 70%, transparent 100%);">
+                   style="background: linear-gradient(160deg, var(--b-bb5143-100, rgba(187,81,67,0.10)) 0%, var(--b-f7f1e5-550, rgba(247,241,229,0.55)) 70%, transparent 100%);">
                 {% if unit.icon %}<img src="{% static unit.icon %}" alt="{{ unit.name }}" class="absolute right-1 bottom-[-0.4rem] h-14 w-[5.25rem] object-contain drop-shadow-sm" style="z-index:20;">
-                {% else %}<i class="bi bi-shield-fill absolute right-2 bottom-1 text-3xl" style="color:rgba(187,81,67,0.20);"></i>{% endif %}
+                {% else %}<i class="bi bi-shield-fill absolute right-2 bottom-1 text-3xl" style="color:var(--t-bb5143-200, rgba(187,81,67,0.20));"></i>{% endif %}
                 <div class="pr-[4rem] min-w-0">
                   <div class="flex items-center gap-1 min-w-0 mb-0.5">
                     <span x-show="total('{{ unit.id }}') > 0" x-text="total('{{ unit.id }}')" x-cloak
                           class="shrink-0 inline-flex items-center justify-center rounded-full px-1.5 text-[9px] font-bold text-white h-4 min-w-[1rem]"
-                          style="background: var(--ik-bad);"></span>
+                          style="background: var(--on-bad, var(--ik-bad));"></span>
                     <span class="text-[11px] font-bold text-ink leading-tight truncate">{{ unit.name }}</span>
                   </div>
                   {% if unit.stats.hp %}
@@ -767,16 +767,16 @@
                   <button type="button"
                           @click="units['{{ unit.id }}'] = Math.max(0, (parseInt(units['{{ unit.id }}'])||0) - ($event.shiftKey ? 100 : 1))"
                           class="w-6 h-6 flex-shrink-0 flex items-center justify-center rounded-lg border text-ink text-xs font-bold hover:bg-red-50 transition-colors"
-                          style="border-color: rgba(219,201,167,0.9);">−</button>
+                          style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9));">−</button>
                   <input type="number" min="0"
                          x-model.number="units['{{ unit.id }}']"
                          class="flex-1 min-w-0 text-center text-xs font-bold text-ink rounded-lg border py-1 outline-none focus:ring-1 focus:ring-[rgba(187,81,67,0.5)]"
-                         style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.9);"
+                         style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-900, rgba(255,255,255,0.9));"
                          placeholder="0">
                   <button type="button"
                           @click="units['{{ unit.id }}'] = (parseInt(units['{{ unit.id }}'])||0) + ($event.shiftKey ? 100 : 1)"
                           class="w-6 h-6 flex-shrink-0 flex items-center justify-center rounded-lg border text-ink text-xs font-bold hover:bg-green-50 transition-colors"
-                          style="border-color: rgba(219,201,167,0.9);">+</button>
+                          style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9));">+</button>
                 </div>
                 <div class="text-[9px] text-muted text-center">↻ {{ unit.upkeep }}/h</div>
               </div>
@@ -789,18 +789,18 @@
             {% for unit in training_ui.fleet_units %}
             <div class="relative rounded-[18px] border transition-all duration-200 flex flex-col"
                  :class="total('{{ unit.id }}') > 0 ? 'ring-2 ring-[rgba(79,134,185,0.55)] shadow-[0_10px_28px_rgba(79,134,185,0.18)]' : 'hover:shadow-[0_6px_20px_rgba(79,134,185,0.10)] hover:translate-y-[-1px]'"
-                 style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.92);">
+                 style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-920, rgba(255,255,255,0.92));">
               <input type="hidden" name="units_{{ unit.id }}" :value="total('{{ unit.id }}')">
               {# Banner: badge top-left, image top-right (overflows below gradient), name + stats left #}
               <div class="relative px-3 pt-2.5 pb-2"
-                   style="background: linear-gradient(160deg, rgba(79,134,185,0.10) 0%, rgba(247,241,229,0.55) 70%, transparent 100%);">
+                   style="background: linear-gradient(160deg, var(--b-4f86b9-100, rgba(79,134,185,0.10)) 0%, var(--b-f7f1e5-550, rgba(247,241,229,0.55)) 70%, transparent 100%);">
                 {% if unit.icon %}<img src="{% static unit.icon %}" alt="{{ unit.name }}" class="absolute right-1 bottom-[-0.4rem] h-14 w-[5.25rem] object-contain drop-shadow-sm" style="z-index:20;">
-                {% else %}<i class="bi bi-water absolute right-2 bottom-1 text-3xl" style="color:rgba(79,134,185,0.20);"></i>{% endif %}
+                {% else %}<i class="bi bi-water absolute right-2 bottom-1 text-3xl" style="color:var(--t-4f86b9-200, rgba(79,134,185,0.20));"></i>{% endif %}
                 <div class="pr-[4rem] min-w-0">
                   <div class="flex items-center gap-1 min-w-0 mb-0.5">
                     <span x-show="total('{{ unit.id }}') > 0" x-text="total('{{ unit.id }}')" x-cloak
                           class="shrink-0 inline-flex items-center justify-center rounded-full px-1.5 text-[9px] font-bold text-white h-4 min-w-[1rem]"
-                          style="background: var(--ik-sea);"></span>
+                          style="background: var(--on-sea, var(--ik-sea));"></span>
                     <span class="text-[11px] font-bold text-ink leading-tight truncate">{{ unit.name }}</span>
                   </div>
                   {% if unit.stats.hp %}
@@ -823,16 +823,16 @@
                   <button type="button"
                           @click="units['{{ unit.id }}'] = Math.max(0, (parseInt(units['{{ unit.id }}'])||0) - ($event.shiftKey ? 100 : 1))"
                           class="w-6 h-6 flex-shrink-0 flex items-center justify-center rounded-lg border text-xs font-bold hover:bg-red-50"
-                          style="border-color: rgba(219,201,167,0.9);">−</button>
+                          style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9));">−</button>
                   <input type="number" min="0"
                          x-model.number="units['{{ unit.id }}']"
                          class="flex-1 min-w-0 text-center text-xs font-bold text-ink rounded-lg border py-1 outline-none focus:ring-1 focus:ring-[rgba(79,134,185,0.5)]"
-                         style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.9);"
+                         style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-900, rgba(255,255,255,0.9));"
                          placeholder="0">
                   <button type="button"
                           @click="units['{{ unit.id }}'] = (parseInt(units['{{ unit.id }}'])||0) + ($event.shiftKey ? 100 : 1)"
                           class="w-6 h-6 flex-shrink-0 flex items-center justify-center rounded-lg border text-xs font-bold hover:bg-green-50"
-                          style="border-color: rgba(219,201,167,0.9);">+</button>
+                          style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9));">+</button>
                 </div>
                 <div class="text-[9px] text-muted text-center">↻ {{ unit.upkeep }}/h</div>
               </div>
@@ -898,14 +898,14 @@
                   class="relative rounded-[16px] border p-3 text-left transition-all"
                   :class="(multiOrigin ? isSourceSelected(city.id) : String(fromCityId) === String(city.id)) ? 'ring-2 ring-[var(--ik-bad)] shadow-sm' : 'hover:border-[rgba(187,81,67,0.4)]'"
                   :style="(multiOrigin ? isSourceSelected(city.id) : String(fromCityId) === String(city.id))
-                    ? 'border-color: var(--ik-bad); background: rgba(187,81,67,0.08);'
-                    : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.84);'">
+                    ? 'border-color: var(--ik-bad); background: var(--b-bb5143-80, rgba(187,81,67,0.08));'
+                    : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-840, rgba(255,255,255,0.84));'">
                   <div class="ik-top-band absolute inset-x-0 top-0 h-14"
-                       style="background: linear-gradient(135deg, rgba(187,81,67,0.14), rgba(187,81,67,0.02));"></div>
+                       style="background: linear-gradient(135deg, var(--b-bb5143-140, rgba(187,81,67,0.14)), var(--b-bb5143-20, rgba(187,81,67,0.02)));"></div>
                   <div class="relative flex items-start gap-3">
                     <div class="relative shrink-0">
                       <div class="flex h-12 w-12 items-center justify-center rounded-[16px] border"
-                           style="border-color: rgba(187,81,67,0.18); background: linear-gradient(180deg, #fffdf8, #f4ecda);">
+                           style="border-color: var(--l-bb5143-180, rgba(187,81,67,0.18)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));">
                         <img :src="city.city_art" alt="" class="h-8 w-8 object-contain">
                       </div>
                       <div class="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-white shadow-sm">
@@ -923,14 +923,14 @@
                         </div>
                         <span class="mt-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full border"
                               :style="(multiOrigin ? isSourceSelected(city.id) : String(fromCityId) === String(city.id))
-                                ? 'border-color: var(--ik-bad); color: white; background: var(--ik-bad);'
-                                : 'border-color: rgba(187,81,67,0.24); color: var(--ik-bad); background: rgba(187,81,67,0.06);'">
+                                ? 'border-color: var(--ik-bad); color: white; background: var(--on-bad, var(--ik-bad));'
+                                : 'border-color: var(--l-bb5143-240, rgba(187,81,67,0.24)); color: var(--ik-bad); background: var(--b-bb5143-60, rgba(187,81,67,0.06));'">
                           <i class="bi" :class="(multiOrigin ? isSourceSelected(city.id) : String(fromCityId) === String(city.id)) ? 'bi-check-lg' : 'bi-box-arrow-up-right'"></i>
                         </span>
                       </div>
                       <div class="mt-2 flex flex-wrap gap-1.5">
                         <span class="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px]"
-                              style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.76);">
+                              style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-760, rgba(255,255,255,0.76));">
                           <i class="bi" :class="buildingType === 'troops' ? 'bi-people-fill' : (buildingType === 'fleet' ? 'bi-water' : 'bi-collection')"></i>
                           <span x-text="new Intl.NumberFormat('pt-BR').format(unitsTotalForCity(city, buildingType))"></span>
                         </span>
@@ -980,14 +980,14 @@
                   class="relative rounded-[16px] border p-3 text-left transition-all"
                   :class="(multiDestination ? isDestSelected(city.id) : String(toCityId) === String(city.id)) ? 'ring-2 ring-[var(--ik-sea)] shadow-sm' : 'hover:border-[rgba(79,134,185,0.4)]'"
                   :style="(multiDestination ? isDestSelected(city.id) : String(toCityId) === String(city.id))
-                    ? 'border-color: var(--ik-sea); background: rgba(79,134,185,0.08);'
-                    : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.84);'">
+                    ? 'border-color: var(--ik-sea); background: var(--b-4f86b9-80, rgba(79,134,185,0.08));'
+                    : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-840, rgba(255,255,255,0.84));'">
                   <div class="ik-top-band absolute inset-x-0 top-0 h-14"
-                       style="background: linear-gradient(135deg, rgba(79,134,185,0.16), rgba(79,134,185,0.02));"></div>
+                       style="background: linear-gradient(135deg, var(--b-4f86b9-160, rgba(79,134,185,0.16)), var(--b-4f86b9-20, rgba(79,134,185,0.02)));"></div>
                   <div class="relative flex items-start gap-3">
                     <div class="relative shrink-0">
                       <div class="flex h-12 w-12 items-center justify-center rounded-[16px] border"
-                           style="border-color: rgba(79,134,185,0.18); background: linear-gradient(180deg, #fffdf8, #f4ecda);">
+                           style="border-color: var(--l-4f86b9-180, rgba(79,134,185,0.18)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));">
                         <img :src="city.city_art" alt="" class="h-8 w-8 object-contain">
                       </div>
                       <div class="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-white shadow-sm">
@@ -1005,8 +1005,8 @@
                         </div>
                         <span class="mt-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full border"
                               :style="(multiDestination ? isDestSelected(city.id) : String(toCityId) === String(city.id))
-                                ? 'border-color: var(--ik-sea); color: white; background: var(--ik-sea);'
-                                : 'border-color: rgba(79,134,185,0.24); color: var(--ik-sea); background: rgba(79,134,185,0.06);'">
+                                ? 'border-color: var(--ik-sea); color: white; background: var(--on-sea, var(--ik-sea));'
+                                : 'border-color: var(--l-4f86b9-240, rgba(79,134,185,0.24)); color: var(--ik-sea); background: var(--b-4f86b9-60, rgba(79,134,185,0.06));'">
                           <i class="bi" :class="(multiDestination ? isDestSelected(city.id) : String(toCityId) === String(city.id)) ? 'bi-check-lg' : 'bi-box-arrow-in-down-left'"></i>
                         </span>
                       </div>
@@ -1029,7 +1029,7 @@
               </div>
             </div>
             <template x-for="originId in originsList()" :key="'mu-' + originId">
-              <div class="rounded-[18px] border p-3" style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.7);">
+              <div class="rounded-[18px] border p-3" style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-700, rgba(255,255,255,0.7));">
                 <div class="mb-2 flex items-center justify-between gap-2">
                   <div class="text-sm font-semibold text-ink">
                     <span x-text="cityById(originId)?.name || 'Cidade'"></span>
@@ -1042,7 +1042,7 @@
                   <template x-if="availableFor(originId, '{{ unit.id }}') > 0">
                     <div class="relative rounded-[16px] border p-2.5"
                          :class="multiQty(originId, '{{ unit.id }}') > 0 ? 'ring-2 ring-[rgba(187,81,67,0.5)]' : ''"
-                         style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.84);">
+                         style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-840, rgba(255,255,255,0.84));">
                       <div class="flex items-center gap-2 mb-1.5">
                         {% if unit.icon %}<img src="{% static unit.icon %}" alt="{{ unit.name }}" class="h-8 w-8 object-contain">
                         {% else %}<i class="bi bi-shield-fill text-base" style="color: var(--ik-bad);"></i>{% endif %}
@@ -1054,16 +1054,16 @@
                       <div class="flex items-center gap-1">
                         <button type="button" @click="setMultiQty(originId, '{{ unit.id }}', multiQty(originId, '{{ unit.id }}') - 1)"
                                 class="w-6 h-6 flex-shrink-0 flex items-center justify-center rounded-lg border text-xs font-bold hover:bg-red-50"
-                                style="border-color: rgba(219,201,167,0.9);">−</button>
+                                style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9));">−</button>
                         <input type="number" min="0"
                                :max="availableFor(originId, '{{ unit.id }}')"
                                :value="multiQty(originId, '{{ unit.id }}')"
                                @input="setMultiQty(originId, '{{ unit.id }}', $event.target.value)"
                                class="flex-1 min-w-0 text-center text-xs font-bold text-ink rounded-lg border py-1 outline-none"
-                               style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.9);">
+                               style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-900, rgba(255,255,255,0.9));">
                         <button type="button" @click="setMultiQty(originId, '{{ unit.id }}', multiQty(originId, '{{ unit.id }}') + 1)"
                                 class="w-6 h-6 flex-shrink-0 flex items-center justify-center rounded-lg border text-xs font-bold hover:bg-green-50"
-                                style="border-color: rgba(219,201,167,0.9);">+</button>
+                                style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9));">+</button>
                       </div>
                       <button type="button" @click="setMultiQty(originId, '{{ unit.id }}', availableFor(originId, '{{ unit.id }}'))"
                               class="w-full mt-1 text-[9px] text-muted hover:text-ink transition-colors">tudo</button>
@@ -1074,7 +1074,7 @@
                   <template x-if="availableFor(originId, '{{ unit.id }}') > 0">
                     <div class="relative rounded-[16px] border p-2.5"
                          :class="multiQty(originId, '{{ unit.id }}') > 0 ? 'ring-2 ring-[rgba(79,134,185,0.5)]' : ''"
-                         style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.84);">
+                         style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-840, rgba(255,255,255,0.84));">
                       <div class="flex items-center gap-2 mb-1.5">
                         {% if unit.icon %}<img src="{% static unit.icon %}" alt="{{ unit.name }}" class="h-8 w-8 object-contain">
                         {% else %}<i class="bi bi-water text-base" style="color: var(--ik-sea);"></i>{% endif %}
@@ -1086,16 +1086,16 @@
                       <div class="flex items-center gap-1">
                         <button type="button" @click="setMultiQty(originId, '{{ unit.id }}', multiQty(originId, '{{ unit.id }}') - 1)"
                                 class="w-6 h-6 flex-shrink-0 flex items-center justify-center rounded-lg border text-xs font-bold hover:bg-red-50"
-                                style="border-color: rgba(219,201,167,0.9);">−</button>
+                                style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9));">−</button>
                         <input type="number" min="0"
                                :max="availableFor(originId, '{{ unit.id }}')"
                                :value="multiQty(originId, '{{ unit.id }}')"
                                @input="setMultiQty(originId, '{{ unit.id }}', $event.target.value)"
                                class="flex-1 min-w-0 text-center text-xs font-bold text-ink rounded-lg border py-1 outline-none"
-                               style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.9);">
+                               style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-900, rgba(255,255,255,0.9));">
                         <button type="button" @click="setMultiQty(originId, '{{ unit.id }}', multiQty(originId, '{{ unit.id }}') + 1)"
                                 class="w-6 h-6 flex-shrink-0 flex items-center justify-center rounded-lg border text-xs font-bold hover:bg-green-50"
-                                style="border-color: rgba(219,201,167,0.9);">+</button>
+                                style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9));">+</button>
                       </div>
                       <button type="button" @click="setMultiQty(originId, '{{ unit.id }}', availableFor(originId, '{{ unit.id }}'))"
                               class="w-full mt-1 text-[9px] text-muted hover:text-ink transition-colors">tudo</button>
@@ -1137,7 +1137,7 @@
                 <template x-if="(cityById(fromCityId)?.troops || {})['{{ unit.name }}'] > 0">
                   <div class="relative rounded-[16px] border p-2.5"
                        :class="total('{{ unit.id }}') > 0 ? 'ring-2 ring-[rgba(187,81,67,0.5)]' : ''"
-                       style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.84);">
+                       style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-840, rgba(255,255,255,0.84));">
                     <input type="hidden" name="units_{{ unit.id }}" :value="total('{{ unit.id }}')">
                     <div class="flex items-center gap-2 mb-1.5">
                       {% if unit.icon %}<img src="{% static unit.icon %}" alt="{{ unit.name }}" class="h-8 w-8 object-contain">
@@ -1152,17 +1152,17 @@
                     <div class="flex items-center gap-1">
                       <button type="button" @click="units['{{ unit.id }}'] = Math.max(0, (parseInt(units['{{ unit.id }}'])||0) - 1)"
                               class="w-6 h-6 flex-shrink-0 flex items-center justify-center rounded-lg border text-xs font-bold hover:bg-red-50"
-                              style="border-color: rgba(219,201,167,0.9);">−</button>
+                              style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9));">−</button>
                       <input type="number" min="0"
                              x-model.number="units['{{ unit.id }}']"
                              :max="(cityById(fromCityId)?.troops || {})['{{ unit.name }}'] || 0"
                              class="flex-1 min-w-0 text-center text-xs font-bold text-ink rounded-lg border py-1 outline-none"
-                             style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.9);"
+                             style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-900, rgba(255,255,255,0.9));"
                              placeholder="0">
                       <button type="button"
                               @click="units['{{ unit.id }}'] = Math.min((cityById(fromCityId)?.troops || {})['{{ unit.name }}'] || 0, (parseInt(units['{{ unit.id }}'])||0) + 1)"
                               class="w-6 h-6 flex-shrink-0 flex items-center justify-center rounded-lg border text-xs font-bold hover:bg-green-50"
-                              style="border-color: rgba(219,201,167,0.9);">+</button>
+                              style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9));">+</button>
                     </div>
                     <button type="button"
                             @click="units['{{ unit.id }}'] = (cityById(fromCityId)?.troops || {})['{{ unit.name }}'] || 0"
@@ -1181,7 +1181,7 @@
                   <template x-if="(cityById(fromCityId)?.fleet || {})['{{ unit.name }}'] > 0">
                     <div class="relative rounded-[16px] border p-2.5"
                          :class="total('{{ unit.id }}') > 0 ? 'ring-2 ring-[rgba(79,134,185,0.5)]' : ''"
-                         style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.84);">
+                         style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-840, rgba(255,255,255,0.84));">
                       <input type="hidden" name="units_{{ unit.id }}" :value="total('{{ unit.id }}')">
                       <div class="flex items-center gap-2 mb-1.5">
                         {% if unit.icon %}<img src="{% static unit.icon %}" alt="{{ unit.name }}" class="h-8 w-8 object-contain">
@@ -1194,17 +1194,17 @@
                       <div class="flex items-center gap-1">
                         <button type="button" @click="units['{{ unit.id }}'] = Math.max(0, (parseInt(units['{{ unit.id }}'])||0) - 1)"
                                 class="w-6 h-6 flex-shrink-0 flex items-center justify-center rounded-lg border text-xs font-bold hover:bg-red-50"
-                                style="border-color: rgba(219,201,167,0.9);">−</button>
+                                style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9));">−</button>
                         <input type="number" min="0"
                                x-model.number="units['{{ unit.id }}']"
                                :max="(cityById(fromCityId)?.fleet || {})['{{ unit.name }}'] || 0"
                                class="flex-1 min-w-0 text-center text-xs font-bold text-ink rounded-lg border py-1 outline-none"
-                               style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.9);"
+                               style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-900, rgba(255,255,255,0.9));"
                                placeholder="0">
                         <button type="button"
                                 @click="units['{{ unit.id }}'] = Math.min((cityById(fromCityId)?.fleet || {})['{{ unit.name }}'] || 0, (parseInt(units['{{ unit.id }}'])||0) + 1)"
                                 class="w-6 h-6 flex-shrink-0 flex items-center justify-center rounded-lg border text-xs font-bold hover:bg-green-50"
-                                style="border-color: rgba(219,201,167,0.9);">+</button>
+                                style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9));">+</button>
                       </div>
                       <button type="button"
                               @click="units['{{ unit.id }}'] = (cityById(fromCityId)?.fleet || {})['{{ unit.name }}'] || 0"

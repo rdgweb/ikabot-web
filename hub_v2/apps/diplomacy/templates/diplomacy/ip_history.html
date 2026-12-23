@@ -4,67 +4,67 @@
 {# N-297: by which address each account left for the game, and when two owners shared one #}
 <style>
   .ih-sum { display:grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap:12px; margin: 18px 0; }
-  .ih-stat { display:flex; gap:12px; align-items:center; padding:14px 16px; border-radius:14px; border:1px solid var(--ik-line); border-left:4px solid var(--ih-c, var(--ik-sea)); background:rgba(255,253,248,.95); }
+  .ih-stat { display:flex; gap:12px; align-items:center; padding:14px 16px; border-radius:14px; border:1px solid var(--ik-line); border-left:4px solid var(--ih-c, var(--ik-sea)); background:var(--b-fffdf8-950, rgba(255,253,248,.95)); }
   .ih-stat > i { font-size:22px; color: var(--ih-c, var(--ik-sea)); }
   .ih-l { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--ik-muted, #8a7b66); font-weight:600; }
-  .ih-v { font-family: Rajdhani, sans-serif; font-size:26px; font-weight:700; line-height:1; color:#2b2117; }
+  .ih-v { font-family: Rajdhani, sans-serif; font-size:26px; font-weight:700; line-height:1; color:var(--t-2b2117, #2b2117); }
   .ih-s { font-size:11px; color:var(--ik-muted, #8a7b66); margin-top:2px; }
-  .ih-alert { display:grid; grid-template-columns: 40px 1fr auto; gap:14px; align-items:center; padding:14px 16px; border-radius:14px; border:1px solid #f3c4bb; border-left:4px solid #b91c1c; background:#fff5f3; margin-bottom:10px; }
-  .ih-alert.soft { border-color: var(--ik-line); border-left-color:#9ca3af; background:rgba(255,253,248,.95); }
-  .ih-alert .ic { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; background:#fee2e2; color:#b91c1c; font-size:18px; }
-  .ih-alert.soft .ic { background:rgba(156,163,175,.18); color:#4b5563; }
-  .ih-alert .t { font-weight:700; color:#2b2117; font-size:14px; }
-  .ih-alert .m { font-size:12px; color:#6b5c48; margin-top:3px; display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; }
-  .ih-pill { display:inline-flex; align-items:center; gap:5px; height:20px; padding:0 8px; border-radius:9999px; font-size:11px; font-weight:600; background:rgba(79,134,185,.12); color:#2f5f8a; white-space:nowrap; }
-  .ih-pill.lobby { background:rgba(139,94,52,.12); color:#6b4423; }
-  .ih-pill.ok { background:rgba(22,163,74,.12); color:#15803d; }
-  .ih-pill.mute { background:rgba(156,163,175,.18); color:#4b5563; }
+  .ih-alert { display:grid; grid-template-columns: 40px 1fr auto; gap:14px; align-items:center; padding:14px 16px; border-radius:14px; border:1px solid var(--l-f3c4bb, #f3c4bb); border-left:4px solid var(--l-b91c1c, #b91c1c); background:var(--b-fff5f3, #fff5f3); margin-bottom:10px; }
+  .ih-alert.soft { border-color: var(--ik-line); border-left-color:var(--l-9ca3af, #9ca3af); background:var(--b-fffdf8-950, rgba(255,253,248,.95)); }
+  .ih-alert .ic { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; background:var(--b-fee2e2, #fee2e2); color:var(--t-b91c1c, #b91c1c); font-size:18px; }
+  .ih-alert.soft .ic { background:var(--b-9ca3af-180, rgba(156,163,175,.18)); color:var(--t-4b5563, #4b5563); }
+  .ih-alert .t { font-weight:700; color:var(--t-2b2117, #2b2117); font-size:14px; }
+  .ih-alert .m { font-size:12px; color:var(--t-6b5c48, #6b5c48); margin-top:3px; display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; }
+  .ih-pill { display:inline-flex; align-items:center; gap:5px; height:20px; padding:0 8px; border-radius:9999px; font-size:11px; font-weight:600; background:var(--b-4f86b9-120, rgba(79,134,185,.12)); color:var(--t-2f5f8a, #2f5f8a); white-space:nowrap; }
+  .ih-pill.lobby { background:var(--b-8b5e34-120, rgba(139,94,52,.12)); color:var(--t-6b4423, #6b4423); }
+  .ih-pill.ok { background:var(--b-16a34a-120, rgba(22,163,74,.12)); color:var(--t-15803d, #15803d); }
+  .ih-pill.mute { background:var(--b-9ca3af-180, rgba(156,163,175,.18)); color:var(--t-4b5563, #4b5563); }
   .ih-ip { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12px; }
   .ih-bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin: 22px 0 10px; }
   .ih-chips { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
-  .ih-chip { height:28px; padding:0 12px; border-radius:9999px; font-size:12px; font-weight:600; border:1px solid var(--ik-line); background:#fffdf8; color:#5b4a36; display:inline-flex; align-items:center; gap:6px; }
-  .ih-chip.on { background:var(--ik-sea, #4f86b9); color:#fff; border-color:transparent; }
+  .ih-chip { height:28px; padding:0 12px; border-radius:9999px; font-size:12px; font-weight:600; border:1px solid var(--ik-line); background:var(--b-fffdf8, #fffdf8); color:var(--t-5b4a36, #5b4a36); display:inline-flex; align-items:center; gap:6px; }
+  .ih-chip.on { background:var(--on-sea, var(--ik-sea, #4f86b9)); color:#fff; border-color:transparent; }
   select.ih-chip { padding-right:8px; }
-  .ih-switch { display:inline-flex; align-items:center; gap:8px; font-size:12px; color:#5b4a36; }
-  .ih-switch .k { width:34px; height:20px; border-radius:9999px; background:#d6cbb8; position:relative; }
-  .ih-switch .k::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; transition:.15s; }
-  .ih-switch.on .k { background:var(--ik-sea, #4f86b9); }
+  .ih-switch { display:inline-flex; align-items:center; gap:8px; font-size:12px; color:var(--t-5b4a36, #5b4a36); }
+  .ih-switch .k { width:34px; height:20px; border-radius:9999px; background:var(--b-d6cbb8, #d6cbb8); position:relative; }
+  .ih-switch .k::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:var(--b-ffffff, #fff); transition:.15s; }
+  .ih-switch.on .k { background:var(--on-sea, var(--ik-sea, #4f86b9)); }
   .ih-switch.on .k::after { left:16px; }
-  .ih-card { border-radius:16px; border:1px solid var(--ik-line); background:rgba(255,253,248,.95); padding:14px 16px 10px; margin-bottom:14px; }
-  .ih-card h3 { display:flex; align-items:center; gap:8px; font-size:14px; font-weight:700; color:#2b2117; margin-bottom:10px; }
-  .ih-card h3 small { font-weight:500; color:#8a7b66; font-size:12px; }
+  .ih-card { border-radius:16px; border:1px solid var(--ik-line); background:var(--b-fffdf8-950, rgba(255,253,248,.95)); padding:14px 16px 10px; margin-bottom:14px; }
+  .ih-card h3 { display:flex; align-items:center; gap:8px; font-size:14px; font-weight:700; color:var(--t-2b2117, #2b2117); margin-bottom:10px; }
+  .ih-card h3 small { font-weight:500; color:var(--t-8a7b66, #8a7b66); font-size:12px; }
   .ih-tl { display:grid; grid-template-columns: 170px 1fr 120px; gap:6px 14px; align-items:center; }
-  .ih-axis { position:relative; height:18px; font-size:10px; color:#8a7b66; }
+  .ih-axis { position:relative; height:18px; font-size:10px; color:var(--t-8a7b66, #8a7b66); }
   .ih-axis span { position:absolute; transform:translateX(-50%); white-space:nowrap; }
   .ih-axis span:first-child { transform:none; }
   .ih-axis span:last-child { transform:translateX(-100%); }
-  .ih-name { font-size:13px; font-weight:600; color:#2b2117; display:flex; flex-direction:column; min-width:0; }
-  .ih-name small { font-weight:500; font-size:11px; color:#8a7b66; }
-  .ih-lobby { grid-column:1/-1; display:flex; gap:8px; align-items:center; font-size:11px; color:#8a7b66; }
-  .ih-track { position:relative; height:26px; border-radius:8px; background:repeating-linear-gradient(90deg, rgba(0,0,0,.035) 0 1px, transparent 1px 12.5%); background-color: rgba(214,203,184,.25); }
+  .ih-name { font-size:13px; font-weight:600; color:var(--t-2b2117, #2b2117); display:flex; flex-direction:column; min-width:0; }
+  .ih-name small { font-weight:500; font-size:11px; color:var(--t-8a7b66, #8a7b66); }
+  .ih-lobby { grid-column:1/-1; display:flex; gap:8px; align-items:center; font-size:11px; color:var(--t-8a7b66, #8a7b66); }
+  .ih-track { position:relative; height:26px; border-radius:8px; background:repeating-linear-gradient(90deg, var(--b-000000-35, rgba(0,0,0,.035)) 0 1px, transparent 1px 12.5%); background-color: var(--b-d6cbb8-250, rgba(214,203,184,.25)); }
   .ih-seg { position:absolute; top:3px; bottom:3px; border-radius:6px; display:flex; align-items:center; padding:0 6px; font-size:10px; font-weight:700; color:#fff; overflow:hidden; white-space:nowrap; }
-  .ih-seg.cross { outline:2px solid #b91c1c; outline-offset:1px; box-shadow:0 0 0 4px rgba(185,28,28,.15); z-index:2; }
-  .ih-seg.manual { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.28) 0 4px, transparent 4px 8px); z-index:1; }
-  .ih-now { font-size:11px; text-align:right; color:#5b4a36; }
+  .ih-seg.cross { outline:2px solid var(--l-b91c1c, #b91c1c); outline-offset:1px; box-shadow:0 0 0 4px rgba(185,28,28,.15); z-index:2; }
+  .ih-seg.manual { background-image: repeating-linear-gradient(135deg, var(--b-ffffff-280, rgba(255,255,255,.28)) 0 4px, transparent 4px 8px); z-index:1; }
+  .ih-now { font-size:11px; text-align:right; color:var(--t-5b4a36, #5b4a36); }
   .ih-now b { display:block; font-size:12px; }
-  .ih-now .ih-ip { color:#8a7b66; font-size:11px; }
+  .ih-now .ih-ip { color:var(--t-8a7b66, #8a7b66); font-size:11px; }
   .ih-sep { grid-column: 1 / -1; height:1px; background:var(--ik-line); margin:4px 0; }
-  .ih-legend { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:11px; color:#5b4a36; margin-top:10px; }
+  .ih-legend { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:11px; color:var(--t-5b4a36, #5b4a36); margin-top:10px; }
   .ih-legend i.sw { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-2px; margin-right:4px; }
   .ih-table { width:100%; border-collapse:separate; border-spacing:0; font-size:12px; }
-  .ih-table th { text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:#8a7b66; font-weight:600; padding:6px 10px; border-bottom:1px solid var(--ik-line); }
-  .ih-table td { padding:8px 10px; border-bottom:1px solid rgba(214,203,184,.5); color:#2b2117; vertical-align:middle; }
-  .ih-table tr.cross td { background:#fff5f3; }
+  .ih-table th { text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--t-8a7b66, #8a7b66); font-weight:600; padding:6px 10px; border-bottom:1px solid var(--ik-line); }
+  .ih-table td { padding:8px 10px; border-bottom:1px solid var(--l-d6cbb8-500, rgba(214,203,184,.5)); color:var(--t-2b2117, #2b2117); vertical-align:middle; }
+  .ih-table tr.cross td { background:var(--b-fff5f3, #fff5f3); }
   .ih-dot { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
   .ih-ev { display:grid; grid-template-columns: 30px 1fr auto; gap:10px; align-items:center; padding:8px 0; border-bottom:1px dashed var(--ik-line); font-size:12px; }
   .ih-ev:last-child { border-bottom:0; }
-  .ih-ev .ic { width:30px; height:30px; border-radius:10px; display:grid; place-items:center; background:rgba(79,134,185,.12); color:#2f5f8a; }
-  .ih-ev .ic.bad { background:#fee2e2; color:#b91c1c; }
-  .ih-ev .ic.node { background:rgba(139,94,52,.12); color:#8b5e34; }
-  .ih-ev .when { color:#8a7b66; font-size:11px; white-space:nowrap; }
-  .ih-ev small { color:#8a7b66; font-size:11px; }
+  .ih-ev .ic { width:30px; height:30px; border-radius:10px; display:grid; place-items:center; background:var(--b-4f86b9-120, rgba(79,134,185,.12)); color:var(--t-2f5f8a, #2f5f8a); }
+  .ih-ev .ic.bad { background:var(--b-fee2e2, #fee2e2); color:var(--t-b91c1c, #b91c1c); }
+  .ih-ev .ic.node { background:var(--b-8b5e34-120, rgba(139,94,52,.12)); color:var(--t-8b5e34, #8b5e34); }
+  .ih-ev .when { color:var(--t-8a7b66, #8a7b66); font-size:11px; white-space:nowrap; }
+  .ih-ev small { color:var(--t-8a7b66, #8a7b66); font-size:11px; }
   .ih-cols { display:grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap:14px; }
-  .ih-empty { padding:28px; text-align:center; color:#8a7b66; font-size:13px; }
+  .ih-empty { padding:28px; text-align:center; color:var(--t-8a7b66, #8a7b66); font-size:13px; }
   @media (max-width: 980px) { .ih-cols { grid-template-columns: 1fr; } }
   @media (max-width: 720px) {
     .ih-tl { grid-template-columns: 110px 1fr; }
@@ -85,18 +85,18 @@
   <div class="ip-share-toolbar">
     <div class="ip-share-tabs" role="tablist">
       <a href="{% url 'diplomacy:ip-sharing' %}" class="btn btn-sm btn-secondary">Acordos</a>
-      <span class="btn btn-sm btn-primary" aria-current="page"><i class="bi bi-clock-history"></i> Histórico{% if alert_count %} <span class="ip-share-count" style="background:#b91c1c;color:#fff;">{{ alert_count }}</span>{% endif %}</span>
+      <span class="btn btn-sm btn-primary" aria-current="page"><i class="bi bi-clock-history"></i> Histórico{% if alert_count %} <span class="ip-share-count" style="background:var(--b-b91c1c, #b91c1c);color:#fff;">{{ alert_count }}</span>{% endif %}</span>
     </div>
   </div>
 
   <div class="ih-sum">
-    <div class="ih-stat" style="--ih-c:{% if alert_count %}#b91c1c{% else %}#15803d{% endif %};"><i class="bi {% if alert_count %}bi-exclamation-octagon-fill{% else %}bi-shield-check{% endif %}"></i>
-      <div><p class="ih-l">Cruzamentos</p><p class="ih-v" {% if alert_count %}style="color:#b91c1c;"{% endif %}>{{ alert_count }}</p><p class="ih-s">{% if alert_count %}donos diferentes no mesmo IP{% else %}nenhum no período{% endif %}</p></div></div>
+    <div class="ih-stat" style="--ih-c:{% if alert_count %}var(--t-b91c1c, #b91c1c){% else %}var(--t-15803d, #15803d){% endif %};"><i class="bi {% if alert_count %}bi-exclamation-octagon-fill{% else %}bi-shield-check{% endif %}"></i>
+      <div><p class="ih-l">Cruzamentos</p><p class="ih-v" {% if alert_count %}style="color:var(--t-b91c1c, #b91c1c);"{% endif %}>{{ alert_count }}</p><p class="ih-s">{% if alert_count %}donos diferentes no mesmo IP{% else %}nenhum no período{% endif %}</p></div></div>
     <div class="ih-stat"><i class="bi bi-router"></i>
       <div><p class="ih-l">IPs em uso agora</p><p class="ih-v">{{ ips_now }}</p><p class="ih-s">{{ accounts_now }} conta{{ accounts_now|pluralize }} nas últimas 24 h</p></div></div>
-    <div class="ih-stat" style="--ih-c:#8b5e34;"><i class="bi bi-arrow-left-right"></i>
+    <div class="ih-stat" style="--ih-c:var(--t-8b5e34, #8b5e34);"><i class="bi bi-arrow-left-right"></i>
       <div><p class="ih-l">Trocas</p><p class="ih-v">{{ changes_count }}</p><p class="ih-s">de IP ou de nó no período</p></div></div>
-    <div class="ih-stat" style="--ih-c:#15803d;"><i class="bi bi-broadcast"></i>
+    <div class="ih-stat" style="--ih-c:var(--t-15803d, #15803d);"><i class="bi bi-broadcast"></i>
       <div><p class="ih-l">Última medição</p><p class="ih-v" style="font-size:20px;">{% if latest %}{{ latest.last_seen|date:"d/m H:i" }}{% else %}—{% endif %}</p><p class="ih-s">{% if latest %}{{ latest.game_account.name }} · {{ latest.get_origin_display|lower }}{% else %}nenhuma ainda{% endif %}</p></div></div>
   </div>
 
@@ -169,9 +169,9 @@
           {% endfor %}
         </div>
         <div class="ih-legend">
-          <span><i class="sw" style="background:#4f86b9"></i>mesma cor = mesmo IP</span>
-          <span><i class="sw" style="background:#7c3aed;background-image:repeating-linear-gradient(135deg, rgba(255,255,255,.35) 0 3px, transparent 3px 6px)"></i>controle manual</span>
-          <span><i class="sw" style="background:#fff;outline:2px solid #b91c1c"></i>cruzamento</span>
+          <span><i class="sw" style="background:var(--b-4f86b9, #4f86b9)"></i>mesma cor = mesmo IP</span>
+          <span><i class="sw" style="background:var(--b-7c3aed, #7c3aed);background-image:repeating-linear-gradient(135deg, var(--b-ffffff-350, rgba(255,255,255,.35)) 0 3px, transparent 3px 6px)"></i>controle manual</span>
+          <span><i class="sw" style="background:var(--b-ffffff, #fff);outline:2px solid var(--l-b91c1c, #b91c1c)"></i>cruzamento</span>
         </div>
       </div>
 
@@ -214,7 +214,7 @@
         <div class="ih-ev">
           <span class="ic" style="color:{{ slot.color }};"><i class="bi bi-circle-fill" style="font-size:9px"></i></span>
           <div><b>{{ slot.label }}</b> <span class="ih-ip">{{ slot.ip }}</span><br><small class="ik-pv">{{ slot.accounts|join:", " }}</small></div>
-          <span>{% for l in slot.lobbies %}<span class="ih-pill lobby ik-pv" {% if slot.mixed %}style="background:#fee2e2;color:#b91c1c;"{% endif %}>{{ l }}</span> {% endfor %}</span>
+          <span>{% for l in slot.lobbies %}<span class="ih-pill lobby ik-pv" {% if slot.mixed %}style="background:var(--b-fee2e2, #fee2e2);color:var(--t-b91c1c, #b91c1c);"{% endif %}>{{ l }}</span> {% endfor %}</span>
         </div>
         {% empty %}<div class="ih-empty" style="padding:12px;">Nenhuma medição nas últimas 24 h</div>{% endfor %}
       </div>

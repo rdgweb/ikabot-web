@@ -13,19 +13,19 @@
 {% block content %}
 <style>
   .np { width: 100%; border-collapse: collapse; font-size: .85rem; }
-  .np th { font-size: .62rem; letter-spacing: .08em; text-transform: uppercase; color: #8b8172; font-weight: 700; padding: .55rem .6rem; text-align: center; white-space: nowrap; }
+  .np th { font-size: .62rem; letter-spacing: .08em; text-transform: uppercase; color: var(--t-8b8172, #8b8172); font-weight: 700; padding: .55rem .6rem; text-align: center; white-space: nowrap; }
   .np th:first-child { text-align: left; }
-  .np td { padding: .5rem .6rem; border-top: 1px solid rgba(0,0,0,.05); text-align: center; }
-  .np td:first-child { text-align: left; padding-left: 2rem; color: #4f4839; }
+  .np td { padding: .5rem .6rem; border-top: 1px solid var(--l-000000-50, rgba(0,0,0,.05)); text-align: center; }
+  .np td:first-child { text-align: left; padding-left: 2rem; color: var(--t-4f4839, #4f4839); }
   .np tr.cat td { padding: .85rem .6rem .35rem; border-top: 0; text-align: left; }
   .np-sw { position: relative; display: inline-block; width: 34px; height: 19px; vertical-align: middle; }
   .np-sw input { opacity: 0; width: 0; height: 0; position: absolute; }
-  .np-sw span { position: absolute; inset: 0; border-radius: 999px; background: #d8d0c0; transition: background .15s; cursor: pointer; }
-  .np-sw span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff;
+  .np-sw span { position: absolute; inset: 0; border-radius: 999px; background: var(--b-d8d0c0, #d8d0c0); transition: background .15s; cursor: pointer; }
+  .np-sw span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: var(--b-ffffff, #fff);
                        box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: left .15s; }
-  .np-sw input:checked + span { background: var(--ik-sea); }
+  .np-sw input:checked + span { background: var(--on-sea, var(--ik-sea)); }
   .np-sw input:checked + span::after { left: 17px; }
-  .np-sw input:disabled + span { background: #9fb6c4; cursor: not-allowed; }
+  .np-sw input:disabled + span { background: var(--b-9fb6c4, #9fb6c4); cursor: not-allowed; }
   .np-tg { font-size: .7rem; font-weight: 700; }
   @media (max-width: 480px) {
     .np th span { display: none; }

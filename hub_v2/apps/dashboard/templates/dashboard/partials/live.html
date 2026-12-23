@@ -54,7 +54,7 @@
           <polyline points="{{ card.points }}" fill="none" stroke="{{ card.color }}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
         </svg>
         {% endif %}
-        <span class="dash-card-note"{% if card.note_bad %} style="color: #b3402f; font-weight: 600;"{% endif %}>{{ card.note }}</span>
+        <span class="dash-card-note"{% if card.note_bad %} style="color: var(--t-b3402f, #b3402f); font-weight: 600;"{% endif %}>{{ card.note }}</span>
       </a>
       {% endfor %}
     </div>
@@ -71,7 +71,7 @@
           {% for work in dash.coming.works %}
           <li>
             <span class="dash-main"><b>{{ work.building }} → nível {{ work.level }}</b><span>{{ work.city }} · {{ work.account }}</span></span>
-            <span class="dash-when"{% if work.soon %} style="color: #2d7a2d;"{% endif %}>{{ work.ends_in }}</span>
+            <span class="dash-when"{% if work.soon %} style="color: var(--t-2d7a2d, #2d7a2d);"{% endif %}>{{ work.ends_in }}</span>
           </li>
           {% endfor %}
         </ul>
@@ -123,7 +123,7 @@
           <li>
             <a class="dash-main" href="{% url 'jobs:workflow-detail' workflow.id %}">
               <b>{{ workflow.title }}{% if workflow.account %} · {{ workflow.account }}{% endif %}</b>
-              <span style="color: #b3402f;">{{ workflow.error|default:"Parado por erro." }}</span>
+              <span style="color: var(--t-b3402f, #b3402f);">{{ workflow.error|default:"Parado por erro." }}</span>
             </a>
             <span class="dash-when">{% if workflow.ago %}<small>há {{ workflow.ago }}</small>{% endif %}</span>
           </li>
@@ -145,8 +145,8 @@
       <div class="dash-panel dash-panel-chart">
         <div class="dash-figures">
           <div class="dash-figure"><b>{{ dash.automation.total_text }}</b><span>jobs concluídos</span></div>
-          <div class="dash-figure"><b style="color: #2d7a2d;">{% if dash.automation.success_pct %}{{ dash.automation.success_pct }}%{% else %}—{% endif %}</b><span>taxa de sucesso</span></div>
-          <div class="dash-figure"><b{% if dash.automation.errors %} style="color: #b3402f;"{% endif %}>{{ dash.automation.errors }}</b><span>com erro</span></div>
+          <div class="dash-figure"><b style="color: var(--t-2d7a2d, #2d7a2d);">{% if dash.automation.success_pct %}{{ dash.automation.success_pct }}%{% else %}—{% endif %}</b><span>taxa de sucesso</span></div>
+          <div class="dash-figure"><b{% if dash.automation.errors %} style="color: var(--t-b3402f, #b3402f);"{% endif %}>{{ dash.automation.errors }}</b><span>com erro</span></div>
           <div class="dash-figure"><b>{{ dash.automation.average|default:"—" }}</b><span>tempo médio</span></div>
         </div>
         <div class="dash-bars">
@@ -161,12 +161,12 @@
           {% for hour in dash.automation.hours %}<span>{% if hour.show_label %}{{ hour.label }}{% endif %}</span>{% endfor %}
         </div>
         <div class="dash-legend">
-          <span><i style="background: #5f9a56;"></i>concluídos</span>
-          <span><i style="background: #b3402f;"></i>com erro</span>
+          <span><i style="background: var(--b-5f9a56, #5f9a56);"></i>concluídos</span>
+          <span><i style="background: var(--b-b3402f, #b3402f);"></i>com erro</span>
           <span style="margin-left: auto;">pico de {{ dash.automation.peak }} por hora</span>
         </div>
         {% if dash.automation.causes %}
-        <h3 style="margin-top: .9rem;"><i class="bi bi-search" style="color: #b3402f;"></i> Por que falharam</h3>
+        <h3 style="margin-top: .9rem;"><i class="bi bi-search" style="color: var(--t-b3402f, #b3402f);"></i> Por que falharam</h3>
         <div class="dash-causes" style="margin-top: 0;">
           {% for cause in dash.automation.causes %}
           <div class="dash-cause">
@@ -197,12 +197,12 @@
         <p class="dash-empty">Nenhum job concluído nas últimas 24 horas.</p>
         {% endif %}
         {% if dash.automation.failing_actions %}
-        <h3 style="margin-top: .9rem;"><i class="bi bi-x-octagon" style="color: #b3402f;"></i> Onde houve erro</h3>
+        <h3 style="margin-top: .9rem;"><i class="bi bi-x-octagon" style="color: var(--t-b3402f, #b3402f);"></i> Onde houve erro</h3>
         <ul class="dash-list">
           {% for action in dash.automation.failing_actions %}
           <li>
             <a class="dash-main" href="{% url 'jobs:job-list' %}?status=error&action_code={{ action.code }}"><b>{{ action.name }}</b></a>
-            <span class="dash-when" style="color: #b3402f;">{{ action.errors }} de {{ action.total_text }}</span>
+            <span class="dash-when" style="color: var(--t-b3402f, #b3402f);">{{ action.errors }} de {{ action.total_text }}</span>
           </li>
           {% endfor %}
         </ul>
@@ -231,11 +231,11 @@
               <td><span class="dash-pill {{ row.state }}">{{ row.state_label }}</span></td>
               {% if row.has_snapshot %}
               <td class="num" title="{{ row.gold }}">{{ row.gold_text }}</td>
-              <td class="num" style="font-weight: 600; color: {% if row.income < 0 %}#b3402f{% else %}#2d7a2d{% endif %};">{{ row.income_text }}</td>
-              <td class="num">{{ row.cities }}{% if row.full_cities %}<small style="color: #a06f14;">{{ row.full_cities }} cheia{{ row.full_cities|pluralize }}</small>{% endif %}</td>
+              <td class="num" style="font-weight: 600; color: {% if row.income < 0 %}var(--t-b3402f, #b3402f){% else %}var(--t-2d7a2d, #2d7a2d){% endif %};">{{ row.income_text }}</td>
+              <td class="num">{{ row.cities }}{% if row.full_cities %}<small style="color: var(--t-a06f14, #a06f14);">{{ row.full_cities }} cheia{{ row.full_cities|pluralize }}</small>{% endif %}</td>
               <td class="num">{{ row.resources_text }}</td>
               <td>{% if row.work %}{{ row.work.building }} → {{ row.work.level }}<small>{{ row.work.city }} · {{ row.work.ends_in }}{% if row.works|length > 1 %} · +{{ row.works|length|add:"-1" }}{% endif %}</small>{% else %}<span class="dash-muted">—</span>{% endif %}</td>
-              <td{% if row.stale %} style="color: #a06f14; font-weight: 600;"{% endif %}>há {{ row.snapshot_age }}</td>
+              <td{% if row.stale %} style="color: var(--t-a06f14, #a06f14); font-weight: 600;"{% endif %}>há {{ row.snapshot_age }}</td>
               {% else %}
               <td colspan="6" class="dash-muted">Ainda sem leitura do jogo.</td>
               {% endif %}

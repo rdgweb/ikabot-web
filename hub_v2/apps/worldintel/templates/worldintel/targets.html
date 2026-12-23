@@ -14,23 +14,23 @@
 <style>
   .tg-seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: var(--ik-sand-light); border: 1px solid var(--ik-line); }
   .tg-seg a { padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--ik-muted); }
-  .tg-seg a.on { background: var(--ik-sea); color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+  .tg-seg a.on { background: var(--on-sea, var(--ik-sea)); color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
   .tg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
   .tg-card { border-radius: 14px; border: 1px solid var(--ik-line); background: var(--ik-paper); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
   .tg-ignore {display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:11px;color:var(--ik-muted)}
   .tg-ignore button {display:inline-flex;gap:4px;align-items:center;padding:3px 8px;border-radius:12px;border:1px solid var(--ik-line)}
   .tg-ignore button:hover {color:var(--ik-sea);border-color:currentColor}
-  .tg-card.is-ignored {border:1px dashed #be995c;background:linear-gradient(135deg,#bc8c3520,transparent),var(--ik-paper)}
+  .tg-card.is-ignored {border:1px dashed var(--l-be995c, #be995c);background:linear-gradient(135deg,var(--b-bc8c35-125, #bc8c3520),transparent),var(--ik-paper)}
   .tg-card.is-ignored .tg-ignore {border-top:1px solid var(--ik-line);padding-top:10px;margin-top:auto}
   .tg-card.is-ignored .tg-ignore button {color:var(--ik-sea);background:var(--ik-paper);font-weight:600}
   .tg-more {position:relative;flex-shrink:0}
   .tg-more > summary {list-style:none;cursor:pointer}
   .tg-more > summary::-webkit-details-marker {display:none}
   .tg-card .tg-more > summary {width:26px;height:24px;margin-right:-8px;display:grid;place-items:center;border-radius:8px;color:var(--ik-muted)}
-  .tg-card .tg-more > summary:hover,.tg-card .tg-more[open] > summary {background:#3999cd14;color:var(--ik-sea)}
+  .tg-card .tg-more > summary:hover,.tg-card .tg-more[open] > summary {background:var(--b-3999cd-78, #3999cd14);color:var(--ik-sea)}
   .tg-menu {position:absolute;right:0;top:calc(100% + 4px);z-index:25;padding:5px;border:1px solid var(--ik-line);border-radius:11px;background:var(--ik-paper);box-shadow:0 8px 24px #0002}
   .tg-card .tg-menu button {display:flex;gap:8px;align-items:center;width:100%;padding:7px 12px 7px 9px;border-radius:7px;font-size:12px;white-space:nowrap;color:var(--ik-ink)}
-  .tg-card .tg-menu button:hover {background:#c99c4e1f}
+  .tg-card .tg-menu button:hover {background:var(--b-c99c4e-122, #c99c4e1f)}
   .tg-menu.tg-ignore {padding:10px}
   .tg-card.multi { opacity: .6; background: var(--ik-sand-light); }
   .tg-def {position:relative;display:inline-flex;flex-wrap:wrap;gap:6px;cursor:help;outline-offset:3px;border-radius:99px}
@@ -50,7 +50,7 @@
   .rq-box {position:relative}
   .rq-sort {position:absolute;right:0;top:-4px;display:inline-flex;gap:2px;padding:2px;border-radius:99px;border:1px solid var(--ik-line);background:var(--ik-sand-light)}
   .rq-sort button {padding:3px 11px;border-radius:99px;font-size:11px;font-weight:600;color:var(--ik-muted)}
-  .rq-sort button.on {background:var(--ik-sea);color:#fff}
+  .rq-sort button.on {background:var(--on-sea, var(--ik-sea));color:#fff}
   .rq-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:12px;align-items:start}
   .rq {position:relative;container-type:inline-size;background:var(--ik-paper);border:1px solid var(--ik-line);border-radius:14px;box-shadow:0 1px 3px #5b432012}
   .rq:has(.tg-more[open]) {z-index:20}
@@ -62,7 +62,7 @@
   .rq-all > summary span {color:var(--ik-muted);font-size:12px;margin-left:8px}
   .rq-all[data-few] > summary {display:none}
   .rq > summary {display:flex;align-items:center;gap:10px;padding:0 14px;height:46px;font-size:14px;border-radius:14px}
-  .rq > summary:hover {background:#c99c4e12}
+  .rq > summary:hover {background:var(--b-c99c4e-71, #c99c4e12)}
   .rq-who {flex:0 1 112px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .rq > summary .rq-stage {flex-shrink:0;min-width:84px;text-align:center}
   .rq-to {flex:0 1 112px;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -78,7 +78,7 @@
   .rq-all:not([data-few]) .rq-grid {gap:0 1px;grid-auto-flow:dense;background:var(--ik-paper);border:1px solid var(--ik-line);border-radius:14px;padding:4px}
   .rq-all:not([data-few]) .rq {border:0;box-shadow:none;border-radius:10px}
   .rq-all:not([data-few]) .rq > summary {height:38px;border-radius:9px;font-size:13px}
-  .rq-all:not([data-few]) .rq[open] {grid-column:1/-1;background:#c99c4e0f;box-shadow:inset 0 0 0 1px var(--ik-line);margin:4px 0}
+  .rq-all:not([data-few]) .rq[open] {grid-column:1/-1;background:var(--b-c99c4e-59, #c99c4e0f);box-shadow:inset 0 0 0 1px var(--ik-line);margin:4px 0}
   .rq-all:not([data-few]) .rq[open] > summary {height:40px;font-size:14px}
   [data-few] .rq > summary {pointer-events:none}
   [data-few] .rq-chev {display:none}
@@ -87,21 +87,21 @@
   .rq-head {display:flex;align-items:center;gap:8px;position:absolute;right:38px;top:5px;pointer-events:none}
   .rq-head > * {pointer-events:auto}
   [data-few] .rq-head {right:10px}
-  .rq-stage {border-radius:99px;padding:2px 10px;font-size:11px;font-weight:700;background:#8b5e3414;color:var(--ik-muted)}
-  .rq-stage.out,.rq-stage.back,.rq-stage.loading {background:#4f86b91c;color:var(--ik-sea-dark)}
-  .rq-stage.fight {background:#bb514318;color:var(--ik-bad)}
-  .is-paused .rq-stage:first-of-type {background:#c99c4e26;color:var(--ik-gold-dark)}
+  .rq-stage {border-radius:99px;padding:2px 10px;font-size:11px;font-weight:700;background:var(--b-8b5e34-78, #8b5e3414);color:var(--ik-muted)}
+  .rq-stage.out,.rq-stage.back,.rq-stage.loading {background:var(--b-4f86b9-110, #4f86b91c);color:var(--ik-sea-dark)}
+  .rq-stage.fight {background:var(--b-bb5143-94, #bb514318);color:var(--ik-bad)}
+  .is-paused .rq-stage:first-of-type {background:var(--b-c99c4e-149, #c99c4e26);color:var(--ik-gold-dark)}
   .rq-acts {display:flex;gap:2px;margin-left:auto}
   .rq-acts :is(button,a) {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:32px;height:32px;padding:0 8px;border-radius:8px;color:var(--ik-sea);font-size:13px;font-weight:600}
-  .rq-acts :is(button,a):hover {background:#4f86b91c}
+  .rq-acts :is(button,a):hover {background:var(--b-4f86b9-110, #4f86b91c)}
   .rq-sea {display:grid;grid-template-columns:minmax(64px,auto) 1fr minmax(64px,auto);align-items:end;gap:10px;margin-top:6px}
   .rq-port {display:grid;justify-items:center;gap:2px;font-size:13px;text-align:center;max-width:130px}
   .rq-port img {height:46px;width:auto;object-fit:contain}
   .rq-lane {position:relative;height:66px}
   .rq-lane {--c:var(--ik-sea)}
   .rq-sea.fight .rq-lane {--c:var(--ik-bad)}
-  .rq-lane > i {position:absolute;left:0;right:0;bottom:33px;height:4px;border-radius:9px;background:linear-gradient(90deg,var(--c) calc(var(--at)*1%),#4f86b930 0)}
-  .rq-sea.back .rq-lane > i {background:linear-gradient(90deg,#4f86b930 calc(var(--at)*1%),var(--c) 0)}
+  .rq-lane > i {position:absolute;left:0;right:0;bottom:33px;height:4px;border-radius:9px;background:linear-gradient(90deg,var(--c) calc(var(--at)*1%),var(--b-4f86b9-188, #4f86b930) 0)}
+  .rq-sea.back .rq-lane > i {background:linear-gradient(90deg,var(--b-4f86b9-188, #4f86b930) calc(var(--at)*1%),var(--c) 0)}
   .rq-lane > em {position:absolute;bottom:22px;left:calc(var(--at)*1%);transform:translateX(calc(var(--at)*-1%));display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--c);color:#fff;font-size:13px;font-style:normal;box-shadow:0 0 0 3px var(--ik-paper)}
   .rq-mini.rq-sea {flex:1;min-width:40px;display:block;margin:0;height:28px}
   .rq-mini .rq-lane {display:block;height:28px}
@@ -109,14 +109,14 @@
   .rq-mini .rq-lane > em {bottom:5px;width:17px;height:17px;font-size:9px;box-shadow:0 0 0 2px var(--ik-paper)}
   .is-paused .rq-lane {filter:grayscale(.9);opacity:.7}
   .rq-eta {position:absolute;bottom:0;left:0;right:0;text-align:center;font-size:12px;color:var(--ik-muted);font-variant-numeric:tabular-nums}
-  .rq-loot {height:8px;border-radius:99px;overflow:hidden;background:#c99c4e26;margin-top:12px}
-  .rq-loot i {display:block;height:100%;background:var(--ik-gold);border-radius:inherit}
+  .rq-loot {height:8px;border-radius:99px;overflow:hidden;background:var(--b-c99c4e-149, #c99c4e26);margin-top:12px}
+  .rq-loot i {display:block;height:100%;background:var(--on-gold, var(--ik-gold));border-radius:inherit}
   .rq-facts {display:flex;flex-wrap:wrap;gap:2px 16px;margin-top:6px;font-size:12px;color:var(--ik-muted)}
   .rq-facts b {color:var(--ik-ink)}
   .rq-next {border-top:1px solid var(--ik-line);padding:4px 8px 6px;margin:0;list-style:none}
   .rq-next form {display:flex;align-items:center;gap:10px;padding:6px 4px 6px 8px;border-radius:9px;font-size:13px}
   .rq-next li[draggable] form {cursor:grab}
-  .rq-next form:hover {background:#c99c4e14}
+  .rq-next form:hover {background:var(--b-c99c4e-78, #c99c4e14)}
   .rq-next li.is-drag {opacity:.4}
   .rq-next li.is-over form {box-shadow:inset 0 2px var(--ik-sea)}
   .rq-next li.is-over.is-below form {box-shadow:inset 0 -2px var(--ik-sea)}
@@ -126,9 +126,9 @@
   .rq-est {text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   .rq-next small {display:block;color:var(--ik-muted);font-size:11px}
   .rq-next .tg-more > summary {width:28px;height:28px;display:grid;place-items:center;border-radius:8px;color:var(--ik-muted)}
-  .rq-next .tg-more > summary:hover,.rq-next .tg-more[open] > summary {background:#3999cd14;color:var(--ik-sea)}
+  .rq-next .tg-more > summary:hover,.rq-next .tg-more[open] > summary {background:var(--b-3999cd-78, #3999cd14);color:var(--ik-sea)}
   .rq-next .tg-menu :is(button,a) {display:flex;gap:8px;align-items:center;width:100%;padding:7px 14px 7px 9px;border-radius:7px;font-size:12px;white-space:nowrap;color:var(--ik-ink)}
-  .rq-next .tg-menu :is(button,a):hover {background:#c99c4e1f}
+  .rq-next .tg-menu :is(button,a):hover {background:var(--b-c99c4e-122, #c99c4e1f)}
   .rq-next .tg-menu .is-bad {color:var(--ik-bad)}
   .rq-drop {display:none}
   @media (max-width:520px) {
@@ -150,41 +150,41 @@
   .tg-res div { text-align: center; font-size: 10px; color: var(--ik-muted); }
   .tg-res img { width: 18px; height: 18px; display: block; margin: 0 auto 2px; }
   .tg-res b { display: block; color: var(--ik-ink); font-size: 11px; }
-  .tg-chip { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 2px 9px; font-size: 10px; font-weight: 600; border: 1px solid var(--ik-line); background: #fff; color: var(--ik-ink); }
-  .tg-chip.good { border-color: rgba(95,140,78,.35); background: rgba(95,140,78,.10); color: #4b7a3c; }
-  .tg-chip.bad { border-color: rgba(187,81,67,.35); background: rgba(187,81,67,.08); color: var(--ik-bad); }
-  .tg-chip.gold { border-color: rgba(201,156,78,.5); background: rgba(201,156,78,.12); color: var(--ik-gold-dark); }
-  .tg-chip.sea { border-color: rgba(79,134,185,.35); background: rgba(79,134,185,.10); color: var(--ik-sea-dark); }
+  .tg-chip { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 2px 9px; font-size: 10px; font-weight: 600; border: 1px solid var(--ik-line); background: var(--b-ffffff, #fff); color: var(--ik-ink); }
+  .tg-chip.good { border-color: var(--l-5f8c4e-350, rgba(95,140,78,.35)); background: var(--b-5f8c4e-100, rgba(95,140,78,.10)); color: var(--t-4b7a3c, #4b7a3c); }
+  .tg-chip.bad { border-color: var(--l-bb5143-350, rgba(187,81,67,.35)); background: var(--b-bb5143-80, rgba(187,81,67,.08)); color: var(--ik-bad); }
+  .tg-chip.gold { border-color: var(--l-c99c4e-500, rgba(201,156,78,.5)); background: var(--b-c99c4e-120, rgba(201,156,78,.12)); color: var(--ik-gold-dark); }
+  .tg-chip.sea { border-color: var(--l-4f86b9-350, rgba(79,134,185,.35)); background: var(--b-4f86b9-100, rgba(79,134,185,.10)); color: var(--ik-sea-dark); }
   .tg-pirate { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; }
   @media (max-width: 900px) { .tg-pirate { grid-template-columns: minmax(0, 1fr); } }
   .tg-rank { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
-  .tg-rank > div { min-width: 120px; border-radius: 10px; border: 1px solid var(--ik-line); padding: 6px 8px; font-size: 11px; background: #fff; }
+  .tg-rank > div { min-width: 120px; border-radius: 10px; border: 1px solid var(--ik-line); padding: 6px 8px; font-size: 11px; background: var(--b-ffffff, #fff); }
   .tg-rank > div.self { border-color: var(--ik-sea); box-shadow: 0 0 0 1px var(--ik-sea) inset; }
-  .tg-rank > div.picked { border-color: rgba(201,156,78,.7); background: rgba(201,156,78,.08); }
+  .tg-rank > div.picked { border-color: var(--l-c99c4e-700, rgba(201,156,78,.7)); background: var(--b-c99c4e-80, rgba(201,156,78,.08)); }
   .tg-rank > div.multi { opacity: .55; text-decoration: line-through; }
   /* search by player or alliance (same look as the map's "leave out") */
   .tg-who { position: relative; flex: 0 1 300px; min-width: 200px; }
   .tg-who-box { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 6px; min-height: 38px; cursor: text; }
   .tg-who-box input { flex: 1; min-width: 90px; border: 0; outline: 0; background: transparent; font-size: 13px; padding: 2px; }
-  .tg-who-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 8px; border-radius: 999px; background: #2f5f8a14; border: 1px solid #4f86b955; color: #2f5f8a; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .tg-who-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 8px; border-radius: 999px; background: var(--b-2f5f8a-78, #2f5f8a14); border: 1px solid var(--l-4f86b9-333, #4f86b955); color: var(--t-2f5f8a, #2f5f8a); font-size: 12px; font-weight: 600; white-space: nowrap; }
   .tg-who-chip button { border: 0; background: none; color: inherit; font-size: 14px; line-height: 1; padding: 0 3px; cursor: pointer; }
   .tg-who-menu { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); background: var(--ik-paper, #fffdf7); border: 1px solid var(--ik-line); border-radius: 10px; box-shadow: 0 8px 24px #0002; max-height: 300px; overflow: auto; padding: 4px; }
   .tg-who-menu button { display: flex; align-items: center; gap: 7px; width: 100%; text-align: left; border: 0; background: none; padding: 7px 8px; border-radius: 7px; font-size: 13px; cursor: pointer; }
-  .tg-who-menu button:hover, .tg-who-menu button:focus { background: #c99c4e1f; outline: 0; }
+  .tg-who-menu button:hover, .tg-who-menu button:focus { background: var(--b-c99c4e-122, #c99c4e1f); outline: 0; }
   .tg-who-menu button span, .tg-who-menu button small { color: var(--ik-muted); font-size: 12px; }
   .tg-who-menu button small { margin-left: auto; }
   .tg-who-menu p { margin: 0; padding: 8px; color: var(--ik-muted); font-size: 13px; }
   /* N-382: the bar to raid the selected targets */
   .tg-card:has(.tg-sel) { cursor:pointer; transition:box-shadow .16s,border-color .16s; }
   .tg-card:has(.tg-sel):hover { border-color:var(--ik-sea); }
-  .tg-card:has(.tg-sel:checked) { border-color:var(--ik-sea); box-shadow:0 0 0 2px var(--ik-sea),0 4px 12px #14799522; background:linear-gradient(140deg,#3999cd11,transparent 57%),var(--ik-paper); }
+  .tg-card:has(.tg-sel:checked) { border-color:var(--ik-sea); box-shadow:0 0 0 2px var(--ik-sea),0 4px 12px #14799522; background:linear-gradient(140deg,var(--b-3999cd-67, #3999cd11),transparent 57%),var(--ik-paper); }
   .tg-sel { appearance:none; margin-top:1px; width:19px; height:19px; border:1.5px solid var(--ik-line); border-radius:50%; flex-shrink:0; cursor:pointer; background:var(--ik-paper); display:grid; place-content:center; }
-  .tg-sel:checked { background:var(--ik-sea); border-color:var(--ik-sea); }
+  .tg-sel:checked { background:var(--on-sea, var(--ik-sea)); border-color:var(--ik-sea); }
   .tg-sel:checked::after { content:""; width:10px; height:6px; border:solid white; border-width:0 0 2px 2px; transform:translateY(-1px) rotate(-45deg); }
   .tg-card:has(.tg-sel:checked) .tg-individual { visibility:hidden; }
   .tg-card form { cursor:default; }
   .tg-bulk { position: sticky; bottom: 12px; z-index: 20; margin-top: 12px; }
-  .tg-bulk-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--ik-line); border-left: 4px solid var(--ik-sea); background: rgba(255,253,248,.97); box-shadow: 0 8px 24px #0002; }
+  .tg-bulk-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--ik-line); border-left: 4px solid var(--ik-sea); background: var(--b-fffdf8-970, rgba(255,253,248,.97)); box-shadow: 0 8px 24px #0002; }
   .tg-bulk-row > [data-tg-review] { margin-left: auto; }
 </style>
 
@@ -301,9 +301,9 @@
     {# N-382: many targets at once, from the best account or the accounts chosen #}
     <style>
       #raid-preview{margin:auto;width:min(570px,96vw);border:1px solid var(--ik-line);border-radius:18px;box-shadow:0 20px 60px #23160455;background:var(--ik-paper);color:var(--ik-ink);max-height:94dvh;padding:0}
-      #raid-preview::backdrop{background:#21190e80}
+      #raid-preview::backdrop{background:var(--b-21190e-502, #21190e80)}
       #raid-preview :is(header,footer,.rr-line){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-      #raid-preview header{padding:18px 20px;font-size:20px;background:linear-gradient(115deg,#f6ecd5,transparent);border-bottom:1px solid var(--ik-line)}
+      #raid-preview header{padding:18px 20px;font-size:20px;background:linear-gradient(115deg,var(--b-f6ecd5, #f6ecd5),transparent);border-bottom:1px solid var(--ik-line)}
       #raid-preview header button,#raid-preview .tg-chip{margin-left:auto}
       #raid-preview article{padding:0 20px 14px;max-height:62dvh;overflow:auto}
       #raid-preview section{display:grid;gap:7px;padding:14px 0;border-bottom:1px solid var(--ik-line)}
@@ -314,12 +314,12 @@
       #raid-preview .rr-all span{font-size:13px;font-weight:600;white-space:nowrap}
       #raid-preview .rr-add{justify-self:start}
       #raid-preview img{display:inline-block;width:30px;height:30px;object-fit:contain}
-      #raid-preview .issue{background:#fcecdf;color:#943d20;padding:8px 10px;border-radius:9px;font-size:14px}
+      #raid-preview .issue{background:var(--b-fcecdf, #fcecdf);color:var(--t-943d20, #943d20);padding:8px 10px;border-radius:9px;font-size:14px}
       #raid-preview footer{border-top:1px solid var(--ik-line);padding:14px;justify-content:flex-end}
       #raid-preview [data-refresh]{margin-right:auto}
       #raid-preview .rr-mode{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:14px;padding:3px;border-radius:12px;border:1px solid var(--ik-line);background:var(--ik-sand-light)}
       #raid-preview .rr-mode label{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 6px;border-radius:9px;font-size:13px;font-weight:600;color:var(--ik-muted);cursor:pointer}
-      #raid-preview .rr-mode label:has(:checked){background:var(--ik-sea);color:#fff}
+      #raid-preview .rr-mode label:has(:checked){background:var(--on-sea, var(--ik-sea));color:#fff}
       #raid-preview .rr-mode label:has(:focus-visible){outline:2px solid var(--ik-sea);outline-offset:2px}
       #raid-preview .rr-mode input{position:absolute;opacity:0;pointer-events:none}
       #raid-preview .rr-facts{display:flex;flex-wrap:wrap;gap:6px}
@@ -632,7 +632,7 @@
         <h3 class="text-sm font-semibold text-ink mb-3"><i class="bi bi-people-fill" style="color:var(--ik-bad);"></i> Marcados <span class="text-muted font-normal">· {{ multi_marks|length }}</span></h3>
         <div class="space-y-2">
           {% for m in multi_marks %}
-          <div class="rounded-xl border px-3 py-2 flex items-center justify-between gap-2" style="border-color: rgba(187,81,67,.3); background: rgba(187,81,67,.04);">
+          <div class="rounded-xl border px-3 py-2 flex items-center justify-between gap-2" style="border-color: var(--l-bb5143-300, rgba(187,81,67,.3)); background: var(--b-bb5143-40, rgba(187,81,67,.04));">
             <div class="min-w-0">
               <a href="{% url 'worldintel:player-detail' %}?owner_name={{ m.owner_name|urlencode }}&dump={{ selected_dump.pk }}" class="text-xs font-semibold link-sea">{{ m.owner_name }}</a>
               <div class="text-[10px] text-muted truncate">{% if m.main_owner_name %}de {{ m.main_owner_name }}{% endif %}{% if m.main_owner_name and m.note %} · {% endif %}{{ m.note }}</div>

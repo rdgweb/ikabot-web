@@ -172,10 +172,10 @@ x-data="{
   groupSelectStyle(el, size) {
     const state = this.groupState(el);
     const look = state === 'all'
-      ? 'background: var(--ik-sea); border-color: var(--ik-sea); color: #fff;'
+      ? 'background: var(--on-sea, var(--ik-sea)); border-color: var(--ik-sea); color: #fff;'
       : (state === 'some'
-        ? 'background: rgba(79,134,185,0.12); border-color: var(--ik-sea); color: var(--ik-sea);'
-        : 'background: rgba(255,255,255,0.8); border-color: var(--ik-line); color: rgba(122,106,82,0.55);');
+        ? 'background: var(--b-4f86b9-120, rgba(79,134,185,0.12)); border-color: var(--ik-sea); color: var(--ik-sea);'
+        : 'background: var(--b-ffffff-800, rgba(255,255,255,0.8)); border-color: var(--ik-line); color: var(--t-7a6a52-550, rgba(122,106,82,0.55));');
     return `width: ${size}px; height: ${size}px; border-radius: 9999px; border-width: 1px; border-style: solid; padding: 0; ${look}`;
   },
   toggleGroup(el) {
@@ -246,7 +246,7 @@ x-data="{
       chip.appendChild(dot);
       if (big) {
         chip.className = 'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs';
-        chip.style.cssText = 'border-color: var(--ik-line); background: rgba(255,255,255,0.75);';
+        chip.style.cssText = 'border-color: var(--ik-line); background: var(--b-ffffff-750, rgba(255,255,255,0.75));';
         const count = document.createElement('span');
         count.className = 'font-semibold text-ink';
         count.textContent = entry.count;

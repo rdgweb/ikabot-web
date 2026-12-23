@@ -14,10 +14,10 @@
 </div>
 
 {% if new_link %}
-<div class="card p-5 mb-5" style="border-color: rgba(201,156,78,.7);">
-  {% if sent_to %}<p class="text-sm mb-2" style="color: #2f6b3a;"><i class="bi bi-envelope-check"></i> Convite enviado por e-mail para <b>{{ sent_to }}</b>. O link fica aqui só agora (vale 7 dias), caso o e-mail não chegue.</p>
-  {% else %}<p class="text-sm mb-2" style="color: #8a6420;"><i class="bi bi-exclamation-triangle"></i> O e-mail não saiu: copie e envie ao convidado. Este link só aparece agora e vale 7 dias.</p>{% endif %}
-  <code style="display: block; padding: .7rem .8rem; border-radius: 10px; background: rgba(201,156,78,.1); word-break: break-all;">{{ new_link }}</code>
+<div class="card p-5 mb-5" style="border-color: var(--l-c99c4e-700, rgba(201,156,78,.7));">
+  {% if sent_to %}<p class="text-sm mb-2" style="color: var(--t-2f6b3a, #2f6b3a);"><i class="bi bi-envelope-check"></i> Convite enviado por e-mail para <b>{{ sent_to }}</b>. O link fica aqui só agora (vale 7 dias), caso o e-mail não chegue.</p>
+  {% else %}<p class="text-sm mb-2" style="color: var(--t-8a6420, #8a6420);"><i class="bi bi-exclamation-triangle"></i> O e-mail não saiu: copie e envie ao convidado. Este link só aparece agora e vale 7 dias.</p>{% endif %}
+  <code style="display: block; padding: .7rem .8rem; border-radius: 10px; background: var(--b-c99c4e-100, rgba(201,156,78,.1)); word-break: break-all;">{{ new_link }}</code>
 </div>
 {% endif %}
 
@@ -41,7 +41,7 @@
         <div class="text-xs text-muted">{% if item.name %}{{ item.name }} · {% endif %}{% if item.accounts %}{{ item.accounts }} conta(s) · {% endif %}{{ item.language|upper }} · {{ item.created_at|date:"d/m H:i" }}</div>
       </div>
     </div>
-    {% if item.message %}<p class="text-sm mt-2" style="color: #4a4639; white-space: pre-line;">{{ item.message|truncatechars:280 }}</p>{% endif %}
+    {% if item.message %}<p class="text-sm mt-2" style="color: var(--t-4a4639, #4a4639); white-space: pre-line;">{{ item.message|truncatechars:280 }}</p>{% endif %}
     <div class="flex gap-2 mt-3">
       <form method="post">{% csrf_token %}<input type="hidden" name="request" value="{{ item.pk }}"><button class="btn btn-primary btn-sm" type="submit" title="cria o convite e envia o e-mail para {{ item.email }}"><i class="bi bi-envelope-plus"></i> Convidar</button></form>
       <form method="post">{% csrf_token %}<input type="hidden" name="handled" value="{{ item.pk }}"><button class="btn btn-secondary btn-sm" type="submit"><i class="bi bi-check2"></i> Atendido</button></form>

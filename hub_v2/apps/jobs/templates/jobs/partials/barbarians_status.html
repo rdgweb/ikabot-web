@@ -23,7 +23,7 @@
 
 {% if barb.army_city or barb.reserved %}
 <div class="flex flex-wrap items-center gap-2 mb-4 text-[11px]">
-  {% if barb.army_city %}<span class="rounded-full px-2.5 py-1" style="background: rgba(79,134,185,.12); color: var(--ik-sea-dark);"><i class="bi bi-shield-fill"></i> exército em <b>{{ barb.army_city }}</b> · leva a cada ilha o que a vila pede +15%</span>{% endif %}
+  {% if barb.army_city %}<span class="rounded-full px-2.5 py-1" style="background: var(--b-4f86b9-120, rgba(79,134,185,.12)); color: var(--ik-sea-dark);"><i class="bi bi-shield-fill"></i> exército em <b>{{ barb.army_city }}</b> · leva a cada ilha o que a vila pede +15%</span>{% endif %}
   {% for r in barb.reserved %}
   <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1" style="background: var(--ik-sand-light); color: var(--ik-muted);" title="o farm não usa nem move; o Manter não junta">
     <i class="bi bi-lock-fill"></i> reservado em <b class="text-ink">{{ r.city }}</b>
@@ -46,11 +46,11 @@
         <span class="text-[11px] text-muted mb-0.5">nível</span>
       </div>
       <div class="mt-2">
-        <span class="badge" style="{% if i.tone == 'good' %}background: rgba(95,140,78,.14); color: #4b7a3c;{% elif i.tone == 'sea' %}background: rgba(79,134,185,.14); color: var(--ik-sea-dark);{% elif i.tone == 'gold' %}background: rgba(201,156,78,.16); color: var(--ik-gold-dark);{% else %}background: var(--ik-sand-light); color: var(--ik-muted);{% endif %}">{{ i.label }}</span>
+        <span class="badge" style="{% if i.tone == 'good' %}background: var(--b-5f8c4e-140, rgba(95,140,78,.14)); color: var(--t-4b7a3c, #4b7a3c);{% elif i.tone == 'sea' %}background: var(--b-4f86b9-140, rgba(79,134,185,.14)); color: var(--ik-sea-dark);{% elif i.tone == 'gold' %}background: var(--b-c99c4e-160, rgba(201,156,78,.16)); color: var(--ik-gold-dark);{% else %}background: var(--ik-sand-light); color: var(--ik-muted);{% endif %}">{{ i.label }}</span>
         {% if i.rebuild_end %}<span class="text-[11px] text-muted"> · volta {{ i.rebuild_end|date:"H:i" }}</span>{% endif %}
       </div>
       {% if i.waiting_level %}
-      <div class="mt-2 rounded-lg px-2 py-1 text-[11px]" style="background: rgba(201,156,78,.14); color: var(--ik-gold-dark);">
+      <div class="mt-2 rounded-lg px-2 py-1 text-[11px]" style="background: var(--b-c99c4e-140, rgba(201,156,78,.14)); color: var(--ik-gold-dark);">
         <i class="bi bi-hourglass-split"></i> esperando cair para o {{ i.farm_target }}
       </div>
       {% endif %}
@@ -87,14 +87,14 @@
       </div>
       {% if i.plan_rounds %}
       <div class="mt-3 grid grid-cols-3 gap-2 text-center">
-        <div class="rounded-lg px-1 py-1.5" style="background: rgba(79,134,185,.08);"><div class="text-[10px] text-muted">rodadas</div><b class="text-sm tabular-nums text-ink">{{ i.plan_rounds }}</b></div>
-        <div class="rounded-lg px-1 py-1.5" style="background: rgba(79,134,185,.08);"><div class="text-[10px] text-muted">moral final</div><b class="text-sm tabular-nums text-ink">{{ i.plan_morale|default:"?" }}%</b></div>
-        <div class="rounded-lg px-1 py-1.5" style="background: rgba(79,134,185,.08);" title="{% for u in i.plan_losses %}{{ u.qty }} {{ u.name }}{% if not forloop.last %}, {% endif %}{% endfor %}"><div class="text-[10px] text-muted">perdas</div><b class="text-sm tabular-nums" style="color: #b04a3a;">{{ i.plan_losses_total|intcomma }}</b></div>
+        <div class="rounded-lg px-1 py-1.5" style="background: var(--b-4f86b9-80, rgba(79,134,185,.08));"><div class="text-[10px] text-muted">rodadas</div><b class="text-sm tabular-nums text-ink">{{ i.plan_rounds }}</b></div>
+        <div class="rounded-lg px-1 py-1.5" style="background: var(--b-4f86b9-80, rgba(79,134,185,.08));"><div class="text-[10px] text-muted">moral final</div><b class="text-sm tabular-nums text-ink">{{ i.plan_morale|default:"?" }}%</b></div>
+        <div class="rounded-lg px-1 py-1.5" style="background: var(--b-4f86b9-80, rgba(79,134,185,.08));" title="{% for u in i.plan_losses %}{{ u.qty }} {{ u.name }}{% if not forloop.last %}, {% endif %}{% endfor %}"><div class="text-[10px] text-muted">perdas</div><b class="text-sm tabular-nums" style="color: var(--t-b04a3a, #b04a3a);">{{ i.plan_losses_total|intcomma }}</b></div>
       </div>
       <div class="mt-1 text-[10px] text-muted text-right">previsão do simulador</div>
       {% endif %}
       {% if i.reinforcement %}
-      <div class="mt-2 flex flex-wrap items-center gap-1.5 rounded-lg px-2 py-1.5" style="background: rgba(201,156,78,.12);">
+      <div class="mt-2 flex flex-wrap items-center gap-1.5 rounded-lg px-2 py-1.5" style="background: var(--b-c99c4e-120, rgba(201,156,78,.12));">
         <span class="text-[10px] font-semibold" style="color: var(--ik-gold-dark);"><i class="bi bi-plus-circle"></i> reforço</span>
         {% for t in i.reinforcement %}<span class="inline-flex items-center gap-0.5 text-[11px] text-ink" title="{{ t.name }}"><img src="{{ t.icon }}" alt="{{ t.name }}" class="h-5 w-5 object-contain">{{ t.qty|intcomma }}</span>{% endfor %}
       </div>
@@ -117,7 +117,7 @@
         <span class="text-[11px] text-muted tabular-nums">de {{ i.farm_population.max|intcomma }}</span>
       </div>
       <div class="mt-1 h-2 w-full rounded-full overflow-hidden" style="background: var(--ik-sand-light);">
-        <div class="h-2 rounded-full" style="width: {{ i.farm_population.pct }}%; background: var(--ik-sea);"></div>
+        <div class="h-2 rounded-full" style="width: {{ i.farm_population.pct }}%; background: var(--on-sea, var(--ik-sea));"></div>
       </div>
       <div class="mt-3 grid grid-cols-3 gap-2 text-center">
         <div><div class="text-[10px] text-muted">livres</div><b class="text-sm tabular-nums text-ink">{{ i.farm_population.citizens|intcomma }}</b></div>
@@ -137,7 +137,7 @@
       </div>
       {% endif %}
       {% if i.farm_population.short %}
-      <div class="mt-2 rounded-lg px-2 py-1 text-[11px]" style="background: rgba(176,74,58,.10); color: #b04a3a;">
+      <div class="mt-2 rounded-lg px-2 py-1 text-[11px]" style="background: var(--b-b04a3a-100, rgba(176,74,58,.10)); color: var(--t-b04a3a, #b04a3a);">
         <i class="bi bi-exclamation-triangle"></i> {{ i.farm_population.short|intcomma }} sem refazer
       </div>
       {% endif %}
@@ -152,7 +152,7 @@
           <td class="py-0.5 text-muted">{{ c.name }}</td>
           <td class="py-0.5 text-right text-ink">{{ c.loot|intcomma }}</td>
           <td class="py-0.5 text-right text-muted">{{ c.need|intcomma }}</td>
-          <td class="py-0.5 text-right">{% if c.covered %}<i class="bi bi-check-lg" style="color: #4b7a3c;"></i>{% else %}<i class="bi bi-x-lg" style="color: #b04a3a;"></i>{% endif %}</td>
+          <td class="py-0.5 text-right">{% if c.covered %}<i class="bi bi-check-lg" style="color: var(--t-4b7a3c, #4b7a3c);"></i>{% else %}<i class="bi bi-x-lg" style="color: var(--t-b04a3a, #b04a3a);"></i>{% endif %}</td>
         </tr>
         {% endfor %}
       </table>
@@ -177,18 +177,18 @@
           </thead>
           <tbody>
             {% for r in i.farm_book %}
-            <tr style="border-top: 1px solid var(--ik-line);{% if r.level == i.farm_best %} background: rgba(95,140,78,.10);{% endif %}">
-              <td class="py-1" style="padding-left: 4px;"><b class="text-ink">{{ r.level }}</b>{% if r.battles > 1 %} <span class="text-[10px] text-muted">×{{ r.battles }}</span>{% endif %}{% if r.short %} <span class="rounded px-1 text-[10px]" style="background: rgba(176,74,58,.12); color: #b04a3a;" title="o saque não paga refazer as perdas neste recurso">falta {{ r.short|join:", " }}</span>{% endif %}</td>
+            <tr style="border-top: 1px solid var(--ik-line);{% if r.level == i.farm_best %} background: var(--b-5f8c4e-100, rgba(95,140,78,.10));{% endif %}">
+              <td class="py-1" style="padding-left: 4px;"><b class="text-ink">{{ r.level }}</b>{% if r.battles > 1 %} <span class="text-[10px] text-muted">×{{ r.battles }}</span>{% endif %}{% if r.short %} <span class="rounded px-1 text-[10px]" style="background: var(--b-b04a3a-120, rgba(176,74,58,.12)); color: var(--t-b04a3a, #b04a3a);" title="o saque não paga refazer as perdas neste recurso">falta {{ r.short|join:", " }}</span>{% endif %}</td>
               <td class="py-1 text-right text-ink">{{ r.loot|intcomma }}</td>
               <td class="py-1 text-right" style="color: var(--ik-gold-dark);">{{ r.gold|intcomma }}</td>
-              <td class="py-1 text-right" style="color: #b04a3a;">−{{ r.cost|intcomma }}</td>
+              <td class="py-1 text-right" style="color: var(--t-b04a3a, #b04a3a);">−{{ r.cost|intcomma }}</td>
               <td class="py-1 text-right" title="{% if r.citizens_limit is not None %}a cidade repõe {{ r.citizens_limit }} por ciclo{% endif %}">
-                {% if r.sustainable == False %}<span class="rounded px-1" style="background: rgba(176,74,58,.12); color: #b04a3a;">{{ r.citizens }}</span>{% else %}<span class="text-muted">{{ r.citizens }}</span>{% endif %}
+                {% if r.sustainable == False %}<span class="rounded px-1" style="background: var(--b-b04a3a-120, rgba(176,74,58,.12)); color: var(--t-b04a3a, #b04a3a);">{{ r.citizens }}</span>{% else %}<span class="text-muted">{{ r.citizens }}</span>{% endif %}
               </td>
               <td class="py-1 text-right text-muted">{{ r.cycle_h|default:"–" }}</td>
               <td class="py-1" style="padding-left: 8px;">
                 <div class="flex items-center justify-end gap-1.5">
-                  <div class="h-1.5 rounded-full" style="width: {{ r.bar }}%; max-width: 2.5rem; min-width: 2px; background: {% if r.level == i.farm_best %}#5f8c4e{% else %}var(--ik-sea){% endif %}; opacity: .7;"></div>
+                  <div class="h-1.5 rounded-full" style="width: {{ r.bar }}%; max-width: 2.5rem; min-width: 2px; background: {% if r.level == i.farm_best %}var(--b-5f8c4e, #5f8c4e){% else %}var(--ik-sea){% endif %}; opacity: .7;"></div>
                   <b class="text-ink">{% if r.per_hour %}{{ r.per_hour|intcomma }}{% else %}–{% endif %}</b>
                 </div>
               </td>
@@ -224,13 +224,13 @@
           <tr style="border-top: 1px solid var(--ik-line);">
             <td class="py-1.5" style="padding-left: 4px;"><b class="text-ink">{{ b.level }}</b></td>
             <td class="py-1.5">
-              <span class="rounded-full px-2 py-0.5 text-[10px]" style="{% if b.result == 'victory' %}background: rgba(95,140,78,.14); color: #4b7a3c;{% elif b.result == 'recalled' %}background: var(--ik-sand-light); color: var(--ik-muted);{% else %}background: rgba(176,74,58,.12); color: #b04a3a;{% endif %}">{% if b.result == 'victory' %}vitória{% elif b.result == 'recalled' %}recolhido{% else %}derrota{% endif %}</span>
+              <span class="rounded-full px-2 py-0.5 text-[10px]" style="{% if b.result == 'victory' %}background: var(--b-5f8c4e-140, rgba(95,140,78,.14)); color: var(--t-4b7a3c, #4b7a3c);{% elif b.result == 'recalled' %}background: var(--ik-sand-light); color: var(--ik-muted);{% else %}background: var(--b-b04a3a-120, rgba(176,74,58,.12)); color: var(--t-b04a3a, #b04a3a);{% endif %}">{% if b.result == 'victory' %}vitória{% elif b.result == 'recalled' %}recolhido{% else %}derrota{% endif %}</span>
             </td>
             <td class="py-1.5 text-right" title="{% if b.predicted_rounds %}previsto: {{ b.predicted_rounds }}{% endif %}">
               <b class="text-ink">{{ b.rounds }}</b>{% if b.predicted_rounds %}<span class="text-[10px] text-muted"> / {{ b.predicted_rounds }}</span>{% endif %}
             </td>
             <td class="py-1.5 text-right whitespace-nowrap">
-              <span class="text-muted">{{ b.morale_start|default:"?" }}→</span><b {% if b.morale_end and b.morale_end < 60 %}style="color: #b04a3a;"{% else %}class="text-ink"{% endif %}>{{ b.morale_end|default:"?" }}%</b>
+              <span class="text-muted">{{ b.morale_start|default:"?" }}→</span><b {% if b.morale_end and b.morale_end < 60 %}style="color: var(--t-b04a3a, #b04a3a);"{% else %}class="text-ink"{% endif %}>{{ b.morale_end|default:"?" }}%</b>
             </td>
             <td class="py-1.5 pl-3">
               {% if b.lost_units %}

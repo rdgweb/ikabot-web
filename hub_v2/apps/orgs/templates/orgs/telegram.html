@@ -10,12 +10,12 @@
 {# N-106/N-126: o chat e os avisos desta organização; o bot é da plataforma #}
 {% include "orgs/_org_head.html" %}
 <style>
-  .tg-code { display: flex; flex-direction: column; gap: .55rem; margin-top: .9rem; padding: .9rem 1rem; border-radius: .75rem; border: 1px dashed rgba(201,156,78,.7); background: rgba(201,156,78,.08); }
+  .tg-code { display: flex; flex-direction: column; gap: .55rem; margin-top: .9rem; padding: .9rem 1rem; border-radius: .75rem; border: 1px dashed var(--l-c99c4e-700, rgba(201,156,78,.7)); background: var(--b-c99c4e-80, rgba(201,156,78,.08)); }
   .tg-code code { font-size: 1.4rem; letter-spacing: .14em; font-weight: 700; color: var(--ik-ink); }
   .tg-code small { color: var(--ik-muted); font-size: .76rem; }
   .tg-toggles { display: grid; gap: .1rem .9rem; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
   .tg-toggle { display: flex; align-items: center; gap: .55rem; padding: .45rem .1rem; border-top: 1px solid var(--ik-line); font-size: .83rem; color: var(--ik-ink); cursor: pointer; }
-  .tg-toggle input { width: 16px; height: 16px; accent-color: #5f9a56; flex-shrink: 0; }
+  .tg-toggle input { width: 16px; height: 16px; accent-color: var(--t-5f9a56, #5f9a56); flex-shrink: 0; }
 </style>
 
 {% if not bot_ready %}

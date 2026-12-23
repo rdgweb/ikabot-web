@@ -1,37 +1,37 @@
 {% load static hub_tags %}
 <style>
-.allyJob{border:1px solid var(--ik-line);background:radial-gradient(720px 210px at 0 0,#4f86b922,transparent 60%),radial-gradient(600px 220px at 100% 100%,#5f8c4e16,transparent 60%),linear-gradient(#fffcf5,#f7f1e5);border-radius:22px;overflow:hidden;box-shadow:0 10px 30px #57421810;font-size:12px}
+.allyJob{border:1px solid var(--ik-line);background:radial-gradient(720px 210px at 0 0,var(--b-4f86b9-133, #4f86b922),transparent 60%),radial-gradient(600px 220px at 100% 100%,var(--b-5f8c4e-86, #5f8c4e16),transparent 60%),linear-gradient(var(--b-fffcf5, #fffcf5),var(--b-f7f1e5, #f7f1e5));border-radius:22px;overflow:hidden;box-shadow:0 10px 30px #57421810;font-size:12px}
 .allyJob header,.allyJob .cap,.allyJob .legend,.allyJob .result,.allyJob [data-offices]{display:flex;align-items:center;gap:9px}
-.allyJob header{padding:15px 20px;gap:15px;border-bottom:1px solid #dbc9a7a8;background:linear-gradient(#ffffff70,transparent)}
+.allyJob header{padding:15px 20px;gap:15px;border-bottom:1px solid var(--l-dbc9a7-659, #dbc9a7a8);background:linear-gradient(var(--b-ffffff-439, #ffffff70),transparent)}
 .allyJob header img{width:72px;object-fit:contain}
 .allyJob .identity{flex:1}
 .allyJob h3{font-size:19px;line-height:1.4;font-weight:700;margin:3px 0 5px}
 .allyJob .eyebrow{color:var(--ik-sea);font-size:10px;letter-spacing:.15em;text-transform:uppercase;font-weight:700}
 .allyJob [data-offices]{flex-wrap:wrap;gap:5px}
-.allyJob [data-offices] span{font-size:11px;font-weight:600;border-radius:16px;background:#c99c4e20;color:#835922;padding:2px 8px}
-.allyJob .rights{display:grid;gap:2px;padding:10px 16px;border:1px solid #4f86b92e;border-radius:16px;background:#ffffffbc;justify-items:start}
+.allyJob [data-offices] span{font-size:11px;font-weight:600;border-radius:16px;background:var(--b-c99c4e-125, #c99c4e20);color:var(--t-835922, #835922);padding:2px 8px}
+.allyJob .rights{display:grid;gap:2px;padding:10px 16px;border:1px solid var(--l-4f86b9-180, #4f86b92e);border-radius:16px;background:var(--b-ffffff-737, #ffffffbc);justify-items:start}
 .allyJob .rights strong{font-size:14px}
 .allyJob .plan{padding:12px 16px 15px}
 .allyJob .legend{justify-content:space-between;margin:0 2px 10px}
 .allyJob .legend b{font-size:14px}
 .allyJob .consults{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,295px),1fr))}
-.allyJob .consult{padding:13px;background:#ffffffce;border-radius:16px;border:1px solid #dbc9a7d9;display:flex;flex-direction:column}
+.allyJob .consult{padding:13px;background:var(--b-ffffff-808, #ffffffce);border-radius:16px;border:1px solid var(--l-dbc9a7-851, #dbc9a7d9);display:flex;flex-direction:column}
 .allyJob .cap b{font-size:13px}
-.allyJob .cap>i{background:#4f86b916;color:var(--ik-sea);height:28px;width:28px;border-radius:10px;display:grid;place-items:center;font-size:15px}
-.allyJob .toggle{appearance:none;margin-left:auto;cursor:pointer;border-radius:20px;background:#c7bdab;width:32px;height:18px;padding:3px}
-.allyJob .toggle:before{content:"";display:block;width:12px;height:12px;border-radius:50%;background:white;transition:transform .16s}
-.allyJob .toggle:checked{background:var(--ik-sea)}
+.allyJob .cap>i{background:var(--b-4f86b9-86, #4f86b916);color:var(--ik-sea);height:28px;width:28px;border-radius:10px;display:grid;place-items:center;font-size:15px}
+.allyJob .toggle{appearance:none;margin-left:auto;cursor:pointer;border-radius:20px;background:var(--b-c7bdab, #c7bdab);width:32px;height:18px;padding:3px}
+.allyJob .toggle:before{content:"";display:block;width:12px;height:12px;border-radius:50%;background:var(--b-ffffff, white);transition:transform .16s}
+.allyJob .toggle:checked{background:var(--on-sea, var(--ik-sea))}
 .allyJob .toggle:checked:before{transform:translateX(14px)}
 .allyJob .consult p{color:var(--ik-muted);margin:7px 0 10px;line-height:1.45;flex:1}
-.allyJob .cadence{display:flex;gap:2px;flex-wrap:wrap;border:1px solid #dbc9a7a8;border-radius:12px;background:#fffcf6;padding:3px}
+.allyJob .cadence{display:flex;gap:2px;flex-wrap:wrap;border:1px solid var(--l-dbc9a7-659, #dbc9a7a8);border-radius:12px;background:var(--b-fffcf6, #fffcf6);padding:3px}
 .allyJob .cadence button{flex:auto;font-size:11px;font-weight:500;padding:6px 4px;border-radius:9px;color:var(--ik-muted);white-space:nowrap}
-.allyJob .cadence button:hover{background:#4f86b911}
-.allyJob .cadence button[aria-pressed=true]{background:#4f86b91e;box-shadow:inset 0 0 0 1px #4f86b938;color:#30689b;font-weight:700}
-.allyJob .consult:has(.toggle:not(:checked)){background:#ffffff60}
+.allyJob .cadence button:hover{background:var(--b-4f86b9-67, #4f86b911)}
+.allyJob .cadence button[aria-pressed=true]{background:var(--b-4f86b9-118, #4f86b91e);box-shadow:inset 0 0 0 1px #4f86b938;color:var(--t-30689b, #30689b);font-weight:700}
+.allyJob .consult:has(.toggle:not(:checked)){background:var(--b-ffffff-376, #ffffff60)}
 .allyJob .cadence:has(:disabled){opacity:.48}
 .allyJob .minutes:not([hidden]){display:flex;align-items:center;gap:8px;margin-top:8px}
 .allyJob .minutes input{width:92px;padding:5px 8px}
-.allyJob .result{padding:10px 18px;background:#ffffff8c;border-top:1px solid var(--ik-line);color:var(--ik-muted)}
+.allyJob .result{padding:10px 18px;background:var(--b-ffffff-549, #ffffff8c);border-top:1px solid var(--ik-line);color:var(--ik-muted)}
 .allyJob .result i{color:var(--ik-good)}
 .allyJob .preview{margin-left:auto;font-size:11px;white-space:nowrap}
 @media(max-width:650px){.allyJob header{flex-wrap:wrap;padding:12px;gap:9px}.allyJob header img{width:47px}.allyJob .rights{width:100%;display:flex;justify-content:space-between;padding:7px 10px}.allyJob .rights .eyebrow{display:none}.allyJob .plan{padding:10px}.allyJob h3{font-size:16px}.allyJob .consult{padding:10px}.allyJob .legend b{font-size:12px}.allyJob .legend button{font-size:11px}.allyJob .result{padding:9px}.allyJob .preview{white-space:normal}}

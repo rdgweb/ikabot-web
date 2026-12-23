@@ -12,16 +12,16 @@
   {# Logo #}
   <div class="px-4 py-5 sidebar-logo">
     <svg class="ik-side-streak" viewBox="0 0 150 90" preserveAspectRatio="none" aria-hidden="true">
-      <defs><linearGradient id="ikSideStreak" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c99c4e" stop-opacity="0"/><stop offset="1" stop-color="#e0b56a" stop-opacity=".9"/></linearGradient></defs>
+      <defs><linearGradient id="ikSideStreak" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--s-c99c4e, #c99c4e)" stop-opacity="0"/><stop offset="1" style="stop-color:var(--s-e0b56a, #e0b56a)" stop-opacity=".9"/></linearGradient></defs>
       <path d="M0,88 C40,70 70,40 150,6" stroke="url(#ikSideStreak)" stroke-width="1.6" fill="none"/>
       <path d="M10,90 C55,74 90,52 150,26" stroke="url(#ikSideStreak)" stroke-width="1" fill="none" opacity=".7"/>
       <path d="M30,90 C70,80 105,64 150,46" stroke="url(#ikSideStreak)" stroke-width=".8" fill="none" opacity=".5"/>
     </svg>
-    <h1 class="text-lg font-bold tracking-wide flex items-center gap-2" style="font-family: Rajdhani, Segoe UI, sans-serif; color: #c99c4e; text-transform: uppercase;">
-      <i class="bi bi-controller flex-shrink-0" style="color: #c99c4e;"></i>
+    <h1 class="text-lg font-bold tracking-wide flex items-center gap-2" style="font-family: Rajdhani, Segoe UI, sans-serif; color: var(--s-c99c4e, #c99c4e); text-transform: uppercase;">
+      <i class="bi bi-controller flex-shrink-0" style="color: var(--s-c99c4e, #c99c4e);"></i>
       <span class="sidebar-collapsible"> IkaHub</span>
     </h1>
-    <a href="{% url 'notifications:releases' %}" class="text-xs sidebar-collapsible" style="color: rgba(201,156,78,0.4);" title="Novidades">v{{ HUB_VERSION }}</a>
+    <a href="{% url 'notifications:releases' %}" class="text-xs sidebar-collapsible" style="color: var(--s-c99c4e-400, rgba(201,156,78,0.4));" title="Novidades">v{{ HUB_VERSION }}</a>
   </div>
 
   <nav class="py-4">
@@ -54,17 +54,17 @@
   {# User #}
   <div class="w-full p-4 sidebar-user">
     <div class="flex items-center gap-3">
-      {% if personal_profile.has_avatar %}<img src="{% url 'account-avatar' %}?v={{ personal_profile.avatar_version }}" alt="Sua foto" width="32" height="32" style="width:32px;height:32px;border-radius:50%;object-fit:cover;flex-shrink:0">{% else %}<i class="bi bi-person-circle text-xl flex-shrink-0" style="color: #8a7e66;"></i>{% endif %}
+      {% if personal_profile.has_avatar %}<img src="{% url 'account-avatar' %}?v={{ personal_profile.avatar_version }}" alt="Sua foto" width="32" height="32" style="width:32px;height:32px;border-radius:50%;object-fit:cover;flex-shrink:0">{% else %}<i class="bi bi-person-circle text-xl flex-shrink-0" style="color: var(--s-8a7e66, #8a7e66);"></i>{% endif %}
       <div class="flex-1 min-w-0 sidebar-collapsible">
         <a href="/conta/" title="Minha conta" style="text-decoration: none;">
-          <p class="text-sm font-medium truncate ik-pv" style="color: #c4b99a;">{{ personal_display_name }}</p>
-          <p class="text-xs" style="color: #8a7e66;">Minha conta <i class="bi bi-gear"></i></p>
+          <p class="text-sm font-medium truncate ik-pv" style="color: var(--s-c4b99a, #c4b99a);">{{ personal_display_name }}</p>
+          <p class="text-xs" style="color: var(--s-8a7e66, #8a7e66);">Minha conta <i class="bi bi-gear"></i></p>
         </a>
       </div>
       <form method="post" action="{% url 'logout' %}" class="sidebar-collapsible">
         {% csrf_token %}
         <button type="submit"
-                style="background: none; border: none; padding: 0; cursor: pointer; color: #8a7e66;"
+                style="background: none; border: none; padding: 0; cursor: pointer; color: var(--s-8a7e66, #8a7e66);"
                 class="hover:text-white transition-colors"
                 title="Sair">
           <i class="bi bi-box-arrow-right"></i>

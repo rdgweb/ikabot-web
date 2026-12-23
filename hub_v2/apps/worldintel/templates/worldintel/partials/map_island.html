@@ -20,7 +20,7 @@
 
 <div class="space-y-2" style="max-height:520px; overflow-y:auto; padding-right:4px;">
   {% for city in cities %}
-  <div class="rounded-xl px-3 py-2" style="border:1px solid {% if city.rich %}rgba(201,156,78,.6){% else %}var(--ik-line){% endif %}; background:{% if city.target %}var(--ik-paper){% else %}var(--ik-sand-light){% endif %};">
+  <div class="rounded-xl px-3 py-2" style="border:1px solid {% if city.rich %}var(--l-c99c4e-600, rgba(201,156,78,.6)){% else %}var(--ik-line){% endif %}; background:{% if city.target %}var(--ik-paper){% else %}var(--ik-sand-light){% endif %};">
     <div class="flex items-center justify-between gap-2">
       <div class="min-w-0">
         <div class="text-xs font-semibold text-ink truncate">{{ city.name|default:"—" }} <span class="font-normal text-muted">Nv {{ city.level }}</span></div>
@@ -28,9 +28,9 @@
       </div>
       <div class="flex-shrink-0 text-right">
         {% if city.read == "valid" %}
-        <span class="badge" style="background:rgba(95,140,78,.14); color:#4b7a3c;">válido até {{ city.until }}</span>
+        <span class="badge" style="background:var(--b-5f8c4e-140, rgba(95,140,78,.14)); color:var(--t-4b7a3c, #4b7a3c);">válido até {{ city.until }}</span>
         {% elif city.read == "expired" %}
-        <span class="badge" style="background:rgba(201,156,78,.16); color:#8a6420;">vencido {{ city.until }}</span>
+        <span class="badge" style="background:var(--b-c99c4e-160, rgba(201,156,78,.16)); color:var(--t-8a6420, #8a6420);">vencido {{ city.until }}</span>
         {% elif city.target %}
         <span class="badge" style="background:var(--ik-sand-light); color:var(--ik-muted);">nunca lido</span>
         {% else %}
@@ -45,7 +45,7 @@
     <div class="mt-1.5 flex flex-wrap gap-1">
       {% for h in city.history %}
       <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px]"
-            style="border:1px solid var(--ik-line); background:#fff; color:{% if h.ok %}var(--ik-ink){% else %}var(--ik-bad){% endif %};"
+            style="border:1px solid var(--ik-line); background:var(--b-ffffff, #fff); color:{% if h.ok %}var(--ik-ink){% else %}var(--ik-bad){% endif %};"
             title="{% if h.ok %}{{ h.stock|intcomma }} em estoque{% else %}falhou{% endif %}">
         <i class="bi {% if h.ok %}bi-check2{% else %}bi-x{% endif %}"></i>{{ h.at }}{% if h.why %} · <span class="text-muted">{{ h.why }}</span>{% endif %}
       </span>

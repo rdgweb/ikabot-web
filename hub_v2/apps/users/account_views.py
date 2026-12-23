@@ -13,6 +13,7 @@ from django.views import View
 from django.views.generic import TemplateView
 from apps.orgs.models import Membership
 from apps.orgs.services import role_of
+from core.themes import BY_KEY, previews
 from .account_forms import EmailChangeForm, ProfileForm
 from .account_services import confirm_email, profile_for, request_email_confirmation, valid_challenge
 from .models import EmailChallenge, UserProfile, UserSession
@@ -34,7 +35,7 @@ class AccountView(LoginRequiredMixin, TemplateView):
         tab = self.request.GET.get("tab", "profile")
         if tab not in ("profile", "security", "preferences", "privacy"):
             tab = "profile"
-        ctx.update({"account_profile": profile, "account_tab": tab, "email_verified": profile.email_is_verified(),
+        ctx.update({"account_profile": profile, "themes": previews() if tab == "preferences" else [], "account_tab": tab, "email_verified": profile.email_is_verified(),
                     "email_ready": settings.EMAIL_READY, "organization": getattr(self.request, "organization", None),
                     "pending_email": EmailChallenge.objects.filter(user=user, used_at__isnull=True, expires_at__gt=timezone.now()).first()})
         from .models import AccountProtection
@@ -145,6 +146,13 @@ class AccountView(LoginRequiredMixin, TemplateView):
                 "compact_tables": request.POST.get("compact_tables") == "on", "reduced_motion": request.POST.get("reduced_motion") == "on"})
             record("user.preferences", target=request.user)
             messages.success(request, "Preferências salvas.")
+            tab = "preferences"
+        elif action == "theme":
+            theme = request.POST.get("theme", "")
+            if theme and theme not in BY_KEY:
+                raise Http404()
+            UserProfile.objects.update_or_create(user=request.user, defaults={"theme": theme})
+            record("user.preferences", target=request.user)
             tab = "preferences"
         elif action == "tour":
             from apps.settings_app.tour import restart

@@ -3,7 +3,7 @@
 {% block title %}Inteligência do Mundo{% endblock %}
 {% block breadcrumb_items %} / Inteligência / {% if active_tab == 'map' %}Mapa{% else %}Ilhas{% endif %}{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'worldintel/atlas.css' %}?v=37605">
+<link rel="stylesheet" href="{% static 'worldintel/atlas.css' %}?v=41101">
 <div id="atlas" data-tab="{{ active_tab }}" data-api="{% url 'worldintel:atlas' %}{{ map_query }}"
  data-stats="{% url 'worldintel:map-data' %}{{ map_query }}" data-island="{% url 'worldintel:map-island' %}{{ map_query }}"
  data-player="{% url 'worldintel:player-detail' %}{{ map_query }}" data-icons="{% static 'worldintel/' %}"
@@ -102,7 +102,7 @@
 <input type="search" id="findIsland" class="form-input w-full" placeholder="Coordenada, ilha, cidade ou jogador" oninput="this.closest('#atlas').actions.searchPoint()" autocomplete="off"><div class="barline"><small class="grow" id="results"></small><button class="inklink" onclick="this.closest('#atlas').actions.useCurrent()">Usar ilha selecionada</button></div><div id="choices"></div></dialog>
 <dialog class="org-panel" id="profile" aria-labelledby="atlasTitle"><div class="barline heading"><span id="reportIcon"></span><h2 class="grow" id="atlasTitle"></h2><button aria-label="Fechar" onclick="this.closest('#atlas').actions.closeDialog(this)"><i class="bi bi-x-lg"></i></button></div><div id="atlasContent"></div></dialog>
 </div>
-<script src="{% static 'worldintel/atlas.js' %}?v=37605"></script>
+<script src="{% static 'worldintel/atlas.js' %}?v=41101"></script>
 {% else %}<div class="org-panel p-4">Nenhum dump completo disponível. Escolha outra conta ou inicie um novo dump.</div></div>
 {% endif %}
 {% endblock %}

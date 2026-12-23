@@ -65,7 +65,7 @@
     <div class="flex items-center gap-3 p-3 rounded-xl border"
          style="border-color: var(--ik-line); background: var(--ik-paper);">
       <span class="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold text-white shrink-0"
-            style="background: var(--ik-sea);">
+            style="background: var(--on-sea, var(--ik-sea));">
         {{ pa.order }}
       </span>
       <div class="flex-1 min-w-0">
@@ -76,12 +76,12 @@
       {# Config status indicator #}
       {% if pa.inputs_json != '{}' %}
       <span class="text-[10px] px-2 py-0.5 rounded-full"
-            style="background: rgba(95,140,78,0.1); color: var(--ik-good);">
+            style="background: var(--b-5f8c4e-100, rgba(95,140,78,0.1)); color: var(--ik-good);">
         <i class="bi bi-check-circle"></i> Configurado
       </span>
       {% else %}
       <span class="text-[10px] px-2 py-0.5 rounded-full"
-            style="background: rgba(201,156,78,0.1); color: var(--ik-gold);">
+            style="background: var(--b-c99c4e-100, rgba(201,156,78,0.1)); color: var(--ik-gold);">
         <i class="bi bi-exclamation-circle"></i> Padrão
       </span>
       {% endif %}

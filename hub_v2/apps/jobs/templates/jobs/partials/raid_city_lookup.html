@@ -16,19 +16,19 @@
               ? 'ring-2 ring-[var(--ik-bad)] translate-y-[-1px] shadow-[0_8px_20px_rgba(187,81,67,0.18)]'
               : 'hover:border-[rgba(187,81,67,0.4)] hover:shadow-[0_6px_16px_rgba(187,81,67,0.08)]'"
             :style="targetCityId === '{{ city.game_city_id }}'
-              ? 'border-color:rgba(187,81,67,0.5);background:linear-gradient(180deg,rgba(187,81,67,0.10),rgba(255,255,255,0.92));'
-              : 'border-color:rgba(219,201,167,0.9);background:rgba(255,255,255,0.88);'"
+              ? 'border-color:var(--l-bb5143-500, rgba(187,81,67,0.5));background:linear-gradient(180deg,var(--b-bb5143-100, rgba(187,81,67,0.10)),var(--b-ffffff-920, rgba(255,255,255,0.92)));'
+              : 'border-color:var(--l-dbc9a7-900, rgba(219,201,167,0.9));background:var(--b-ffffff-880, rgba(255,255,255,0.88));'"
             @click="
               targetCityId = '{{ city.game_city_id }}';
               islandId = '{{ city.island_id }}';
               selectedTarget = '{{ city.name|escapejs }} ({{ city.owner_name|escapejs }})';
             ">
-      <div class="ik-top-band absolute inset-x-0 top-0 h-10" style="background:linear-gradient(135deg,rgba(187,81,67,0.10),rgba(187,81,67,0.02));"></div>
+      <div class="ik-top-band absolute inset-x-0 top-0 h-10" style="background:linear-gradient(135deg,var(--b-bb5143-100, rgba(187,81,67,0.10)),var(--b-bb5143-20, rgba(187,81,67,0.02)));"></div>
       <div class="relative p-3 flex items-start gap-2">
         <div class="h-9 w-9 shrink-0 rounded-[12px] border flex items-center justify-center mt-0.5"
              :style="targetCityId === '{{ city.game_city_id }}'
-               ? 'border-color:rgba(187,81,67,0.4);background:rgba(187,81,67,0.08);'
-               : 'border-color:rgba(219,201,167,0.8);background:linear-gradient(180deg,#fffdf8,#f4ecda);'">
+               ? 'border-color:var(--l-bb5143-400, rgba(187,81,67,0.4));background:var(--b-bb5143-80, rgba(187,81,67,0.08));'
+               : 'border-color:var(--l-dbc9a7-800, rgba(219,201,167,0.8));background:linear-gradient(180deg,var(--b-fffdf8, #fffdf8),var(--b-f4ecda, #f4ecda));'">
           <i class="bi bi-building text-sm" style="color:var(--ik-bad);"></i>
         </div>
         <div class="min-w-0 flex-1">
@@ -39,8 +39,8 @@
             </div>
             <span class="shrink-0 h-4 w-4 rounded-full border transition-colors flex items-center justify-center mt-0.5"
                   :style="targetCityId === '{{ city.game_city_id }}'
-                    ? 'border-color:var(--ik-bad);background:var(--ik-bad);'
-                    : 'border-color:rgba(187,81,67,0.3);'">
+                    ? 'border-color:var(--ik-bad);background:var(--on-bad, var(--ik-bad));'
+                    : 'border-color:var(--l-bb5143-300, rgba(187,81,67,0.3));'">
               <i class="bi bi-check text-[9px] text-white" x-show="targetCityId === '{{ city.game_city_id }}'"></i>
             </span>
           </div>
@@ -48,7 +48,7 @@
             <span class="text-[9px] text-muted">Lv {{ city.level }}</span>
             {% if city.ally_tag %}
             <span class="text-[9px] font-semibold rounded-full px-1 py-0"
-                  style="background:rgba(79,134,185,0.10);color:var(--ik-sea);">[{{ city.ally_tag }}]</span>
+                  style="background:var(--b-4f86b9-100, rgba(79,134,185,0.10));color:var(--ik-sea);">[{{ city.ally_tag }}]</span>
             {% endif %}
             {% if city.has_intel %}
             <span class="text-[9px] font-bold" style="color:var(--ik-good);">✓</span>

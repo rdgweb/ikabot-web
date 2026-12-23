@@ -1,0 +1,28 @@
+{% load hub_tags %}
+{# N-411: each theme drawn as a small page; a click saves it #}
+<style>
+  .thm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.6rem, 1fr)); gap: .8rem; }
+  .thm { display: block; width: 100%; padding: .4rem; border-radius: 12px; border: 2px solid var(--ik-line); background: transparent; cursor: pointer; text-align: left; }
+  .thm:hover { border-color: var(--ik-muted); }
+  .thm.on { border-color: var(--ik-sea); }
+  .thm-page { display: grid; grid-template-columns: 26% 1fr; height: 4.9rem; border-radius: 7px; overflow: hidden; }
+  .thm-side { padding: .4rem .3rem; display: flex; flex-direction: column; gap: .25rem; }
+  .thm-side i, .thm-card i { display: block; height: .22rem; border-radius: 9px; }
+  .thm-body { padding: .4rem; }
+  .thm-card { height: 100%; border-radius: 5px; border: 1px solid; padding: .35rem; display: flex; flex-direction: column; gap: .3rem; }
+  .thm-name { display: flex; align-items: center; justify-content: space-between; padding: .4rem .2rem .1rem; font-size: .84rem; font-weight: 600; color: var(--ik-ink); }
+  .thm-name .bi { color: var(--ik-sea); }
+</style>
+<section class="account-panel" style="margin-bottom:22px"><h2><i class="bi bi-palette" aria-hidden="true"></i> Tema</h2>
+  <form method="post" hx-boost="false" class="thm-grid">{% csrf_token %}<input type="hidden" name="action" value="theme">
+    {% for t in themes %}
+    <button class="thm{% if t.key == account_profile.theme %} on{% endif %}" name="theme" value="{{ t.key }}" aria-pressed="{% if t.key == account_profile.theme %}true{% else %}false{% endif %}">
+      <span class="thm-page" style="background:{{ t.page }}">
+        <span class="thm-side" style="background:{{ t.side }}"><i style="width:70%;background:{{ t.glow }}"></i><i style="background:{{ t.glow }};opacity:.35"></i><i style="background:{{ t.glow }};opacity:.35"></i><i style="background:{{ t.glow }};opacity:.35"></i></span>
+        <span class="thm-body"><span class="thm-card" style="background:{{ t.paper }};border-color:{{ t.line }}"><i style="width:60%;background:{{ t.ink }}"></i><i style="background:{{ t.line }}"></i><i style="width:80%;background:{{ t.line }}"></i><i style="width:45%;height:.6rem;margin-top:auto;background:{{ t.accent }}"></i></span></span>
+      </span>
+      <span class="thm-name">{{ t.label }}{% if t.key == account_profile.theme %}<i class="bi bi-check-circle-fill"></i>{% endif %}</span>
+    </button>
+    {% endfor %}
+  </form>
+</section>

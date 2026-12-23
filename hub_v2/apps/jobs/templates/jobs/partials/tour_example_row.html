@@ -6,7 +6,7 @@
         <i class="bi {{ icon }} text-muted"></i>
         <span class="text-sm font-semibold" style="color: var(--ik-sea);">{{ title }}</span>
         <span class="text-sm text-ink">· {{ what }}</span>
-        {% if recurring %}<span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs" style="background: rgba(79,134,185,.12); color: #3f6f9b;"><i class="bi bi-arrow-repeat"></i> recorrente</span>{% endif %}
+        {% if recurring %}<span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs" style="background: var(--b-4f86b9-120, rgba(79,134,185,.12)); color: var(--t-3f6f9b, #3f6f9b);"><i class="bi bi-arrow-repeat"></i> recorrente</span>{% endif %}
         <span class="rounded-full px-2 py-0.5 text-xs font-semibold" style="background: {{ bg }}; color: {{ color }};">{{ status }}</span>
       </div>
       <div class="mt-1 text-xs text-muted"><i class="bi bi-clock"></i> {{ meta }}</div>

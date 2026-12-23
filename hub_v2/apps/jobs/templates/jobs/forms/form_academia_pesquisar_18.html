@@ -4,9 +4,9 @@
     {{ research_ui.branches|json_script:"research-branches-data" }}
     <div class="mb-5 rounded-[24px] border shadow-[0_12px_36px_rgba(60,45,18,0.10)]"
          style="border-color: var(--ik-line); background:
-           radial-gradient(840px 300px at 0% 0%, rgba(95,140,78,0.12), transparent 58%),
-           radial-gradient(780px 280px at 100% 100%, rgba(143,108,194,0.12), transparent 60%),
-           linear-gradient(180deg, rgba(255,252,245,0.98), rgba(247,241,229,0.94));"
+           radial-gradient(840px 300px at 0% 0%, var(--b-5f8c4e-120, rgba(95,140,78,0.12)), transparent 58%),
+           radial-gradient(780px 280px at 100% 100%, var(--b-8f6cc2-120, rgba(143,108,194,0.12)), transparent 60%),
+           linear-gradient(180deg, var(--b-fffcf5-980, rgba(255,252,245,0.98)), var(--b-f7f1e5-940, rgba(247,241,229,0.94)));"
          x-data="{
            branches: [],
            branchStates: {
@@ -42,7 +42,7 @@
            }
          }">
       <div class="border-b px-5 py-5 md:px-6"
-           style="border-color: rgba(219,201,167,0.8); background: linear-gradient(180deg, rgba(255,255,255,0.58), rgba(255,255,255,0));">
+           style="border-color: var(--l-dbc9a7-800, rgba(219,201,167,0.8)); background: linear-gradient(180deg, var(--b-ffffff-580, rgba(255,255,255,0.58)), var(--b-ffffff-0, rgba(255,255,255,0)));">
         <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div class="max-w-2xl">
             <div class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--ik-good);">Pesquisa</div>
@@ -53,12 +53,12 @@
           </div>
           <div class="grid grid-cols-2 gap-3 lg:min-w-[21rem]">
             <div class="rounded-2xl border px-4 py-3"
-                 style="border-color: rgba(95,140,78,0.18); background: rgba(255,255,255,0.76);">
+                 style="border-color: var(--l-5f8c4e-180, rgba(95,140,78,0.18)); background: var(--b-ffffff-760, rgba(255,255,255,0.76));">
               <div class="text-[10px] uppercase tracking-[0.16em] text-muted">Última leitura</div>
               {% if research_ui.summary.has_state %}
               <div class="mt-2 flex items-center gap-3">
                 <span class="inline-flex h-10 w-10 items-center justify-center rounded-2xl border"
-                      style="border-color: rgba(95,140,78,0.18); background: linear-gradient(180deg, #fffdf8, #f4ecda);">
+                      style="border-color: var(--l-5f8c4e-180, rgba(95,140,78,0.18)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));">
                   <img src="{{ research_ui.summary.academy_icon }}" alt="Academia" class="h-7 w-7 object-contain">
                 </span>
                 <div class="min-w-0">
@@ -71,11 +71,11 @@
               {% endif %}
             </div>
             <div class="rounded-2xl border px-4 py-3"
-                 style="border-color: rgba(143,108,194,0.18); background: rgba(255,255,255,0.76);">
+                 style="border-color: var(--l-8f6cc2-180, rgba(143,108,194,0.18)); background: var(--b-ffffff-760, rgba(255,255,255,0.76));">
               <div class="text-[10px] uppercase tracking-[0.16em] text-muted">Academias</div>
               <div class="mt-2 flex items-center gap-3">
                 <span class="inline-flex h-10 w-10 items-center justify-center rounded-2xl"
-                      style="background: rgba(143,108,194,0.12);">
+                      style="background: var(--b-8f6cc2-120, rgba(143,108,194,0.12));">
                   <img src="{{ research_ui.summary.knowledge_icon }}" alt="Pesquisa" class="h-6 w-6 object-contain">
                 </span>
                 <div class="min-w-0">
@@ -91,7 +91,7 @@
       <div class="px-5 py-5 md:px-6">
         <div class="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(20rem,0.95fr)]">
           <section class="rounded-[22px] border p-4"
-                   style="border-color: rgba(95,140,78,0.22); background: linear-gradient(180deg, rgba(95,140,78,0.08), rgba(255,255,255,0.8));">
+                   style="border-color: var(--l-5f8c4e-220, rgba(95,140,78,0.22)); background: linear-gradient(180deg, var(--b-5f8c4e-80, rgba(95,140,78,0.08)), var(--b-ffffff-800, rgba(255,255,255,0.8)));">
             <div class="mb-3 flex items-center justify-between gap-3">
               <div>
                 <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-good);">Contexto automático</div>
@@ -100,12 +100,12 @@
               <div class="text-[11px] text-muted">{{ research_ui.summary.count }} academia(s)</div>
             </div>
             <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-              <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: rgba(255,255,255,0.78);">
+              <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: var(--b-ffffff-780, rgba(255,255,255,0.78));">
                 <div class="text-[11px] uppercase tracking-[0.12em] text-muted">Cidade sugerida agora</div>
                 {% if research_ui.summary.auto_context %}
                 <div class="mt-2 flex items-center gap-3">
                   <div class="flex h-11 w-11 items-center justify-center rounded-2xl border"
-                       style="border-color: rgba(95,140,78,0.18); background: linear-gradient(180deg, #fffdf8, #f4ecda);">
+                       style="border-color: var(--l-5f8c4e-180, rgba(95,140,78,0.18)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));">
                     <img src="{{ research_ui.summary.academy_icon }}" alt="Academia" class="h-6 w-6 object-contain">
                   </div>
                   <div class="min-w-0">
@@ -117,7 +117,7 @@
                 <div class="mt-1 text-sm text-muted">Nenhuma academia detectada no snapshot.</div>
                 {% endif %}
               </div>
-              <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: rgba(255,255,255,0.78);">
+              <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: var(--b-ffffff-780, rgba(255,255,255,0.78));">
                 <div class="text-[11px] uppercase tracking-[0.12em] text-muted">Regra de escolha</div>
                 <div class="mt-1 text-sm font-medium text-ink">Última cidade valida do cache, senão maior academia</div>
                 <div class="mt-2 text-[11px] text-muted">A cidade é apenas contexto técnico para abrir o advisor.</div>
@@ -127,25 +127,25 @@
 
           <section class="space-y-4">
             <div class="rounded-[22px] border p-4"
-                 style="border-color: rgba(143,108,194,0.24); background: linear-gradient(180deg, rgba(143,108,194,0.10), rgba(255,255,255,0.84));">
-              <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: #6f58a2;">Painel da rodada</div>
+                 style="border-color: var(--l-8f6cc2-240, rgba(143,108,194,0.24)); background: linear-gradient(180deg, var(--b-8f6cc2-100, rgba(143,108,194,0.10)), var(--b-ffffff-840, rgba(255,255,255,0.84)));">
+              <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--t-6f58a2, #6f58a2);">Painel da rodada</div>
               <template x-if="nextPriority()">
                 <div class="mt-3 space-y-3">
                   <div>
                     <div class="text-sm font-semibold text-ink" x-text="nextPriority().branch_name || nextPriority().name"></div>
                     <div class="mt-1 text-[11px] text-muted">Próxima prioridade pelo menor ETA dentre os ramos marcados</div>
                   </div>
-                  <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: rgba(255,255,255,0.78);">
+                  <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: var(--b-ffffff-780, rgba(255,255,255,0.78));">
                     <div class="text-[11px] uppercase tracking-[0.12em] text-muted">Próxima tecnologia</div>
                     <div class="mt-1 text-sm font-medium text-ink" x-text="nextPriority().next_name || 'Primeira leitura ainda não registrada'"></div>
                     <div class="mt-1 text-[11px] text-muted" x-text="nextPriority().short_desc || nextPriority().description"></div>
                   </div>
                   <div class="grid grid-cols-2 gap-3">
-                    <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: rgba(255,255,255,0.78);">
+                    <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: var(--b-ffffff-780, rgba(255,255,255,0.78));">
                       <div class="text-[11px] uppercase tracking-[0.12em] text-muted">Custo</div>
                       <div class="mt-1 text-sm font-semibold text-ink" x-text="nextPriority().cost_text || '—'"></div>
                     </div>
-                    <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: rgba(255,255,255,0.78);">
+                    <div class="rounded-xl border px-3 py-3" style="border-color: var(--ik-line); background: var(--b-ffffff-780, rgba(255,255,255,0.78));">
                       <div class="text-[11px] uppercase tracking-[0.12em] text-muted">Estado</div>
                       <div class="mt-1 text-sm font-semibold text-ink"
                            x-text="nextPriority().max_reached ? 'Máximo atingido' : (nextPriority().ready ? 'Pronta para descobrir' : (nextPriority().eta_seconds ? 'Monitorando ETA' : 'Sem leitura ainda'))"></div>
@@ -161,7 +161,7 @@
         </div>
 
         <div class="mt-4 rounded-[22px] border p-4"
-             style="border-color: rgba(79,134,185,0.22); background: linear-gradient(180deg, rgba(79,134,185,0.08), rgba(255,255,255,0.84));">
+             style="border-color: var(--l-4f86b9-220, rgba(79,134,185,0.22)); background: linear-gradient(180deg, var(--b-4f86b9-80, rgba(79,134,185,0.08)), var(--b-ffffff-840, rgba(255,255,255,0.84)));">
           <div class="mb-3 flex items-center justify-between gap-3">
             <div>
               <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-sea);">Ramos de pesquisa</div>
@@ -181,13 +181,13 @@
                        ? 'translate-y-[-1px] ring-2 shadow-[0_12px_28px_rgba(79,134,185,0.16)]'
                        : 'hover:translate-y-[-1px] hover:shadow-[0_10px_24px_rgba(79,134,185,0.10)]'"
                      :style="branchStates.{{ branch.field }}
-                       ? 'border-color: {{ branch.accent }}; box-shadow: 0 0 0 1px {{ branch.accent }}; background: linear-gradient(180deg, rgba(255,255,255,0.94), {{ branch.surface }});'
-                       : 'border-color: rgba(219,201,167,0.88); background: rgba(255,255,255,0.84);'">
+                       ? 'border-color: {{ branch.accent }}; box-shadow: 0 0 0 1px {{ branch.accent }}; background: linear-gradient(180deg, var(--b-ffffff-940, rgba(255,255,255,0.94)), {{ branch.surface }});'
+                       : 'border-color: var(--l-dbc9a7-880, rgba(219,201,167,0.88)); background: var(--b-ffffff-840, rgba(255,255,255,0.84));'">
                 <input type="checkbox" name="{{ branch.field }}" x-model="branchStates.{{ branch.field }}" class="sr-only">
                 <div class="flex items-start gap-3">
                   <div class="relative shrink-0">
                     <div class="flex h-14 w-14 items-center justify-center rounded-[18px] border"
-                         style="border-color: rgba(255,255,255,0.75); background: linear-gradient(180deg, #fffdfa, #f6eedf);">
+                         style="border-color: var(--l-ffffff-750, rgba(255,255,255,0.75)); background: linear-gradient(180deg, var(--b-fffdfa, #fffdfa), var(--b-f6eedf, #f6eedf));">
                       <i class="bi text-2xl {{ branch.icon }}" style="color:{{ branch.accent }};"></i>
                     </div>
                     <div class="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-white shadow-sm">
@@ -203,17 +203,17 @@
                       <span class="inline-flex h-7 w-7 items-center justify-center rounded-full border"
                             :style="branchStates.{{ branch.field }}
                               ? 'border-color: {{ branch.accent }}; color:white; background:{{ branch.accent }};'
-                              : 'border-color: rgba(79,134,185,0.22); color:{{ branch.accent }}; background: rgba(255,255,255,0.82);'">
+                              : 'border-color: var(--l-4f86b9-220, rgba(79,134,185,0.22)); color:{{ branch.accent }}; background: var(--b-ffffff-820, rgba(255,255,255,0.82));'">
                         <i class="bi" :class="branchStates.{{ branch.field }} ? 'bi-check-lg' : 'bi-plus-lg'"></i>
                       </span>
                     </div>
                     <div class="mt-3 text-[11px] text-muted">{{ branch.next_name|default:branch.description }}</div>
                     <div class="mt-3 flex flex-wrap gap-1.5">
                       <span class="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px]"
-                            style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.78);"
+                            style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-780, rgba(255,255,255,0.78));"
                             >{% if branch.cost_text %}Custo {{ branch.cost_text }}{% else %}Sem cache ainda{% endif %}</span>
                       <span class="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px]"
-                            style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.78);"
+                            style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-780, rgba(255,255,255,0.78));"
                             >{% if branch.max_reached %}Máximo{% elif branch.ready %}Pronta{% elif branch.eta_seconds %}ETA {{ branch.eta_seconds|duration_human }}{% else %}Sem ETA{% endif %}</span>
                     </div>
                   </div>
@@ -225,7 +225,7 @@
 
         <div class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
           <section class="rounded-[22px] border p-4"
-                   style="border-color: rgba(201,156,78,0.24); background: linear-gradient(180deg, rgba(201,156,78,0.10), rgba(255,255,255,0.84));">
+                   style="border-color: var(--l-c99c4e-240, rgba(201,156,78,0.24)); background: linear-gradient(180deg, var(--b-c99c4e-100, rgba(201,156,78,0.10)), var(--b-ffffff-840, rgba(255,255,255,0.84)));">
             <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-gold-dark);">Cadência</div>
             <div class="mt-1 text-sm font-semibold text-ink">Defina como o job volta para checar o ramo</div>
             <div class="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -247,7 +247,7 @@
           </section>
 
           <section class="rounded-[22px] border p-4"
-                   style="border-color: rgba(95,140,78,0.24); background: linear-gradient(180deg, rgba(95,140,78,0.10), rgba(255,255,255,0.84));">
+                   style="border-color: var(--l-5f8c4e-240, rgba(95,140,78,0.24)); background: linear-gradient(180deg, var(--b-5f8c4e-100, rgba(95,140,78,0.10)), var(--b-ffffff-840, rgba(255,255,255,0.84)));">
             <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-good);">Comportamento</div>
             <div class="mt-2 space-y-2 text-sm text-muted">
               <div class="flex items-start gap-2">

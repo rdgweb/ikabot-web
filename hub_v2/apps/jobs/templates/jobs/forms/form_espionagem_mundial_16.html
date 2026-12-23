@@ -149,10 +149,10 @@ function worldSpyForm() {
   {# 1. SAFEHOUSES                                              #}
   {# ══════════════════════════════════════════════════════════ #}
   <div class="overflow-hidden rounded-[22px] border shadow-[0_8px_28px_rgba(60,45,18,0.08)]"
-       style="border-color:var(--ik-line);background:linear-gradient(180deg,rgba(255,252,245,0.98),rgba(247,241,229,0.94));">
+       style="border-color:var(--ik-line);background:linear-gradient(180deg,var(--b-fffcf5-980, rgba(255,252,245,0.98)),var(--b-f7f1e5-940, rgba(247,241,229,0.94)));">
 
     <div class="border-b px-5 py-3 flex items-center justify-between"
-         style="border-color:rgba(219,201,167,0.7);background:linear-gradient(180deg,rgba(255,255,255,0.6),transparent);">
+         style="border-color:var(--l-dbc9a7-700, rgba(219,201,167,0.7));background:linear-gradient(180deg,var(--b-ffffff-600, rgba(255,255,255,0.6)),transparent);">
       <div>
         <div class="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">Passo 2</div>
         <h3 class="text-sm font-bold text-ink">Safehouses de origem</h3>
@@ -175,11 +175,11 @@ function worldSpyForm() {
         <div>
           <div class="flex items-center gap-2 mb-2.5">
             <div class="h-5 w-5 shrink-0 rounded-full flex items-center justify-center"
-                 style="background:rgba(79,134,185,0.12);color:var(--ik-sea);">
+                 style="background:var(--b-4f86b9-120, rgba(79,134,185,0.12));color:var(--ik-sea);">
               <i class="bi bi-controller text-[9px]"></i>
             </div>
             <span class="text-[10px] font-bold uppercase tracking-wider" style="color:var(--ik-sea);">{{ group.grouper }}</span>
-            <span class="flex-1 h-px" style="background:rgba(79,134,185,0.15);"></span>
+            <span class="flex-1 h-px" style="background:var(--b-4f86b9-150, rgba(79,134,185,0.15));"></span>
             <span class="text-[10px] text-muted">{{ group.list|length }}</span>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2">
@@ -188,12 +188,12 @@ function worldSpyForm() {
             <button type="button" @click="toggleCity('{{ cv }}')"
                     class="relative overflow-hidden rounded-[16px] border text-left transition-all duration-150"
                     :class="isCitySelected('{{ cv }}') ? 'ring-2 ring-[var(--ik-sea)] shadow-[0_8px_20px_rgba(79,134,185,0.18)] translate-y-[-1px]' : 'hover:translate-y-[-1px] hover:border-[rgba(79,134,185,0.4)]'"
-                    :style="isCitySelected('{{ cv }}') ? 'border-color:rgba(79,134,185,0.5);background:linear-gradient(180deg,rgba(255,255,255,0.94),rgba(79,134,185,0.10));' : 'border-color:rgba(219,201,167,0.9);background:rgba(255,255,255,0.84);'">
-              <div class="ik-top-band absolute inset-x-0 top-0 h-12" style="background:linear-gradient(135deg,rgba(79,134,185,0.14),rgba(79,134,185,0.02));"></div>
+                    :style="isCitySelected('{{ cv }}') ? 'border-color:var(--l-4f86b9-500, rgba(79,134,185,0.5));background:linear-gradient(180deg,var(--b-ffffff-940, rgba(255,255,255,0.94)),var(--b-4f86b9-100, rgba(79,134,185,0.10)));' : 'border-color:var(--l-dbc9a7-900, rgba(219,201,167,0.9));background:var(--b-ffffff-840, rgba(255,255,255,0.84));'">
+              <div class="ik-top-band absolute inset-x-0 top-0 h-12" style="background:linear-gradient(135deg,var(--b-4f86b9-140, rgba(79,134,185,0.14)),var(--b-4f86b9-20, rgba(79,134,185,0.02)));"></div>
               <div class="relative p-3 flex items-start gap-2">
                 <div class="relative shrink-0">
                   <div class="h-10 w-10 rounded-[14px] border flex items-center justify-center"
-                       style="border-color:rgba(79,134,185,0.18);background:linear-gradient(180deg,#fffdf8,#f4ecda);">
+                       style="border-color:var(--l-4f86b9-180, rgba(79,134,185,0.18));background:linear-gradient(180deg,var(--b-fffdf8, #fffdf8),var(--b-f4ecda, #f4ecda));">
                     {% if city.city_art %}<img src="{{ city.city_art }}" class="h-7 w-7 object-contain">
                     {% else %}<i class="bi bi-buildings text-base" style="color:var(--ik-muted);"></i>{% endif %}
                   </div>
@@ -210,7 +210,7 @@ function worldSpyForm() {
                       <div class="text-[10px] text-muted">{{ city.tradegood_name }} · <span class="ik-pv">[{{ city.x }}:{{ city.y }}]</span></div>
                     </div>
                     <span class="shrink-0 h-4 w-4 rounded-full border transition-colors flex items-center justify-center mt-0.5"
-                          :style="isCitySelected('{{ cv }}') ? 'border-color:var(--ik-sea);background:var(--ik-sea);' : 'border-color:rgba(79,134,185,0.3);'">
+                          :style="isCitySelected('{{ cv }}') ? 'border-color:var(--ik-sea);background:var(--on-sea, var(--ik-sea));' : 'border-color:var(--l-4f86b9-300, rgba(79,134,185,0.3));'">
                       <i class="bi bi-check text-[9px] text-white" x-show="isCitySelected('{{ cv }}')"></i>
                     </span>
                   </div>
@@ -239,10 +239,10 @@ function worldSpyForm() {
   {# 2. O QUE ESPIONAR                                          #}
   {# ══════════════════════════════════════════════════════════ #}
   <div class="overflow-hidden rounded-[22px] border shadow-[0_8px_28px_rgba(60,45,18,0.08)]"
-       style="border-color:var(--ik-line);background:linear-gradient(180deg,rgba(255,252,245,0.98),rgba(247,241,229,0.94));">
+       style="border-color:var(--ik-line);background:linear-gradient(180deg,var(--b-fffcf5-980, rgba(255,252,245,0.98)),var(--b-f7f1e5-940, rgba(247,241,229,0.94)));">
 
     <div class="border-b px-5 py-3"
-         style="border-color:rgba(219,201,167,0.7);background:linear-gradient(180deg,rgba(255,255,255,0.6),transparent);">
+         style="border-color:var(--l-dbc9a7-700, rgba(219,201,167,0.7));background:linear-gradient(180deg,var(--b-ffffff-600, rgba(255,255,255,0.6)),transparent);">
       <h3 class="text-sm font-bold text-ink">O que espionar?</h3>
       <p class="text-[10px] text-muted mt-0.5">
         Infiltração é automática. <span style="color:var(--ik-sea);">Azul = por jogador</span> (basta espiionar uma cidade) ·
@@ -255,13 +255,13 @@ function worldSpyForm() {
       <div class="mb-3 flex flex-wrap gap-1.5 text-[10px]">
         <span x-show="playerMissions().length > 0"
               class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold"
-              style="background:rgba(79,134,185,0.10);color:var(--ik-sea);">
+              style="background:var(--b-4f86b9-100, rgba(79,134,185,0.10));color:var(--ik-sea);">
           <i class="bi bi-person-fill text-[9px]"></i>
           <span x-text="playerMissions().length + ' por jogador'"></span>
         </span>
         <span x-show="cityMissions().length > 0"
               class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold"
-              style="background:rgba(219,201,167,0.3);color:var(--ik-text);">
+              style="background:var(--b-dbc9a7-300, rgba(219,201,167,0.3));color:var(--ik-text);">
           <i class="bi bi-building text-[9px]"></i>
           <span x-text="cityMissions().length + ' por cidade'"></span>
         </span>
@@ -289,12 +289,12 @@ function worldSpyForm() {
               <span class="text-xs font-semibold text-ink">{{ mission.name }}</span>
               {% if mission.player_scope %}
               <span class="text-[9px] font-bold rounded-full px-1.5 py-0.5"
-                    style="background:rgba(79,134,185,0.12);color:var(--ik-sea);">
+                    style="background:var(--b-4f86b9-120, rgba(79,134,185,0.12));color:var(--ik-sea);">
                 <i class="bi bi-person-fill text-[8px]"></i> por jogador
               </span>
               {% else %}
               <span class="text-[9px] font-bold rounded-full px-1.5 py-0.5"
-                    style="background:rgba(219,201,167,0.4);color:var(--ik-muted);">
+                    style="background:var(--b-dbc9a7-400, rgba(219,201,167,0.4));color:var(--ik-muted);">
                 <i class="bi bi-building text-[8px]"></i> por cidade
               </span>
               {% endif %}
@@ -322,10 +322,10 @@ function worldSpyForm() {
   {# 3. REGIÃO + FILTROS                                        #}
   {# ══════════════════════════════════════════════════════════ #}
   <div class="overflow-hidden rounded-[22px] border shadow-[0_8px_28px_rgba(60,45,18,0.08)]"
-       style="border-color:var(--ik-line);background:linear-gradient(180deg,rgba(255,252,245,0.98),rgba(247,241,229,0.94));">
+       style="border-color:var(--ik-line);background:linear-gradient(180deg,var(--b-fffcf5-980, rgba(255,252,245,0.98)),var(--b-f7f1e5-940, rgba(247,241,229,0.94)));">
 
     <div class="border-b px-5 py-3"
-         style="border-color:rgba(219,201,167,0.7);background:linear-gradient(180deg,rgba(255,255,255,0.6),transparent);">
+         style="border-color:var(--l-dbc9a7-700, rgba(219,201,167,0.7));background:linear-gradient(180deg,var(--b-ffffff-600, rgba(255,255,255,0.6)),transparent);">
       <h3 class="text-sm font-bold text-ink">Região e filtros de alvo</h3>
     </div>
 
@@ -403,10 +403,10 @@ function worldSpyForm() {
   {# 4. CICLO                                                    #}
   {# ══════════════════════════════════════════════════════════ #}
   <div class="overflow-hidden rounded-[22px] border shadow-[0_8px_28px_rgba(60,45,18,0.08)]"
-       style="border-color:var(--ik-line);background:linear-gradient(180deg,rgba(255,252,245,0.98),rgba(247,241,229,0.94));">
+       style="border-color:var(--ik-line);background:linear-gradient(180deg,var(--b-fffcf5-980, rgba(255,252,245,0.98)),var(--b-f7f1e5-940, rgba(247,241,229,0.94)));">
 
     <div class="border-b px-5 py-3"
-         style="border-color:rgba(219,201,167,0.7);background:linear-gradient(180deg,rgba(255,255,255,0.6),transparent);">
+         style="border-color:var(--l-dbc9a7-700, rgba(219,201,167,0.7));background:linear-gradient(180deg,var(--b-ffffff-600, rgba(255,255,255,0.6)),transparent);">
       <h3 class="text-sm font-bold text-ink">Configurações do ciclo</h3>
     </div>
 
@@ -465,10 +465,10 @@ function worldSpyForm() {
   {# 5. ALERTA DE RAID                                          #}
   {# ══════════════════════════════════════════════════════════ #}
   <div class="overflow-hidden rounded-[22px] border shadow-[0_8px_28px_rgba(60,45,18,0.08)]"
-       style="border-color:var(--ik-line);background:linear-gradient(180deg,rgba(255,252,245,0.98),rgba(247,241,229,0.94));">
+       style="border-color:var(--ik-line);background:linear-gradient(180deg,var(--b-fffcf5-980, rgba(255,252,245,0.98)),var(--b-f7f1e5-940, rgba(247,241,229,0.94)));">
 
     <div class="border-b px-5 py-3 flex items-center justify-between"
-         style="border-color:rgba(219,201,167,0.7);background:linear-gradient(180deg,rgba(255,255,255,0.6),transparent);">
+         style="border-color:var(--l-dbc9a7-700, rgba(219,201,167,0.7));background:linear-gradient(180deg,var(--b-ffffff-600, rgba(255,255,255,0.6)),transparent);">
       <div>
         <h3 class="text-sm font-bold text-ink">🏴‍☠️ Alerta de raid via Telegram</h3>
         <p class="text-[10px] text-muted mt-0.5">Notifica quando encontrar recursos acima do threshold — com força recomendada e ETA</p>

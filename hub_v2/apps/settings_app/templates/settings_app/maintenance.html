@@ -13,7 +13,7 @@
   <h1 style="flex:1">Manutenção</h1>  {% if busy %}<span class="text-sm" style="color: var(--ik-sea);"><i class="bi bi-arrow-repeat"></i> Rodando no servidor</span>{% endif %}
 {% if '/settings/uso/' in NAV_URLS %}<a class="btn btn-secondary btn-sm" href="{% url 'settings_app:usage' %}">Uso por organização <i class="bi bi-arrow-up-right"></i></a>{% endif %}</div>
 {% for message in messages %}
-<div class="card mb-3 px-4 py-2 text-sm" style="border-left: 4px solid {% if message.tags == 'error' %}#b04a3a{% else %}#5f8c4e{% endif %};">{{ message }}</div>
+<div class="card mb-3 px-4 py-2 text-sm" style="border-left: 4px solid {% if message.tags == 'error' %}var(--l-b04a3a, #b04a3a){% else %}var(--l-5f8c4e, #5f8c4e){% endif %};">{{ message }}</div>
 {% endfor %}
 
 <div class="org-cards">
@@ -21,7 +21,7 @@
 {% include "components/admin_stat.html" with icon="database" label="Banco" value=database.size|filesizeformat note="Dados e índices" tone="" only %}
 {% include "components/admin_stat.html" with icon="archive" label="Cópias locais" value=backups|length note=backups_size|filesizeformat tone="ok" only %}
 {% include "components/admin_stat.html" with icon="clock" label="Última cópia" value=backups.0.at|date:"d/m H:i"|default:"—" note="Arquivo disponível" tone="" only %}
-</div>    {% if not backup_dir_ok %}<div class="text-sm mt-2" style="color:#b04a3a;">Pasta de backups não montada no hub</div>{% endif %}
+</div>    {% if not backup_dir_ok %}<div class="text-sm mt-2" style="color:var(--t-b04a3a, #b04a3a);">Pasta de backups não montada no hub</div>{% endif %}
 <div x-data="{ tab: 0 }">
 <nav class="org-tabs" aria-label="Seções da página">
   <a href="#resumo" @click.prevent="tab=0" :class="{on:tab===0}" :aria-current="tab===0?'page':null"><i class="bi bi-grid"></i>Resumo</a>
@@ -31,7 +31,7 @@
 </nav>
 <div id="resumo" :hidden="tab!==0" x-cloak>
 {% if last_backup.status == 'skipped' or last_backup.status == 'failed' %}
-<section role="alert" class="org-panel mb-4" style="border-left:4px solid #b3402f">
+<section role="alert" class="org-panel mb-4" style="border-left:4px solid var(--l-b3402f, #b3402f)">
   <h3><i class="bi bi-exclamation-triangle"></i>Último backup · {{ last_backup.label }}</h3>
   <p class="text-sm">{{ last_backup.detail }}</p>
   <button class="btn btn-secondary btn-sm mt-3" @click="tab=1">Revisar backup</button>
@@ -70,7 +70,7 @@
       </form>
     </div>
     <div class="p-4">
-      {% if last_backup %}<div class="text-sm mb-3"><span style="display:inline-block;padding:.05rem .5rem;border-radius:999px;font-size:.7rem;font-weight:700;color:#fff;background:{% if last_backup.status == 'ok' %}#5f8c4e{% elif last_backup.status == 'failed' %}#b04a3a{% elif last_backup.status == 'running' %}var(--ik-sea){% else %}#7a7264{% endif %};">{{ last_backup.label }}</span> {{ last_backup.detail }}</div>{% endif %}
+      {% if last_backup %}<div class="text-sm mb-3"><span style="display:inline-block;padding:.05rem .5rem;border-radius:999px;font-size:.7rem;font-weight:700;color:#fff;background:{% if last_backup.status == 'ok' %}var(--b-5f8c4e, #5f8c4e){% elif last_backup.status == 'failed' %}var(--b-b04a3a, #b04a3a){% elif last_backup.status == 'running' %}var(--ik-sea){% else %}var(--b-7a7264, #7a7264){% endif %};">{{ last_backup.label }}</span> {{ last_backup.detail }}</div>{% endif %}
       <div class="ik-table-scroll"><table class="data-table w-full text-sm">
         <thead><tr><th>Arquivo</th><th>Tamanho</th><th></th></tr></thead>
         <tbody>
@@ -83,7 +83,7 @@
       {% if partials %}
       <div class="mt-4 p-3" style="border:1px solid var(--ik-line);border-radius:.5rem;">
         <div class="flex items-center justify-between gap-3 flex-wrap">
-          <div class="text-sm"><i class="bi bi-exclamation-triangle" style="color:#b0803a;"></i> <b>{{ partials|length }} incompleto{{ partials|length|pluralize }}</b> · {{ partials_size|filesizeformat }}</div>
+          <div class="text-sm"><i class="bi bi-exclamation-triangle" style="color:var(--t-b0803a, #b0803a);"></i> <b>{{ partials|length }} incompleto{{ partials|length|pluralize }}</b> · {{ partials_size|filesizeformat }}</div>
           <form method="post" hx-boost="false" onsubmit="return confirm('Apagar {{ partials|length }} backup{{ partials|length|pluralize }} incompleto{{ partials|length|pluralize }} ({{ partials_size|filesizeformat }})? Não dá para desfazer.');">{% csrf_token %}<input type="hidden" name="action" value="remove_partials">
             <button class="btn btn-danger btn-sm" {% if busy %}disabled{% endif %}><i class="bi bi-trash"></i> Apagar incompletos</button>
           </form>
@@ -124,7 +124,7 @@
       </form>
     </div>
     <div class="p-4">
-      {% if last_optimize %}<div class="text-sm mb-3"><span style="display:inline-block;padding:.05rem .5rem;border-radius:999px;font-size:.7rem;font-weight:700;color:#fff;background:{% if last_optimize.status == 'ok' %}#5f8c4e{% elif last_optimize.status == 'failed' %}#b04a3a{% elif last_optimize.status == 'running' %}var(--ik-sea){% else %}#7a7264{% endif %};">{{ last_optimize.label }}</span> {{ last_optimize.detail }}</div>{% endif %}
+      {% if last_optimize %}<div class="text-sm mb-3"><span style="display:inline-block;padding:.05rem .5rem;border-radius:999px;font-size:.7rem;font-weight:700;color:#fff;background:{% if last_optimize.status == 'ok' %}var(--b-5f8c4e, #5f8c4e){% elif last_optimize.status == 'failed' %}var(--b-b04a3a, #b04a3a){% elif last_optimize.status == 'running' %}var(--ik-sea){% else %}var(--b-7a7264, #7a7264){% endif %};">{{ last_optimize.label }}</span> {{ last_optimize.detail }}</div>{% endif %}
       <div class="ik-table-scroll"><table class="data-table w-full text-sm">
         <thead><tr><th>Tabela</th><th>Tamanho</th><th>Livre dentro</th></tr></thead>
         <tbody>

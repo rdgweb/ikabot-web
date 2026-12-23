@@ -22,11 +22,11 @@
          }">
       <div class="overflow-hidden rounded-[22px] border shadow-[0_10px_30px_rgba(87,66,24,0.08)]"
            style="border-color: var(--ik-line); background:
-             radial-gradient(760px 220px at 0% 0%, rgba(79,134,185,0.12), transparent 60%),
-             radial-gradient(680px 220px at 100% 100%, rgba(95,140,78,0.10), transparent 60%),
-             linear-gradient(180deg, rgba(255,252,245,0.96), rgba(247,241,229,0.92));">
+             radial-gradient(760px 220px at 0% 0%, var(--b-4f86b9-120, rgba(79,134,185,0.12)), transparent 60%),
+             radial-gradient(680px 220px at 100% 100%, var(--b-5f8c4e-100, rgba(95,140,78,0.10)), transparent 60%),
+             linear-gradient(180deg, var(--b-fffcf5-960, rgba(255,252,245,0.96)), var(--b-f7f1e5-920, rgba(247,241,229,0.92)));">
         <div class="border-b px-4 py-4"
-             style="border-color: rgba(219,201,167,0.82); background: linear-gradient(180deg, rgba(255,255,255,0.52), rgba(255,255,255,0));">
+             style="border-color: var(--l-dbc9a7-820, rgba(219,201,167,0.82)); background: linear-gradient(180deg, var(--b-ffffff-520, rgba(255,255,255,0.52)), var(--b-ffffff-0, rgba(255,255,255,0)));">
           <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
             <div class="max-w-2xl">
               <div class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--ik-sea);">Dump do mundo</div>
@@ -36,13 +36,13 @@
             <div class="flex flex-col gap-2 md:items-end">
               <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-sea);">Escopo</div>
               <div class="inline-flex w-full rounded-[16px] border p-1 md:w-auto"
-                   style="border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.82);">
+                   style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-820, rgba(255,255,255,0.82));">
                 <input type="hidden" name="{{ form.dump_mode.html_name }}" :value="dumpMode">
                 <button type="button"
                         @click="setMode('own_islands')"
                         class="flex-1 rounded-[12px] px-3 py-2 text-[11px] font-medium transition-all md:min-w-[132px]"
                         :style="dumpMode === 'own_islands'
-                          ? 'background: rgba(79,134,185,0.12); color: var(--ik-sea); box-shadow: inset 0 0 0 1px rgba(79,134,185,0.22);'
+                          ? 'background: var(--b-4f86b9-120, rgba(79,134,185,0.12)); color: var(--ik-sea); box-shadow: inset 0 0 0 1px rgba(79,134,185,0.22);'
                           : 'color: var(--ik-muted);'">
                   <i class="bi bi-geo-alt-fill mr-1"></i> Ilhas próprias
                 </button>
@@ -50,7 +50,7 @@
                         @click="setMode('region')"
                         class="flex-1 rounded-[12px] px-3 py-2 text-[11px] font-medium transition-all md:min-w-[132px]"
                         :style="dumpMode === 'region'
-                          ? 'background: rgba(79,134,185,0.12); color: var(--ik-sea); box-shadow: inset 0 0 0 1px rgba(79,134,185,0.22);'
+                          ? 'background: var(--b-4f86b9-120, rgba(79,134,185,0.12)); color: var(--ik-sea); box-shadow: inset 0 0 0 1px rgba(79,134,185,0.22);'
                           : 'color: var(--ik-muted);'">
                   <i class="bi bi-bounding-box mr-1"></i> Região
                 </button>
@@ -58,7 +58,7 @@
                         @click="setMode('single_island')"
                         class="flex-1 rounded-[12px] px-3 py-2 text-[11px] font-medium transition-all md:min-w-[132px]"
                         :style="dumpMode === 'single_island'
-                          ? 'background: rgba(79,134,185,0.12); color: var(--ik-sea); box-shadow: inset 0 0 0 1px rgba(79,134,185,0.22);'
+                          ? 'background: var(--b-4f86b9-120, rgba(79,134,185,0.12)); color: var(--ik-sea); box-shadow: inset 0 0 0 1px rgba(79,134,185,0.22);'
                           : 'color: var(--ik-muted);'">
                   <i class="bi bi-crosshair mr-1"></i> Uma ilha
                 </button>
@@ -69,7 +69,7 @@
         <div class="px-4 py-4">
           <fieldset x-show="dumpMode === 'own_islands'" x-cloak :disabled="dumpMode !== 'own_islands'" class="grid grid-cols-1 gap-3 lg:grid-cols-[1.25fr_0.75fr] min-w-0">
             <section class="rounded-[18px] border p-3"
-                     style="border-color: rgba(219,201,167,0.88); background: rgba(255,255,255,0.74);">
+                     style="border-color: var(--l-dbc9a7-880, rgba(219,201,167,0.88)); background: var(--b-ffffff-740, rgba(255,255,255,0.74));">
               <div class="mb-2 flex items-center justify-between gap-3">
                 <div>
                   <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-sea);">Ilhas das minhas cidades</div>
@@ -81,7 +81,7 @@
                 </div>
               </div>
               <div class="mb-3 flex items-center justify-between rounded-[14px] border px-3 py-2 text-[11px]"
-                   style="border-color: rgba(219,201,167,0.82); background: rgba(255,255,255,0.78);">
+                   style="border-color: var(--l-dbc9a7-820, rgba(219,201,167,0.82)); background: var(--b-ffffff-780, rgba(255,255,255,0.78));">
                 <span class="text-muted">Se nada for marcado, o runner tenta cair para as cidades do snapshot atual.</span>
                 <span class="font-semibold text-ink"><span x-text="selectedOwnCities.length"></span> selecionada(s)</span>
               </div>
@@ -89,15 +89,15 @@
                 <template x-for="city in cities" :key="`world-dump-${city.id}`">
                   <label class="relative cursor-pointer rounded-[18px] border text-left transition-all duration-150 hover:translate-y-[-1px] hover:border-[var(--ik-sea)]/45 hover:shadow-[0_10px_24px_rgba(79,134,185,0.12)]"
                          :style="isSelected(city.id)
-                           ? 'border-color: var(--ik-sea); background: linear-gradient(180deg, rgba(79,134,185,0.10), rgba(255,255,255,0.90));'
-                           : 'border-color: rgba(219,201,167,0.9); background: rgba(255,255,255,0.82);'">
+                           ? 'border-color: var(--ik-sea); background: linear-gradient(180deg, var(--b-4f86b9-100, rgba(79,134,185,0.10)), var(--b-ffffff-900, rgba(255,255,255,0.90)));'
+                           : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-820, rgba(255,255,255,0.82));'">
                     <input type="checkbox" name="{{ form.own_city_ids.html_name }}" :value="String(city.id)" x-model="selectedOwnCities" class="sr-only">
                     <button type="button" class="absolute inset-0 z-10" @click.prevent="toggleCity(city.id)"></button>
                     <div class="relative p-3">
                       <div class="flex items-start gap-3">
                         <div class="relative shrink-0">
                           <div class="flex h-12 w-12 items-center justify-center rounded-[16px] border"
-                               style="border-color: rgba(79,134,185,0.18); background: linear-gradient(180deg, #fffdf8, #f4ecda);">
+                               style="border-color: var(--l-4f86b9-180, rgba(79,134,185,0.18)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));">
                             <img :src="city.city_art" alt="" class="h-8 w-8 object-contain">
                           </div>
                           <div class="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-white shadow-sm">
@@ -115,8 +115,8 @@
                             </div>
                             <span class="mt-0.5 inline-flex h-7 w-7 items-center justify-center rounded-full border transition-colors shrink-0"
                                   :style="isSelected(city.id)
-                                    ? 'border-color: var(--ik-sea); color: white; background: var(--ik-sea);'
-                                    : 'border-color: rgba(79,134,185,0.24); color: var(--ik-sea); background: rgba(79,134,185,0.06);'">
+                                    ? 'border-color: var(--ik-sea); color: white; background: var(--on-sea, var(--ik-sea));'
+                                    : 'border-color: var(--l-4f86b9-240, rgba(79,134,185,0.24)); color: var(--ik-sea); background: var(--b-4f86b9-60, rgba(79,134,185,0.06));'">
                               <i class="bi" :class="isSelected(city.id) ? 'bi-check-lg' : 'bi-geo-alt'"></i>
                             </span>
                           </div>
@@ -129,17 +129,17 @@
             </section>
             <section class="grid grid-cols-1 gap-3">
               <section class="rounded-[18px] border p-4"
-                       style="border-color: rgba(219,201,167,0.88); background: rgba(255,255,255,0.74);">
+                       style="border-color: var(--l-dbc9a7-880, rgba(219,201,167,0.88)); background: var(--b-ffffff-740, rgba(255,255,255,0.74));">
                 <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-sea);">Como esse modo funciona</div>
                 <div class="mt-1 text-sm font-semibold text-ink">Corte focado</div>
                 <div class="mt-3 rounded-[16px] border px-4 py-3 text-sm"
-                     style="border-color: rgba(79,134,185,0.18); background: linear-gradient(180deg, #fffdf8, #f4ecda);">
+                     style="border-color: var(--l-4f86b9-180, rgba(79,134,185,0.18)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));">
                   <div class="font-semibold text-ink">Bom para vizinhança imediata</div>
                   <div class="mt-1 text-xs text-muted">Use quando você quer consolidar quem divide ilha com suas cidades ou o entorno mais relevante antes de acionar monitoramentos e filtros.</div>
                 </div>
               </section>
               <section class="rounded-[18px] border p-4"
-                       style="border-color: rgba(219,201,167,0.88); background: rgba(255,255,255,0.74);">
+                       style="border-color: var(--l-dbc9a7-880, rgba(219,201,167,0.88)); background: var(--b-ffffff-740, rgba(255,255,255,0.74));">
                 <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-sea);">Escopo vazio</div>
                 <div class="mt-1 text-sm font-semibold text-ink">Sem extras aqui</div>
                 <p class="mt-3 text-xs leading-relaxed text-muted">No v1 o dump por ilhas próprias parte das cidades selecionadas. Ilhas extras por coordenada entram no próximo refinamento do `602`, junto com filtros mais parecidos com o ikabot.</p>
@@ -149,7 +149,7 @@
 
           <fieldset x-show="dumpMode === 'region'" x-cloak :disabled="dumpMode !== 'region'" class="grid grid-cols-1 gap-3 lg:grid-cols-[1.2fr_0.8fr] min-w-0">
             <section class="rounded-[18px] border p-4"
-                     style="border-color: rgba(219,201,167,0.88); background: rgba(255,255,255,0.74);">
+                     style="border-color: var(--l-dbc9a7-880, rgba(219,201,167,0.88)); background: var(--b-ffffff-740, rgba(255,255,255,0.74));">
               <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-sea);">Recorte do mapa</div>
               <div class="mt-1 text-sm font-semibold text-ink">Defina o quadrante da coleta</div>
               <p class="mt-1 text-xs leading-relaxed text-muted">O runner varre a área com `WorldMap`, encontra as ilhas e depois abre cada uma para consolidar cidades, donos e alianças.</p>
@@ -174,10 +174,10 @@
             </section>
             <section class="grid grid-cols-1 gap-3">
               <section class="rounded-[18px] border p-4"
-                       style="border-color: rgba(219,201,167,0.88); background: rgba(255,255,255,0.74);">
+                       style="border-color: var(--l-dbc9a7-880, rgba(219,201,167,0.88)); background: var(--b-ffffff-740, rgba(255,255,255,0.74));">
                 <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-sea);">Opção do dump</div>
                 <div class="mt-1 text-sm font-semibold text-ink">Ilhas vazias</div>
-                <label class="mt-3 flex items-center gap-2 rounded-lg border px-3 py-2 cursor-pointer has-[:checked]:border-[var(--ik-sea)] has-[:checked]:bg-[var(--ik-sea)]/8 transition-all" style="border-color: rgba(219,201,167,0.88);">
+                <label class="mt-3 flex items-center gap-2 rounded-lg border px-3 py-2 cursor-pointer has-[:checked]:border-[var(--ik-sea)] has-[:checked]:bg-[var(--ik-sea)]/8 transition-all" style="border-color: var(--l-dbc9a7-880, rgba(219,201,167,0.88));">
                   <input type="checkbox" name="{{ form.include_empty.html_name }}" {% if form.include_empty.value %}checked{% endif %} class="sr-only peer">
                   <span class="flex h-4 w-4 items-center justify-center rounded border-2 border-[var(--ik-line)] peer-checked:border-[var(--ik-sea)] peer-checked:bg-[var(--ik-sea)]">
                     <i class="bi bi-check text-[10px] text-white hidden peer-checked:block"></i>
@@ -187,11 +187,11 @@
                 <p class="mt-2 text-[11px] text-muted">Desligado por padrão para manter o dump mais útil e mais leve.</p>
               </section>
               <section class="rounded-[18px] border p-4"
-                       style="border-color: rgba(219,201,167,0.88); background: rgba(255,255,255,0.74);">
+                       style="border-color: var(--l-dbc9a7-880, rgba(219,201,167,0.88)); background: var(--b-ffffff-740, rgba(255,255,255,0.74));">
                 <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-sea);">Exemplo</div>
                 <div class="mt-1 text-sm font-semibold text-ink">Como pensar a área</div>
                 <div class="mt-3 rounded-[16px] border px-4 py-3 text-sm"
-                     style="border-color: rgba(79,134,185,0.18); background: linear-gradient(180deg, #fffdf8, #f4ecda);">
+                     style="border-color: var(--l-4f86b9-180, rgba(79,134,185,0.18)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));">
                   <div class="font-semibold text-ink">[20:20] até [25:25]</div>
                   <div class="mt-1 text-xs text-muted">Esse recorte cobre 36 coordenadas de ilha. Bom para cercos regionais, expansão de aliança e dump tático focado.</div>
                 </div>
@@ -201,7 +201,7 @@
 
           <fieldset x-show="dumpMode === 'single_island'" x-cloak :disabled="dumpMode !== 'single_island'" class="grid grid-cols-1 gap-3 lg:grid-cols-[1.1fr_0.9fr] min-w-0">
             <section class="rounded-[18px] border p-4"
-                     style="border-color: rgba(219,201,167,0.88); background: rgba(255,255,255,0.74);">
+                     style="border-color: var(--l-dbc9a7-880, rgba(219,201,167,0.88)); background: var(--b-ffffff-740, rgba(255,255,255,0.74));">
               <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-sea);">Coordenada única</div>
               <div class="mt-1 text-sm font-semibold text-ink">Atualize só uma ilha</div>
               <p class="mt-1 text-xs leading-relaxed text-muted">Ideal para alimentar o seletor de colonização, verificar vagas ou refrescar uma ilha específica sem refazer um dump maior.</p>
@@ -217,11 +217,11 @@
               </div>
             </section>
             <section class="rounded-[18px] border p-4"
-                     style="border-color: rgba(219,201,167,0.88); background: rgba(255,255,255,0.74);">
+                     style="border-color: var(--l-dbc9a7-880, rgba(219,201,167,0.88)); background: var(--b-ffffff-740, rgba(255,255,255,0.74));">
               <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-sea);">Uso típico</div>
               <div class="mt-1 text-sm font-semibold text-ink">Refresh pontual</div>
               <div class="mt-3 rounded-[16px] border px-4 py-3 text-sm"
-                   style="border-color: rgba(79,134,185,0.18); background: linear-gradient(180deg, #fffdf8, #f4ecda);">
+                   style="border-color: var(--l-4f86b9-180, rgba(79,134,185,0.18)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));">
                 <div class="font-semibold text-ink">Colônia, raid e reserva de espaço</div>
                 <div class="mt-1 text-xs text-muted">Serve para atualizar vagas, bandeira preta de `piracy_raid` e ocupação da ilha antes de decidir colonização ou assalto.</div>
               </div>

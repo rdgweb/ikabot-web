@@ -11,11 +11,11 @@
   </form>
 </div>
 {% for message in messages %}<div class="card p-3 mb-3 text-sm">{{ message }}</div>{% endfor %}
-{% if collection_error %}<p class="card p-4 mb-4 text-sm" style="border-left:4px solid #b04a3a;" role="alert">{{ collection_error }}</p>{% endif %}
+{% if collection_error %}<p class="card p-4 mb-4 text-sm" style="border-left:4px solid var(--l-b04a3a, #b04a3a);" role="alert">{{ collection_error }}</p>{% endif %}
 {% if collecting %}<div class="card p-4 mb-4 text-sm" hx-get="{% url 'settings_app:usage' %}" hx-trigger="every 5s" hx-target="#page-content" hx-swap="innerHTML" hx-push-url="false" role="status">Coletando no servidor. A medição anterior permanece disponível até a nova coleta terminar.</div>{% endif %}
 {% if report %}
 <p class="text-sm text-muted mb-4">Coleta concluída em {{ report.at|date:"d/m/Y H:i:s" }}. Dados lidos durante a coleta; atividade posterior aparece na próxima medição.</p>
-{% if report.issues %}<div class="card p-4 mb-4" style="border-left:4px solid #b04a3a;"><b>Medição parcial</b><p class="text-sm">Sem resultado nesta coleta: {{ report.issues|join:", " }}. Os totais de conteúdo estão incompletos.</p></div>{% endif %}
+{% if report.issues %}<div class="card p-4 mb-4" style="border-left:4px solid var(--l-b04a3a, #b04a3a);"><b>Medição parcial</b><p class="text-sm">Sem resultado nesta coleta: {{ report.issues|join:", " }}. Os totais de conteúdo estão incompletos.</p></div>{% endif %}
 <div class="org-cards">
 {% include "components/admin_stat.html" with icon="buildings" label="Organizações" value=report.rows|length note="Na medição" tone="" only %}
 {% include "components/admin_stat.html" with icon="database" label="Conteúdo" value=report.content_bytes|filesizeformat note="Texto e JSON" tone="ok" only %}

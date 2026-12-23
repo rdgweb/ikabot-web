@@ -17,8 +17,8 @@
   .sx-tile .big { font-size:1.15rem; font-weight:700; }
   .sx-row { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; }
   .sx-pill { display:inline-flex; align-items:center; gap:.35rem; padding:.3rem .75rem; border-radius:999px; font-size:.78rem; font-weight:600;
-             border:1px solid rgba(120,110,95,.35); background:transparent; color:inherit; cursor:pointer; }
-  .sx-pill.on { background:rgba(95,140,78,.16); border-color:rgba(95,140,78,.55); color:#2f6b2f; }
+             border:1px solid var(--l-786e5f-350, rgba(120,110,95,.35)); background:transparent; color:inherit; cursor:pointer; }
+  .sx-pill.on { background:var(--b-5f8c4e-160, rgba(95,140,78,.16)); border-color:var(--l-5f8c4e-550, rgba(95,140,78,.55)); color:var(--t-2f6b2f, #2f6b2f); }
   .sx-pill:hover { filter:brightness(.96); }
   .sx-acc { display:flex; align-items:center; gap:.9rem; padding:.7rem 1.1rem; border-top:1px solid var(--ik-line, rgba(0,0,0,.06)); flex-wrap:wrap; }
   .sx-acc:first-child { border-top:0; }
@@ -32,7 +32,7 @@
   {% elif row.state.ends_at %}<span class="text-sm text-muted">até {{ row.state.ends_at|date:"d/m/Y" }}</span>{% endif %}
 </div>
 {% for message in messages %}
-<div class="card mb-3 px-4 py-2 text-sm" style="border-left: 4px solid {% if message.tags == 'error' %}#b04a3a{% else %}#5f8c4e{% endif %};">{{ message }}</div>
+<div class="card mb-3 px-4 py-2 text-sm" style="border-left: 4px solid {% if message.tags == 'error' %}var(--l-b04a3a, #b04a3a){% else %}var(--l-5f8c4e, #5f8c4e){% endif %};">{{ message }}</div>
 {% endfor %}
 
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
@@ -94,7 +94,7 @@
   <div>
     {% for a in row.accounts %}
     <div class="sx-acc">
-      <span class="sx-dot" style="background:{% if a.node_online %}#5f8c4e{% else %}#b04a3a{% endif %};" title="{% if a.node_online %}agente online{% else %}agente offline{% endif %}"></span>
+      <span class="sx-dot" style="background:{% if a.node_online %}var(--b-5f8c4e, #5f8c4e){% else %}var(--b-b04a3a, #b04a3a){% endif %};" title="{% if a.node_online %}agente online{% else %}agente offline{% endif %}"></span>
       <div class="flex-1 min-w-0">
         <b class="text-ink">{{ a.account.label }}</b>{% if not a.account.active %} <span class="text-xs text-muted">desligada</span>{% endif %}
         <div class="text-xs text-muted">{{ a.worlds }} mundo{{ a.worlds|pluralize }} · {{ a.account.node.name|default:"sem nó" }}</div>
@@ -147,8 +147,8 @@
 </section>
 
 {% if not row.is_platform %}
-<details class="card" style="border-color: rgba(176,74,58,.35);">
-  <summary class="px-5 py-3 text-sm font-semibold" style="color:#9a3b2e;cursor:pointer;"><i class="bi bi-trash"></i> Apagar organização</summary>
+<details class="card" style="border-color: var(--l-b04a3a-350, rgba(176,74,58,.35));">
+  <summary class="px-5 py-3 text-sm font-semibold" style="color:var(--t-9a3b2e, #9a3b2e);cursor:pointer;"><i class="bi bi-trash"></i> Apagar organização</summary>
   <form method="post" class="px-5 pb-4 sx-row" hx-boost="false">{% csrf_token %}<input type="hidden" name="action" value="delete">
     <input name="confirm_name" class="form-input" style="max-width:16rem;padding:.3rem .6rem;" autocomplete="off" placeholder="digite {{ org.name }}">
     <button class="btn btn-danger btn-sm">Apagar</button>

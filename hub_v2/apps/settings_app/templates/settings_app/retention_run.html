@@ -34,7 +34,7 @@
       <button type="submit" class="btn btn-secondary">Pausar</button>
     </form>
   {% elif run.status == 'paused' or run.status == 'running' %}
-    {% if error %}<p class="text-sm mb-4" style="color: #b04a3a;"><i class="bi bi-exclamation-triangle"></i> Parou: {{ error }}</p>
+    {% if error %}<p class="text-sm mb-4" style="color: var(--t-b04a3a, #b04a3a);"><i class="bi bi-exclamation-triangle"></i> Parou: {{ error }}</p>
     {% else %}<p class="text-sm mb-4">Pausada. Os lotes já feitos ficam feitos; retomar continua de onde parou.</p>{% endif %}
     {% if run.processed.error_details %}<details class="text-sm mb-4"><summary style="cursor:pointer">Diagnóstico da interrupção</summary><p class="mt-2">Etapa: {{ run.processed.error_details.stage }} · Tipo: {{ run.processed.error_details.type }}{% if run.processed.error_details.code %} · Código: {{ run.processed.error_details.code }}{% endif %} · Registro: {{ run.processed.error_details.at }}</p></details>{% endif %}
     <form method="post" hx-boost="false">

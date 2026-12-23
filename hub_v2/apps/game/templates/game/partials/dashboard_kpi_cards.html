@@ -62,7 +62,7 @@
       <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Recursos</p>
       <p class="text-base font-bold ik-pv" style="color: var(--ik-ink);" x-text="fmt(kpi.resources)">{{ kpi.resources|intcomma }}</p>
       <p :style="'font-size: 10px; font-weight: 700; line-height: 1.3; color:' + (resourceRateTotal() >= 0 ? '#2d7a2d' : '#b3402f')" title="Produção líquida dos 5 recursos" x-text="(resourceRateTotal() > 0 ? '+' : (resourceRateTotal() < 0 ? '−' : '')) + compactFmt(Math.abs(resourceRateTotal())) + '/h'"></p>
-      <p x-show="citiesFillingSoon()" style="font-size: 10px; font-weight: 700; line-height: 1.3; color: #c07030;" title="Cidades com algum armazém cheio ou que enche em até 12 h" x-text="citiesFillingSoon() + (citiesFillingSoon() === 1 ? ' cidade enche' : ' cidades enchem') + ' < 12h'"></p>
+      <p x-show="citiesFillingSoon()" style="font-size: 10px; font-weight: 700; line-height: 1.3; color: var(--t-c07030, #c07030);" title="Cidades com algum armazém cheio ou que enche em até 12 h" x-text="citiesFillingSoon() + (citiesFillingSoon() === 1 ? ' cidade enche' : ' cidades enchem') + ' < 12h'"></p>
       <p :style="'font-size: 10px; font-weight: 600; line-height: 1.2; min-height: 12px; color:' + kpiTrend('resources').color" :title="kpiTrend('resources').title" x-text="kpiTrend('resources').text"></p>
     </div>
   </div>

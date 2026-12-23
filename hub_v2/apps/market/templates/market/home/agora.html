@@ -25,7 +25,7 @@
             </div>
           </div>
           <div class="mk-prog"><b class="num">{{ card.done|intcomma }}</b> <small>/ {{ card.total|intcomma }} {% if card.unit == "ouro" %}de ouro{% else %}entregue{% endif %}</small>
-            <div class="mk-bar" style="position:relative">{% if card.sea %}<i style="position:absolute;left:0;top:0;width:{{ card.bought_pct }}%;background:rgba(79,134,185,.45)"></i>{% endif %}<i style="position:relative;width:{{ card.pct }}%"></i></div>
+            <div class="mk-bar" style="position:relative">{% if card.sea %}<i style="position:absolute;left:0;top:0;width:{{ card.bought_pct }}%;background:var(--b-4f86b9-450, rgba(79,134,185,.45))"></i>{% endif %}<i style="position:relative;width:{{ card.pct }}%"></i></div>
             {% if card.sea %}<small style="display:block;margin-top:4px;color:var(--ik-sea-dark)"><b class="num">{{ card.sea|intcomma }}</b> comprado, a caminho</small>{% endif %}</div>
         </div>
         {% for trip in card.trips %}

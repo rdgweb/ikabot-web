@@ -13,16 +13,16 @@
 <div class="mk-main">
   <div>
     <div class="mk-h2"><h2>Ouro por conta</h2>
-      <div class="mk-legend"><span><i style="background:var(--ik-good)"></i>recebeu entre as contas</span><span><i style="background:#c9a25a"></i>pagou entre as contas</span><span><i style="background:var(--ik-sea)"></i>gastou no geral</span></div>
+      <div class="mk-legend"><span><i style="background:var(--on-good, var(--ik-good))"></i>recebeu entre as contas</span><span><i style="background:var(--b-c9a25a, #c9a25a)"></i>pagou entre as contas</span><span><i style="background:var(--on-sea, var(--ik-sea))"></i>gastou no geral</span></div>
     </div>
     <div class="mk-panel">
       {% for bar in bars %}
       <div class="mk-hbar"><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ bar.name }}</b>
         <div class="tr" style="display:flex" title="entre as contas {% if bar.net > 0 %}+{% endif %}{{ bar.net|intcomma }} · mercado geral -{{ bar.spent|intcomma }}">
-          {% if bar.net %}<i style="position:static;width:{{ bar.net_pct }}%;border-radius:0;background:{% if bar.net > 0 %}var(--ik-good){% else %}#c9a25a{% endif %}"></i>{% endif %}
-          {% if bar.spent %}<i style="position:static;width:{{ bar.spent_pct }}%;border-radius:0;background:var(--ik-sea)"></i>{% endif %}
+          {% if bar.net %}<i style="position:static;width:{{ bar.net_pct }}%;border-radius:0;background:{% if bar.net > 0 %}var(--ik-good){% else %}var(--b-c9a25a, #c9a25a){% endif %}"></i>{% endif %}
+          {% if bar.spent %}<i style="position:static;width:{{ bar.spent_pct }}%;border-radius:0;background:var(--on-sea, var(--ik-sea))"></i>{% endif %}
         </div>
-        <span class="num" style="text-align:right;color:{% if bar.total >= 0 %}#4b7a3c{% else %}var(--ik-bad){% endif %}">{% if bar.total > 0 %}+{% endif %}{{ bar.total|intcomma }}</span></div>
+        <span class="num" style="text-align:right;color:{% if bar.total >= 0 %}var(--t-4b7a3c, #4b7a3c){% else %}var(--ik-bad){% endif %}">{% if bar.total > 0 %}+{% endif %}{{ bar.total|intcomma }}</span></div>
       {% empty %}
       <div class="mk-empty">Nenhuma compra no período.</div>
       {% endfor %}

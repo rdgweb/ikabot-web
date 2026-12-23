@@ -4,9 +4,9 @@
     {{ worship_ui|json_script:"worship-ui-data" }}
     <div class="mb-5 rounded-[24px] border shadow-[0_12px_36px_rgba(60,45,18,0.10)]"
          style="border-color: var(--ik-line); background:
-           radial-gradient(780px 280px at 0% 0%, rgba(201,156,78,0.14), transparent 60%),
-           radial-gradient(700px 260px at 100% 100%, rgba(79,134,185,0.12), transparent 60%),
-           linear-gradient(180deg, rgba(255,252,245,0.98), rgba(247,241,229,0.94));"
+           radial-gradient(780px 280px at 0% 0%, var(--b-c99c4e-140, rgba(201,156,78,0.14)), transparent 60%),
+           radial-gradient(700px 260px at 100% 100%, var(--b-4f86b9-120, rgba(79,134,185,0.12)), transparent 60%),
+           linear-gradient(180deg, var(--b-fffcf5-980, rgba(255,252,245,0.98)), var(--b-f7f1e5-940, rgba(247,241,229,0.94)));"
          x-data="{
            ui: {cities: [], gods: [], goods: []},
            isPreset: {% if preset %}true{% else %}false{% endif %},
@@ -34,7 +34,7 @@
       <input type="hidden" name="{{ form.by_good.html_name }}" :value="isPreset ? payload() : ''">
 
       <div class="flex flex-col gap-3 border-b px-5 py-4 md:flex-row md:items-center md:justify-between md:px-6"
-           style="border-color: rgba(219,201,167,0.8);">
+           style="border-color: var(--l-dbc9a7-800, rgba(219,201,167,0.8));">
         <div class="flex items-center gap-3">
           <img src="{% static 'game/gods/favor.png' %}" alt="" class="h-10 w-10 object-contain">
           <div>
@@ -47,10 +47,10 @@
           </div>
         </div>
         <div class="flex items-center gap-2">
-          <button type="button" class="rounded-full border px-3 py-1 text-[11px] font-semibold" style="border-color: rgba(95,140,78,0.45); color: var(--ik-good);" @click="suggestAll()">
+          <button type="button" class="rounded-full border px-3 py-1 text-[11px] font-semibold" style="border-color: var(--l-5f8c4e-450, rgba(95,140,78,0.45)); color: var(--ik-good);" @click="suggestAll()">
             <i class="bi bi-magic"></i> Deus do luxo</button>
           <span class="rounded-full px-3 py-1 text-[11px] font-bold" x-show="!isPreset"
-                :style="changes().length ? 'background: rgba(201,156,78,0.16); color: var(--ik-gold);' : 'background: rgba(0,0,0,0.05); color: var(--ik-muted);'"
+                :style="changes().length ? 'background: var(--b-c99c4e-160, rgba(201,156,78,0.16)); color: var(--ik-gold);' : 'background: var(--b-000000-50, rgba(0,0,0,0.05)); color: var(--ik-muted);'"
                 x-text="changes().length ? `${changes().length} a mudar` : 'nada a mudar'"></span>
         </div>
       </div>
@@ -64,7 +64,7 @@
                 <th class="px-1 pb-1 text-center align-bottom" style="width: 13%;">
                   <button type="button" class="mx-auto flex flex-col items-center rounded-xl px-1 py-1 transition-colors hover:bg-[rgba(201,156,78,0.10)]"
                           @click="column(g.id)" :title="`Todas em ${g.name}`">
-                    <img :src="g.image" alt="" class="h-11 w-11 rounded-xl object-contain" style="background: #fffdf8;">
+                    <img :src="g.image" alt="" class="h-11 w-11 rounded-xl object-contain" style="background: var(--b-fffdf8, #fffdf8);">
                     <span class="mt-0.5 text-[11px] font-semibold text-ink" x-text="g.name"></span>
                     <span class="flex items-center gap-0.5 text-[9px] text-muted"><img :src="g.good_icon" alt="" class="h-3 w-3" x-show="g.good_icon"><span x-text="g.good"></span></span>
                   </button>
@@ -74,7 +74,7 @@
           </thead>
           <tbody>
             <template x-for="row in rows()" :key="row.id">
-              <tr :style="!isPreset && pick[row.id] !== row.current ? 'background: rgba(201,156,78,0.10);' : 'background: rgba(255,255,255,0.7);'">
+              <tr :style="!isPreset && pick[row.id] !== row.current ? 'background: var(--b-c99c4e-100, rgba(201,156,78,0.10));' : 'background: var(--b-ffffff-700, rgba(255,255,255,0.7));'">
                 <td class="rounded-l-xl py-1.5 pl-3 pr-2">
                   <div class="flex items-center gap-2">
                     <img :src="row.tradegood_icon || row.icon" alt="" class="h-5 w-5" x-show="row.tradegood_icon || row.icon">
@@ -89,11 +89,11 @@
                   <td class="py-1.5 text-center" :class="i === ui.gods.length - 1 ? 'rounded-r-xl' : ''">
                     <button type="button" class="relative mx-auto flex items-center justify-center rounded-full transition-all"
                             :style="'width: 26px; height: 26px; ' + (pick[row.id] === g.id
-                              ? 'background: var(--ik-gold); color: #fff; box-shadow: 0 0 0 3px rgba(201,156,78,0.25);'
-                              : (row.current === g.id ? 'border: 2px solid rgba(120,110,95,0.55); background: #fff;' : 'border: 1px solid var(--ik-line); background: #fff;'))"
+                              ? 'background: var(--on-gold, var(--ik-gold)); color: #fff; box-shadow: 0 0 0 3px rgba(201,156,78,0.25);'
+                              : (row.current === g.id ? 'border: 2px solid var(--l-786e5f-550, rgba(120,110,95,0.55)); background: var(--b-ffffff, #fff);' : 'border: 1px solid var(--ik-line); background: var(--b-ffffff, #fff);'))"
                             @click="pick[row.id] = g.id" :title="`${row.name} → ${g.name}`">
                       <i class="bi bi-check-lg text-[13px]" x-show="pick[row.id] === g.id"></i>
-                      <span x-show="g.id === row.suggested && pick[row.id] !== g.id" class="rounded-full" style="width: 6px; height: 6px; background: var(--ik-good);"></span>
+                      <span x-show="g.id === row.suggested && pick[row.id] !== g.id" class="rounded-full" style="width: 6px; height: 6px; background: var(--on-good, var(--ik-good));"></span>
                     </button>
                   </td>
                 </template>
@@ -102,8 +102,8 @@
           </tbody>
         </table>
         <div class="mx-auto mt-1 flex flex-wrap gap-3 text-[10px] text-muted" style="max-width: 46rem;">
-          <span><span class="inline-block rounded-full align-middle" style="width: 6px; height: 6px; background: var(--ik-good);"></span> deus do luxo da cidade</span>
-          <span x-show="!isPreset"><span class="inline-block rounded-full align-middle" style="width: 9px; height: 9px; border: 2px solid rgba(120,110,95,0.55);"></span> deus de hoje</span>
+          <span><span class="inline-block rounded-full align-middle" style="width: 6px; height: 6px; background: var(--on-good, var(--ik-good));"></span> deus do luxo da cidade</span>
+          <span x-show="!isPreset"><span class="inline-block rounded-full align-middle" style="width: 9px; height: 9px; border: 2px solid var(--l-786e5f-550, rgba(120,110,95,0.55));"></span> deus de hoje</span>
           <span>clique no deus do topo para marcar a coluna inteira</span>
         </div>
       </div>

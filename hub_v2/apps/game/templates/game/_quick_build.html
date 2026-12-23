@@ -2,7 +2,7 @@
 {# they go as construction plan steps (merged into the account's active plan, or a new plan, like the plan form). #}
 {% load static %}
 <div x-data="quickBuild()" @quick-build.window="open($event.detail)" x-show="shown" x-cloak
-     class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(30,22,10,0.45);"
+     class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background: var(--b-1e160a-450, rgba(30,22,10,0.45));"
      @keydown.escape.window="shown = false" @click.self="shown = false">
   <div class="card !p-0 w-full flex flex-col overflow-hidden" style="max-width: 46rem; max-height: 90vh;">
     <div class="flex items-center gap-3 border-b px-5 py-3" style="border-color: var(--ik-line);">
@@ -21,11 +21,11 @@
           <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
             <template x-for="b in group.items" :key="b.key">
               <div class="relative rounded-xl border p-2 text-center transition-all cursor-pointer"
-                   :style="picked[b.key] ? 'border-color: var(--ik-sea); background: rgba(79,134,185,0.08); box-shadow: 0 0 0 2px rgba(79,134,185,0.35);'
+                   :style="picked[b.key] ? 'border-color: var(--ik-sea); background: var(--b-4f86b9-80, rgba(79,134,185,0.08)); box-shadow: 0 0 0 2px rgba(79,134,185,0.35);'
                                          : 'border-color: var(--ik-line); background: var(--ik-paper);'"
                    @click="toggle(b)">
                 <span class="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full border text-[11px]"
-                      :style="picked[b.key] ? 'background: var(--ik-sea); border-color: var(--ik-sea); color: #fff;' : 'border-color: var(--ik-line); color: transparent;'">
+                      :style="picked[b.key] ? 'background: var(--on-sea, var(--ik-sea)); border-color: var(--ik-sea); color: #fff;' : 'border-color: var(--ik-line); color: transparent;'">
                   <i class="bi bi-check-lg"></i></span>
                 <img :src="b.icon" x-show="b.icon" alt="" class="mx-auto h-12 w-14 object-contain">
                 <div class="mt-1 truncate text-[12px] font-semibold text-ink" x-text="b.name"></div>

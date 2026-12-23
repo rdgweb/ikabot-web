@@ -7,7 +7,7 @@
       {% for r in history %}
         <tr><td>{{ r.when|default:"—" }}</td><td>{% if r.kind == 'backup' %}Backup{% else %}Otimização{% endif %}</td>
           <td>{% if r.reason == 'agenda' %}agenda{% else %}manual{% endif %}</td>
-          <td><span style="display:inline-block;padding:.05rem .5rem;border-radius:999px;font-size:.7rem;font-weight:700;color:#fff;background:{% if r.status == 'ok' %}#5f8c4e{% elif r.status == 'failed' %}#b04a3a{% elif r.status == 'running' %}var(--ik-sea){% else %}#7a7264{% endif %};">{{ r.label }}</span></td><td>{{ r.detail }}</td></tr>
+          <td><span style="display:inline-block;padding:.05rem .5rem;border-radius:999px;font-size:.7rem;font-weight:700;color:#fff;background:{% if r.status == 'ok' %}var(--b-5f8c4e, #5f8c4e){% elif r.status == 'failed' %}var(--b-b04a3a, #b04a3a){% elif r.status == 'running' %}var(--ik-sea){% else %}var(--b-7a7264, #7a7264){% endif %};">{{ r.label }}</span></td><td>{{ r.detail }}</td></tr>
       {% empty %}<tr><td colspan="5" class="text-muted">Nenhuma</td></tr>{% endfor %}
       </tbody>
     </table></div>

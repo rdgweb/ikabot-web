@@ -1,6 +1,6 @@
 {% load static hub_tags %}
 <!DOCTYPE html>
-<html lang="{{ LANGUAGE_CODE }}">
+<html lang="{{ LANGUAGE_CODE }}"{% if personal_profile.theme %} class="ik-themed ik-theme-{{ personal_profile.theme }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -30,6 +30,8 @@
   .ik-run-busy{display:none}.ik-run-form.htmx-request .ik-run-idle{display:none}.ik-run-form.htmx-request .ik-run-busy{display:inline-flex;align-items:center;gap:.3rem}
   .ik-run-busy .bi{display:inline-block;animation:ik-spin 1s linear infinite}@keyframes ik-spin{to{transform:rotate(360deg)}}</style>
   {% include "components/chrome_style.html" %}
+  {# N-411: only for who chose a theme; the official look loads nothing more #}
+  {% if personal_profile.theme %}<link rel="stylesheet" href="{% static 'css/themes.css' %}?v={{ HUB_VERSION }}">{% endif %}
   <!-- HTMX + Alpine -->
   <script src="{% static 'vendor/htmx.min.js' %}"></script>
   <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
