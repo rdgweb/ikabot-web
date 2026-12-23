@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime
 
-from django.utils import timezone
+from apps.piracy.flow import GAME_TZ
 
 from .report_parser import ROUND_SEPARATOR, parse_round, parse_rounds, parse_summary, round_losses, split_rounds
 
@@ -45,10 +45,10 @@ def read_into(report, *, finished=None) -> list:
         report.total_rounds = max(last["round"], (summary or {}).get("rounds") or 0)
         report.combat_type = "naval" if last.get("naval") else "land"
     if not report.combat_date:
-        # the game writes its own clock; kept as the hub's local time, like the dates the agent sends
+        # the game writes its own clock (N-418)
         raw = (summary or {}).get("date") or (last or {}).get("date") or ""
         try:
-            report.combat_date = timezone.make_aware(datetime.strptime(raw, "%d.%m.%Y %H:%M:%S"))
+            report.combat_date = datetime.strptime(raw, "%d.%m.%Y %H:%M:%S").replace(tzinfo=GAME_TZ)
         except ValueError:
             pass
     # the summary names the winners only when the combat is over

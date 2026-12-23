@@ -4,12 +4,12 @@ from __future__ import annotations
 import logging
 from datetime import datetime
 
-from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import GameAccount
+from apps.piracy.flow import GAME_TZ
 from core.auth.backends import AgentTokenAuthentication
 from core.auth.permissions import IsAgent
 
@@ -58,13 +58,13 @@ class CombatReportSaveView(APIView):
             except GameAccount.DoesNotExist:
                 pass
 
-        # Parse combat_date
+        # Parse combat_date: the reports carry the game's clock (N-418)
         combat_date = None
         date_raw = str(data.get("combat_date") or "").strip()
         if date_raw:
             for fmt in ("%d.%m.%Y %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S"):
                 try:
-                    combat_date = timezone.make_aware(datetime.strptime(date_raw, fmt))
+                    combat_date = datetime.strptime(date_raw, fmt).replace(tzinfo=GAME_TZ)
                     break
                 except ValueError:
                     continue

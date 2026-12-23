@@ -45,11 +45,9 @@ class RemainingStockTests(TestCase):
         return report
 
     def raid(self, number, at, loot, ga=None, saved=None, **extra):
-        # the hub keeps the game's clock (Berlin) as if it were its own
-        clock = at.astimezone(BERLIN).replace(tzinfo=None)
         combat = CombatReport.objects.create(
             game_account=ga or self.ga, combat_id=number, result="victory", finished=True, target_city_id="88",
-            combat_date=timezone.make_aware(clock, timezone.get_default_timezone()),
+            combat_date=at,
             loot_json=loot, total_loot=sum(loot.values()), **extra)
         CombatReport.objects.filter(pk=combat.pk).update(created_at=saved or at + timedelta(minutes=2))
         return combat
@@ -89,11 +87,11 @@ class RemainingStockTests(TestCase):
         self.assertEqual(target["state"], "raided")                  # made in the game: no job of the hub sent it
         self.assertEqual(SpyReport.objects.get(pk=self.report.pk).data_json, STOCK)
 
-    def test_only_raids_after_the_reading_by_the_real_clock(self):
-        self.raid(1, self.ago(11), {"wood": 50_000})          # five hours "ahead" on the game's clock
+    def test_only_raids_after_the_reading(self):
+        self.raid(1, self.ago(11), {"wood": 50_000})
         self.raid(2, self.ago(20), {"wood": 50_000}, saved=self.ago(1))     # collected late
         self.assertEqual(self.target()["looted"], 0)
-        self.raid(3, self.ago(0.1), {"wood": 50_000})         # just now, still "in the future" as stored
+        self.raid(3, self.ago(0.1), {"wood": 50_000})         # just now
         self.assertEqual(self.target()["looted"], 50_000)
 
     def test_a_raid_between_the_spying_and_its_collection_counts(self):

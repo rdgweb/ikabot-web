@@ -259,7 +259,9 @@ class IntakeTests(CombatBase):
         self.assertEqual(report.attacker_losses, {"303": 1005})                 # no summary yet: added up from the rounds
         from django.utils import timezone
 
-        self.assertEqual(timezone.localtime(report.combat_date).strftime("%d/%m/%Y %H:%M"), "03/06/2026 12:01")   # the game's date, not the delivery's
+        from apps.piracy.flow import GAME_TZ
+
+        self.assertEqual(report.combat_date.astimezone(GAME_TZ).strftime("%d/%m/%Y %H:%M"), "03/06/2026 12:01")   # the game's date, not the delivery's
 
         self.assertEqual(self._take(report), ("", []))                          # delivered again: nothing new to tell
 

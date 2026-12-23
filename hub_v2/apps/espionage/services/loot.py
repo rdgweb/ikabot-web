@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from django.utils import timezone
+from django.db.models import Q
 
 KEYS = ("wood", "wine", "marble", "crystal", "sulfur")
 
@@ -22,20 +22,6 @@ class Looted:
     @property
     def total(self) -> int:
         return sum(self.by.values())
-
-
-def _game_moment(moment: datetime) -> datetime:
-    """combat_date keeps the game's clock (Berlin) marked as the hub's zone: the real moment of the fight."""
-    from apps.piracy.flow import GAME_TZ
-
-    return timezone.make_naive(moment, timezone.get_default_timezone()).replace(tzinfo=GAME_TZ)
-
-
-def fought_at(combat) -> datetime:
-    """Never after the report reached the hub."""
-    if not combat.combat_date:
-        return combat.created_at
-    return min(_game_moment(combat.combat_date), combat.created_at)
 
 
 def read_at(report) -> datetime:
@@ -64,13 +50,15 @@ def looted_since(organization, server_id: str, reports: dict) -> dict[str, Loote
     result: dict[str, Looted] = {}
     combats = (CombatReport.objects.filter(game_account__account__organization=organization,
                                            game_account__server_id=server_id, target_city_id__in=since,
-                                           created_at__gt=min(since.values()), total_loot__gt=0)
+                                           total_loot__gt=0)
+               .filter(Q(combat_date__gt=min(since.values()))
+                       | Q(combat_date=None, created_at__gt=min(since.values())))
                .only("target_city_id", "target_owner_id", "combat_date", "created_at", "loot_json").order_by())
     for combat in combats:
         report = reports[combat.target_city_id]
         if combat.target_owner_id and report.target_owner_id and combat.target_owner_id != report.target_owner_id:
             continue
-        moment = fought_at(combat)
+        moment = combat.combat_date or combat.created_at
         if moment <= since[combat.target_city_id]:
             continue
         found = result.setdefault(combat.target_city_id, Looted())
