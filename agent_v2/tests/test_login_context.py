@@ -81,7 +81,9 @@ class LobbyRegionalContextTests(unittest.TestCase):
     def _login(self, context):
         session, hub = _Session(), _hub(context)
         auth = LobbyAuthenticator(session, hub, "UA/1.0")
-        with patch("game_client.auth.lobby.LOBBY_LOGIN_URL", "https://gameforge.com/api/v1/auth/thin/sessions"):
+        # the portal gives no token here: these tests read the lobby login that follows it
+        with patch("game_client.auth.lobby.LOBBY_LOGIN_URL", "https://gameforge.com/api/v1/auth/thin/sessions"), \
+                patch.object(LobbyAuthenticator, "_post_credentials_portal", return_value=""):
             token = auth.authenticate("user@example.com", "pw")
             auth.fetch_accounts(token)
             auth.get_login_link(token, {"id": 7, "server": {"language": "br", "number": 1}})
@@ -99,7 +101,7 @@ class LobbyRegionalContextTests(unittest.TestCase):
         self.assertEqual(link["headers"]["referer"], "https://lobby.ikariam.gameforge.com/en_GB/accounts")
         self.assertEqual({call["data"]["language"] for call in session.calls if "pixelzirkus" in call["url"]}, {"en"})
         # the token is asked exactly as before: no locale, no timezone
-        self.assertEqual([call.args + tuple(call.kwargs.items()) for call in hub.get_blackbox_token.call_args_list], [("UA/1.0",), ("UA/1.0",)])
+        self.assertEqual([call.args + tuple(call.kwargs.items()) for call in hub.get_blackbox_token.call_args_list], [("UA/1.0",)] * 3)
 
     def test_configured_locale_and_timezone_are_the_same_everywhere(self):
         session, hub = self._login(BRAZIL)
@@ -111,10 +113,10 @@ class LobbyRegionalContextTests(unittest.TestCase):
         self.assertEqual(session.sent("/users/me/accounts")["headers"]["Referer"], "https://lobby.ikariam.gameforge.com/pt_BR/hub")
         self.assertEqual(session.sent("/loginLink")["headers"]["referer"], "https://lobby.ikariam.gameforge.com/pt_BR/accounts")
         self.assertEqual({call["data"]["language"] for call in session.calls if "pixelzirkus" in call["url"]}, {"pt"})
-        # both tokens (lobby login and server login) are generated in that same context
+        # every token (portal, lobby and server login) is generated in that same context
         for call in hub.get_blackbox_token.call_args_list:
             self.assertEqual((call.args, call.kwargs), (("UA/1.0",), {"locale": "pt-BR", "timezone_id": "America/Sao_Paulo"}))
-        self.assertEqual(hub.get_blackbox_token.call_count, 2)
+        self.assertEqual(hub.get_blackbox_token.call_count, 3)
         hub.get_login_context.assert_called_once()                      # asked once per login, not per request
 
     def test_timezone_alone_reaches_the_token_and_leaves_the_headers_alone(self):

@@ -659,7 +659,7 @@ class LobbyAuthenticator:
                     details.append("%s=%s" % (key, str(value).strip()[:120]))
             text = re.sub(r"[\w.+-]+@[\w-]+(\.[\w-]+)+", "[email]", ", ".join(details))
             text = re.sub(r"[A-Za-z0-9_\-]{24,}", "[id]", text)
-            logger.warning("credentials portal: detalhe do 409: %s", text[:300])
+            logger.warning("credentials portal: detalhe da recusa: %s", text[:300])
         logger.warning(
             "credentials portal: sem token (status=%s, campos=%s, challenge=%s); usando mauth",
             resp.status_code, keys, "gf-challenge-id" in resp.headers,
@@ -684,7 +684,15 @@ class LobbyAuthenticator:
         # go on to the original flow (mauth) below, unchanged.
         token = self._post_credentials_portal(email, password, blackbox)
         if token:
-            return token
+            if self.validate_token(token):
+                return token
+            logger.warning("credentials portal: o lobby nao aceitou o token; usando mauth")
+            self.session.cookies.clear()
+            self._prepare_cookies()
+        try:                                # the portal already used this blackbox: the second login takes a new one
+            blackbox = self._request_blackbox() or blackbox
+        except Exception as exc:  # noqa: BLE001 - the one in hand is what this login always sent
+            logger.warning("credentials portal: sem blackbox novo (%s)", type(exc).__name__)
 
         self._set_headers({
             "Accept": "*/*",
