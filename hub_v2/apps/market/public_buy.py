@@ -12,7 +12,7 @@ import math
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.utils import timezone
 
 from apps.accounts.models import GameAccount
@@ -24,6 +24,9 @@ BUY_ACTION_CODE = 812
 MIN_ORDER_AMOUNT = 5_000
 ROUND_TO = 100
 STOPPED_COOLDOWN = timedelta(hours=1)
+NO_OFFER_COOLDOWN = timedelta(hours=2)   # N-408: nobody sells it within reach -- from the second try in a row on
+NO_OFFER_REASON = "sem oferta"           # how the purchase job starts the reason when it found no seller
+NO_OFFER = Q(status="stopped", amount_bought=0, reason__startswith=NO_OFFER_REASON)
 REFUND_SET_ASIDE = timedelta(hours=6)   # N-360: a seller that did not deliver stays out for this resource
 RESOURCE_LABELS = {0: "Madeira", 1: "Vinho", 2: "Mármore", 3: "Cristal", 4: "Enxofre"}
 
@@ -141,6 +144,60 @@ def _purpose_text(targets: list[dict]) -> str:
     return "; ".join(parts)[:255]
 
 
+def found_no_offer(order: PublicMarketOrder) -> bool:
+    return order.status == "stopped" and not order.amount_bought and order.reason.startswith(NO_OFFER_REASON)
+
+
+def retry_wait(order: PublicMarketOrder) -> timedelta:
+    """How long an order that stopped holds the next one back."""
+    return NO_OFFER_COOLDOWN if found_no_offer(order) and order.attempts > 1 else STOPPED_COOLDOWN
+
+
+def seller_in_reach(ga: GameAccount, order: PublicMarketOrder) -> int | None:
+    """N-408: a seller this order could buy from, seen by any reading of the same world after its last try.
+
+    The market reaches ceil(level / 2) islands in a straight line, rounded down (checked against the distances the
+    game shows). Never a registered account, a seller set aside, one above the highest price, or one that already
+    brought a try of this order forward."""
+    from apps.worldintel.models import WorldDumpCity
+
+    from .models import PublicMarketOffer
+    from .services import _find_branchoffice_info
+
+    city = _city(ga, order.buyer_city_id)
+    info = _find_branchoffice_info(city) if city else None
+    if not info or not info.get("max_range") or order.finished_at is None:
+        return None
+    offers = PublicMarketOffer._base_manager.filter(
+        kind="sell", resource_idx=order.resource_idx, amount__gt=0, is_internal=False,
+        scan__game_account__server_id=ga.server_id, scan__scanned_at__gt=order.finished_at,
+    ).exclude(city_id__in=[_int(c) for c in order.woken_by or []])
+    if ga.public_market_max_price:
+        offers = offers.filter(unit_price__lte=ga.public_market_max_price)
+    offers = list(offers.values("city_id", "player_name"))
+    if not offers:
+        return None
+    aside = set(offer_limits(ga, order.resource_idx)["set_aside"])
+    allowed = {c for c in allowed_offers(ga, offers) if c not in aside}
+    if not allowed:
+        return None
+    x, y = _int(city.get("x"), -1), _int(city.get("y"), -1)
+    places = (WorldDumpCity._base_manager.filter(game_city_id__in=[str(c) for c in allowed],
+                                                 dump__game_account__server_id=ga.server_id)
+              .order_by("dump__captured_at").values_list("game_city_id", "island__x", "island__y"))
+    where = {_int(c): (cx, cy) for c, cx, cy in places}      # the latest reading of each city stays
+    for city_id, (cx, cy) in sorted(where.items()):
+        if cx is not None and cy is not None and int(math.hypot(cx - x, cy - y)) <= info["max_range"]:
+            return city_id
+    return None
+
+
+def _same_plan(order: PublicMarketOrder, source_job) -> bool:
+    if order.source_job is None or source_job is None:
+        return order.source_job_id is None and source_job is None
+    return (order.source_job.root_job_id or order.source_job.pk) == (source_job.root_job_id or source_job.pk)
+
+
 def create_order(ga: GameAccount, *, target_city_id: int, resource_idx: int, amount_needed: int, amount_target: int,
                  source_job=None, purpose: str = "") -> dict:
     """A construction plan asks to buy a resource for a city.
@@ -197,22 +254,36 @@ def create_order(ga: GameAccount, *, target_city_id: int, resource_idx: int, amo
         detail = f"ouro {position['current']:,} dentro da Res. Ouro de {position['minimum']:,}".replace(",", ".")
         return {"ok": False, "error": "no_gold", "detail": detail + (f"; {describe(sale)}" if sale else ""),
                 "surplus_sale_id": str(sale.pk) if sale else None}
-    recent = (PublicMarketOrder._base_manager.filter(status__in=("stopped", "failed"), **key,
-                                                     finished_at__gte=timezone.now() - STOPPED_COOLDOWN)
-              .order_by("-finished_at").first())
-    if recent is not None:
-        return {"ok": False, "error": "cooldown", "detail": recent.reason}
+    last = (PublicMarketOrder._base_manager.filter(finished_at__isnull=False, **key).select_related("source_job")
+            .order_by("-finished_at").first())
+    seller = None
+    if last is not None and last.status in ("stopped", "failed") and last.finished_at + retry_wait(last) > timezone.now():
+        seller = seller_in_reach(ga, last) if found_no_offer(last) else None
+        if seller is None:
+            return {"ok": False, "error": "cooldown", "detail": last.reason}
+    # N-408: nobody was selling -- the plan's same order looks again, it is not one more order
+    again = last if last is not None and found_no_offer(last) and _same_plan(last, source_job) else None
     buyer_city = _city(ga, int(buyer_city_id))
     amount = order_amount(need, amount_target)
     targets = [_target_entry(target_city_id, target_name, need, purpose)]
     with transaction.atomic():
-        order = PublicMarketOrder.objects.create(
-            game_account=ga, source_job=source_job, resource_idx=int(resource_idx),
-            target_city_id=target_city_id, target_city_name=target_name,
-            buyer_city_id=int(buyer_city_id), buyer_city_name=_city_name(buyer_city, buyer_city_id)[:128],
-            buyer_branchoffice_pos=int(bo_pos), amount_needed=need, amount_target=amount,
-            targets=targets, purpose=_purpose_text(targets),
-        )
+        asked = {
+            "source_job": source_job, "target_city_id": target_city_id, "target_city_name": target_name,
+            "buyer_city_name": _city_name(buyer_city, buyer_city_id)[:128], "buyer_branchoffice_pos": int(bo_pos),
+            "amount_needed": need, "amount_target": amount, "targets": targets, "purpose": _purpose_text(targets),
+        }
+        if again is not None:
+            woken = [_int(c) for c in again.woken_by or []] + ([seller] if seller else [])
+            reopened = PublicMarketOrder._base_manager.filter(pk=again.pk, status="stopped").update(
+                status="open", reason="", finished_at=None, attempts=again.attempts + 1, woken_by=woken[-50:],
+                updated_at=timezone.now(), **asked)
+            if not reopened:      # another request got here first
+                return {"ok": False, "error": "cooldown", "detail": again.reason}
+            order = PublicMarketOrder._base_manager.select_related("game_account").get(pk=again.pk)
+        else:
+            order = PublicMarketOrder.objects.create(game_account=ga, resource_idx=int(resource_idx),
+                                                     buyer_city_id=int(buyer_city_id),
+                                                     woken_by=[seller] if seller else [], **asked)
         job = create_job_with_workflow(
             account=ga.account, game_account=ga, node=ga.account.node, action_code=BUY_ACTION_CODE,
             source_job=source_job,
@@ -343,14 +414,45 @@ def uncharged_gold(ga: GameAccount) -> int:
     return int(total or 0)
 
 
-def orders_for_plan(job) -> list[PublicMarketOrder]:
-    """The general market orders of a construction plan (any job of its chain)."""
+def searches(orders) -> list[dict]:
+    """N-408: the purchases that found nobody selling, one per account, resource and Branch Office, with how many
+    times it was tried (older plans opened one order per try). Newest try first."""
+    groups: dict[tuple, dict] = {}
+    for order in orders:
+        last = order.finished_at or order.updated_at
+        g = groups.setdefault((order.game_account_id, order.resource_idx, order.buyer_city_id), {
+            "order": order, "tries": 0, "since": order.created_at, "last": last, "cities": [],
+        })
+        g["tries"] += order.attempts
+        g["since"] = min(g["since"], order.created_at)
+        if last > g["last"]:
+            g["order"], g["last"] = order, last
+        names = [t.get("city_name") for t in order.targets or [] if isinstance(t, dict)] or [order.target_city_name]
+        g["cities"] += [name for name in names if name and name not in g["cities"]]
+    now = timezone.now()
+    for g in groups.values():
+        g["next"] = g["last"] + retry_wait(g["order"])
+        # the plan asks again on its next pass after the wait; long past it, nothing is looking any more
+        g["looking"] = g["order"].status == "open" or g["next"] + STOPPED_COOLDOWN > now
+        g["due"] = g["next"] <= now
+        g["for_cities"] = g["cities"] if g["cities"] != [g["order"].buyer_city_name] else []
+    return sorted(groups.values(), key=lambda g: g["last"], reverse=True)
+
+
+# an order that found no offer, or is looking again right now
+SEARCH = NO_OFFER | Q(status="open", amount_bought=0, attempts__gt=1)
+
+
+def orders_for_plan(job) -> dict:
+    """The general market orders of a construction plan (any job of its chain): {orders, searches}."""
     from apps.jobs.models import Job
 
     root = job.root_job_id or job.pk
     chain = Job.objects.filter(game_account_id=job.game_account_id).filter(pk=root) | \
         Job.objects.filter(game_account_id=job.game_account_id, root_job_id=root)
-    return list(PublicMarketOrder.objects.filter(source_job__in=chain).prefetch_related("purchases")[:30])
+    orders = PublicMarketOrder.objects.filter(source_job__in=chain)
+    return {"orders": list(orders.exclude(SEARCH).prefetch_related("purchases")[:30]),
+            "searches": searches(orders.filter(SEARCH))}
 
 
 def recent_orders(limit: int = 20) -> list[PublicMarketOrder]:

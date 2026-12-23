@@ -18,6 +18,7 @@ from apps.accounts.models import GameAccount
 from apps.game.models import AccountSnapshot
 
 from .models import InternalMarketOrder, PublicMarketOrder, PublicMarketPurchase, SurplusSale
+from .public_buy import SEARCH, found_no_offer, searches
 
 RESOURCES = [(0, "Madeira", "wood"), (1, "Vinho", "wine"), (2, "Mármore", "marble"), (3, "Cristal", "glass"),
              (4, "Enxofre", "sulfur")]
@@ -189,22 +190,36 @@ def arrived_today(now=None) -> list[dict]:
 
 
 # ---- history ----------------------------------------------------------------------------------------------------
-STATE_LABELS = {"sea": "no mar", "buying": "comprando", "selling": "vendendo", "done": "concluída", "stopped": "encerrada", "failed": "falhou",
+STATE_LABELS = {"sea": "no mar", "buying": "comprando", "selling": "vendendo", "done": "concluída", "stopped": "encerrada", "search": "procurando oferta", "failed": "falhou",
                 "cancelled": "cancelada"}
 
 
 def _public_entry(order: PublicMarketOrder) -> dict:
     traveling = any(p.status == "traveling" for p in order.purchases.all())
+    # N-408: an order that looked for days before buying is listed when it bought
+    bought = [p.bought_at for p in order.purchases.all()] if order.attempts > 1 else []
+    started = min(bought) if bought else order.created_at
     if order.status == "open":
         state = "sea" if traveling else "buying"
     else:
         state = order.status if order.status in STATE_LABELS else "done"
-    return {"kind": "geral", "key": f"geral:{order.pk}", "date": order.created_at, "account": _ga_name(order.game_account),
+    return {"kind": "geral", "key": f"geral:{order.pk}", "date": started, "account": _ga_name(order.game_account),
             "resource": order.resource_idx, "icon": ICON.get(order.resource_idx),
             "title": f"{LABEL.get(order.resource_idx, '')} para {order.buyer_city_name}", "purpose": _order_purpose(order),
             "amount": order.amount_target, "delivered": order.amount_delivered, "gold": order.gold_spent,
             "sea": max(0, order.amount_bought - order.amount_delivered) if order.status == "open" else 0,
             "state": state, "state_label": STATE_LABELS[state], "reason": order.reason}
+
+
+def _search_entry(group: dict) -> dict:
+    """N-408: every try that found nobody selling, in one line (it stays under Encerradas)."""
+    order = group["order"]
+    tries = group["tries"]
+    entry = _public_entry(order)
+    state = entry["state"] if entry["state"] != "buying" else "stopped"
+    return {**entry, "date": group["last"], "state": state,
+            "state_label": STATE_LABELS["search"] if group["looking"] else "sem oferta",
+            "reason": f"{tries} tentativa{'s' if tries != 1 else ''}", "tries": tries}
 
 
 def _internal_entry(order: InternalMarketOrder) -> dict:
@@ -242,7 +257,8 @@ def history(params, *, limit: int = 600) -> dict:
             qs = qs.filter(game_account_id=account)
         if resource >= 0:
             qs = qs.filter(resource_idx=resource)
-        entries += [_public_entry(o) for o in qs[:limit]]
+        entries += [_public_entry(o) for o in qs.exclude(SEARCH)[:limit]]
+        entries += [_search_entry(g) for g in searches(qs.filter(SEARCH)[:5000])]
     if kind in ("", "interno"):
         qs = (InternalMarketOrder.objects.select_related("buyer_game_account", "seller_game_account", "buy_job")
               .exclude(seller_account=None).order_by("-created_at"))
@@ -280,6 +296,12 @@ def order_story(key: str) -> dict | None:
         if order is None:
             return None
         entry = _public_entry(order)
+        group = None
+        if order.status == "stopped" and found_no_offer(order):
+            group = next(iter(searches(PublicMarketOrder.objects.select_related("game_account").prefetch_related("purchases").filter(
+                SEARCH, game_account=order.game_account, resource_idx=order.resource_idx, buyer_city_id=order.buyer_city_id))), None)
+        if group:
+            entry = _search_entry(group)
         needs = ", ".join(f"{t.get('need', 0)} em {t.get('city_name') or t.get('city_id')}" for t in order.targets or [])
         steps = [{"tone": "done", "title": "Pedido pelo plano", "text": order.purpose or needs,
                   "sub": f"faltava {needs}" if needs and order.purpose else "", "when": order.created_at}]
@@ -303,7 +325,13 @@ def order_story(key: str) -> dict | None:
                               "text": "não entregou; o ouro voltou e a compra seguiu com outro vendedor", "when": p.delivered_at})
             else:
                 steps.append({"tone": "bad", "title": f"Viagem não confirmada{tag}", "text": p.note, "when": p.delivered_at})
-        if order.status != "open":
+        if group:
+            steps[0]["when"] = group["since"]
+            steps.append({"tone": "end", "title": f"Sem oferta ao alcance · {entry['reason']}",
+                          "text": "", "when": group["last"]})
+            if group["looking"]:
+                steps.append({"tone": "now", "title": "Procura de novo", "text": "", "when": group["next"], "eta": True})
+        elif order.status != "open":
             steps.append({"tone": "bad" if order.status == "failed" else ("end" if order.status == "stopped" else "done"),
                           "title": {"done": "Concluída", "stopped": "Encerrada", "failed": "Falhou",
                                     "cancelled": "Cancelada"}.get(order.status, order.status),

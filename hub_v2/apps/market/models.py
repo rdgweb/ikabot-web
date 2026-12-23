@@ -444,6 +444,10 @@ class PublicMarketOrder(UUIDTimestampModel):
     gold_spent = models.BigIntegerField(default=0)
     status = models.CharField(max_length=16, choices=STATUS_CHOICES, default="open")
     reason = models.CharField(max_length=255, blank=True, default="")
+    # N-408: the same order looks again while nobody sells it; woken_by = sellers seen by another reading that already
+    # brought a try forward (each one does it once)
+    attempts = models.PositiveIntegerField(default=1)
+    woken_by = models.JSONField(default=list, blank=True)
     finished_at = models.DateTimeField(null=True, blank=True)
     attention_cleared_at = models.DateTimeField(null=True, blank=True)
     attention_cleared_by = models.CharField(max_length=150, blank=True, default="")

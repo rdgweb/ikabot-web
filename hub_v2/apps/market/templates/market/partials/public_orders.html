@@ -1,18 +1,38 @@
 {% load static hub_tags humanize %}
 {% comment %}N-350: compras dos planos de construção no mercado geral -- uma ordem por cidade e recurso, cada viagem (vendedor, preço, barcos, ida e volta).{% endcomment %}
-{% if public_orders %}
+{% if public_orders or public_searches %}
 <section class="rounded-2xl border" style="border-color: rgba(201,156,78,0.45); background: rgba(255,255,255,0.72);">
   <div class="flex items-center justify-between gap-3 border-b px-4 py-3" style="border-color: rgba(201,156,78,0.30); background: rgba(244,236,218,0.45);">
     <div class="flex items-center gap-2">
       <i class="bi bi-globe2" style="color: var(--ik-gold);"></i>
       <span class="text-[11px] font-bold uppercase tracking-[0.14em]" style="color: var(--ik-gold-dark);">Compras no mercado geral</span>
     </div>
-    <span class="text-[11px] text-muted">{{ public_orders|length }}</span>
   </div>
-  <div class="grid gap-3 p-3" style="grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));">
+  <div class="grid gap-3 p-3" style="grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));">
+    {% for search in public_searches %}{% with order=search.order %}
+    <div class="rounded-xl border p-3" style="order: 1; border-color: rgba(201,156,78,0.35);">
+      <div class="flex items-start gap-2.5">
+        <img src="{% static order.resource_idx|resource_icon %}" alt="" class="h-8 w-8 shrink-0">
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center justify-between gap-2">
+            <div class="truncate text-sm font-bold text-ink">{{ order.get_resource_idx_display }} · {{ order.buyer_city_name }}</div>
+            {% if order.status == "open" %}<span class="badge badge-info whitespace-nowrap">Procurando agora</span>
+            {% elif search.looking %}<span class="badge badge-warning whitespace-nowrap">Procurando oferta</span>
+            {% else %}<span class="badge badge-secondary whitespace-nowrap">Sem oferta</span>{% endif %}
+          </div>
+          {% if search.for_cities %}<div class="truncate text-[11px] text-muted" title="{{ search.for_cities|join:', ' }}">para {{ search.for_cities|join:", " }}</div>{% endif %}
+        </div>
+      </div>
+      <div class="mt-2.5 grid gap-2 text-[11px] text-muted" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+        <div>Tentativas<div class="text-sm font-bold text-ink tabular-nums">{{ search.tries }}</div></div>
+        <div>Última<div class="text-sm font-bold text-ink tabular-nums">{{ search.last|date:"d/m H:i" }}</div></div>
+        <div>Próxima<div class="text-sm font-bold text-ink tabular-nums">{% if order.status == "open" %}agora{% elif not search.looking %}—{% elif search.due %}em breve{% else %}{{ search.next|date:"H:i" }}{% endif %}</div></div>
+      </div>
+    </div>
+    {% endwith %}{% endfor %}
     {% for order in public_orders %}
     <div class="rounded-xl border p-3"
-         style="border-color: {% if order.status == 'open' %}rgba(79,134,185,0.40){% elif order.status == 'done' %}rgba(95,140,78,0.40){% elif order.status == 'failed' %}rgba(169,68,66,0.40){% else %}var(--ik-line){% endif %}; background: #fff;">
+         style="order: {% if order.status == 'open' %}0{% else %}2{% endif %}; border-color: {% if order.status == 'open' %}rgba(79,134,185,0.40){% elif order.status == 'done' %}rgba(95,140,78,0.40){% elif order.status == 'failed' %}rgba(169,68,66,0.40){% else %}var(--ik-line){% endif %}; background: #fff;">
       <div class="flex items-start gap-2.5">
         <img src="{% static order.resource_idx|resource_icon %}" alt="" class="h-8 w-8 shrink-0">
         <div class="min-w-0 flex-1">

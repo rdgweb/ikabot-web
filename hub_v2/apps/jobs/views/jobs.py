@@ -3071,10 +3071,13 @@ class JobDetailView(LoginRequiredMixin, DetailView):
             from apps.market.models import PublicMarketOrder
             from apps.market.public_buy import orders_for_plan
 
-            context["public_orders"] = (orders_for_plan(self.object) if int(self.object.action_code) == 1002
-                                        else list(PublicMarketOrder.objects.filter(
-                                            pk=_safe_json(self.object.inputs_json).get("public_order_id") or None,
-                                        ).prefetch_related("purchases")))   # every run of the 812 shows its order
+            if int(self.object.action_code) == 1002:
+                plan_orders = orders_for_plan(self.object)
+                context["public_orders"], context["public_searches"] = plan_orders["orders"], plan_orders["searches"]
+            else:   # every run of the 812 shows its order
+                context["public_orders"] = list(PublicMarketOrder.objects.filter(
+                    pk=_safe_json(self.object.inputs_json).get("public_order_id") or None,
+                ).prefetch_related("purchases"))
         context["piracy_display"] = JobListView._piracy_display(self.object)
         context["abandon_colony_display"] = JobListView._abandon_colony_display(self.object)
         context["barbarians_display"] = JobListView._barbarians_display(self.object)

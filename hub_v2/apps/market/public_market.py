@@ -101,6 +101,17 @@ def _offer_row(scan, o: dict, internal: set[int]) -> PublicMarketOffer:
     )
 
 
+def _market_level(game_account, city_id: int) -> int:
+    """The Branch Office level of one city in the account's last reading (0 = unknown)."""
+    from .services import _find_branchoffice_info
+
+    cities = AccountSnapshot._base_manager.filter(game_account=game_account).values_list("cities", flat=True).first()
+    for city in cities if isinstance(cities, list) else []:
+        if isinstance(city, dict) and _int(city.get("id")) == int(city_id):
+            return _int((_find_branchoffice_info(city) or {}).get("level"))
+    return 0
+
+
 def save_public_market_scans(game_account, scans: list, *, job=None) -> dict[str, int]:
     """Replace what each scanned market city of this account sees. Returns counters."""
     now = timezone.now()
@@ -132,7 +143,12 @@ def save_public_market_scans(game_account, scans: list, *, job=None) -> dict[str
                 ])
                 existing.offers_count = existing.offers.count()
                 existing.scanned_at = now
-                existing.save(update_fields=["offers_count", "scanned_at", "updated_at"])
+                if _amount(entry.get("max_range")):
+                    # N-408: the building may have grown since the last full scan; the search used the new range
+                    existing.max_range = existing.range_before = _amount(entry.get("max_range"))
+                    existing.bo_level = _market_level(game_account, city_id) or existing.bo_level
+                existing.save(update_fields=["offers_count", "scanned_at", "max_range", "range_before", "bo_level",
+                                             "updated_at"])
                 created += len(offers)
                 saved_scans += 1
                 continue
