@@ -14,7 +14,7 @@ from apps.accounts.models import Account, GameAccount
 logger = logging.getLogger(__name__)
 
 
-HELD_TEXT = "Esta conta já está em uso em outro cadastro. Fale com o suporte."
+HELD_TEXT = "Esta conta já está em uso em outro cadastro."
 
 
 def held_by(account):

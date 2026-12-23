@@ -106,13 +106,14 @@ class SubaccountsView(OrgPage):
 
     def get_context_data(self, **kwargs):
         from apps.accounts.models import Account
+        from apps.accounts.services.claim import state as claim_state
         from apps.billing.services import active_subaccounts, state_for
 
         ctx = super().get_context_data(**kwargs)
         groups = []
         for account in Account.objects.prefetch_related("game_accounts").order_by("label"):
             worlds = sorted(account.game_accounts.all(), key=lambda ga: (ga.server_language, ga.server_number, ga.name))
-            groups.append({"account": account, "worlds": worlds, "held": any(ga.in_use_elsewhere for ga in worlds)})
+            groups.append({"account": account, "worlds": worlds, "held": claim_state(account) if any(ga.in_use_elsewhere for ga in worlds) else None})
         state = state_for(self.request.organization)
         ctx.update({"groups": groups, "active": active_subaccounts(self.request.organization), "limit": state.limit,
                     "now": timezone.now()})
@@ -128,6 +129,8 @@ class SubaccountsView(OrgPage):
             raise Http404()
         if request.POST.get("rest_world"):
             return self._save_rest(request)
+        if request.POST.get("claim_account"):
+            return self._ask_owner(request)
         world = GameAccount.objects.select_related("account").filter(pk=request.POST.get("world")).first()
         if world is None:
             raise Http404()
@@ -144,6 +147,25 @@ class SubaccountsView(OrgPage):
         world.active = not world.active
         world.save(update_fields=["active", "updated_at"])
         record("gameaccount.updated", target=world, target_label=f"{world.name or world.server_id}: {'ativa' if world.active else 'pausada'}")
+        return redirect("orgs:subaccounts")
+
+    @staticmethod
+    def _ask_owner(request):
+        """N-409: the confirmation e-mail to the owner of a lobby that already works in another registration."""
+        from django.conf import settings
+
+        from apps.accounts.models import Account
+        from apps.accounts.services.claim import send
+        from apps.audit.services import record
+
+        account = Account.objects.filter(pk=request.POST.get("claim_account")).first()
+        if account is None:
+            raise Http404()
+        base = settings.SITE_URL or getattr(settings, "HUB_PUBLIC_URL", "") or request.build_absolute_uri("/").rstrip("/")
+        sent, text = send(account, request.user, base)
+        (messages.success if sent else messages.error)(request, text)
+        if sent:
+            record("account.claim_sent", target=account, target_label=account.label)
         return redirect("orgs:subaccounts")
 
     @staticmethod

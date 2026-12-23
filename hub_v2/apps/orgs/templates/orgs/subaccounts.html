@@ -33,7 +33,16 @@
 {% for group in groups %}
 <div class="org-panel" style="margin-bottom: .9rem;">
   <h3><i class="bi bi-controller"></i> {{ group.account.label }} {% if not group.account.active %}<span class="org-chip off">conta pausada</span>{% endif %}{% if group.held %}<span class="org-chip bad">em outro cadastro</span>{% endif %}</h3>
-  {% if group.held %}<p class="text-sm text-muted" style="margin: -.2rem 0 .6rem;">Esta conta já está em uso em outro cadastro. Fale com o suporte.</p>{% endif %}
+  {% if group.held %}
+  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; margin: -.1rem 0 .7rem;">
+    <span class="text-sm text-muted" style="flex: 1 1 16rem;">Esta conta já está em uso em outro cadastro. {% if not group.held.email %}<a href="{% url 'support:create' %}" class="link-sea">Fale com o suporte</a>.{% elif group.held.sent_at %}E-mail enviado para <b class="ik-pv">{{ group.held.email }}</b> em {{ group.held.sent_at|date:"d/m H:i" }}.{% else %}Se ela é sua, confirme pelo e-mail do GameForge: <b class="ik-pv">{{ group.held.email }}</b>{% endif %}{% if group.held.email %}<br>Sem acesso a esse e-mail? <a href="{% url 'support:create' %}" class="link-sea">Fale com o suporte</a>.{% endif %}</span>
+    {% if group.held.email and can_run %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="claim_account" value="{{ group.account.pk }}">
+      <button type="submit" class="btn {% if group.held.sent_at %}btn-secondary{% else %}btn-primary{% endif %} btn-sm"><i class="bi bi-envelope"></i> {% if group.held.sent_at %}Enviar de novo{% else %}Confirmar por e-mail{% endif %}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
   {% for world in group.worlds %}
   <div class="org-row" style="flex-wrap: wrap;" x-data="{ rest: false }">
     <div class="main"><b>{{ world.name|default:world.server_id }}</b><span>{% with wname=world.server_id|world_name %}{% if wname %}<span class="ik-pv">{{ wname }}</span> · {% endif %}{% endwith %}{{ world.server_language|upper }} · mundo {{ world.server_number }}</span></div>

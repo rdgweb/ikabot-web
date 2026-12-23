@@ -1,0 +1,37 @@
+{% extends "orgs/public_base.html" %}
+{% load hub_tags %}
+{% block title %}Confirmar conta — IkaHub{% endblock %}
+
+{% block content %}
+<style>
+  .cl-list { margin: 1rem 0 1.2rem; border-top: 1px solid #ece0c8; }
+  .cl-list div { display: flex; justify-content: space-between; gap: .8rem; padding: .55rem .1rem; border-bottom: 1px solid #ece0c8; }
+  .cl-ok { font-size: 2rem; line-height: 1; color: #5f8c4e; margin-bottom: .6rem; }
+</style>
+<div class="pub-card">
+  {% if step == "invalid" %}
+  <h1 class="text-lg font-bold mb-2">Link inválido</h1>
+  <p class="pub-muted">Este link já foi usado ou expirou. Peça outro em Subcontas.</p>
+  {% else %}
+  {% if step == "done" %}
+  <div class="cl-ok"><i class="bi bi-check-circle"></i></div>
+  <h1 class="text-lg font-bold">Conta confirmada</h1>
+  <p class="pub-muted">Ela já pode ser usada no cadastro novo.</p>
+  {% else %}
+  <h1 class="text-lg font-bold">Usar esta conta no cadastro novo?</h1>
+  <p class="pub-muted">No cadastro anterior ela fica pausada.</p>
+  {% endif %}
+  <div class="cl-list">
+    {% for c in characters %}<div><b>{{ c.name }}</b><span class="pub-muted">{{ c.server|world }}</span></div>{% endfor %}
+  </div>
+  {% if step == "ask" %}
+  <form method="post">{% csrf_token %}
+    <button type="submit" class="btn btn-primary w-full"><i class="bi bi-check-lg"></i> Confirmar</button>
+  </form>
+  <p class="pub-muted" style="margin-top: .9rem;">Não foi você? Feche esta página e troque a senha do GameForge.</p>
+  {% else %}
+  <a href="/login/" class="btn btn-primary w-full">Entrar no IkaHub</a>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

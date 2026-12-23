@@ -117,6 +117,14 @@ def lobby_error_detail(resp, body=None) -> str:
     return _SECRET_LIKE.sub("<oculto>", detail)[:240]
 
 
+def lobby_user(data) -> dict:
+    """N-409: the user's e-mail, whether Gameforge validated it, and the Gameforge account id. Never logged."""
+    if not isinstance(data, dict) or "@" not in str(data.get("email") or ""):
+        return {}
+    return {"email": str(data["email"]).strip()[:255], "validated": data.get("validated") is True,
+            "gameforge_id": str(data.get("gameforgeAccountId") or data.get("userId") or "")[:64]}
+
+
 class LobbyAuthenticator:
     """Handles all Gameforge lobby authentication.
 
@@ -138,6 +146,7 @@ class LobbyAuthenticator:
         self.hub = hub
         self.user_agent = user_agent
         self._context = dict(context) if context else None
+        self.user: dict = {}      # N-409: what the lobby says about the logged-in user, from the last token check
 
     # ── Regional context (N-74) ──────────────────────────────────────────
 
@@ -230,9 +239,15 @@ class LobbyAuthenticator:
                 "https://lobby.ikariam.gameforge.com/api/users/me",
                 timeout=15,
             )
-            return resp.status_code == 200
+            if resp.status_code != 200:
+                return False
         except Exception:
             return False
+        try:
+            self.user = lobby_user(resp.json())
+        except Exception:  # noqa: BLE001 - the token is good whatever the body says
+            self.user = {}
+        return True
 
     def fetch_accounts(self, lobby_token: str) -> list[dict]:
         """GET /api/users/me/accounts — returns raw account list.

@@ -21,6 +21,7 @@ from .views import ApiDocsView, AuthenticatedSchemaView, HtmxLogoutView
 handler404 = "config.views.custom_404"
 handler500 = "config.views.custom_500"
 
+from apps.accounts.views.claim import ClaimConfirmView  # noqa: E402
 from apps.orgs.invite_views import InviteAcceptView, InviteManageView  # noqa: E402
 from apps.orgs.system_views import OrganizationsView, OrganizationView  # noqa: E402
 from apps.website import views as site_views  # noqa: E402
@@ -81,6 +82,7 @@ urlpatterns = [
     path("organizacao/", include("apps.orgs.urls")),
     # N-106: beta by invitation (terms and the invitation link are public; the list is the team's)
     path("termos/", site_views.old_terms, name="terms"),
+    path("confirmar-conta/<str:token>/", ClaimConfirmView.as_view(), name="account-claim"),   # N-409
     path("convite/<str:token>/", InviteAcceptView.as_view(), name="invite-accept"),
     path("users/convites/", InviteManageView.as_view(), name="invites"),
     # N-207 / N-235: the bell at the top, the notices page and the preferences

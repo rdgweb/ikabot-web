@@ -2,6 +2,7 @@ from django.urls import path
 
 from .api.agent import (
     AccountLobbyProxiesView,
+    AccountLobbyUserView,
     AgentConfigView,
     AgentHeartbeatView,
     AgentRegisterView,
@@ -29,5 +30,6 @@ urlpatterns = [
     path("heartbeat/", AgentHeartbeatView.as_view(), name="heartbeat"),
     path("config/", AgentConfigView.as_view(), name="config"),
     path("accounts/<uuid:account_id>/lobby-proxies/", AccountLobbyProxiesView.as_view(), name="lobby-proxies"),
+    path("accounts/<uuid:account_id>/lobby-user/", AccountLobbyUserView.as_view(), name="lobby-user"),
     path("sessions/", AgentSessionView.as_view(), name="sessions"),
 ]

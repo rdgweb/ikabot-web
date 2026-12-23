@@ -39,6 +39,7 @@ SCOPES: dict[str, tuple[str, str, bool]] = {
     "proxy.ProxyPeriod": ("organization", "org", False),
     # by GameForge account
     "accounts.GameAccount": ("account", "account", False),
+    "accounts.AccountClaim": ("account", "account", False),
     "jobs.Workflow": ("account", "account", False),
     "jobs.CityExpansionScope": ("workflow__account", "account", False),
     "jobs.CityExpansionProposal": ("scope__workflow__account", "account", False),

@@ -52,9 +52,28 @@
   <h3 class="text-sm font-semibold text-ink mb-3">Informações do Lobby</h3>
   <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
     <div>
-      <dt class="text-muted">Email</dt>
-      <dd class="mt-0.5 ik-pv">{{ account.email }}</dd>
+      <dt class="text-muted">E-mail</dt>
+      <dd class="mt-0.5"><span class="ik-pv">{{ account.email }}</span></dd>
     </div>
+    {% if account.lobby_read_at %}
+    <div>
+      <dt class="text-muted">E-mail no lobby</dt>
+      <dd class="mt-0.5"><span class="ik-pv">{{ account.lobby_email }}</span>
+        {% if account.lobby_email|lower != account.email|lower %}<span class="badge badge-warning ml-1">Diferente do cadastro</span>{% endif %}
+        {% if account.lobby_email_validated %}<span class="badge badge-success ml-1">Validado</span>{% else %}<span class="badge badge-warning ml-1">Não validado</span>{% endif %}
+      </dd>
+    </div>
+    {% if account.lobby_user_id %}
+    <div>
+      <dt class="text-muted">ID no GameForge</dt>
+      <dd class="mt-0.5 font-mono text-xs"><span class="ik-pv">{{ account.lobby_user_id }}</span></dd>
+    </div>
+    {% endif %}
+    <div>
+      <dt class="text-muted">Lido no lobby</dt>
+      <dd class="mt-0.5">{{ account.lobby_read_at|date:"d/m/Y H:i" }}</dd>
+    </div>
+    {% endif %}
     <div>
       <dt class="text-muted">Nó</dt>
       <dd class="mt-0.5">
@@ -180,7 +199,7 @@
             {% if ga.blocked %}
               <span class="badge badge-danger">Bloqueado</span>
             {% elif ga.in_use_elsewhere %}
-              <span class="badge badge-warning" title="Esta conta já está em uso em outro cadastro. Fale com o suporte.">Em outro cadastro</span>
+              <span class="badge badge-warning" title="Esta conta já está em uso em outro cadastro. Veja em Subcontas.">Em outro cadastro</span>
             {% elif ga.active %}
               <span class="badge badge-success">Ativo</span>
             {% else %}

@@ -83,6 +83,8 @@ ACTIONS = {
     "user.email_changed": ("usuarios", "Confirmou troca de e-mail"),
     "user.deleted": ("usuarios", "Apagou usuário"),
     "membership.changed": ("usuarios", "Mudou papel"),
+    "account.claim_sent": ("contas", "Pediu confirmação da conta por e-mail"),
+    "account.claimed": ("contas", "Conta confirmada por e-mail"),
     "credentials.delivered": ("credenciais", "Senhas entregues ao agente"),
     "invite.created": ("usuarios", "Criou convite"),
     "invite.accepted": ("usuarios", "Aceitou convite e os termos"),

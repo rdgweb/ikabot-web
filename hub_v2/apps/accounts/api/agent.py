@@ -429,6 +429,25 @@ class AccountLobbyProxiesView(APIView):
         )
 
 
+class AccountLobbyUserView(APIView):
+    """POST /api/agent/accounts/<uuid:account_id>/lobby-user/ -- N-409: the lobby's own e-mail for this account."""
+
+    authentication_classes = [AgentTokenAuthentication]
+    permission_classes = [IsAgent]
+
+    @extend_schema(request=None, responses={200: None})
+    def post(self, request, account_id):
+        email = str(request.data.get("email") or "").strip()[:255]
+        if "@" not in email:
+            return Response({"error": "email is required."}, status=status.HTTP_400_BAD_REQUEST)
+        updated = Account._base_manager.filter(pk=account_id, node=request._request.agent_node).update(
+            lobby_email=email, lobby_email_validated=request.data.get("validated") is True,
+            lobby_user_id=str(request.data.get("gameforge_id") or "")[:64], lobby_read_at=timezone.now())
+        if not updated:
+            return Response({"error": "Account not found."}, status=status.HTTP_404_NOT_FOUND)
+        return Response({"ok": True})
+
+
 class AgentSessionView(APIView):
     """
     POST /api/agent/sessions/

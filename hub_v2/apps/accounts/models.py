@@ -285,6 +285,11 @@ class Account(UUIDTimestampModel):
     platform_agent_billed = models.BooleanField(default=False)
     platform_agent_payment_id = models.CharField(max_length=64, blank=True, default="")   # the prorated charge to switch it on
     platform_agent_payment_url = models.URLField(blank=True, default="")
+    # N-409: what the lobby says about this account, read by the agent when it enters the lobby
+    lobby_email = models.CharField(max_length=255, blank=True, default="")
+    lobby_email_validated = models.BooleanField(default=False)
+    lobby_user_id = models.CharField(max_length=64, blank=True, default="")
+    lobby_read_at = models.DateTimeField(null=True, blank=True)
     platform_agent_node = models.ForeignKey("Node", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     previous_node = models.ForeignKey("Node", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
 
@@ -305,6 +310,23 @@ class Account(UUIDTimestampModel):
         with transaction.atomic():
             validate_account_node(self, lock=True)
             return super().save(*args, **kwargs)
+
+
+class AccountClaim(UUIDTimestampModel):
+    """N-409: a confirmation e-mail sent to a lobby's owner so the lobby changes registration; the link's token is
+    kept only as a hash, works once and expires."""
+
+    objects = OrgScopedManager()  # the link itself is looked up past the scope: its owner may be logged in elsewhere
+
+    account = models.ForeignKey(Account, on_delete=models.CASCADE, related_name="claims")
+    holder = models.ForeignKey(Account, on_delete=models.CASCADE, related_name="+")
+    token_hash = models.CharField(max_length=64, unique=True)
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
 
 
 class GameAccount(UUIDTimestampModel):

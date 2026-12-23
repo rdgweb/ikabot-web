@@ -116,6 +116,8 @@ class DiscoverCharactersRunner(BaseRunner):
                 )
 
             self.log(jid, "info", "Autenticação no lobby bem-sucedida")
+            if not getattr(auth, "user", None) and auth.validate_token(lobby_token):
+                self.game_sessions.report_lobby_user(aid, auth)      # N-409: a login just made did not read it yet
 
             # ── 3. Fetch accounts list ──
             self.log(jid, "info", "Buscando lista de personagens...")

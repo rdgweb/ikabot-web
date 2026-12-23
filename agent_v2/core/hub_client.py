@@ -339,6 +339,11 @@ class HubClient:
             payload["failed"] = list(failed)
         return self._post(f"/api/agent/accounts/{account_id}/lobby-proxies", payload)
 
+    def report_lobby_user(self, *, account_id: str, email: str, validated: bool, gameforge_id: str) -> dict:
+        """N-409: the e-mail the lobby has for this account."""
+        return self._post(f"/api/agent/accounts/{account_id}/lobby-user",
+                          {"email": email, "validated": validated, "gameforge_id": gameforge_id})
+
     def sync_construction_reservations(
         self,
         *,

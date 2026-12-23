@@ -67,6 +67,10 @@ class VacationHold(LoginCooldownActive):
         )
 
 
+logger = logging.getLogger(__name__)
+_REPORTED_USERS: dict[str, dict] = {}
+
+
 class GameSessionService:
     """Owns the policy for acquiring valid lobby and game sessions."""
 
@@ -241,12 +245,26 @@ class GameSessionService:
                         value=cached,
                     )
                     auth.session.cookies.set_cookie(cookie_obj)
+                    self.report_lobby_user(account_id, auth)
                     return cached
                 self.sessions.invalidate_lobby_token(account_id)
 
             token = auth.authenticate(email, password, hint)
             self.sessions.save_lobby_token(account_id, token)
+            self.report_lobby_user(account_id, auth)
             return token
+
+    def report_lobby_user(self, account_id: str, auth) -> None:
+        """N-409: the hub keeps the account's real e-mail, read with the token check that already happens. Told once
+        per process while it stays the same; an older hub or a failure never touches the login."""
+        user = getattr(auth, "user", None)
+        if not isinstance(user, dict) or not user or _REPORTED_USERS.get(str(account_id)) == user:
+            return
+        try:
+            self.hub.report_lobby_user(account_id=str(account_id), **user)
+            _REPORTED_USERS[str(account_id)] = dict(user)
+        except Exception:  # noqa: BLE001
+            logger.info("Lobby user of account %s not reported", account_id)
 
     def authenticate_lobby(
         self,
