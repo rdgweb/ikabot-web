@@ -196,6 +196,13 @@ def _resume_orphaned_loop(locked: Job, *, now, elapsed_seconds: int) -> str | No
     return None
 
 
+def _open_market_order(job: Job):
+    from apps.market.follow_up import order_of
+
+    order = order_of(job)
+    return order if order is not None and order.status == "open" else None
+
+
 def _is_job_stale(job: Job, *, now) -> bool:
     if job.lease_expires_at:
         return job.lease_expires_at <= now
@@ -342,6 +349,17 @@ def recover_stale_running_jobs(*, node: Node | None = None) -> dict[str, int]:
                 locked.status = "error"
                 locked.exit_code = 98
                 action = f"marcada como erro; loop nao retomado ({not_resumed})"
+            elif int(locked.action_code) == 812 and (order := _open_market_order(locked)) is not None:
+                # N-410: the purchase goes on; it used to stay open for ever without a job
+                from apps.market.follow_up import pick_up
+
+                next_job = pick_up(order, locked, now=now)
+                order.refresh_from_db()
+                resumed += 1 if next_job else 0
+                locked.status = "cancelled"
+                locked.exit_code = 98
+                action = (f"a compra continua no job {next_job.pk}" if next_job
+                          else "a compra foi encerrada" if order.status != "open" else "a compra espera o plano ou a conta voltar")
             else:
                 marked_error += 1
                 locked.status = "error"

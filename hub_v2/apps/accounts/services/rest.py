@@ -72,6 +72,7 @@ def put_off_reason(ga, now, length_hours: float) -> tuple[str, object, float]:
     from apps.game.models import AccountSnapshot
     from apps.game.services.movements import account_movements
     from apps.game.services.vacation import read_vacation_state
+    from apps.market.follow_up import still_sailing
     from apps.market.models import PublicMarketPurchase
 
     if ga.login_blocked_until and ga.login_blocked_until > now:
@@ -92,7 +93,7 @@ def put_off_reason(ga, now, length_hours: float) -> tuple[str, object, float]:
             if left - WINE_MARGIN_HOURS < SHORTEST_REST_HOURS:
                 return f"vinho acaba em {city.get('name') or city.get('id')}", None, length_hours
             length_hours = left - WINE_MARGIN_HOURS
-    if PublicMarketPurchase.objects.filter(order__game_account=ga, status="traveling").exists():
+    if PublicMarketPurchase.objects.filter(still_sailing(now), order__game_account=ga).exists():
         return "compra do mercado a caminho", None, length_hours
     return "", None, length_hours
 

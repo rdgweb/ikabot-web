@@ -226,6 +226,9 @@ class AgentHeartbeatView(APIView):
                 node = Node.objects.get(pk=node_id)
                 recover_stale_running_jobs(node=node)
                 recover_stale_scheduled_jobs(node=node)
+                from apps.market.follow_up import sweep as sweep_purchases
+
+                sweep_purchases(node)          # N-410: general market purchases left without a job
             except Exception as exc:
                 logger.warning("Failed to recover stale jobs for node %s: %s", node_id, exc)
 
