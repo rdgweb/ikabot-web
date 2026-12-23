@@ -25,10 +25,6 @@
         <div class="min-w-0 flex-1">
           <div class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--ik-sea);">Expansão e reserva</div>
           <div class="mt-1 text-base font-semibold text-ink">Fundar colônia manualmente</div>
-          <p class="mt-1 text-xs leading-relaxed text-muted">
-            Serve tanto para expansão direta quanto para abrir espaço estratégico em ilhas que você quer preservar.
-            O runner automático de verificação de ilhas pode reutilizar esta mesma ação depois.
-          </p>
         </div>
       </div>
     </div>
@@ -42,13 +38,15 @@
         <div class="text-[10px] uppercase tracking-[0.16em] text-muted">Maior palácio</div>
         <div class="mt-1 text-xl font-semibold text-ink">Lv {{ colonize_ui.palace_level|default:0 }}</div>
       </div>
-      <div class="rounded-[18px] border px-4 py-3" style="border-color: {% if colonize_ui.can_found_now %}var(--l-5f8c4e-300, rgba(95,140,78,0.30)){% else %}var(--l-cc6b4a-240, rgba(204,107,74,0.24)){% endif %}; background: var(--b-ffffff-720, rgba(255,255,255,0.72));">
+      <div class="rounded-[18px] border px-4 py-3" style="border-color: {% if colonize_ui.can_found_now and not colonize_ui.no_city_has_citizens %}var(--l-5f8c4e-300, rgba(95,140,78,0.30)){% else %}var(--l-cc6b4a-240, rgba(204,107,74,0.24)){% endif %}; background: var(--b-ffffff-720, rgba(255,255,255,0.72));">
         <div class="text-[10px] uppercase tracking-[0.16em] text-muted">Capacidade</div>
-        <div class="mt-1 text-sm font-semibold" style="color: {% if colonize_ui.can_found_now %}var(--ik-good){% else %}var(--ik-bad){% endif %};">
-          {% if colonize_ui.can_found_now %}
-          Pode fundar agora
-          {% else %}
+        <div class="mt-1 text-sm font-semibold" style="color: {% if colonize_ui.can_found_now and not colonize_ui.no_city_has_citizens %}var(--ik-good){% else %}var(--ik-bad){% endif %};">
+          {% if not colonize_ui.can_found_now %}
           Exige palácio {{ colonize_ui.next_required_palace_level }}
+          {% elif colonize_ui.no_city_has_citizens %}
+          Faltam cidadãos livres
+          {% else %}
+          Pode fundar agora
           {% endif %}
         </div>
       </div>
@@ -57,76 +55,7 @@
 
   <input type="hidden" name="{{ form.source_city_id.html_name }}" x-model="selectedCity">
 
-  <div class="overflow-hidden rounded-[24px] border shadow-[0_10px_28px_rgba(87,66,24,0.08)]"
-       style="border-color: var(--l-dbc9a7-860, rgba(219,201,167,0.86)); background: var(--b-ffffff-840, rgba(255,255,255,0.84));">
-    <div class="border-b px-4 py-3" style="border-color: var(--l-dbc9a7-820, rgba(219,201,167,0.82));">
-      <div class="text-sm font-semibold text-ink">Cidade de origem</div>
-      <p class="mt-1 text-xs text-muted">Escolha a cidade que vai enviar os recursos iniciais e o navio de colônia.</p>
-    </div>
-    <div class="grid gap-3 px-4 py-4 lg:grid-cols-2">
-      {% for city in colonize_ui.source_cities %}
-      <label
-        class="group relative cursor-pointer overflow-hidden rounded-[20px] border transition-all duration-150 hover:translate-y-[-1px] hover:shadow-[0_10px_24px_rgba(79,134,185,0.12)]"
-        :style="selectedCity === '{{ city.id|escapejs }}'
-          ? 'border-color: var(--ik-sea); background: linear-gradient(180deg, var(--b-4f86b9-100, rgba(79,134,185,0.10)), var(--b-ffffff-960, rgba(255,255,255,0.96)));'
-          : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-880, rgba(255,255,255,0.88));'"
-        data-city-option="{{ city.id }}"
-        data-city-name="{{ city.name|default:'Cidade' }}"
-      >
-        <input type="radio"
-               class="sr-only"
-               name="colonize-source-city-card"
-               value="{{ city.id }}"
-               @change="selectedCity = '{{ city.id|escapejs }}'"
-               {% if form.source_city_id.value|stringformat:"s" == city.id|stringformat:"s" %}checked{% endif %}>
-        <div class="ik-top-band absolute inset-x-0 top-0 h-14"
-             style="background: linear-gradient(135deg, var(--b-4f86b9-160, rgba(79,134,185,0.16)), var(--b-4f86b9-20, rgba(79,134,185,0.02)));"></div>
-        <div class="relative p-4">
-          <div class="flex items-start gap-3">
-            <div class="relative shrink-0">
-              <div class="flex h-12 w-12 items-center justify-center rounded-[16px] border"
-                   style="border-color: var(--l-4f86b9-180, rgba(79,134,185,0.18)); background: linear-gradient(180deg, var(--b-fffdf8, #fffdf8), var(--b-f4ecda, #f4ecda));">
-                <img src="{{ city.city_art }}" alt="" class="h-8 w-8 object-contain">
-              </div>
-              <div class="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-white shadow-sm">
-                <img src="{{ city.tradegood_icon }}" alt="{{ city.tradegood_name }}" class="h-4 w-4 object-contain">
-              </div>
-            </div>
-            <div class="min-w-0 flex-1">
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="truncate text-sm font-semibold text-ink">{{ city.name|default:"Cidade" }}</div>
-                  <div class="mt-1 text-[11px] text-muted">
-                    {% if city.x and city.y %}<span class="ik-pv">[{{ city.x }}:{{ city.y }}]</span>{% endif %}
-                    {% if city.tradegood_name %}<span> • {{ city.tradegood_name }}</span>{% endif %}
-                  </div>
-                </div>
-                <span class="inline-flex h-7 w-7 items-center justify-center rounded-full border"
-                      :style="selectedCity === '{{ city.id|escapejs }}'
-                        ? 'border-color: var(--ik-sea); color: white; background: var(--on-sea, var(--ik-sea));'
-                        : 'border-color: var(--l-4f86b9-240, rgba(79,134,185,0.24)); color: var(--ik-sea); background: var(--b-4f86b9-60, rgba(79,134,185,0.06));'">
-                  <i class="bi" :class="selectedCity === '{{ city.id|escapejs }}' ? 'bi-check-lg' : 'bi-send'"></i>
-                </span>
-              </div>
-              <div class="mt-3 flex flex-wrap gap-1.5">
-                {% for resource in city.resource_cards %}
-                <span class="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-medium"
-                      style="border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-860, rgba(255,255,255,0.86));">
-                  <img src="{{ resource.icon }}" alt="{{ resource.label }}" class="h-3.5 w-3.5 object-contain">
-                  <span>{{ resource.amount|default:0 }}</span>
-                </span>
-                {% endfor %}
-              </div>
-            </div>
-          </div>
-        </div>
-      </label>
-      {% endfor %}
-    </div>
-    {% for error in form.source_city_id.errors %}
-    <p class="px-4 pb-4 form-error"><i class="bi bi-exclamation-circle text-[10px]"></i> {{ error }}</p>
-    {% endfor %}
-  </div>
+  {% include "jobs/partials/colonize_cities.html" %}
 
   <div class="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]">
     {% include "jobs/partials/colonize_island_lookup.html" %}

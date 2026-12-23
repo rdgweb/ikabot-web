@@ -30,6 +30,7 @@ from .create import (
     JobEditFormView,
     JobPlanQuickPatchView,
     JobSendResourcesView,
+    ColonizeCitiesView,
     ColonizeIslandLookupView,
     RaidCityLookupView,
     ColonizeIslandRefreshView,

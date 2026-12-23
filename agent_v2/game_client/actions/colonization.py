@@ -81,6 +81,40 @@ def _extract_feedback_messages(data: Any) -> list[str]:
     return messages
 
 
+COLONY_CITIZENS = 40
+
+
+def _refusal_reason(data: Any, source_city_id: int | str) -> str:
+    """N-415: why the game opened the colony screen without its form: its own message, what the header shows missing in the
+    source city, or the text of the screen."""
+    said = _extract_feedback_messages(data)
+    if said:
+        return said[0]
+    missing, screen = [], ""
+    for entry in data if isinstance(data, list) else []:
+        if not isinstance(entry, list) or len(entry) < 2:
+            continue
+        if entry[0] == "updateGlobalData" and isinstance(entry[1], dict):
+            header = entry[1].get("headerData")
+            header = header if isinstance(header, dict) else {}
+            menu = header.get("cityDropdownMenu")
+            chosen = str(menu.get("selectedCity") or "") if isinstance(menu, dict) else ""
+            stock = header.get("currentResources")
+            if chosen == f"city_{source_city_id}" and isinstance(stock, dict) and stock.get("citizens") is not None:
+                citizens = int(float(stock["citizens"]))
+                if citizens < COLONY_CITIZENS:
+                    missing.append(f"a cidade de origem tem {citizens} de {COLONY_CITIZENS} cidadãos livres")
+            if header.get("freeTransporters") is not None and int(float(header["freeTransporters"])) <= 0:
+                missing.append("nenhum barco mercante livre")
+        elif entry[0] == "changeView" and isinstance(entry[1], list) and len(entry[1]) > 1:
+            html = re.sub(r"<(script|style)\b.*?</\1>", " ", str(entry[1][1]), flags=re.IGNORECASE | re.DOTALL)
+            screen = " ".join(unescape(re.sub(r"<[^>]+>", " ", html)).split())[:240]
+    parts = [", ".join(missing)] if missing else []
+    if screen:
+        parts.append(f"tela do jogo: {screen}")
+    return ". ".join(parts) or "a tela veio sem o formulário"
+
+
 def _extract_numeric_input_value(html: str, field_name: str, default: int = 0) -> int:
     pattern = (
         r'<input[^>]+name=["\']%s["\'][^>]*value=["\']([^"\']*)["\']'
@@ -208,10 +242,7 @@ class ColonizationPreviewAction(BaseAction):
         html = _extract_colonization_html(data)
         hidden = _extract_hidden_inputs(html)
         if hidden.get("function") != "startColonization":
-            feedback = _extract_feedback_messages(data)
-            if feedback:
-                raise ActionError(f"Colonization form not found: {feedback[0]}", action="colonize_preview")
-            raise ActionError("Colonization form not found", action="colonize_preview")
+            raise ActionError(f"O jogo não abriu a colonização: {_refusal_reason(data, source_city_id)}", action="colonize_preview")
 
         eta = _extract_colonization_eta_v2(html)
         return {

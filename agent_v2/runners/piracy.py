@@ -1474,7 +1474,7 @@ class PiracyMissionRunner(BaseRunner):
                         if self.is_network_error(exc):
                             raise
                         preview = None
-                        self.log(jid, "warn", f"Ciclo especial adiado: o jogo não abriu a colonização ({exc}). "
+                        self.log(jid, "warn", f"Ciclo especial adiado: {exc}. "
                                               f"Tento de novo em {TARGETED_ROOM_RETRY // 3600} h; sigo com as missões.")
                         inputs = {**inputs, "targeted_retry_after": int(time.time()) + TARGETED_ROOM_RETRY}
                         self._report_route(jid, str(target_entry.get("_route_id") or ""), "failed", "o jogo não abriu a colonização")

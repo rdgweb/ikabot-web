@@ -15,13 +15,14 @@ import contextvars
 import json
 import logging
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import ValidationError
 from django.http import HttpResponse, JsonResponse
 from django.template.loader import render_to_string
+from django.utils import timezone
 from django.views import View
 from django.templatetags.static import static
 
@@ -485,6 +486,7 @@ def _construction_city_data(cities):
             "blockade_forces": city.get("blockade_forces") or [],
             "population": int(city.get("population", 0) or 0),
             "free_citizens": int(city.get("free_citizens", 0) or 0),
+            "citizens_known": city.get("free_citizens") is not None,
             "storage_capacity": int(city.get("storage_capacity") or city.get("warehouse_capacity") or 0),   # the agent saves warehouse_capacity
             "tradegood_id": tradegood_id,
             "tradegood_name": tradegood_meta["name"],
@@ -1383,6 +1385,14 @@ def _piracy_context(ga, all_cities: list, snapshot=None) -> dict:
     }
 
 
+COLONY_CITIZENS = 40          # N-415: the citizens that leave the source city to found a colony
+
+
+def _lacks_citizens(city: dict) -> bool:
+    """N-415: the last reading shows this city without the citizens a new colony takes."""
+    return bool(city.get("citizens_known")) and _safe_int(city.get("free_citizens"), 0) < COLONY_CITIZENS
+
+
 def _colonize_context(all_cities: list) -> dict:
     source_cities = []
     palace_level = 0
@@ -1393,6 +1403,7 @@ def _colonize_context(all_cities: list) -> dict:
             for resource in (city.get("resources") or [])
             if str(resource.get("key") or "").strip() in {"wood", "wine", "marble", "crystal", "sulfur"}
         ]
+        city_copy["lacks_citizens"] = _lacks_citizens(city)
         source_cities.append(city_copy)
         for building in (city.get("buildings") or []):
             if str(building.get("building") or "").strip() != "palace":
@@ -1410,6 +1421,8 @@ def _colonize_context(all_cities: list) -> dict:
             "remaining_slots": remaining_slots,
             "can_found_now": palace_level >= city_count,
             "next_required_palace_level": next_required_palace_level,
+            "citizens_needed": COLONY_CITIZENS,
+            "no_city_has_citizens": bool(source_cities) and all(c["lacks_citizens"] for c in source_cities),
         }
     }
 
@@ -2988,6 +3001,61 @@ class JobSendResourcesView(LoginRequiredMixin, View):
         return JsonResponse({"ok": True, "message": "Transporte criado."})
 
 
+class ColonizeCitiesView(LoginRequiredMixin, View):
+    """N-415: the source cities of the colony form. POST asks a new reading of the account; GET follows it and brings the
+    cities back with the numbers just read."""
+
+    PATIENCE = timedelta(minutes=5)
+
+    def post(self, request):
+        ga = self._account(request.POST.get("game_account"))
+        if ga is None:
+            return HttpResponse("")
+        now = timezone.now()
+        if ga.login_blocked_until and ga.login_blocked_until > now:
+            return self._panel(request, ga, waiting_until=ga.login_blocked_until)
+        if not ga.account.node:
+            return self._panel(request, ga, failed=True)
+        job = Job.objects.filter(game_account=ga, action_code=100, status__in=("queued", "running")).order_by("-created_at").first()
+        if job is None:
+            job = create_job_with_workflow(account=ga.account, game_account=ga, node=ga.account.node, action_code=100,
+                                           inputs={}, status="queued", created_by=request.user)
+        return self._panel(request, ga, job=job)
+
+    def get(self, request):
+        ga = self._account(request.GET.get("ga"))
+        if ga is None:
+            return HttpResponse("")
+        try:
+            job = Job.objects.filter(game_account=ga, action_code=100, pk=request.GET.get("job")).first()
+        except (ValidationError, ValueError):
+            job = None
+        if job is None or job.status in ("error", "cancelled"):
+            return self._panel(request, ga, failed=True)
+        if job.status == "scheduled":
+            return self._panel(request, ga, waiting_until=job.scheduled_for)
+        if job.status in ("queued", "running"):
+            late = job.created_at < timezone.now() - self.PATIENCE
+            return self._panel(request, ga, job=None if late else job, failed=late)
+        return self._panel(request, ga)
+
+    @staticmethod
+    def _account(identifier):
+        try:
+            return GameAccount.objects.select_related("account__node").filter(pk=identifier, active=True).first()
+        except (ValidationError, ValueError):
+            return None
+
+    @staticmethod
+    def _panel(request, ga, job=None, failed=False, waiting_until=None):
+        snapshot = AccountSnapshot.objects.filter(game_account=ga).first()
+        return HttpResponse(render_to_string("jobs/partials/colonize_cities.html", {
+            **_colonize_context(_construction_city_data(_get_cities(ga))), "game_account": ga,
+            "construction_snapshot_at": getattr(snapshot, "updated_at", None),
+            "reading_job": job, "reading_failed": failed, "waiting_until": waiting_until,
+        }, request=request))
+
+
 class ColonizeIslandLookupView(LoginRequiredMixin, View):
     """GET: resolve current dump island by coords and render the slot selector partial."""
 
@@ -3336,6 +3404,12 @@ class JobSubmitView(LoginRequiredMixin, View):
                     request=request,
                 )
                 return HttpResponse(html)
+        if int(action_code) == 820:
+            source = next((c for c in construction_cities if str(c.get("id")) == str(inputs.get("source_city_id"))), None)
+            if source and _lacks_citizens(source):
+                form.add_error("source_city_id", f"{source['name']} tem {source['free_citizens']} de {COLONY_CITIZENS} cidadãos livres.")
+                ctx = _job_form_context(form, action_meta, action_code, ga, construction_cities, request=request)
+                return HttpResponse(render_to_string("jobs/partials/create_step_form.html", ctx, request=request))
         if int(action_code) == 601:
             inputs = self._normalize_island_monitor_inputs(inputs)
         if int(action_code) == 23:
