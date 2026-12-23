@@ -123,7 +123,8 @@
   @keyframes gc-drift { from { background-position: 0 0, 0 0; } to { background-position: -600px 0, -400px 0; } }
   @keyframes gc-caustic { from { background-position: 0 0, 0 0; } to { background-position: 360px 40px, -300px -30px; } }
   .game-card.gc-anim-glow { animation: gc-glow 3.4s ease-in-out infinite; }
-  .game-card.gc-anim-shimmer > .gc-fx { background: linear-gradient(100deg, transparent 38%, rgba(255,255,255,calc(.18 + .5 * var(--gc-int))) 50%, transparent 62%); animation: gc-shine 4.8s ease-in-out infinite; }
+  /* N-416: the gleam runs inside the layer, which clips it; moving the layer itself made the page wider and a phone zoomed out and in */
+  .game-card.gc-anim-shimmer > .gc-fx::before { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 38%, rgba(255,255,255,calc(.18 + .5 * var(--gc-int))) 50%, transparent 62%); animation: gc-shine 4.8s ease-in-out infinite; }
   .game-card.gc-anim-embers > .gc-fx { filter: drop-shadow(0 0 3px rgba(255,120,30,.9));
     background-image: radial-gradient(3.2px 3.2px at 20px 200px, var(--b-ff9a2e, #ff9a2e), transparent), radial-gradient(2.4px 2.4px at 90px 120px, var(--b-ff5a1f, #ff5a1f), transparent), radial-gradient(3.8px 3.8px at 150px 240px, var(--b-ffc04d, #ffc04d), transparent);
     background-size: 170px 220px, 130px 180px, 210px 260px; animation: gc-rise 5.5s linear infinite, gc-flicker 1.3s ease-in-out infinite; }

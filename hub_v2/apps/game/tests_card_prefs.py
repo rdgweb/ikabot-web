@@ -105,3 +105,16 @@ class CardPrefsTests(TestCase):
         self.assertIn("Personalizar conta", page)
         reset = self.client.post(url, {"reset": "1"}).json()
         self.assertEqual(reset["settings"], card_prefs.clean_settings({}))
+
+
+class CardEffectStaysInsideTests(TestCase):
+    def test_the_moving_gleam_is_inside_the_clipped_layer(self):
+        """N-416: the layer itself sliding past the card made the page wider, and a phone zoomed out and in."""
+        import re
+        from pathlib import Path
+
+        css = (Path(__file__).parent / "templates/game/partials/card_customizer.html").read_text(encoding="utf-8")
+        users = re.findall(r"([^{}]+)\{[^{}]*animation:[^;}]*gc-shine", css)
+        self.assertEqual(len(users), 1)
+        self.assertTrue(users[0].strip().endswith("> .gc-fx::before"))
+        self.assertRegex(css, r"\.gc-fx \{[^}]*overflow: hidden")
