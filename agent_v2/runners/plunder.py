@@ -356,9 +356,10 @@ class RaidCityRunner(BaseRunner):
         # Verificar recursos restantes (viagens 2+)
         if trips_done > 0 and min_res_cont > 0:
             intel = self._check_remaining_resources(jid, ga_id, target_city_id)
-            if intel is not None and intel.get("total", 0) < min_res_cont:
+            left = self._left(intel, _parse_int(inputs.get("_looted_total"), 0)) if intel and intel.get("total") else None
+            if left is not None and left < min_res_cont:
                 self.log(jid, "info",
-                         f"[Raid] Recursos {intel.get('total',0):,} < mínimo {min_res_cont:,}. "
+                         f"[Raid] Restam cerca de {left:,} no alvo, mínimo {min_res_cont:,}. "
                          f"Encerrando após {trips_done} viagem(ns).")
                 return self._next_target(jid, inputs)
 
@@ -1411,12 +1412,20 @@ class RaidCityRunner(BaseRunner):
             return free
         from game_client.actions.barbarians import calculate_transporters
 
-        expected = max(0, int(intel["total"]) - looted)
+        expected = self._left(intel, looted)
         needed = max(transporters_needed(expected), calculate_transporters(units) if units else 1)
         if needed >= free:
             return free
         self.log(jid, "info", f"[Raid] Mercantes: {needed} da cota de {free} (saque esperado {expected:,}).")
         return needed
+
+    @staticmethod
+    def _left(intel: dict, looted: int) -> int:
+        """What the raids left of the spied stock. The hub counts every account's raids since the reading (N-417);
+        a hub that does not send it: the reading minus what this job took."""
+        if isinstance(intel.get("remaining"), dict):
+            return sum(int(v or 0) for v in intel["remaining"].values())
+        return max(0, int(intel["total"]) - looted)
 
     def _check_remaining_resources(self, jid: str, ga_id: str, target_city_id: str) -> dict | None:
         """Query hub for latest spy intel and return total resources. None if unavailable."""
@@ -1429,7 +1438,7 @@ class RaidCityRunner(BaseRunner):
                 return None
             resources = intel.get("resources") or {}
             total = sum(int(v) for v in resources.values() if v)
-            return {"total": total, "resources": resources}
+            return {"total": total, "resources": resources, "remaining": intel.get("remaining")}
         except Exception as exc:
             self.log(jid, "warn", f"[Raid] Falha ao verificar recursos restantes: {exc}")
             return None
@@ -1599,7 +1608,7 @@ class RaidCityRunner(BaseRunner):
         shape = {k: int(v) for k, v in (inputs.get("_last_loot") or {}).items() if k in RESOURCE_KEYS and int(v or 0) > 0}
         if not shape:
             intel = self._check_remaining_resources(jid, ga_id, target_city_id) or {}
-            shape = _loot_by_resource(intel.get("resources") or {})
+            shape = _loot_by_resource(intel.get("remaining") or intel.get("resources") or {})
         if not shape:
             return None
         cap = loot_capacity(transporters)

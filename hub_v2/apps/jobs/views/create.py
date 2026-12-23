@@ -1263,6 +1263,13 @@ def _raid_context(ga, initial: dict | None = None) -> dict:
                             except Exception:
                                 pass
 
+            if res_report and resources:
+                from apps.espionage.services.loot import looted_since, remaining
+
+                left = remaining(res_report.data_json, looted_since(
+                    ga.account.organization, ga.server_id, {target_city_id: res_report}).get(target_city_id))
+                resources = {k: left["crystal" if k == "glass" else k] for k in resources}      # N-417
+
             total_res = sum(resources.values())
             raid_target = {
                 "city_id":    target_city_id,

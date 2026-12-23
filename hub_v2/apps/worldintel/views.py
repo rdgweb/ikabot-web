@@ -830,7 +830,7 @@ class WorldTargetsView(WorldIntelBaseView):
             hide_raided = self.request.GET.get("hide_raided") == "1"
             # N-382: a raid sent from here renews the list (the version goes up), so it shows as raided at once
             version = cache.get(_targets_version_key(organization)) or 0
-            key = (f"targets_raid403:{getattr(organization, 'pk', '-')}:{version}:{server_id}:{min_total}::"
+            key = (f"targets_raid417c:{getattr(organization, 'pk', '-')}:{version}:{server_id}:{min_total}::"
                    f"{int(undefended)}")
             found = cache.get(key)
             if found is None:

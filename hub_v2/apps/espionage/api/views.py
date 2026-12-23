@@ -770,6 +770,9 @@ class ScanRaidAlertsView(APIView):
         from apps.espionage.services.garrison import adjusted_garrisons
         defenses = adjusted_garrisons(ga.account.organization, ga.server_id,
                                       {cid: m[6] for cid, m in complete_cities.items()})
+        from apps.espionage.services.loot import looted_since, remaining
+
+        loot = looted_since(ga.account.organization, ga.server_id, {cid: m[5] for cid, m in complete_cities.items()})
 
         checked = 0
         alerted = 0
@@ -790,7 +793,7 @@ class ScanRaidAlertsView(APIView):
             report_upg = missions[26]  # mission 26 — invenções/upgrades (player-scope)
             data_res = report_res.data_json or {}
             data_grn, changes = defenses[cid]
-            resources = _parse_resources_from_data(data_res)
+            resources = remaining(data_res, loot.get(cid))     # N-417: what our raids since the reading left
             troops = _parse_troops_from_data(data_grn or {})
             if not troops and not changes:
                 troops = _parse_troops_from_data(data_res)
@@ -1111,6 +1114,7 @@ class SpyIntelView(APIView):
         "fleet":     {},
         "wall_level": 1,
         "last_updated": "ISO datetime",
+        "remaining":  {"wood": N, ...},   # N-417: resources minus the organization's raids since that reading
     }
     Returns {} if no intel found.
     """
@@ -1155,6 +1159,7 @@ class SpyIntelView(APIView):
             return Response({})
 
         resources: dict[str, int] = {}
+        left:      dict[str, int] = {}
         troops:    dict[str, int] = {}
         fleet:     dict[str, int] = {}
         city_level = 1
@@ -1197,6 +1202,10 @@ class SpyIntelView(APIView):
             parsed_res = _parse_resources_from_data(data)
             if parsed_res and not resources:
                 resources = parsed_res
+                if ga:
+                    from apps.espionage.services.loot import looted_since, remaining
+                    left = remaining(data, looted_since(ga.account.organization, server_id,
+                                                        {target_city_id: report}).get(target_city_id))
 
             parsed_troops = _parse_troops_from_data(data)
             if parsed_troops and not troops:
@@ -1215,6 +1224,7 @@ class SpyIntelView(APIView):
             "fleet":        fleet,
             "wall_level":   wall_level,
             "last_updated": last_updated.isoformat() if last_updated else None,
+            **({"remaining": left} if left else {}),
         })
 
 

@@ -46,7 +46,7 @@
           {% elif t.multi %}<span class="tg-chip bad"><i class="bi bi-people-fill"></i> multi</span>
           {% elif t.queue_position %}<span class="tg-chip sea"><i class="bi bi-list-ol"></i> Na fila · {{ t.queue_position }}º</span>
           {% elif t.state == 'raiding' %}<span class="tg-chip sea"><i class="bi bi-arrow-right-circle"></i> saqueando</span>
-          {% elif t.state == 'raided' %}<span class="tg-chip sea" title="saque enviado por {{ t.raided_by }} depois da leitura do estoque"><i class="bi bi-check2-circle"></i> enviado {{ t.raided_at|date:"d/m H:i" }}</span>
+          {% elif t.state == 'raided' %}<span class="tg-chip sea" {% if t.raided_by %}title="saque enviado por {{ t.raided_by }} depois da leitura do estoque"{% endif %}><i class="bi bi-check2-circle"></i> {% if t.raided_by %}enviado{% else %}saqueado{% endif %} {{ t.raided_at|date:"d/m H:i" }}</span>
           {% elif t.state == 'alerted' %}<span class="tg-chip gold"><i class="bi bi-bell-fill"></i> alertado</span>
           {% else %}<span class="tg-chip good">novo</span>{% endif %}
           {% if not t.ignored %}
@@ -68,12 +68,18 @@
           <a class="link-sea text-[11px] flex items-center gap-1 mb-2" href="{% url 'espionage:list' %}?report={{ t.report_pk }}" title="Abrir relatório de recursos">
             <i class="bi bi-binoculars"></i> Espiado por {{ t.scout|default:"Origem desconhecida" }} · {{ t.read_at|date:"d/m H:i" }} <i class="bi bi-arrow-up-right"></i>
           </a>
+          {% if t.looted %}
+          <div class="tg-looted" title="Último saque {{ t.looted_at|date:'d/m H:i' }}">
+            <span>Saqueado <b>{{ t.looted|intcomma }}</b> · {{ t.raids }} saque{{ t.raids|pluralize }}</span>
+            <span>Espiado <b>{{ t.spied|intcomma }}</b></span>
+          </div>
+          {% endif %}
           <div class="tg-bar">
-            {% for r in t.resources %}{% if r.share %}<span style="width:{{ r.share }}%; background:{% if r.key == 'wood' %}#9a7542{% elif r.key == 'wine' %}#a64466{% elif r.key == 'marble' %}#b9b4ad{% elif r.key == 'crystal' %}#79c6e6{% else %}#e8c547{% endif %};"></span>{% endif %}{% endfor %}{# theme:keep #}
+            {% for r in t.resources %}{% if r.share %}<span title="{{ r.label }}" style="flex:{{ r.share }} 1 0; background:{% if r.key == 'wood' %}#9a7542{% elif r.key == 'wine' %}#a64466{% elif r.key == 'marble' %}#b9b4ad{% elif r.key == 'crystal' %}#79c6e6{% else %}#e8c547{% endif %};">{% if r.looted_share %}<i style="width:{{ r.looted_share }}%"></i>{% endif %}</span>{% endif %}{% endfor %}{# theme:keep #}
           </div>
         </div>
         <div class="tg-res">
-          {% for r in t.resources %}<div><img src="{{ r.icon }}" alt="{{ r.label }}"><b>{{ r.amount|intcomma }}</b></div>{% endfor %}
+          {% for r in t.resources %}<div><img src="{{ r.icon }}" alt="{{ r.label }}"><b>{{ r.amount|intcomma }}</b>{% if r.looted %}<small title="Saqueado">−{{ r.looted|intcomma }}</small>{% endif %}</div>{% endfor %}
         </div>
         {% if t.trip_human %}
         <div class="flex items-center gap-2 text-[11px] min-w-0">

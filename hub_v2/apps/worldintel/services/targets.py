@@ -88,7 +88,7 @@ def _accounts_by_trip(own, target) -> list[dict]:
 
 def raid_targets(organization, server_id: str, *, min_total: int, order: str = "", only_undefended: bool = False,
                  city_ids=None, expired: bool = False) -> dict:
-    """The cities with a valid stock reading at or above `min_total`, with their defense, the troops' trip from our
+    """The cities with a valid stock reading at or above `min_total` (what our raids since then left, N-417), with their defense, the troops' trip from our
     nearest city, and alert and raid state; richest first (or by one resource, or nearest). Possible multi accounts
     come marked and last. `expired` also takes readings past their validity (a queue already confirmed).
     Everything is read in a few queries: the page shows hundreds of targets."""
@@ -99,7 +99,7 @@ def raid_targets(organization, server_id: str, *, min_total: int, order: str = "
     from apps.espionage.api.views import _guess_wall_level_from_city_level
     from apps.espionage.models import RaidAlertSent, SpyReport
     from apps.espionage.services import travel
-    from apps.espionage.services.validity import stock_total
+    from apps.espionage.services.loot import looted_since, remaining
     from apps.jobs.models import Job
     from apps.worldintel.models import PlayerMark, WorldDumpCity
     from apps.jobs.services.eligibility import shown_records
@@ -117,9 +117,11 @@ def raid_targets(organization, server_id: str, *, min_total: int, order: str = "
     for report in (reports
                    .filter(_success_q()).select_related("game_account").order_by("created_at", "pk")
                    .only("game_account__name", "report_id", "target_city_id", "target_city_name", "target_owner", "target_owner_id", "target_x", "target_y",
-                         "data_json", "created_at", "expires_at")):
+                         "data_json", "date_str", "created_at", "expires_at")):
         latest[report.target_city_id] = report
-    rows = [(cid, r, stock_total(r.data_json or {}), r.data_json or {}) for cid, r in latest.items()]
+    loot = looted_since(organization, server_id, latest)
+    left = {cid: remaining(r.data_json, loot.get(cid)) for cid, r in latest.items()}
+    rows = [(cid, r, sum(left[cid].values()), left[cid]) for cid, r in latest.items()]
     rows = [row for row in rows if row[2] >= min_total]
     ids = [row[0] for row in rows]
 
@@ -203,17 +205,25 @@ def raid_targets(organization, server_id: str, *, min_total: int, order: str = "
         if sent and sent.ignored_report_id and sent.ignored_report_id.split("+")[0] == report.report_id:
             reasons.append({"label": "Relatório", "alert": str(sent.pk), "report": sent.ignored_report_id})
         ignored = bool(reasons)
+        taken = loot.get(city_id)
+        spied_stock = remaining(report.data_json, None)
+        spied_total = sum(spied_stock.values())
         last_raid = raided.get(str(city_id))
         raided_after = bool(last_raid and last_raid[0] >= report.created_at)
+        if taken and not raided_after:                  # a raid made in the game: only its combat report is known
+            last_raid, raided_after = (taken.last_at, ""), True
         state = "raiding" if city_id in raiding else "raided" if raided_after else (
             "ignored" if ignored else "alerted" if sent and sent.last_alerted_at else "new")
         out.append({
             "city_id": city_id, "island_id": island, "name": report.target_city_name,
             "owner": report.target_owner, "owner_id": report.target_owner_id, "ally": ally or "",
             "coords": f"{report.target_x}:{report.target_y}" if report.target_x is not None else "",
-            "total": total, "read_at": report.created_at, "expires_at": report.expires_at,
-            "resources": [{"key": key, "label": label, "icon": static(icon), "amount": int(data.get(key) or 0),
-                           "share": round(100 * int(data.get(key) or 0) / total) if total else 0}
+            "total": total, "spied": spied_total, "looted": spied_total - total, "raids": taken.raids if taken else 0,
+            "looted_at": taken.last_at if taken else None, "read_at": report.created_at, "expires_at": report.expires_at,
+            "resources": [{"key": key, "label": label, "icon": static(icon), "amount": data[key],
+                           "looted": spied_stock[key] - data[key],
+                           "looted_share": round(100 * (spied_stock[key] - data[key]) / spied_stock[key]) if spied_stock[key] else 0,
+                           "share": round(100 * spied_stock[key] / spied_total) if spied_total else 0}
                           for key, label, icon in RESOURCES],
             "troops": troops, "ships": ships, "units": units,
             "garrison_at": spied[city_id].created_at if city_id in spied else None,
