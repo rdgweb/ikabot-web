@@ -314,7 +314,7 @@ ACTIONS = {
         "recurring": True,
         "long_running": False,
         "ready": True,
-        "description": "Pesquisa melhorias de unidades na Oficina do Inventor automaticamente. Selecione quais unidades evoluir, nível máximo e reservas de recursos.",
+        "description": "Pesquisa melhorias de unidades na Oficina automaticamente. Selecione quais unidades evoluir, nível máximo e reservas de recursos.",
         "inputs": [
             {
                 "key": "city_id",
@@ -322,7 +322,7 @@ ACTIONS = {
                 "label": "Cidade",
                 "multiple": False,
                 "required": False,
-                "help": "Deixe em branco para processar todas as cidades que possuem Oficina do Inventor.",
+                "help": "Deixe em branco para processar todas as cidades que possuem Oficina.",
             },
             {
                 "key": "target_all",
@@ -383,7 +383,7 @@ ACTIONS = {
         "long_running": False,
         "ready": True,
         "ui_hidden": True,
-        "description": "Lê os níveis da Oficina do Inventor (ataque, defesa e carga dos barcos) para o painel; o status pede uma vez por semana (N-347).",
+        "description": "Lê os níveis da Oficina (ataque, defesa e carga dos barcos) para o painel; o status pede uma vez por semana (N-347).",
         "inputs": [],
     },
     17: {
@@ -398,7 +398,7 @@ ACTIONS = {
         "ready": True,
         "description": "Envia a tripulação em missões piratas automaticamente e converte pontos de captura em força da tripulação.",
         "inputs": [
-            {"key": "city_id", "type": FIELD_CITY_SELECT, "label": "Cidade (com Fortaleza Pirata)", "multiple": False, "required": True, "city_building": "pirateFortress"},
+            {"key": "city_id", "type": FIELD_CITY_SELECT, "label": "Cidade (com Fortaleza dos Piratas)", "multiple": False, "required": True, "city_building": "pirateFortress"},
             # Missão simples (sem agendamento por horário)
             {"key": "mission_level", "type": FIELD_INT, "label": "Nível da missão", "required": True, "default": 7,
              "help": "Nível de fortaleza para a missão (1,3,5,7,9,11,13,15,17). Ignorado se agendamento por horário estiver ativo."},

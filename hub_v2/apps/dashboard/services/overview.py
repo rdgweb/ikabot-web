@@ -31,7 +31,7 @@ GOLD_RUNWAY_WARN = timedelta(hours=48)
 GOLD_RUNWAY_BAD = timedelta(hours=12)
 LEVELS = {"bad": 0, "warn": 1, "info": 2, "ok": 3}
 # N-126: one cache per organization (the scope of the request), never one for everybody
-CACHE_KEY = "dashboard:home:v2:{org}"
+CACHE_KEY = "dashboard:home:v2:{org}:{tz}"     # the times are written in the visitor's time zone
 CACHE_SECONDS = 30
 HISTORY_CACHE_KEY = "dashboard:home:history24h:{org}"
 HISTORY_CACHE_SECONDS = 600
@@ -599,7 +599,7 @@ def build_dashboard(now=None) -> dict:
 
 def dashboard_data() -> dict:
     """The dashboard, rebuilt at most every CACHE_SECONDS (the page refreshes itself every minute)."""
-    key = CACHE_KEY.format(org=_org_key())
+    key = CACHE_KEY.format(org=_org_key(), tz=timezone.get_current_timezone_name())
     data = cache.get(key)
     if data is None:
         data = build_dashboard()

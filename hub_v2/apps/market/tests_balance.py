@@ -187,7 +187,7 @@ class RelationsTests(BalanceBase):
         from .balance import short_gold, why
 
         order = InternalMarketOrder(reason_detail="Tribunal | Esconderijo | missing wood=21887 for level 32")
-        self.assertEqual(why(order), {"city": "Tribunal", "building": "Esconderijo", "icon": "game/buildings/safehouse.png", "level": 32, "missing": 21887})
+        self.assertEqual(why(order), {"city": "Tribunal", "building": "Espionagem", "icon": "game/buildings/safehouse.png", "level": 32, "missing": 21887})
         order.reason_detail = "Pena Capital | Armazem | missing wood=2674 for level 26 | pedido 5000, atendido 2674"
         self.assertEqual((why(order)["building"], why(order)["icon"]), ("Armazém", "game/buildings/warehouse.png"))
         order.reason_detail = "Capital | Residencia do Governador | missing marble=10 for level 7"
@@ -238,7 +238,7 @@ class RelationsTests(BalanceBase):
         second = self.order(self.gamma, self.alpha, MARBLE, 500, 10)
         InternalMarketOrder.objects.filter(pk__in=[first.pk, second.pk]).update(reason_detail="Tribunal | Esconderijo | missing wood=1000 for level 32")
         works = build_balance(30)["works"]
-        hideout = next(work for work in works if work["building"] == "Esconderijo")
+        hideout = next(work for work in works if work["building"] == "Espionagem")
         self.assertEqual((hideout["city"], hideout["level"], hideout["gold"], hideout["orders"]), ("Tribunal", 32, 35_000, 2))
         self.assertEqual((hideout["resources_list"], hideout["sellers_list"]), ([{"idx": WOOD, "amount": 1000}, {"idx": MARBLE, "amount": 500}], ["Beta", "Alpha"]))
         self.assertIn("Sem motivo registrado", [work["building"] for work in works])        # the orders without a reason, together
@@ -248,6 +248,6 @@ class RelationsTests(BalanceBase):
         InternalMarketOrder.objects.filter(pk=order.pk).update(reason_detail="Tribunal | Esconderijo | missing wood=1000 for level 32")
         self.client.force_login(get_user_model().objects.create_user("rodrigo", password="x"))
         page = self.client.get(reverse("market:balance")).content.decode()
-        for text in ("Quem comprou de quem", "Compras entre as contas", "Para quê", "Esconderijo 32", "Em parte",
+        for text in ("Quem comprou de quem", "Compras entre as contas", "Para quê", "Espionagem 32", "Em parte",
                      reverse("market:order-detail", args=[order.pk]), "game/buildings/safehouse.png", "Alpha pagou 35.000 de ouro a Beta"):
             self.assertIn(text, page)

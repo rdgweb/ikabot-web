@@ -16,7 +16,7 @@ from apps.orgs.models import Membership
 
 from . import asaas, plans
 from .models import BillingAccount
-from .services import account_for, active_subaccounts, handle_event, state_of
+from .services import account_for, active_subaccounts, handle_event, local, state_of
 
 logger = logging.getLogger(__name__)
 
@@ -190,7 +190,7 @@ class PlanView(LoginRequiredMixin, TemplateView):
             messages.success(request, f"Faixa mantida: até {limit} subcontas.")
             return None
         if outcome["kind"] == "down":
-            when = timezone.localtime(outcome["when"]).strftime("%d/%m")
+            when = local(outcome["when"]).strftime("%d/%m")
             record("billing.changed", target=request.organization, target_label=f"{old} → {limit} subcontas em {when} · {price}")
             messages.success(request, f"A faixa passa para até {limit} subcontas ({price}/mês) no vencimento de {when}. "
                                       f"Até lá continua a atual.")

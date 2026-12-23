@@ -107,7 +107,7 @@ def trial_notices():
     now = timezone.now()
     end = now + timedelta(days=policy()["trial_days"])
     for account in BillingAccount.objects.filter(status="trial", trial_ends_at__gt=now, trial_ends_at__lte=end):
-        date = timezone.localtime(account.trial_ends_at)
+        date = timezone.localtime(account.trial_ends_at, timezone.get_default_timezone())
         queue(account.organization_id, "trial:" + date.isoformat(), "Seu teste está terminando",
               f"O teste termina em {date:%d/%m/%Y às %H:%M}. Confira as opções em Minha organização › Plano.")
 

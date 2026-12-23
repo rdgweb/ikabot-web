@@ -33,7 +33,7 @@ def billing_notice(request):
             return {}
         days = max(1, left.days + (1 if left.seconds else 0))
         text = (f"Seu teste grátis termina em {days} dia(s). Assine para os jobs não pararem." if is_open
-                else f"Seu acesso de teste vai até {timezone.localtime(state.ends_at):%d/%m}." if state.ends_at else "")
+                else f"Seu acesso de teste vai até {timezone.localtime(state.ends_at, timezone.get_default_timezone()):%d/%m}." if state.ends_at else "")
         level = "warn"
     elif state.code == "overdue":
         text = "O pagamento do plano venceu. Os jobs pausam em até 3 dias se ele não for pago."

@@ -90,6 +90,7 @@ def current_campaign_root(game_account=None, *, server_id=None, organization_id=
 
 def map_summary(dump, root=None, *, history=True) -> dict:
     key = f"world_map:3:{int(history)}:{dump.pk}:{dump.updated_at.timestamp()}:{root.pk if root else '-'}"
+    key += f":{timezone.get_current_timezone_name()}"        # its times are already written out
     summary = cache.get(key)
     if summary is None:
         summary = build_summary(dump, root, history=history)

@@ -15,7 +15,7 @@ from django.db.models import Min
 from django.utils import timezone
 
 from apps.game.models import AccountSnapshot
-from core.catalogs import BUILDING_CATALOG
+from core.catalogs import buildings_by_name
 
 from .models import InternalMarketOrder, PublicMarketOffer
 
@@ -58,7 +58,7 @@ def _plain(text: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFKD", text or "") if not unicodedata.combining(c)).lower().strip()
 
 
-_BUILDINGS = {_plain(item["name"]): item for item in BUILDING_CATALOG.values()}
+_BUILDINGS = {_plain(name): item for name, item in buildings_by_name().items()}
 
 
 def why(order) -> dict | None:

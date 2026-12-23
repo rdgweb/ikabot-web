@@ -29,9 +29,43 @@ GALLERY_GROUPS = (
     ("game/pirate", "Piratas"),
     ("game/buildings", "Edifícios"),
 )
+# how each art is called in the gallery (AguinaldoAR); the buildings take the name in the catalog
+ART_NAMES = {
+    "ariete": "Aríete", "arqueiro": "Arqueiro", "atirador": "Carabineiro", "balao": "Balão-Bombardeiro",
+    "barco_mercante": "Barco Mercante", "barcocatapulta": "Barco Catapulta", "barcomorteiro": "Barco Morteiro",
+    "barcoreparador": "Reparador", "cargueiro": "Cargueiro", "catapulta": "Catapulta", "cozinheiro": "Cozinheiro",
+    "espadachim": "Espadachim", "fundeiro": "Fundeiro", "gigante": "Gigante a Vapor", "girocoptero": "Girocóptero",
+    "hoplita": "Hoplita", "lancachamas": "Lança-Chamas", "lanceiro": "Lanceiro", "medico": "Médico",
+    "morteiro": "Morteiro", "trieme": "Trireme",
+    "dionysus": "Dionísio", "favor": "Favor dos Deuses", "hephaestus": "Hefesto", "pan": "Pã", "plutus": "Pluto",
+    "theia": "Teia", "tyche": "Tique",
+    "PirateBarcoMercante": "Barco Mercante", "PirateBarcoPesca": "Barco de Pesca",
+    "PirateContrabandistas": "Contrabandistas", "PirateDiplomata": "Diplomata", "PirateFenicios": "Fenícios",
+    "PirateNaufragos": "Náufragos", "PirateSubmergivel": "Submergível", "PirateTransporteVinho": "Transporte de Vinho",
+    "PirateTrieme": "Trireme",
+    "townwall": "Muralha da cidade",
+}
+ADVISOR_KITS = {"classico": "Clássico", "fantasia": "Fantasia", "herois": "Heróis", "ikabot": "IkaHub",
+                "scifi": "Ficção científica", "sombrio": "Sombrio", "steampunk": "Steampunk"}
+ADVISOR_NAMES = {"dama_da_mascara": "Dama da Máscara", "sabio": "Sábio", "leao": "Leão", "rei_anao": "Rei Anão",
+                 "oraculo": "Oráculo", "mestre_de_fabrica": "Mestre de Fábrica"}
 MAX_UPLOAD_CHARS = 90_000          # data URI de uma imagem ~128px; o navegador reduz antes de enviar
 _DATA_URI = re.compile(r"^data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$")
 _MAGIC = {"png": b"\x89PNG\r\n\x1a\n", "jpeg": b"\xff\xd8\xff", "webp": b"RIFF"}
+
+
+def _label(folder: str, name: str) -> str:
+    from core.catalogs import BUILDING_CATALOG
+
+    stem = os.path.splitext(name)[0]
+    if folder == "game/conselheiros":
+        kit, _, who = stem.partition("_")
+        return f"{ADVISOR_KITS.get(kit, kit.title())}: {ADVISOR_NAMES.get(who) or who.replace('_', ' ').title()}"
+    if folder == "game/buildings":
+        found = next((info["name"] for info in BUILDING_CATALOG.values() if info.get("icon") == name), "")
+        if found:
+            return found
+    return ART_NAMES.get(stem) or stem.replace("_", " ")
 
 
 @lru_cache(maxsize=1)
@@ -44,8 +78,7 @@ def gallery() -> tuple[dict, ...]:
             continue
         for name in sorted(os.listdir(directory), key=str.lower):
             if name.lower().endswith(".png"):
-                label = os.path.splitext(name)[0].replace("_", " ")
-                items.append({"path": f"{folder}/{name}", "group": group, "label": label})
+                items.append({"path": f"{folder}/{name}", "group": group, "label": _label(folder, name)})
     return tuple(items)
 
 

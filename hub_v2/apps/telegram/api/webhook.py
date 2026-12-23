@@ -724,7 +724,7 @@ class TelegramWebhookView(APIView):
                     chat_id,
                     "Vinculado com sucesso!\n\n"
                     "Este chat recebera <b>todas</b> as notificacoes "
-                    "do ikabot hub.",
+                    "do IkaHub.",
                 )
                 logger.info(
                     "Telegram GLOBAL linked -> chat %s (@%s)",

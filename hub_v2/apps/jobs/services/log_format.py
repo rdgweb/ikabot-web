@@ -431,7 +431,7 @@ def _plain(text: str) -> str:
 def _building(name: str) -> tuple[str, str]:
     """(nome como se escreve, imagem) de um predio citado pelo nome ou pelo codigo do jogo ("safehouse")."""
     if not _BUILDINGS_CACHE:
-        from core.catalogs import BUILDING_CATALOG
+        from core.catalogs import BUILDING_CATALOG, FORMER_BUILDING_NAMES
 
         for code, info in BUILDING_CATALOG.items():
             shown = _accent(str(info.get("name") or code))
@@ -440,6 +440,9 @@ def _building(name: str) -> tuple[str, str]:
             _BUILDINGS_CACHE.setdefault(str(info.get("name") or "").lower(), entry)
             _BUILDINGS_CACHE.setdefault(shown.lower(), entry)
             _BUILDINGS_CACHE.setdefault(_plain(shown).lower(), entry)
+        for old, code in FORMER_BUILDING_NAMES.items():       # logs written with the name used before (N-406)
+            _BUILDINGS_CACHE.setdefault(old.lower(), _BUILDINGS_CACHE[code.lower()])
+            _BUILDINGS_CACHE.setdefault(_plain(old).lower(), _BUILDINGS_CACHE[code.lower()])
     key = str(name or "").strip().lower()
     return _BUILDINGS_CACHE.get(key) or _BUILDINGS_CACHE.get(_plain(key)) or (_accent(str(name or "").strip()), "")
 

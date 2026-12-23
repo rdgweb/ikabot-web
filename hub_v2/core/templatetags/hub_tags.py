@@ -104,7 +104,7 @@ def localtime_format(dt, fmt="%d/%m/%Y %H:%M"):
 
 @register.filter
 def building_name(building_id):
-    """Return localized building name: {{ 'townHall'|building_name }} → 'Prefeitura'"""
+    """Return localized building name: {{ 'townHall'|building_name }} → 'Câmara Municipal'"""
     from core.contracts import get_building_info
     return get_building_info(building_id)["name"]
 

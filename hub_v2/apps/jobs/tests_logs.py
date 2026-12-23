@@ -203,7 +203,7 @@ class LogFormatTests(TestCase):
         self.assertEqual(started["title"], "Obra iniciada em Alexa Trops")
         self.assertEqual(
             [(field["label"], field["value"], field["kind"]) for field in started["fields"]],
-            [("", "Porto 1 → 2", "building"), ("Duração", "4min 18s", "duration"), ("Madeira", "75", "resource"), ("Etapa", "1 de 28", "text")],
+            [("", "Porto Mercantil 1 → 2", "building"), ("Duração", "4min 18s", "duration"), ("Madeira", "75", "resource"), ("Etapa", "1 de 28", "text")],
         )
         self.assertTrue(started["image_url"].endswith("game/buildings/port.png"))       # a imagem do predio na linha
         self.assertEqual((started["level"], started["family"]), ("info", "construction"))
@@ -212,7 +212,7 @@ class LogFormatTests(TestCase):
         self.assertEqual(running["title"], "Tribunal em obra")
         self.assertEqual(
             [(field["label"], field["value"]) for field in running["fields"]],
-            [("", "Esconderijo 28 → 29"), ("Próxima verificação", "1h 3min")],      # codigo do jogo vira o nome do predio
+            [("", "Espionagem 28 → 29"), ("Próxima verificação", "1h 3min")],      # codigo do jogo vira o nome do predio
         )
         self.assertTrue(running["image_url"].endswith("safehouse.png"))
 

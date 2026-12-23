@@ -199,7 +199,7 @@ class Command(BaseCommand):
                         chat_id,
                         "Vinculado com sucesso!\n\n"
                         "Este chat recebera <b>todas</b> as notificacoes "
-                        "do ikabot hub.",
+                        "do IkaHub.",
                     )
                     logger.info("GLOBAL linked -> chat %s (@%s)", chat_id, username)
                     self.stdout.write(self.style.SUCCESS(

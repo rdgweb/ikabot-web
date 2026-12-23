@@ -39,7 +39,7 @@ def presence(dump, selected):
 def index(dump, selected):
     # A replacement updates the dump inside the same transaction as the city rows.
     revision = dump.updated_at.isoformat()
-    key = f"atlas:2:{dump.pk}:{revision}"
+    key = f"atlas:2:{dump.pk}:{revision}:{timezone.get_current_timezone_name()}"
     rows = cache.get(key)
     if rows is None:
         free = dict(WorldDumpCity.objects.filter(

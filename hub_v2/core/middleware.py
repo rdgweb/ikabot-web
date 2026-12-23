@@ -8,6 +8,7 @@ the #page-content div before sending the response.
 """
 
 import re
+from functools import lru_cache
 
 from django.utils.deprecation import MiddlewareMixin
 
@@ -207,36 +208,36 @@ class HtmxMessagesMiddleware:
         return response
 
 
-class BrowserTimezoneMiddleware:
-    """Each user's local time.
+@lru_cache(maxsize=1)
+def _time_zones() -> frozenset:
+    from zoneinfo import available_timezones
 
-    The browser writes the ikahub_tz cookie with the device time zone (e.g. America/Sao_Paulo).
-    This middleware activates that zone for the request; without the cookie, or with an invalid
-    zone, the installation's zone (TIME_ZONE) applies.
+    return frozenset(available_timezones())
+
+
+class BrowserTimezoneMiddleware:
+    """Each user sees the times in the time zone of their own device.
+
+    The browser writes the ikahub_tz cookie (e.g. America/Sao_Paulo). Without it, or with a name that is not a
+    time zone, the installation's zone (TIME_ZONE) applies.
+
+    Never on the pages of the organization and of the system: plan, due dates, access grants, backups and
+    maintenance are deadlines of the hub, kept as the end of a day in its own zone. The agent API has no cookie.
     """
 
     COOKIE = "ikahub_tz"
+    HUB_TIME = ("/organizacao/", "/sistema/", "/settings/", "/django-admin/", "/telemetry/", "/api/")
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+        from zoneinfo import ZoneInfo
 
         from django.utils import timezone
 
-        name = (request.COOKIES.get(self.COOKIE) or "").strip()
-        zone = None
-        if name and len(name) <= 64:
-            try:
-                zone = ZoneInfo(name)
-            except (ZoneInfoNotFoundError, ValueError):
-                zone = None
-        if zone is not None:
-            timezone.activate(zone)
-        else:
-            timezone.deactivate()
-        try:
+        name = request.COOKIES.get(self.COOKIE) or ""
+        if not name or request.path.startswith(self.HUB_TIME) or name not in _time_zones():
             return self.get_response(request)
-        finally:
-            timezone.deactivate()
+        with timezone.override(ZoneInfo(name)):
+            return self.get_response(request)

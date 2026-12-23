@@ -152,8 +152,14 @@ def _add_month(day: date) -> date:
     return day.replace(year=year, month=month, day=min(day.day, calendar.monthrange(year, month)[1]))
 
 
+def local(moment: datetime) -> datetime:
+    """The hub's own time zone, never the visitor's (N-406): a period ends at 23:59:59 here, which is already the
+    next day further east -- read there, every renewal would gain a day."""
+    return timezone.localtime(moment, timezone.get_default_timezone())
+
+
 def _end_of(day: date) -> datetime:
-    return timezone.make_aware(datetime.combine(day, time(23, 59, 59)))
+    return timezone.make_aware(datetime.combine(day, time(23, 59, 59)), timezone.get_default_timezone())
 
 
 def _find(obj: dict) -> BillingAccount | None:
@@ -236,7 +242,7 @@ def _apply(account: BillingAccount, event: str, obj: dict) -> str:
         else:
             result = "upgrade-" + event.lower()
     elif event in ("PAYMENT_CONFIRMED", "PAYMENT_RECEIVED") and (obj.get("subscription") or obj.get("paymentLink")):
-        due = _parse_day(obj.get("dueDate")) or timezone.localdate()
+        due = _parse_day(obj.get("dueDate")) or local(timezone.now()).date()
         until = _end_of(_add_month(due))
         if account.paid_until is None or until > account.paid_until:
             account.paid_until = until
@@ -264,7 +270,7 @@ def _apply(account: BillingAccount, event: str, obj: dict) -> str:
             if paused:
                 _notify(account, f"ℹ️ IkaHub: a faixa mudou para até {account.limit} subcontas; {paused} subconta(s) foram pausadas.")
         result = "paid"
-        _notify(account, f"✅ IkaHub: pagamento confirmado. Plano ativo até {timezone.localtime(account.paid_until):%d/%m/%Y}.")
+        _notify(account, f"✅ IkaHub: pagamento confirmado. Plano ativo até {local(account.paid_until):%d/%m/%Y}.")
     elif event == "PAYMENT_OVERDUE" and (obj.get("subscription") or obj.get("paymentLink")):
         result = "overdue"
         _notify(account, "⚠️ IkaHub: o pagamento do plano venceu. Os jobs pausam em 3 dias se ele não for pago. "
@@ -327,7 +333,7 @@ def _notify(account: BillingAccount, text: str) -> None:
 def period_of(account: BillingAccount):
     """(start, end) of the period already paid."""
     end = account.paid_until
-    start_day = _sub_month(timezone.localtime(end).date())
+    start_day = _sub_month(local(end).date())
     return _end_of(start_day), end
 
 
@@ -381,7 +387,7 @@ def change_tier(account: BillingAccount, organization, limit: int, *, now=None) 
         _drop_upgrade_charge(account, fields)
     payment_id, url = asaas.create_charge(
         customer_id=account.customer_id, value=cost, reference=f"upgrade:{organization.pk}:{limit}",
-        description=f"IkaHub — diferença para até {limit} subcontas até {timezone.localtime(account.paid_until):%d/%m}",
+        description=f"IkaHub — diferença para até {limit} subcontas até {local(account.paid_until):%d/%m}",
     )
     account.upgrade_payment_id, account.upgrade_url, account.upgrade_limit, account.upgrade_value = payment_id, url, limit, cost
     account.pending_limit = None
@@ -481,7 +487,7 @@ def set_proxy_addon(account: BillingAccount, game_account, on: bool) -> dict:
         else:
             # switched on in this period and never charged: the next monthly charge includes it, so it lasts
             # until the end of that period too (switching on and off is not a way to use it for free)
-            until = _end_of(_add_month(timezone.localtime(account.paid_until).date()))
+            until = _end_of(_add_month(local(account.paid_until).date()))
         game_account.platform_proxies_ends_at = until
         game_account.save(update_fields=["platform_proxies_ends_at", "updated_at"])
         asaas.update_subscription_value(account.subscription_id, monthly_value(account), "IkaHub — plano e adicionais")
@@ -563,7 +569,7 @@ def set_agent_addon(account: BillingAccount, game_account, on: bool, *, now=None
         if cost >= plans.MIN_CHARGE:
             payment_id, url = asaas.create_charge(
                 customer_id=account.customer_id, value=cost, reference=f"agent:{account.organization_id}:{game_account.pk}",
-                description=f"IkaHub — agente da plataforma para {game_account.label} até {timezone.localtime(account.paid_until):%d/%m}",
+                description=f"IkaHub — agente da plataforma para {game_account.label} até {local(account.paid_until):%d/%m}",
             )
             game_account.platform_agent_payment_id, game_account.platform_agent_payment_url = payment_id, url
             game_account.save(update_fields=["platform_agent_payment_id", "platform_agent_payment_url", "updated_at"])
@@ -584,7 +590,7 @@ def set_agent_addon(account: BillingAccount, game_account, on: bool, *, now=None
     if not game_account.platform_agent:
         return {"ok": True, "kind": "off"}
     if subscribed(account):
-        until = account.paid_until if game_account.platform_agent_billed else _end_of(_add_month(timezone.localtime(account.paid_until).date()))
+        until = account.paid_until if game_account.platform_agent_billed else _end_of(_add_month(local(account.paid_until).date()))
         game_account.platform_agent_ends_at = until
         game_account.save(update_fields=["platform_agent_ends_at", "updated_at"])
         asaas.update_subscription_value(account.subscription_id, monthly_value(account), "IkaHub — plano e adicionais")

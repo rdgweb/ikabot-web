@@ -4,6 +4,7 @@ Building and unit catalogs used by the hub UI.
 
 import unicodedata
 # ── Building catalog ──
+# Names as the Brazilian game writes them (the city page of the game, N-406).
 BUILDING_CATALOG: dict[str, dict] = {
     # Core
     "townHall":     {"name": "Câmara Municipal",    "name_en": "Town Hall",         "icon": "townhall.png",  "bi": None},
@@ -17,17 +18,17 @@ BUILDING_CATALOG: dict[str, dict] = {
     # Military
     "barracks":     {"name": "Quartel",             "name_en": "Barracks",          "icon": "barracks.png",  "bi": None},
     "shipyard":     {"name": "Estaleiro",           "name_en": "Shipyard",          "icon": "shipyard.png",  "bi": "bi-anchor"},
-    "wall":         {"name": "Muralha",             "name_en": "Wall",              "icon": "wall.png",      "bi": None},
+    "wall":         {"name": "Muralha da cidade",   "name_en": "Wall",              "icon": "wall.png",      "bi": None},
     "hideout":      {"name": "Espionagem",          "name_en": "Hideout",           "icon": "safehouse.png", "bi": None},
     "safehouse":    {"name": "Espionagem",          "name_en": "Safehouse",         "icon": "safehouse.png", "bi": None},
     # Port & Trade
-    "port":         {"name": "Porto",               "name_en": "Trading Port",      "icon": "port.png",      "bi": None},
-    "brpiort":      {"name": "Porto",               "name_en": "Trading Port",      "icon": "port.png",      "bi": None},
+    "port":         {"name": "Porto Mercantil",     "name_en": "Trading Port",      "icon": "port.png",      "bi": None},
+    "brpiort":      {"name": "Porto Mercantil",     "name_en": "Trading Port",      "icon": "port.png",      "bi": None},
     # Resources
-    "forpiester":   {"name": "Floresta",            "name_en": "Forester's House",  "icon": "forestershouse.png", "bi": "bi-tree-fill"},
+    "forpiester":   {"name": "Guarda Florestal",    "name_en": "Forester's House",  "icon": "forestershouse.png", "bi": "bi-tree-fill"},
     "carpentering": {"name": "Carpintaria",         "name_en": "Carpenter's Workshop", "icon": "carpenter.png", "bi": "bi-tools"},
     "alchemist":    {"name": "Torre do Alquimista", "name_en": "Alchemist's Tower", "icon": "alchemiststower.png", "bi": "bi-flask"},
-    "forester":     {"name": "Floresta",            "name_en": "Forester's House",  "icon": "forestershouse.png", "bi": "bi-tree-fill"},
+    "forester":     {"name": "Guarda Florestal",    "name_en": "Forester's House",  "icon": "forestershouse.png", "bi": "bi-tree-fill"},
     "winpiegrower": {"name": "Caves de Vinho",      "name_en": "Wine Press",        "icon": "winepress.png", "bi": "bi-cup-fill"},
     "winegrower":   {"name": "Viticultor",          "name_en": "Winegrower",        "icon": "winegrower.png", "bi": "bi-cup-fill"},
     "vineyard":     {"name": "Caves de Vinho",      "name_en": "Vineyard",          "icon": "winepress.png", "bi": "bi-cup-fill"},
@@ -41,8 +42,8 @@ BUILDING_CATALOG: dict[str, dict] = {
     "temple":       {"name": "Templo",              "name_en": "Temple",            "icon": "temple.png",   "bi": "bi-columns"},
     "embassy":      {"name": "Embaixada",           "name_en": "Embassy",           "icon": "embassy.png",  "bi": "bi-flag-fill"},
     "workshop":     {"name": "Oficina",             "name_en": "Workshop",          "icon": "workshop.png", "bi": "bi-wrench-adjustable"},
-    "chronos_forge": {"name": "Forja de Chronos",   "name_en": "Chronos Forge",     "icon": "chronos_forge.png", "bi": "bi-hourglass-split"},
-    "chronosForge": {"name": "Forja de Chronos",    "name_en": "Chronos Forge",     "icon": "chronos_forge.png", "bi": "bi-hourglass-split"},
+    "chronos_forge": {"name": "Forja de Cronos",    "name_en": "Chronos Forge",     "icon": "chronos_forge.png", "bi": "bi-hourglass-split"},
+    "chronosForge": {"name": "Forja de Cronos",     "name_en": "Chronos Forge",     "icon": "chronos_forge.png", "bi": "bi-hourglass-split"},
     "marineChartArchive": {"name": "Arquivo de Cartas Náuticas", "name_en": "Sea Chart Archive", "icon": "seachartarchive.png", "bi": "bi-compass"},
     "pirateFortress": {"name": "Fortaleza dos Piratas",  "name_en": "Pirate Fortress",   "icon": "piratefortress.png", "bi": "bi-shield-fill-exclamation"},
     "pipiracy":     {"name": "Fortaleza dos Piratas",    "name_en": "Pirate Fortress",   "icon": "piratefortress.png", "bi": "bi-shield-fill-exclamation"},
@@ -378,6 +379,22 @@ def get_unit_info(unit_name: str) -> dict:
         "type": unit_type,
         "icon": UNIT_ICON_MAP.get(unit_name) or UNIT_ICON_MAP.get(normalized_name) or DEFAULT_UNIT_ICONS[unit_type],
     }
+
+# What the hub called some buildings before N-406. Orders, logs and jobs already saved keep the old name, and
+# the agent still writes some of them: whoever looks a building up by its name accepts both.
+FORMER_BUILDING_NAMES: dict[str, str] = {
+    "Prefeitura": "townHall", "Taverna": "tavern", "Esconderijo": "safehouse", "Cave de Vinho": "vineyard",
+    "Vinhedos": "winegrower", "Escritório do Arquiteto": "architect", "Soprador de Vidro": "glassblowing",
+    "Pirotécnico": "fireworker", "Oficina do Inventor": "workshop", "Fortaleza Pirata": "pirateFortress",
+    "Forja de Chronos": "chronosForge", "Floresta": "forester", "Porto": "port", "Muralha": "wall",
+}
+
+
+def buildings_by_name() -> dict[str, dict]:
+    """{name: catalog entry}, by today's name and by the one used before."""
+    named = {old: BUILDING_CATALOG[code] for old, code in FORMER_BUILDING_NAMES.items()}
+    named.update({info["name"]: info for info in BUILDING_CATALOG.values()})
+    return named
 
 
 def get_building_info(building_id: str) -> dict:

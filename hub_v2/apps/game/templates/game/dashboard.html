@@ -1088,7 +1088,7 @@
     <div x-show="tab==='buildings'" x-transition>
       {% if card.cities %}
       {# finding a building: the ones that match get a ring, the rest fade, the cities without it step aside #}
-      {# N-300: our own list (icon, cities, levels) and related words: "madeira" also finds Floresta and Carpintaria #}
+      {# N-300: our own list (icon, cities, levels) and related words: "madeira" also finds Guarda Florestal and Carpintaria #}
       <div class="gm-tab" x-data="gmBuildFind()" x-init="root = $el">
         <div class="gm-find">
           <span class="gm-found" x-show="n(q) && found()" x-text="found()"></span>
@@ -1213,19 +1213,19 @@
 <script>
   // N-300: what each building is about, so a word finds it even when it is not in the name
   window.GM_BUILD_TERMS = {
-    forester: 'madeira lenha serraria producao', carpentering: 'madeira lenha redutor reducao custo',
-    winegrower: 'vinho uva vinicultor producao', vineyard: 'vinho prensa redutor reducao consumo', winpiegrower: 'vinho prensa redutor reducao consumo',
-    tavern: 'vinho satisfacao felicidade cultura', museum: 'satisfacao felicidade cultura bens culturais',
-    stonemason: 'marmore pedra producao', architect: 'marmore pedra redutor reducao custo',
-    glassblowing: 'cristal vidro producao', optician: 'cristal vidro redutor reducao custo',
-    alchemist: 'enxofre producao', fireworker: 'enxofre redutor reducao custo', firpieworker: 'enxofre redutor reducao custo',
+    forester: 'madeira lenha serraria producao floresta', carpentering: 'madeira lenha redutor reducao custo',
+    winegrower: 'vinho uva vinicultor producao vinhedos', vineyard: 'vinho prensa redutor reducao consumo', winpiegrower: 'vinho prensa redutor reducao consumo',
+    tavern: 'vinho satisfacao felicidade cultura taverna', museum: 'satisfacao felicidade cultura bens culturais',
+    stonemason: 'marmore pedra producao', architect: 'marmore pedra redutor reducao custo escritorio arquiteto',
+    glassblowing: 'cristal vidro producao soprador', optician: 'cristal vidro redutor reducao custo',
+    alchemist: 'enxofre producao', fireworker: 'enxofre redutor reducao custo pirotecnico', firpieworker: 'enxofre redutor reducao custo',
     warehouse: 'armazenamento estoque recursos protegido', dump: 'armazenamento estoque recursos',
     barracks: 'militar tropas exercito unidades', shipyard: 'militar navios frota naval', wall: 'militar defesa',
-    hideout: 'espiao espionagem militar', safehouse: 'espiao espionagem militar', pirateFortress: 'pirataria piratas militar',
+    hideout: 'espiao espionagem militar esconderijo', safehouse: 'espiao espionagem militar esconderijo', pirateFortress: 'pirataria piratas militar',
     port: 'comercio transporte navios mercantes carga', dockyard: 'comercio navios cargueiros frota mercante',
     branchOffice: 'comercio mercado venda compra', blackMarket: 'comercio venda', marineChartArchive: 'navios frota velocidade',
-    academy: 'pesquisa ciencia cientistas', workshop: 'pesquisa melhoria tropas navios',
-    townHall: 'governo populacao cidadaos', palace: 'governo capital corrupcao', governorsResidence: 'governo colonia corrupcao',
+    academy: 'pesquisa ciencia cientistas', workshop: 'pesquisa melhoria tropas navios inventor',
+    townHall: 'governo populacao cidadaos prefeitura', palace: 'governo capital corrupcao', governorsResidence: 'governo colonia corrupcao',
     embassy: 'alianca diplomacia', temple: 'deus milagre sacerdotes fe', shrineOfOlympus: 'deus deuses milagre',
     chronos_forge: 'tempo', chronosForge: 'tempo',
   };
