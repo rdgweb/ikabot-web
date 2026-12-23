@@ -763,12 +763,14 @@ class AlertWineRunner(BaseRunner):
             incoming_waits=incoming_waits,
         )
         # random variation of the interval, so the times do not repeat
-        variation_minutes = _to_int(inputs.get("random_variation_minutes", 0), 0, 0)
+        variation_minutes = _to_int(inputs.get("random_variation_minutes", 15), 15, 0)
         if variation_minutes > 0:
             next_seconds, offset = self._apply_random_variation(
                 next_seconds,
                 variation_seconds=variation_minutes * 60,
                 urgent=self._next_check_is_urgent(city_infos, protect_hours=protect_hours, chosen=next_seconds),
+                arrival=bool(incoming_waits) and next_seconds >= min(incoming_waits),
+                arrival_in=min(incoming_waits) if incoming_waits else 0,
             )
             self.log(jid, "info", f"Variacao aleatoria aplicada: {offset // 60:+d} min (limite {variation_minutes} min)")
         self.checkpoint(
@@ -1230,13 +1232,18 @@ class AlertWineRunner(BaseRunner):
                 return True
         return False
 
-    def _apply_random_variation(self, seconds: int, *, variation_seconds: int, urgent: bool) -> tuple[int, int]:
-        """Adds a random value between -variation and +variation.
-        A city close to the minimum: only earlier. Never below MIN_RECHECK_SECONDS."""
+    def _apply_random_variation(self, seconds: int, *, variation_seconds: int, urgent: bool,
+                                arrival: bool = False, arrival_in: int = 0) -> tuple[int, int]:
+        """Adds a random value between -variation and +variation (at most a quarter of the wait).
+        A city close to the minimum: only earlier. Waiting for a ship: never before it arrives.
+        Never below MIN_RECHECK_SECONDS."""
+        variation_seconds = min(variation_seconds, max(0, seconds // 4))
         offset = random.randint(-variation_seconds, variation_seconds)
         if urgent and offset > 0:
             offset = -offset
         result = max(MIN_RECHECK_SECONDS, seconds + offset)
+        if arrival and result < arrival_in + 60:
+            result = min(seconds, arrival_in + 60) if urgent else seconds + abs(offset)
         return result, result - seconds
 
 

@@ -17,6 +17,7 @@ from ..avatars import avatar_bytes, avatar_url, clean_avatar
 from ..models import Account, GameAccount
 from ..filters import AccountFilter
 from ..forms import AccountCreateForm, AccountEditForm
+from ..services.discover_service import HELD_TEXT, held_by, may_turn_on
 
 
 class AccountListView(FilterSortListView):
@@ -203,6 +204,12 @@ def _over_plan(organization, more: int):
     return resp
 
 
+def _held():
+    resp = HttpResponse(status=204)
+    resp["HX-Trigger"] = json.dumps({"toast": {"type": "error", "message": HELD_TEXT}})
+    return resp
+
+
 class AccountToggleView(LoginRequiredMixin, View):
     """POST: toggle active status of a lobby account. Returns HTMX toast."""
 
@@ -212,6 +219,8 @@ class AccountToggleView(LoginRequiredMixin, View):
             refused = _over_plan(account.organization, GameAccount._base_manager.filter(account=account, active=True, blocked=False).count())
             if refused:
                 return refused
+            if held_by(account) is not None:      # N-407: while it was off, another account took the lobby
+                return _held()
         account.active = not account.active
         account.save(update_fields=["active"])
 
@@ -233,6 +242,8 @@ class GameAccountToggleView(LoginRequiredMixin, View):
 
     def post(self, request, pk):
         ga = get_object_or_404(GameAccount, pk=pk)
+        if not ga.active and not may_turn_on(ga.account):
+            return _held()
         if not ga.active and not ga.blocked and ga.account.active:
             refused = _over_plan(ga.account.organization, 1)
             if refused:

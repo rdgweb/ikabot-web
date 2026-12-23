@@ -109,7 +109,7 @@ class DailyLoginRunnerSweepTests(unittest.TestCase):
         self.assertEqual(client.favor_calls, [10])
         self.assertEqual(result.reschedule_inputs["bonus_cycle_end_at"], "2026-09-23T03:00:00+00:00")
         self.assertEqual(result.data["next_run_kind"], "sweep")
-        self.assertEqual(result.reschedule_seconds, 4 * H)
+        self.assertTrue(3 * H <= result.reschedule_seconds <= 5 * H, result.reschedule_seconds)      # N-407: drawn
 
     def test_sweep_in_the_same_cycle_collects_favor_without_resending_the_bonus(self):
         client = _FakeClient(
@@ -153,7 +153,7 @@ class DailyLoginRunnerSweepTests(unittest.TestCase):
         _, result = _run(client, {**self.BASE, "sweep_interval_hours": 0})
 
         self.assertEqual(result.data["next_run_kind"], "reset")
-        self.assertEqual(result.reschedule_seconds, 20 * H + 15 * M)
+        self.assertTrue(20 * H + 15 * M <= result.reschedule_seconds <= 21 * H + 15 * M, result.reschedule_seconds)
 
 
 if __name__ == "__main__":

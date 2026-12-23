@@ -179,6 +179,8 @@
           <td class="py-2 px-2 text-center">
             {% if ga.blocked %}
               <span class="badge badge-danger">Bloqueado</span>
+            {% elif ga.in_use_elsewhere %}
+              <span class="badge badge-warning" title="Esta conta já está em uso em outro cadastro. Fale com o suporte.">Em outro cadastro</span>
             {% elif ga.active %}
               <span class="badge badge-success">Ativo</span>
             {% else %}

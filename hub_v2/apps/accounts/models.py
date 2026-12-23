@@ -359,6 +359,8 @@ class GameAccount(UUIDTimestampModel):
         default=True,
         help_text="User can enable/disable individual game accounts",
     )
+    # N-407: another active account already plays this lobby; its characters stay paused here
+    in_use_elsewhere = models.BooleanField(default=False)
 
     # Imagem da conta (N-88): ver apps/accounts/avatars.py
     avatar = models.TextField(

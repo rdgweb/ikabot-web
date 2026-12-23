@@ -4,6 +4,10 @@ Preset execution service — creates jobs for all (game_account, action) pairs.
 
 import json
 import logging
+import random
+from datetime import timedelta
+
+from django.utils import timezone
 
 from apps.jobs.services.workflows import create_job_with_workflow
 from core.contracts import ACTION_CATALOG
@@ -61,16 +65,46 @@ def _resolve_auto_city(ga, action_code: int) -> str | None:
 logger = logging.getLogger(__name__)
 
 
-def _spawn_training(ga, inputs: dict, created_by) -> int:
+START_GAP_SECONDS = (20, 60)
+
+
+class Starts:
+    """N-407: the first account of a preset starts now, each other one 20 to 60 seconds after the one before.
+    Every job of one account starts together; an account with nothing to create takes no turn."""
+
+    def __init__(self):
+        self.now = timezone.now()
+        self.offsets: dict[str, int] = {}
+        self.last = 0
+
+    def of(self, ga) -> dict:
+        key = str(ga.pk)
+        if key not in self.offsets:
+            if self.offsets:
+                self.last += random.randint(*START_GAP_SECONDS)
+            self.offsets[key] = self.last
+        offset = self.offsets[key]
+        if not offset:
+            return {"status": "queued"}
+        return {"status": "scheduled", "scheduled_for": self.now + timedelta(seconds=offset)}
+
+
+def last_start_text(report: dict) -> str:
+    """ " A última conta começa em cerca de 8 min." for the toast; nothing when they all start now."""
+    seconds = int((report or {}).get("last_start") or 0)
+    return f" A última conta começa em cerca de {max(1, round(seconds / 60))} min." if seconds else ""
+
+
+def _spawn_training(ga, inputs: dict, created_by, starts: Starts | None = None) -> int:
     from apps.game.models import AccountSnapshot
-    from apps.jobs.services.training import create_training_jobs
+    from apps.jobs.services.training import create_training_jobs, drop_account_cities
     from apps.jobs.views.create import _get_cities, _training_form_context
 
     snapshot = AccountSnapshot.objects.filter(game_account=ga).first()
     cities = _training_form_context(snapshot, _get_cities(ga)).get("training_cities") or []
-    inputs = {k: v for k, v in inputs.items() if k not in ("city_id", "city", "consolidate_city_id", "city_targets")}
+    inputs = {k: v for k, v in drop_account_cities(inputs).items() if k not in ("city_id", "city", "city_targets")}
     inputs["game_account"] = str(ga.pk)
-    return create_training_jobs(ga, inputs, cities, created_by=created_by)
+    return create_training_jobs(ga, inputs, cities, created_by=created_by, start=starts.of(ga) if starts else None)
 
 
 def execute_preset(preset: Preset, created_by=None, report: dict | None = None) -> tuple[int, list[str]]:
@@ -112,6 +146,7 @@ def execute_preset(preset: Preset, created_by=None, report: dict | None = None) 
     if not preset_accounts:
         return 0, errors
     preset_ga_ids = {str(pga.game_account_id) for pga in preset_accounts}
+    starts = Starts()
 
     for pa in preset_actions:
         if int(pa.action_code) == 35:
@@ -132,7 +167,7 @@ def execute_preset(preset: Preset, created_by=None, report: dict | None = None) 
                     reserve = max(0, int(saved.get("reserve_citizens") or 0))
                 except (TypeError, ValueError):
                     reserve = 0
-                jobs_created += balance_jobs(islands, target=target, reserve=reserve, created_by=created_by)
+                jobs_created += balance_jobs(islands, target=target, reserve=reserve, created_by=created_by, start_of=starts.of)
                 continue
 
         # Parse per-account overrides
@@ -161,7 +196,7 @@ def execute_preset(preset: Preset, created_by=None, report: dict | None = None) 
                 # N-138: the preset holds a city rule; each account gets its own cities, troops and fleet
                 # in one workflow
                 try:
-                    jobs_created += _spawn_training(ga, inputs, created_by)
+                    jobs_created += _spawn_training(ga, inputs, created_by, starts)
                 except Exception as exc:
                     msg = f"Erro ao criar job para {ga} / ac=1005: {exc}"
                     logger.warning(msg)
@@ -176,7 +211,7 @@ def execute_preset(preset: Preset, created_by=None, report: dict | None = None) 
                     continue
                 try:
                     create_job_with_workflow(account=account, game_account=ga, node=node, profile=None,
-                                             action_code=1203, inputs=inputs, status="queued", start_new_run=True,
+                                             action_code=1203, inputs=inputs, **starts.of(ga), start_new_run=True,
                                              trigger_type="manual", created_by=created_by)
                     jobs_created += 1
                 except Exception as exc:
@@ -256,7 +291,7 @@ def execute_preset(preset: Preset, created_by=None, report: dict | None = None) 
                         profile=None,
                         action_code=pa.action_code,
                         inputs=job_inputs,
-                        status="queued",
+                        **starts.of(ga),
                         start_new_run=True,
                         trigger_type="manual",
                         created_by=created_by,
@@ -282,6 +317,8 @@ def execute_preset(preset: Preset, created_by=None, report: dict | None = None) 
             else:
                 _spawn_with_donation_types(inputs)
 
+    if report is not None:
+        report["last_start"] = starts.last
     return jobs_created, errors
 
 

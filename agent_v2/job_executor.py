@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 # Only later (never earlier): 0 to 10% of the interval, at most 15 min. Intervals under
 # 2 min stay as they are. Not listed: actions with an exact time (alerts, combat,
 # movements) and those that already draw their own time (6, 17, 19, 37, 702, 902, 1006).
-RESCHEDULE_JITTER_ACTIONS = {3, 16, 18, 22, 30, 601, 1002, 1003, 1005, 1007, 1203, 1902}
+RESCHEDULE_JITTER_ACTIONS = {3, 16, 18, 22, 30, 601, 1002, 1003, 1005, 1007, 1203}
 RESCHEDULE_JITTER_FRACTION = 0.10
 RESCHEDULE_JITTER_MAX_SECONDS = 15 * 60
 RESCHEDULE_JITTER_MIN_INTERVAL = 120
@@ -95,13 +95,14 @@ def execute_job_payload(job: dict, sessions: SessionManager, proxy_url: str = ""
             heartbeat.stop()
 
             if result.reschedule_seconds:
+                wait_seconds = result.reschedule_seconds + _reschedule_jitter(action_code, result.reschedule_seconds)
                 try:
                     hub.reschedule_job(
                         job_id,
-                        result.reschedule_seconds,
+                        wait_seconds,
                         inputs=result.reschedule_inputs,
                     )
-                    hub.report_log(job_id, "info", f"Rescheduled in {result.reschedule_seconds}s")
+                    hub.report_log(job_id, "info", f"Rescheduled in {wait_seconds}s")
                 except requests.HTTPError as exc:
                     # N-403: the raid itself is over; the hub found no city left to raid in its queue
                     if (getattr(exc.response, "status_code", 0) != 409

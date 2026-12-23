@@ -32,15 +32,18 @@
 
 {% for group in groups %}
 <div class="org-panel" style="margin-bottom: .9rem;">
-  <h3><i class="bi bi-controller"></i> {{ group.account.label }} {% if not group.account.active %}<span class="org-chip off">conta pausada</span>{% endif %}</h3>
+  <h3><i class="bi bi-controller"></i> {{ group.account.label }} {% if not group.account.active %}<span class="org-chip off">conta pausada</span>{% endif %}{% if group.held %}<span class="org-chip bad">em outro cadastro</span>{% endif %}</h3>
+  {% if group.held %}<p class="text-sm text-muted" style="margin: -.2rem 0 .6rem;">Esta conta já está em uso em outro cadastro. Fale com o suporte.</p>{% endif %}
   {% for world in group.worlds %}
   <div class="org-row" style="flex-wrap: wrap;" x-data="{ rest: false }">
     <div class="main"><b>{{ world.name|default:world.server_id }}</b><span>{% with wname=world.server_id|world_name %}{% if wname %}<span class="ik-pv">{{ wname }}</span> · {% endif %}{% endwith %}{{ world.server_language|upper }} · mundo {{ world.server_number }}</span></div>
+    {% if not world.in_use_elsewhere %}
     {# N-361: random rest of this sub-account #}
     <button type="button" class="org-chip {% if world.rest_enabled %}gold{% else %}off{% endif %}" style="border: 0; cursor: {% if can_run %}pointer{% else %}default{% endif %};" {% if can_run %}@click="rest = !rest"{% endif %}
             title="Descanso: a subconta fica sem login de tempos em tempos">
       <i class="bi bi-moon-stars"></i>{% if world.rest_enabled %}{% if world.rest_until and world.rest_until > now %}descansando até {{ world.rest_until|date:"H:i" }}{% else %}{{ world.rest_every_min_hours }}–{{ world.rest_every_max_hours }} h · {{ world.rest_length_min_hours }}–{{ world.rest_length_max_hours }} h{% endif %}{% else %}sem descanso{% endif %}
     </button>
+    {% endif %}
     {% if world.blocked %}<span class="org-chip bad">bloqueada</span>
     {% elif world.active and group.account.active %}<span class="org-chip ok">ativa</span>
     {% else %}<span class="org-chip off">pausada</span>{% endif %}

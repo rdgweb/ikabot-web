@@ -59,6 +59,9 @@ def split_by_kind(inputs: dict) -> list[dict]:
     for kind in kinds_present:
         part = dict(inputs)
         part["building_type"] = kind
+        fleet_main = part.pop("consolidate_fleet_city_id", None)
+        if kind == "fleet" and fleet_main:
+            part["consolidate_city_id"] = fleet_main
         if "units" in inputs:
             part["units"] = _only(inputs.get("units"), kind, kinds)
         if "target_garrison" in inputs:
@@ -160,6 +163,35 @@ def distribute_part(part: dict, cities: list[dict]) -> dict | None:
     return job
 
 
+# N-407: from this agent on, the surplus can go to "the city with a Black Market", found at each check
+BLACK_MARKET = "black_market"
+BLACK_MARKET_AGENT_VERSION = (0, 13, 0)
+
+
+def resolve_black_market(ga, part: dict, cities: list[dict]) -> dict:
+    """An older agent would send the surplus to the largest army: it gets the city itself; without one, nothing moves."""
+    if part.get("consolidate_city_id") != BLACK_MARKET:
+        return part
+    node = getattr(getattr(ga, "account", None), "node", None)
+    if _version(getattr(node, "agent_version", "")) >= BLACK_MARKET_AGENT_VERSION:
+        return part
+    part = dict(part)
+    with_market = [city for city in cities if city.get("has_black_market")]
+    if with_market:
+        best = max(with_market, key=lambda city: sum(int(q or 0) for q in (city.get("troops") or {}).values()))
+        part["consolidate_city_id"] = str(best.get("id"))
+    else:
+        part.pop("consolidate_city_id")
+        part["surplus_mode"] = "keep"
+    return part
+
+
+def drop_account_cities(inputs: dict) -> dict:
+    """A preset fits any account: only "the city with a Black Market" stays, never a city of one account."""
+    return {key: value for key, value in inputs.items()
+            if key not in ("consolidate_city_id", "consolidate_fleet_city_id") or value == BLACK_MARKET}
+
+
 PRESET_CITY_RULES = ("all", "training")
 
 
@@ -174,13 +206,15 @@ def apply_city_rule(part: dict, cities: list[dict]) -> dict:
     return part
 
 
-def create_training_jobs(ga, inputs: dict, cities: list[dict] | None = None, *, created_by=None, trigger_type: str = "manual") -> int:
-    """Create the request's jobs in one workflow (N-138): one per kind; Distribuir, one per city and kind."""
+def create_training_jobs(ga, inputs: dict, cities: list[dict] | None = None, *, created_by=None, trigger_type: str = "manual",
+                         start: dict | None = None) -> int:
+    """Create the request's jobs in one workflow (N-138): one per kind; Distribuir, one per city and kind.
+    start: when they begin ({"status", "scheduled_for"}); nothing = now."""
     from apps.jobs.services.workflows import create_job_with_workflow
 
     jobs: list[dict] = []
     for part in split_by_kind(inputs):
-        part = apply_city_rule(part, cities or [])
+        part = resolve_black_market(ga, apply_city_rule(part, cities or []), cities or [])
         if part.get("mode") == "distribute":
             if agent_distributes(ga):
                 job = distribute_part(part, cities or [])
@@ -195,7 +229,7 @@ def create_training_jobs(ga, inputs: dict, cities: list[dict] | None = None, *, 
     for job_inputs in jobs:
         job = create_job_with_workflow(
             account=ga.account, game_account=ga, node=ga.account.node, action_code=1005, inputs=job_inputs,
-            status="queued", created_by=created_by, trigger_type=trigger_type,
+            **(start or {"status": "queued"}), created_by=created_by, trigger_type=trigger_type,
             explicit_workflow=first.workflow if first else None,
             explicit_run=first.workflow_run if first else None,
         )

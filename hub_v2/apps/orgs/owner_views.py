@@ -112,7 +112,7 @@ class SubaccountsView(OrgPage):
         groups = []
         for account in Account.objects.prefetch_related("game_accounts").order_by("label"):
             worlds = sorted(account.game_accounts.all(), key=lambda ga: (ga.server_language, ga.server_number, ga.name))
-            groups.append({"account": account, "worlds": worlds})
+            groups.append({"account": account, "worlds": worlds, "held": any(ga.in_use_elsewhere for ga in worlds)})
         state = state_for(self.request.organization)
         ctx.update({"groups": groups, "active": active_subaccounts(self.request.organization), "limit": state.limit,
                     "now": timezone.now()})
@@ -121,6 +121,7 @@ class SubaccountsView(OrgPage):
     def post(self, request):
         from apps.accounts.models import GameAccount
         from apps.audit.services import record
+        from apps.accounts.services.discover_service import HELD_TEXT, may_turn_on
         from apps.billing.services import limit_message, room_for
 
         if not allowed(request.user, "organization.accounts.manage", request.organization):
@@ -133,6 +134,9 @@ class SubaccountsView(OrgPage):
         if not world.active:
             if world.blocked:
                 messages.error(request, "Esta subconta está bloqueada pela Gameforge.")
+                return redirect("orgs:subaccounts")
+            if not may_turn_on(world.account):
+                messages.error(request, HELD_TEXT)
                 return redirect("orgs:subaccounts")
             if world.account.active and not room_for(request.organization, 1):
                 messages.error(request, limit_message(request.organization))

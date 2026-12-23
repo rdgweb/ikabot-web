@@ -58,6 +58,9 @@ KINDS = {
               "bell": True, "email": True, "locked": True, "telegram": ""},
     "account_change": {"category": "seguranca", "label": "Senha e e-mail alterados", "icon": "bi-key", "tone": "warn",
                        "bell": True, "email": True, "locked": True, "telegram": ""},
+    # only the platform's administrators get it; kept out of everyone's preferences
+    "duplicate_account": {"category": "seguranca", "label": "Conta em dois cadastros", "icon": "bi-people", "tone": "warn",
+                            "hidden": True, "bell": True, "email": False, "telegram": ""},
     "ip_crossing": {"category": "seguranca", "label": "Mesmo IP em donos diferentes", "icon": "bi-link-45deg", "tone": "warn",
                     "bell": True, "email": False, "telegram": "notify_ip_crossing"},
 }

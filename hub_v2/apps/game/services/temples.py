@@ -263,8 +263,9 @@ def projected_faith(island: Island) -> float:
     return round(min(FAITH_TARGET, island.base_share + island.others_share + own), 1)
 
 
-def balance_jobs(islands: list[Island], *, target: float = FAITH_TARGET, reserve: int = 0, created_by=None) -> int:
-    """One Ajustar Sacerdotes job per game account with the planned priests of its cities."""
+def balance_jobs(islands: list[Island], *, target: float = FAITH_TARGET, reserve: int = 0, created_by=None, start_of=None) -> int:
+    """One Ajustar Sacerdotes job per game account with the planned priests of its cities.
+    start_of: the start of each account's job (a preset spaces them out)."""
     target = faith_goal(target)
     from apps.jobs.services.workflows import create_job_with_workflow
 
@@ -280,7 +281,7 @@ def balance_jobs(islands: list[Island], *, target: float = FAITH_TARGET, reserve
         create_job_with_workflow(
             account=ga.account, game_account=ga, node=ga.account.node, action_code=35,
             inputs={"target_mode": "city_targets", "city_targets": by_account[str(ga.pk)], "reserve_citizens": max(0, int(reserve or 0))},
-            status="queued", created_by=created_by, trigger_type="manual",
+            **(start_of(ga) if start_of else {"status": "queued"}), created_by=created_by, trigger_type="manual",
         )
         created += 1
     return created

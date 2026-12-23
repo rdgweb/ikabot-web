@@ -29,7 +29,7 @@ from core.mixins.views import FilterSortListView
 from .filters import ProfileFilter
 from .forms import ProfileForm
 from .models import Preset, PresetAction, PresetGameAccount, Profile
-from .services import execute_preset
+from .services import execute_preset, last_start_text
 
 logger = logging.getLogger(__name__)
 
@@ -335,8 +335,11 @@ def _preset_action_inputs(action_code, inputs: dict, request) -> dict:
         inputs = JobSubmitView._normalize_train_units_inputs(inputs, request)
         mode = inputs.get("mode") if inputs.get("mode") in ("maintain", "distribute") else "maintain"
         inputs["mode"] = mode
-        for key in ("city_id", "city_ids", "city_targets", "consolidate_city_id", "position"):
+        for key in ("city_id", "city_ids", "city_targets", "position"):
             inputs.pop(key, None)
+        from apps.jobs.services.training import drop_account_cities
+
+        inputs = drop_account_cities(inputs)
         if mode == "maintain":
             inputs["maintain_scope"] = "selected_uniform"
             rule = str(request.POST.get("preset_cities") or "all")
@@ -572,7 +575,7 @@ class PresetExecuteView(LoginRequiredMixin, View):
 
         if jobs_created:      # N-320: says it ran, how much, and where to follow it
             messages.success(request, f"Preset '{preset.name}' executado: {jobs_created} job{'s' if jobs_created != 1 else ''} "
-                                      f"na fila. Acompanhe em Fila de Jobs.", extra_tags="long")
+                                      f"na fila. Acompanhe em Fila de Jobs.{last_start_text(report)}", extra_tags="long")
         if errors:
             for err in errors[:5]:
                 messages.warning(request, err)

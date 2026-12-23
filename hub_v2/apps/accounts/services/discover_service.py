@@ -14,41 +14,43 @@ from apps.accounts.models import Account, GameAccount
 logger = logging.getLogger(__name__)
 
 
-# A character (lobby_account_id + server_id) can be in one account only. When it is already
-# in another account (any organization, active or not), it is not created again here.
-def _other_owner(account, lobby_account_id, server_id):
-    # this account already has the character: the usual flow updates what is its own
-    if GameAccount._base_manager.filter(account_id=account.pk, lobby_account_id=lobby_account_id,
-                                        server_id=server_id).exists():
+HELD_TEXT = "Esta conta já está em uso em outro cadastro. Fale com o suporte."
+
+
+def held_by(account):
+    """N-407: the other active account that already plays this lobby (any organization). A character never leaves its
+    lobby, so one active character in common means the whole lobby is the same."""
+    mine = set(GameAccount._base_manager.filter(account_id=account.pk).values_list("lobby_account_id", "server_id"))
+    if not mine:
         return None
-    return (
-        GameAccount._base_manager
-        .filter(lobby_account_id=lobby_account_id, server_id=server_id)
-        .exclude(account_id=account.pk)
-        .select_related("account")
-        .first()
-    )
+    others = (GameAccount._base_manager
+              .filter(lobby_account_id__in={lobby for lobby, _ in mine}, active=True, account__active=True)
+              .exclude(account_id=account.pk).select_related("account__organization").order_by("created_at"))
+    return next((ga.account for ga in others if (ga.lobby_account_id, ga.server_id) in mine), None)
 
 
-def _other_account_name(account, other):
-    """The other account's name only when it is in the same organization."""
-    if other is not None and getattr(other, "organization_id", None) == getattr(account, "organization_id", None):
-        return other.label or "sem nome"
-    return "outra organizacao"
+def hold(account, other) -> None:
+    """The lobby stays with who has it: here every character is kept paused, and the platform's administrators are
+    told once. Nothing shown to this organization says who the other one is."""
+    from apps.jobs.models import Job, JobLog
+    from apps.notifications.services import deliver, members
+
+    GameAccount._base_manager.filter(account_id=account.pk).update(active=False, in_use_elsewhere=True)
+    mine, theirs = account.organization, other.organization
+    deliver(members(None), kind="duplicate_account", title=f"Conta em dois cadastros: {account.label}",
+            body=f"Já ativa em {theirs or 'sem organização'}, pausada em {mine or 'sem organização'}",
+            url=f"/sistema/organizacoes/{mine.pk}/" if mine else "", source_key=f"dup_account:{account.pk}:{other.pk}")
+    job = Job._base_manager.filter(account_id=account.pk, action_code=101).order_by("-created_at").first()
+    if job is not None:
+        JobLog._base_manager.create(job=job, level="warn", message=HELD_TEXT)
 
 
-def _log_skipped(account, messages):
-    """Writes to the log of this account's last discover (101); a failure here never stops the sync."""
-    if not messages:
-        return
-    try:
-        from apps.jobs.models import Job, JobLog
-        job = Job._base_manager.filter(account_id=account.pk, action_code=101).order_by("-created_at").first()
-        if job:
-            for m in messages:
-                JobLog._base_manager.create(job=job, level="warn", message=m)
-    except Exception:
-        logger.warning("Could not log the skipped characters on the discover job", exc_info=True)
+def may_turn_on(account) -> bool:
+    """Turning one of its characters on: refused while another active account plays the lobby; free again, the mark goes."""
+    if held_by(account) is not None:
+        return False
+    GameAccount._base_manager.filter(account_id=account.pk, in_use_elsewhere=True).update(in_use_elsewhere=False)
+    return True
 
 
 def sync_game_accounts(account_id: str, characters_data: list[dict[str, Any]]) -> int:
@@ -89,7 +91,8 @@ def sync_game_accounts(account_id: str, characters_data: list[dict[str, Any]]) -
 
     count = 0
     seen_keys = set()
-    skipped = []
+    # N-407: an account already at work keeps its lobby; any other one checks who has it first
+    at_work = GameAccount._base_manager.filter(account_id=account.pk, active=True).exists()
 
     for char in characters_data:
         lobby_account_id = char.get("lobby_account_id")
@@ -104,14 +107,6 @@ def sync_game_accounts(account_id: str, characters_data: list[dict[str, Any]]) -
             continue
 
         seen_keys.add((lobby_account_id, server_id))
-
-        other = _other_owner(account, lobby_account_id, server_id)
-        if other is not None:
-            msg = (f"Personagem {char.get('name', '') or '?'} ({server_id}) já pertence a outra conta "
-                   f"({_other_account_name(account, other.account)}); ignorado.")
-            logger.warning("%s lobby_id=%s", msg, lobby_account_id)
-            skipped.append(msg)
-            continue
 
         defaults = {
             "server_language": char.get("server_language", ""),
@@ -156,7 +151,12 @@ def sync_game_accounts(account_id: str, characters_data: list[dict[str, Any]]) -
                     ga.lobby_account_id, ga.server_id,
                 )
 
-    _log_skipped(account, skipped)
+    if not at_work:
+        other = held_by(account)
+        if other is not None:
+            hold(account, other)
+        elif GameAccount._base_manager.filter(account_id=account.pk, in_use_elsewhere=True).exists():
+            may_turn_on(account)      # free again: the characters stay paused until someone turns them on
 
     logger.info(
         "sync_game_accounts: processed %d characters for account %s",
