@@ -95,6 +95,15 @@ class ReadingTests(Base):
             inbox.send(self.ga, "501", "Olá", self.user)                                          # twice in a row
 
 
+    def test_older_messages_open_the_whole_page_and_not_inside_the_list(self):
+        for n in range(inbox.PAGE + 5):
+            DiplomacyMessage.objects.create(game_account=self.ga, game_msg_id=str(n), sender=f"Jogador {n}", subject="Mensagem", body="x",
+                                            receiver_id=str(1000 + n), kind="message", sent_at=timezone.now() - timedelta(hours=n))
+        page = self.client.get(reverse("diplomacy:inbox"))
+        self.assertContains(page, 'hx-target="#page-content" hx-push-url="true" href="/diplomacy/?&amp;p=2">Mais antigas')     # the list has its own target
+        self.assertContains(self.client.get(reverse("diplomacy:inbox"), {"p": 2}), "Mais novas")
+
+
 class FriendsPageTests(Base):
     def test_one_piece_per_player_and_one_block_per_world(self):
         far = self.character("Argonauta", 3, server="s61-br")

@@ -13,7 +13,7 @@
         <div>Amigo de <b class="ik-pv">{% for ga in p.of %}{{ ga.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</b></div>
         {% if p.sharing %}<div><span class="dm-st"><i class="bi bi-link-45deg"></i> partilha ativa</span> com <b class="ik-pv">{{ p.sharing|join:", " }}</b></div>{% endif %}
         {% for c in p.cities %}<div><i class="bi bi-geo-alt"></i> <b class="ik-pv">{{ c.name }}</b> [{{ c.x }}:{{ c.y }}]</div>{% endfor %}
-        <div>{% if can_manage %}<a class="btn btn-primary btn-sm" style="color:#fff" href="{% url 'diplomacy:inbox' %}?escrever=1&amp;conta={{ p.of.0.pk }}&amp;para={{ p.id }}"><i class="bi bi-pencil-square"></i> Escrever</a>{% endif %}</div>
+        <div>{% if can_manage %}<a class="btn btn-primary btn-sm" style="color:#fff" hx-target="#page-content" hx-push-url="true" hx-swap="innerHTML" hx-include="this" href="{% url 'diplomacy:inbox' %}?escrever=1&amp;conta={{ p.of.0.pk }}&amp;para={{ p.id }}"><i class="bi bi-pencil-square"></i> Escrever</a>{% endif %}</div>
       </div></div>{% endfor %}</div>
   {% empty %}<div class="dm-none"><img src="{% static 'game/buildings/embassy.png' %}" alt="">{% if counts.all %}Ninguém neste filtro{% else %}Nenhum amigo lido ainda{% endif %}</div>{% endfor %}
   {% if missing %}<details class="text-sm text-muted" style="padding:0 16px 14px"><summary style="cursor:pointer">{{ missing|length }} conta{{ missing|length|pluralize }} sem leitura</summary><span class="ik-pv">{% for ga in missing %}{{ ga.name }}{% if worlds|length > 1 %} ({% firstof ga.server_id|world_name ga.server_id %}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</span></details>{% endif %}
