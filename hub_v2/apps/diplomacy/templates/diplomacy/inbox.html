@@ -1,80 +1,29 @@
-{% extends "base_list.html" %}
+{% extends base_template|default:"base.html" %}
 {% load static hub_tags %}
-
-{% block title %}Central de Mensagens{% endblock %}
-
-{% block breadcrumb_items %}
-  <span class="mx-1">/</span> <span class="text-ink">Diplomacia</span>
-{% endblock %}
-
-{% block page_title %}Central de Mensagens{% endblock %}
-{% block page_subtitle %}Mensagens de diplomacia capturadas pelo agente · <a class="underline" href="{% url 'diplomacy:ip-sharing' %}">Partilha de IP</a>{% endblock %}
-
-{% block filter_dropdown %}
-<div x-data="{ filterOpen: false }" class="relative">
-  <button @click="filterOpen = !filterOpen" class="btn btn-secondary btn-sm relative" type="button">
-    <i class="bi bi-funnel"></i> Filtros
-    {% if request.GET.game_account or request.GET.status or request.GET.sender %}
-    <span class="filter-badge"></span>
-    {% endif %}
-  </button>
-  <div x-show="filterOpen" x-cloak
-       x-transition:enter="transition ease-out duration-150"
-       x-transition:enter-start="opacity-0 scale-95"
-       x-transition:enter-end="opacity-100 scale-100"
-       x-transition:leave="transition ease-in duration-100"
-       x-transition:leave-start="opacity-100 scale-100"
-       x-transition:leave-end="opacity-0 scale-95"
-       @click.away="filterOpen = false"
-       class="filter-panel right-0">
-    <h3 class="text-sm font-semibold text-ink mb-3">Filtros</h3>
-    <div class="grid grid-cols-1 gap-3">
-      <div>
-        <label class="filter-panel-label">Subconta</label>
-        <select name="game_account" class="filter-select"
-                hx-get="{% url 'diplomacy:messages-partial' %}" hx-target="#table-content"
-                hx-swap="innerHTML" hx-trigger="change"
-                hx-include=".filter-panel [name]" hx-push-url="true">
-          <option value="">Todas as subcontas</option>
-          {% for ga in filter.form.game_account.field.queryset %}
-          <option value="{{ ga.pk }}" {% if request.GET.game_account == ga.pk|stringformat:"s" %}selected{% endif %}>
-            {{ ga.name|default:ga.server_id }}
-          </option>
-          {% endfor %}
-        </select>
-      </div>
-      <div>
-        <label class="filter-panel-label">Status</label>
-        <select name="status" class="filter-select"
-                hx-get="{% url 'diplomacy:messages-partial' %}" hx-target="#table-content"
-                hx-swap="innerHTML" hx-trigger="change"
-                hx-include=".filter-panel [name]" hx-push-url="true">
-          <option value="">Todos os status</option>
-          {% for value, label in filter.form.status.field.choices %}
-            {% if value %}
-            <option value="{{ value }}" {% if request.GET.status == value %}selected{% endif %}>{{ label }}</option>
-            {% endif %}
-          {% endfor %}
-        </select>
-      </div>
-      <div>
-        <label class="filter-panel-label">Remetente</label>
-        <input type="text" name="sender"
-               value="{{ request.GET.sender|default:'' }}"
-               class="filter-input" placeholder="Nome do remetente..."
-               hx-get="{% url 'diplomacy:messages-partial' %}" hx-target="#table-content"
-               hx-swap="innerHTML" hx-trigger="keyup changed delay:300ms"
-               hx-include=".filter-panel [name]" hx-push-url="true">
-      </div>
-    </div>
-    <div class="flex justify-between items-center mt-4 pt-3" style="border-top: 1px solid var(--ik-line);">
-      <a href="{% url 'diplomacy:inbox' %}" class="text-sm text-muted hover:text-ink">Limpar filtros</a>
-      <button type="button" @click="filterOpen = false" class="btn btn-primary btn-sm">Fechar</button>
-    </div>
+{% block title %}Diplomacia{% endblock %}
+{% block breadcrumb_items %}<span class="mx-1">/</span> <span class="text-ink">Diplomacia</span>{% endblock %}
+{% block content %}
+{# N-412: the messages: folders, the list, the talk with the player #}
+{% include "diplomacy/_head.html" %}
+<div class="dm-card" x-data="{ on: '{% if pane.write %}escrever{% else %}{{ request.GET.m|default:''|escapejs }}{% endif %}', picked: [] }" :class="{ reading: on }" @mail-close.window="on = ''" @mail-open.window="on = $event.detail">
+  <div class="dm-bar" x-show="!picked.length">
+    <nav class="dm-pills" aria-label="Pastas">{% for f in folders %}<a class="{% if f.key == folder %}on{% endif %}" href="{% url 'diplomacy:inbox' %}?pasta={{ f.key }}{% if account %}&amp;conta={{ account }}{% endif %}"><i class="bi {{ f.icon }}"></i>{{ f.label }}{% include "diplomacy/partials/mail_count.html" %}</a>{% endfor %}</nav>
+    <input type="search" class="filter-input dm-find" name="q" value="{{ text }}" placeholder="Jogador ou texto" aria-label="Procurar" hx-get="{% url 'diplomacy:mail-list' %}?pasta={{ folder }}{% if account %}&amp;conta={{ account }}{% endif %}{% if unread %}&amp;novas=1{% endif %}" hx-trigger="input changed delay:350ms, search" hx-target="#dm-list" hx-swap="innerHTML" hx-push-url="false">
+    {% if folder != "enviadas" %}<a class="dm-ib{% if unread %} on{% endif %}" title="Só as novas" aria-label="Só as novas" href="{% url 'diplomacy:inbox' %}?pasta={{ folder }}{% if account %}&amp;conta={{ account }}{% endif %}{% if not unread %}&amp;novas=1{% endif %}"><i class="bi bi-envelope"></i></a>
+    {% if can_manage %}<button type="button" class="dm-ib" title="Selecionar todas" aria-label="Selecionar todas" @click="picked = [...document.querySelectorAll('#dm-list [data-ids]')].map(e => e.dataset.ids)"><i class="bi bi-check2-all"></i></button>{% endif %}{% endif %}
+  </div>
+  {% if folder != "enviadas" and can_manage %}
+  <form class="dm-bar" x-show="picked.length" x-cloak hx-post="{% url 'diplomacy:mail-do' %}" hx-target="#dm-read" hx-swap="innerHTML" hx-push-url="false" @htmx:after-request="picked = []; on = ''">
+    {% csrf_token %}<input type="hidden" name="ids" :value="picked.join(',')">
+    <button type="button" class="dm-ib" @click="picked = []" title="Desfazer seleção" aria-label="Desfazer seleção"><i class="bi bi-x-lg"></i></button><b class="text-sm text-ink" style="margin-right:auto"><span x-text="picked.length"></span> selecionada<span x-show="picked.length > 1">s</span></b>
+    {% if folder == "pedidos" %}<button class="btn btn-primary btn-sm" name="op" value="accept">Aceitar</button><button class="btn btn-secondary btn-sm" name="op" value="decline">Recusar</button>{% endif %}
+    <button class="btn btn-secondary btn-sm" name="op" value="read">Marcar como lida</button>
+    {% if folder == "arquivadas" %}<button class="btn btn-secondary btn-sm" name="op" value="unarchive">Tirar do arquivo</button>{% else %}<button class="btn btn-secondary btn-sm" name="op" value="archive">Arquivar</button>{% endif %}
+  </form>
+  {% endif %}
+  <div class="dm-two">
+    <section class="dm-list" id="dm-list" aria-label="{{ folder_label }}" hx-get="{% url 'diplomacy:mail-list' %}?{{ query }}{% if page > 1 %}&amp;p={{ page }}{% endif %}" hx-trigger="mailChanged from:body" hx-target="#dm-list" hx-swap="innerHTML" hx-push-url="false">{% include "diplomacy/partials/mail_list.html" %}</section>
+    <section class="dm-read" id="dm-read" aria-live="polite">{% include "diplomacy/partials/mail_pane.html" %}</section>
   </div>
 </div>
-{% endblock %}
-
-{% block table_content %}
-{% include "diplomacy/partials/message_table.html" %}
 {% endblock %}

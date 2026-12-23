@@ -29,6 +29,7 @@
           {% if player.fight_count %}
           <span class="badge badge-danger"><i class="bi bi-exclamation-triangle-fill text-[10px]"></i> Em batalha</span>
           {% endif %}
+          {% if is_friend %}<span class="badge badge-success"><i class="bi bi-people-fill"></i>&nbsp;Amigo</span>{% endif %}
           {% if player.vacation_count %}
           <span class="badge badge-warning">🌴 Férias</span>
           {% elif player.inactive_banned_count %}
@@ -60,7 +61,7 @@
            class="btn btn-secondary btn-sm">
           <i class="bi bi-send text-[10px]"></i> Enviar Mensagem
         </a>
-        {% if player.owner_id %}
+        {% if player.owner_id and not is_friend %}
         {% url 'jobs:job-create' as spy_url %}
         <a href="{{ spy_url }}?{% if selected_game_account %}ga={{ selected_game_account.pk }}&{% endif %}action=15&input_target_owner_id={{ player.owner_id }}&input_target_owner={{ player.owner_name|urlencode }}"
            hx-get="{{ spy_url }}?{% if selected_game_account %}ga={{ selected_game_account.pk }}&{% endif %}action=15&input_target_owner_id={{ player.owner_id }}&input_target_owner={{ player.owner_name|urlencode }}"
@@ -143,7 +144,7 @@
       </div>
       {% endif %}
     </form>
-    <form method="post" action="{% url 'worldintel:player-mark' %}" class="card !p-4"
+    {% if mark_pirate or not is_friend %}<form method="post" action="{% url 'worldintel:player-mark' %}" class="card !p-4"
           style="{% if mark_pirate %}border-color: var(--l-c99c4e-600, rgba(201,156,78,.6)); background: var(--b-c99c4e-70, rgba(201,156,78,.07));{% endif %}">
       {% csrf_token %}
       <input type="hidden" name="dump" value="{{ selected_dump.pk }}">
@@ -165,7 +166,7 @@
           {% if mark_pirate %}Desmarcar{% else %}<i class="bi bi-flag"></i> Marcar{% endif %}
         </button>
       </div>
-    </form>
+    </form>{% endif %}
   </div>
 
   {# ── Cities table ── #}
@@ -225,7 +226,7 @@
               {% endif %}
             </td>
             <td class="py-2 px-3 text-center">
-              {% if city.game_city_id and city.island %}
+              {% if city.game_city_id and city.island and not is_friend %}
               {% with ga_q=selected_game_account.pk|default:'' %}
               {% with spy_u="/jobs/new/form/?action=15"|add:"&ga="|add:ga_q|add:"&input_target_city_id="|add:city.game_city_id|add:"&input_island_id="|add:city.island.island_id %}
               <a href="{{ spy_u }}"

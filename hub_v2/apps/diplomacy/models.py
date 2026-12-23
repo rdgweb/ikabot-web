@@ -86,6 +86,14 @@ class DiplomacyMessage(UUIDTimestampModel):
         db_index=True,
     )
 
+    # N-412: what the message is for (see inbox.kind_of), when the game says it was sent, whether the game still has it
+    MESSAGE, CIRCULAR, REQUEST, NOTICE = "message", "circular", "request", "notice"
+    KINDS = [(MESSAGE, "Mensagem"), (CIRCULAR, "Circular da aliança"), (REQUEST, "Pedido"), (NOTICE, "Aviso")]
+    kind = models.CharField(max_length=10, choices=KINDS, default=MESSAGE, db_index=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    in_inbox = models.BooleanField(default=True)
+    archived = models.BooleanField(default=False)
+
     class Meta:
         ordering = ["-created_at"]
         constraints = [
@@ -111,6 +119,32 @@ class DiplomacyMessage(UUIDTimestampModel):
     @property
     def has_actions(self) -> bool:
         return bool(self.actions)
+
+
+class DiplomacyReply(UUIDTimestampModel):
+    """N-412: a text we sent to a player. The game's inbox only shows what arrives, so the hub keeps its own side."""
+    QUEUED, SENT, FAILED, UNKNOWN = "queued", "sent", "failed", "unknown"
+    STATES = [(QUEUED, "Na fila"), (SENT, "Enviada"), (FAILED, "Não enviada"), (UNKNOWN, "Sem confirmação")]
+
+    objects = OrgScopedManager()
+    game_account = models.ForeignKey("accounts.GameAccount", on_delete=models.CASCADE, related_name="diplomacy_replies")
+    player_id = models.CharField(max_length=32)
+    player_name = models.CharField(max_length=255, blank=True, default="")
+    content = models.TextField()
+    job_id = models.UUIDField(null=True, blank=True)
+    state = models.CharField(max_length=8, choices=STATES, default=QUEUED)
+    sent_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+
+    class Meta:
+        ordering = ["created_at"]
+
+
+class FriendsSnapshot(UUIDTimestampModel):
+    """N-412: the friend list of a character as the game showed it in the last reading."""
+    objects = OrgScopedManager()
+    game_account = models.OneToOneField("accounts.GameAccount", on_delete=models.CASCADE, related_name="friends_snapshot")
+    friends = models.JSONField(default=list)      # [{id, name, ally, position, state, last_click, vacation, inactive, banned}]
+    read_at = models.DateTimeField()
 
 
 class ExitIPRecord(UUIDTimestampModel):

@@ -149,6 +149,42 @@ def _strip_html(html: str) -> str:
     return text.strip()
 
 
+def _to_int(value: Any) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _flag(value: Any) -> bool:
+    return value.strip().lower() in {"1", "true", "yes", "on"} if isinstance(value, str) else bool(value)
+
+
+def parse_friends(payload: Any) -> list[dict[str, Any]] | None:
+    """N-412: the friend list an ajax answer carries in updateGlobalData.friends; None when it is not there (an empty
+    list means the character has no friends). Fields found by AguinaldoAR (pull request 10): friendId, name, position,
+    activity_state (1 online, 2 offline, 4 inactive), lastclick (UTC), vacation_mode, inactive, banned, ally_tag."""
+    for entry in payload if isinstance(payload, list) else ():
+        if not (isinstance(entry, list) and len(entry) > 1 and entry[0] == "updateGlobalData" and isinstance(entry[1], dict)):
+            continue
+        raw = entry[1].get("friends")
+        if isinstance(raw, str):
+            try:
+                raw = json.loads(raw) if raw.strip() else {}
+            except ValueError:
+                return None
+        if raw is None:
+            return None
+        found = [{"id": str(f["friendId"]), "name": str(f.get("name") or "")[:64], "ally": str(f.get("ally_tag") or "")[:16],
+                  "position": _to_int(f.get("position")), "state": _to_int(f.get("activity_state")),
+                  "last_click": max(0, _to_int(f.get("lastclick"))), "vacation": _flag(f.get("vacation_mode")),
+                  "inactive": _flag(f.get("inactive")), "banned": _flag(f.get("banned"))}
+                 for f in (raw.values() if isinstance(raw, dict) else raw)
+                 if isinstance(f, dict) and str(f.get("friendId") or "").isdigit()]
+        return sorted(found, key=lambda f: f["position"])
+    return None
+
+
 class DiplomacyInboxAction(BaseAction):
     """Read the diplomacy advisor inbox and return parsed messages.
 
@@ -177,12 +213,23 @@ class DiplomacyInboxAction(BaseAction):
                       e.g. [{"msg_type": 79, "receiver_id": "104196"}, {"msg_type": 80, "receiver_id": "104196"}]
                       Empty list = regular message (reply-only)
         """
+        self._friends: list[dict[str, Any]] | None = None
         html = self._fetch_inbox_html(city_id)
-        if not html:
-            return {"messages": [], "raw_html_length": 0}
+        if self._friends is None:
+            self._friends = self._fetch_friends(city_id)
+        messages = self._parse_messages(html) if html else []
+        return {"messages": messages, "raw_html_length": len(html), "friends": self._friends}
 
-        messages = self._parse_messages(html)
-        return {"messages": messages, "raw_html_length": len(html)}
+    def _fetch_friends(self, city_id: int | str) -> list[dict[str, Any]] | None:
+        """The inbox answer did not bring them: one ajax call that changes no screen."""
+        try:
+            parsed = self.client._ajax_get("noViewChange", {
+                "view": "noViewChange", "ajax": "1", "backgroundView": "city", "currentCityId": str(city_id),
+                "cityId": str(city_id), "actionRequest": self.client._action_request})
+            return parse_friends(parsed.get("raw"))
+        except Exception as exc:  # noqa: BLE001 - the messages are worth more than the friends
+            logger.warning("Friends not read: %s", exc)
+            return None
 
     def _fetch_inbox_html(self, city_id: int | str) -> str:
         """GET the diplomacyAdvisor AJAX view and extract HTML."""
@@ -212,6 +259,7 @@ class DiplomacyInboxAction(BaseAction):
             logger.warning("Diplomacy inbox: JSON parse error: %s", exc)
             return ""
 
+        self._friends = parse_friends(data)
         # Old format: [["changeView", ["diplomacyAdvisor", "<HTML>"]], ...]
         # Find the changeView entry with diplomacyAdvisor HTML
         for entry in data:

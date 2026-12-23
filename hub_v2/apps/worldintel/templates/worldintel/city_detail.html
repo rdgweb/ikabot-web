@@ -69,7 +69,7 @@
         <a href="{{ player_url }}" class="btn btn-secondary btn-sm">
           <i class="bi bi-arrow-left text-[10px]"></i> Voltar
         </a>
-        {% if city.game_city_id %}
+        {% if is_friend %}<span class="badge badge-success"><i class="bi bi-people-fill"></i>&nbsp;Amigo</span>{% elif city.game_city_id %}
         <a href="{{ spy_job_url }}"
            hx-get="{{ spy_job_url }}"
            hx-target="#job-modal-body"

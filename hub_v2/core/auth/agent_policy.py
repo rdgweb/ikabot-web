@@ -50,6 +50,12 @@ def authorize_resources(request, view, node):
         # N-377: a campaign asks, before handing targets out, about characters of other nodes of the same
         # organization. Read-only: recording and refusals stay with the node's own characters.
         specs["game_account_id"] = ("accounts.GameAccount", Q(account__organization_id=org))
+    if request.path.endswith("/replace-islands/"):
+        # N-414: one map per world serves the whole organization, and any of its nodes that plays there may refresh an
+        # island of it. A map of another organization, or of a world the node does not play, stays closed.
+        worlds = apps.get_model("accounts.GameAccount")._base_manager.filter(
+            account__node_id=node.pk, account__organization_id=org).values("server_id")
+        specs["dump_id"] = ("worldintel.WorldDump", Q(account__organization_id=org, game_account__server_id__in=worlds))
     if request.path.endswith("/notify/") and isinstance(request.data, dict):
         child = request.data.get("child_done")
         if isinstance(child, dict) and child.get("child_job_id"):

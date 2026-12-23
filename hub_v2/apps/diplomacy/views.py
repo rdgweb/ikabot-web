@@ -1,47 +1,160 @@
 """
-Diplomacy views — Central de Mensagens.
+Diplomacy views — the mailbox, the friends and the IP sharing agreements.
 """
 
 from __future__ import annotations
 
 import json
-import logging
+from urllib.parse import urlencode
 
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import HttpResponse
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, render
 from django.views import View
 
-from core.mixins.views import FilterSortListView
+from apps.accounts.models import GameAccount
+from apps.jobs.services.eligibility import enabled_game_accounts
 
-from .filters import DiplomacyMessageFilter
-from .models import DiplomacyMessage
-from apps.jobs.services.eligibility import enabled_game_accounts, shown_records
-
-logger = logging.getLogger(__name__)
+from . import inbox
 
 
-class DiplomacyInboxView(FilterSortListView):
-    """Central de Mensagens — lista paginada com filtros."""
+def _toast(response, message: str, kind: str = "success", **events):
+    response["HX-Trigger"] = json.dumps({"toast": {"type": kind, "message": message}, **events})
+    return response
 
-    model = DiplomacyMessage
-    filterset_class = DiplomacyMessageFilter
-    template_name = "diplomacy/inbox.html"
-    partial_template_name = "diplomacy/partials/message_table.html"
-    paginate_by = 25
-    ordering_fields = ["sender", "subject", "status", "created_at", "game_date"]
-    default_ordering = "-created_at"
-    queryset = DiplomacyMessage.objects.select_related(
-        "game_account", "game_account__account"
-    )
 
-    def get_queryset(self):
-        return super().get_queryset().filter(shown_records())     # N-324: a disabled character's messages are not shown
+def _accounts():
+    return GameAccount.objects.filter(enabled_game_accounts()).order_by("name")
+
+
+def _can_manage(request) -> bool:
+    from apps.access_control.policy import allowed
+    return allowed(request.user, "organization.diplomacy.manage", request.organization)
+
+
+class MailboxView(LoginRequiredMixin, View):
+    """N-412: the mailbox. `part`: "" the page, "list" the middle column, "pane" the open message."""
+    part = ""
+
+    def get(self, request):
+        folder = request.GET.get("pasta") if request.GET.get("pasta") in inbox.FOLDERS else "entrada"
+        accounts = list(_accounts())
+        account = request.GET.get("conta", "")
+        account = account if any(account in (str(ga.pk), ga.server_id) for ga in accounts) else ""
+        worlds = inbox.worlds(accounts)
+        page = max(1, int(request.GET["p"])) if request.GET.get("p", "").isdigit() else 1
+        text, unread = request.GET.get("q", "").strip()[:80], request.GET.get("novas") == "1"
+        keep = {k: v for k, v in (("pasta", folder if folder != "entrada" else ""), ("conta", account), ("q", text), ("novas", "1" if unread else "")) if v}
+        ctx = {"folder": folder, "folder_label": inbox.FOLDERS[folder][0], "account": account, "accounts": accounts, "worlds": worlds, "text": text, "unread": unread,
+               "page": page, "query": urlencode(keep), "can_manage": _can_manage(request), "active": "mail"}
+        if self.part != "list":
+            ctx["pane"] = pane(request, account)
+        if self.part != "pane":
+            ctx["box"] = inbox.mailbox(folder, account, text, unread, page)
+        counts = inbox.folder_counts(account)               # after the open message was marked read
+        ctx["folders"] = [{"key": k, "label": label, "icon": icon, "count": counts.get(k, 0)} for k, (label, icon, _q) in inbox.FOLDERS.items()]
+        ctx["part_counts"] = bool(self.part)
+        ctx.update(pane_part=self.part == "pane", says={"unread": counts["entrada"], "asks": counts["pedidos"]})
+        template = {"": "diplomacy/inbox.html", "list": "diplomacy/partials/mail_list.html", "pane": "diplomacy/partials/mail_pane.html"}[self.part]
+        return render(request, template, ctx)
+
+
+def pane(request, account: str = "") -> dict | None:
+    """What the reading column shows, from the address: a message, a sent text, or a new one."""
+    chosen = request.GET.get("m", "")
+    try:
+        if chosen.startswith("e-"):
+            return inbox.open_reply(chosen[2:])
+        if chosen:
+            return inbox.open_message(chosen)
+    except (ValueError, ValidationError):
+        return None
+    if request.GET.get("escrever"):
+        ga = next((ga for ga in _accounts() if str(ga.pk) == account), None)
+        player = request.GET.get("para", "")
+        player = player if player.isdigit() else ""
+        return {"write": True, "account": ga, "player_id": player, "who": inbox.player_name(ga, player) if ga and player else ""}
+    return None
+
+
+class MailDoView(LoginRequiredMixin, View):
+    """POST: archive, mark or answer the chosen messages."""
+
+    def post(self, request):
+        op = request.POST.get("op", "")
+        ids = [i for i in ",".join(request.POST.getlist("ids")).split(",") if i][:200]
+        try:
+            count, errors = inbox.act(ids, op)
+        except (ValueError, ValidationError):
+            return _toast(HttpResponse(status=400), "Ação inválida.", "error")
+        if errors or (not count and op in ("accept", "decline")):
+            text, kind = (errors[0] if errors else "Este pedido não está mais aberto."), "warning"
+        else:
+            s = "s" if count != 1 else ""
+            text, kind = {"archive": f"{count} arquivada{s}.", "unarchive": f"{count} de volta à caixa.", "read": f"{count} marcada{s} como lida{s}.",
+                          "unread": f"{count} marcada{s} como não lida{s}.", "accept": f"Aceitando {count} pedido{s}.",
+                          "decline": f"Recusando {count} pedido{s}."}[op], "success"
+        response = render(request, "diplomacy/partials/mail_pane.html", {
+            "pane": inbox.open_message(ids[0]) if ids and op in ("accept", "decline") else None, "can_manage": True})
+        return _toast(response, text, kind, mailChanged=True)
+
+
+class MailSendView(LoginRequiredMixin, View):
+    """POST: an answer or a new message, by the job queue."""
+
+    def post(self, request):
+        ga = get_object_or_404(_accounts(), pk=request.POST.get("conta") or None)
+        try:
+            reply = inbox.send(ga, request.POST.get("para", ""), request.POST.get("texto", "")[:5000], request.user, request.POST.get("resposta_a", ""))
+        except ValueError as exc:
+            return _toast(HttpResponse(status=400), str(exc), "warning")
+        response = render(request, "diplomacy/partials/mail_pane.html", {"pane": inbox.open_reply(reply.pk), "can_manage": True})
+        return _toast(response, "Mensagem na fila de envio.", mailChanged=True)
+
+
+class MailPlayersView(LoginRequiredMixin, View):
+    """The names offered while writing the recipient."""
+
+    def get(self, request):
+        ga = _accounts().filter(pk=request.GET.get("conta") or None).first()
+        text = request.GET.get("nome", "").strip()
+        return render(request, "diplomacy/partials/mail_players.html", {"players": inbox.find_players(ga, text) if ga and text else [], "text": text})
+
+
+class FriendsView(LoginRequiredMixin, View):
+    """N-412: the address book: the friends of every character, one card per player."""
+
+    def post(self, request):
+        """"Atualizar agora": by the job queue, one login after another."""
+        if not _can_manage(request):
+            raise PermissionDenied
+        done = inbox.refresh(request.POST.get("conta", ""), request.user)
+        parts = [f"{n} {one if n == 1 else many}" for n, one, many in (
+            (done["asked"], "conta será lida", "contas serão lidas"), (done["fresh"], "já em dia", "já em dia"),
+            (done["old"], "com agente antigo", "com agente antigo"), (done["away"], "indisponível agora", "indisponíveis agora")) if n]
+        return _toast(self.page(request, request.POST), " · ".join(parts) or "Nenhuma conta para ler.",
+                      "success" if done["asked"] else "info")
+
+    def get(self, request):
+        return self.page(request, request.GET)
+
+    def page(self, request, data_in):
+        accounts = list(_accounts())
+        account = data_in.get("conta", "")
+        account = account if any(account in (str(ga.pk), ga.server_id) for ga in accounts) else ""
+        state = data_in.get("situacao", "")
+        text = data_in.get("q", "").strip()[:80]
+        data = inbox.friends(request.organization, account=account, state=state, text=text)
+        ctx = {**data, "accounts": accounts, "worlds": inbox.worlds(accounts), "account": account, "state": state, "text": text, "active": "friends",
+               "filters": [("", "Todos", data["counts"]["all"]), ("online", "Online", data["counts"]["online"]), ("inactive", "Inativos", data["counts"]["inactive"]),
+                           ("vacation", "Férias", data["counts"]["vacation"])], "reading": inbox.reading(), "can_manage": _can_manage(request)}
+        part = data_in.get("lista") and request.headers.get("HX-Request") == "true"
+        return render(request, "diplomacy/partials/friend_cards.html" if part else "diplomacy/friends.html", ctx)
 
 
 class IPSharingView(LoginRequiredMixin, View):
     def get(self, request):
-        from django.shortcuts import render
         from . import sharing
         panel = request.GET.get("panel") and request.headers.get("HX-Request") == "true"
         template = "diplomacy/partials/ip_sharing_panel.html" if panel else "diplomacy/ip_sharing.html"
@@ -53,9 +166,7 @@ class IPSharingView(LoginRequiredMixin, View):
 
     def post(self, request):
         from django.contrib import messages
-        from django.shortcuts import redirect, render
-        from django.core.exceptions import ValidationError
-        from apps.accounts.models import GameAccount
+        from django.shortcuts import redirect
         from . import sharing
         kind, message, manual_sync_count = "info", "", None
         try:
@@ -108,7 +219,6 @@ class IPHistoryView(LoginRequiredMixin, View):
     """N-297: by which address each account left for the game, and the crossings between owners."""
 
     def get(self, request):
-        from django.shortcuts import render
         from . import exit_ips
 
         full = request.GET.get("full") == "1" and request.user.is_superuser      # the whole address: admin only
@@ -135,65 +245,3 @@ class IPCrossingAckView(LoginRequiredMixin, View):
             crossing.acknowledged_at, crossing.acknowledged_by = timezone.now(), request.user
             crossing.save(update_fields=["acknowledged_at", "acknowledged_by", "updated_at"])
         return redirect(request.POST.get("next") or "diplomacy:ip-history")
-
-
-class DiplomacyActionView(LoginRequiredMixin, View):
-    """POST: aceitar, recusar ou responder uma mensagem de diplomacia."""
-
-    def post(self, request, pk):
-        from apps.telegram.api.webhook import _create_diplomacy_send_job_from_uuid
-        msg = get_object_or_404(DiplomacyMessage, pk=pk)
-        action = request.POST.get("action", "").strip()
-        text = request.POST.get("text", "").strip()
-
-        if msg.status in ("action_taken", "replied"):
-            resp = HttpResponse(status=400)
-            resp["HX-Trigger"] = json.dumps({"toast": {"type": "warning", "message": "Esta mensagem já foi respondida anteriormente."}})
-            return resp
-
-        if action == "accept":
-            yes_no, reply_text = "yes", ""
-        elif action == "decline":
-            yes_no, reply_text = "no", ""
-        elif action == "reply":
-            yes_no, reply_text = "", text
-        else:
-            resp = HttpResponse(status=400)
-            resp["HX-Trigger"] = json.dumps({"toast": {"type": "error", "message": "Ação inválida."}})
-            return resp
-
-        ok, err = _create_diplomacy_send_job_from_uuid(str(msg.pk), yes_no, reply_text)
-        if ok:
-            new_status = "replied" if action == "reply" else "action_taken"
-            msg.status = new_status
-            msg.save(update_fields=["status", "updated_at"])
-            resp = HttpResponse(status=200)
-            resp["HX-Trigger"] = json.dumps({
-                "toast": {"type": "success", "message": "Job criado na fila."},
-                "diplomacyMessagesChanged": True,
-            })
-        else:
-            resp = HttpResponse(status=400)
-            resp["HX-Trigger"] = json.dumps({"toast": {"type": "error", "message": err}})
-        return resp
-
-
-class DiplomacyBulkDeleteView(LoginRequiredMixin, View):
-    """POST: exclui as mensagens selecionadas da Central."""
-
-    def post(self, request):
-        pks = request.POST.getlist("selected_ids")
-        if not pks:
-            resp = HttpResponse(status=200)
-            resp["HX-Trigger"] = json.dumps({
-                "toast": {"type": "error", "message": "Nenhuma mensagem selecionada."},
-            })
-            return resp
-
-        deleted, _ = DiplomacyMessage.objects.filter(pk__in=pks).delete()
-        resp = HttpResponse(status=200)
-        resp["HX-Trigger"] = json.dumps({
-            "toast": {"type": "success", "message": f"{deleted} mensagem(ns) excluída(s)."},
-            "diplomacyMessagesChanged": True,
-        })
-        return resp

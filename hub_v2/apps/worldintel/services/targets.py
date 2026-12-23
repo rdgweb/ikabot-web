@@ -104,7 +104,7 @@ def raid_targets(organization, server_id: str, *, min_total: int, order: str = "
     from apps.worldintel.models import PlayerMark, WorldDumpCity
     from apps.jobs.services.eligibility import shown_records
 
-    from .marks import is_marked, marked
+    from .marks import friends, is_marked, marked
 
     now = timezone.now()
     latest = {}
@@ -175,10 +175,13 @@ def raid_targets(organization, server_id: str, *, min_total: int, order: str = "
         else:
             ignored_tags[rule.owner_name.strip().casefold()] = rule
     multi = marked(organization, server_id, "multi")
+    mates = friends(organization, server_id)
     own = _own_cities(organization, server_id)
 
     out = []
     for city_id, report, total, data in rows:
+        if is_marked(report.target_owner_id, report.target_owner, mates):
+            continue                                                  # N-412: a friend is never a target
         defense, changes = garrison.get(city_id, ({}, ""))
         troops, ships, units = _defense(defense)
         # A city whose garrison was never spied is unknown, not undefended.
@@ -265,8 +268,9 @@ def piracy_overview(organization, server_id: str) -> dict:
     with whether they show up in any ranking now."""
     from apps.jobs.models import Job
 
-    from .marks import marks_of
+    from .marks import friends, is_marked, marks_of
 
+    mates = friends(organization, server_id)
     accounts, seen_players = [], {}
     now = int(timezone.now().timestamp())
     for job in (Job.objects.filter(action_code=PIRACY, status__in=("queued", "scheduled", "running"),
@@ -287,7 +291,7 @@ def piracy_overview(organization, server_id: str) -> dict:
             "final_phase": bool(inputs.get("piracy_final_phase_active")),
         })
     picked = [{"name": m.owner_name, "owner_id": m.owner_id, "in_ranking": seen_players.get(m.owner_name.casefold(), [])}
-              for m in marks_of(organization, server_id, "pirate_target")]
+              for m in marks_of(organization, server_id, "pirate_target") if not is_marked(m.owner_id, m.owner_name, mates)]
     return {"accounts": accounts, "picked": picked}
 
 

@@ -1,0 +1,1 @@
+{% if part_counts %}{% include "diplomacy/partials/mail_sum.html" with oob=1 %}{% for f in folders %}{% include "diplomacy/partials/mail_count.html" with oob=1 %}{% endfor %}{% endif %}

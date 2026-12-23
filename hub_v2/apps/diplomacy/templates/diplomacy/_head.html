@@ -1,0 +1,14 @@
+{% load static hub_tags %}
+{% include "orgs/_org_style.html" %}{% include "diplomacy/_style.html" %}
+<header class="dm-cover"><img src="{% static 'game/buildings/embassy.png' %}" alt="">
+  <div><h1>Diplomacia</h1>{% if active == "mail" %}{% include "diplomacy/partials/mail_sum.html" %}{% elif active == "friends" %}<p>{{ counts.all }} amigo{{ counts.all|pluralize }} · {{ counts.online }} online{% if read_at %} · lido {{ read_at|mail_when }}{% endif %}</p>{% endif %}</div>
+  {% if active == "mail" %}<div class="dm-tools">
+    <select class="filter-select ik-pv" aria-label="Conta" onchange="htmx.ajax('GET', '{% url 'diplomacy:inbox' %}?pasta={{ folder }}&conta=' + this.value, {target: '#page-content', swap: 'innerHTML'})">{% include "diplomacy/partials/world_options.html" %}</select>
+    {% if can_manage %}<button type="button" class="btn btn-primary btn-sm" hx-get="{% url 'diplomacy:mail-pane' %}?escrever=1{% if account %}&amp;conta={{ account }}{% endif %}" hx-target="#dm-read" hx-swap="innerHTML" hx-push-url="false" @click="$dispatch('mail-open', 'escrever')"><i class="bi bi-pencil-square"></i> Escrever</button>{% endif %}
+  </div>{% elif active == "friends" and can_manage %}<div class="dm-tools"><button type="button" class="btn btn-secondary btn-sm" hx-post="{% url 'diplomacy:friends' %}" hx-include="#dm-who" hx-target="#dm-people" hx-swap="outerHTML" hx-push-url="false" hx-disabled-elt="this"><i class="bi bi-arrow-clockwise"></i> Atualizar agora</button></div>{% endif %}
+</header>
+<nav class="org-tabs dm-tabs" aria-label="Diplomacia">
+  <a href="{% url 'diplomacy:inbox' %}" class="{% if active == 'mail' %}on{% endif %}"><i class="bi bi-chat-square-text-fill"></i> Mensagens</a>
+  <a href="{% url 'diplomacy:friends' %}" class="{% if active == 'friends' %}on{% endif %}"><i class="bi bi-people-fill"></i> Amigos</a>
+  <a href="{% url 'diplomacy:ip-sharing' %}" class="{% if active == 'sharing' %}on{% endif %}"><i class="bi bi-link-45deg"></i> Partilha de IP</a>
+</nav>

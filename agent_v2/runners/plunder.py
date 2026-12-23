@@ -402,10 +402,10 @@ class RaidCityRunner(BaseRunner):
                 return waiting
 
         # N-377: another character sharing IP with this one dealing with the same player -> the game refuses
-        blocked = self.interaction_gate(jid, ga_id, city_id=target_city_id)
+        blocked = self.interaction_gate(jid, ga_id, city_id=target_city_id, attack=True)
         if blocked:
             if blocked.get("permanent"):
-                return RunnerResult(success=False, data={"error": "interaction_same_group"})
+                return RunnerResult(success=False, data={"error": f"interaction_{blocked['code']}"})
             return RunnerResult(success=True, reschedule_seconds=blocked["wait_seconds"], reschedule_inputs={**inputs})
 
         # Blockade PRIMEIRO (se configurado) — sempre na primeira viagem.

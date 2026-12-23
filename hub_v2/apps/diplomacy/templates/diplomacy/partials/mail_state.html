@@ -1,0 +1,1 @@
+<span class="dm-st{% if state == 'failed' %} bad{% elif state != 'sent' %} wait{% endif %}">{% if state == 'sent' %}enviada{% elif state == 'failed' %}não enviada{% elif state == 'queued' %}na fila{% else %}sem confirmação{% endif %}</span>

@@ -846,13 +846,13 @@ class HubClient:
             return {}
 
     # ── N-377: interactions with other players (IP sharing rule) ─────────────
-    def interaction_check(self, game_account_id: str, *, city_ids=(), player_ids=()) -> dict:
+    def interaction_check(self, game_account_id: str, *, city_ids=(), player_ids=(), attack: bool = False) -> dict:
         """{key: verdict} -- verdict {ok, code, reason, by, until, player_id, player}. Empty on a hub error
         (the caller goes on: the worst case is a refusal of the game, which is handled)."""
         try:
             resp = self._post("/api/agent/interactions/check", {
                 "game_account_id": game_account_id, "city_ids": [str(c) for c in city_ids if c],
-                "player_ids": [str(p) for p in player_ids if p]})
+                "player_ids": [str(p) for p in player_ids if p], **({"purpose": "attack"} if attack else {})})
             return dict((resp or {}).get("verdicts") or {})
         except Exception:
             return {}
@@ -963,17 +963,17 @@ class HubClient:
             payload["action_job_id"] = str(action_job_id)
         return self._post("/api/agent/espionage/reports", payload)
 
-    def save_diplomacy_messages(self, game_account_id: str, messages: list[dict]) -> dict:
+    def save_diplomacy_messages(self, game_account_id: str, messages: list[dict], friends: list[dict] | None = None) -> dict:
         """POST /api/agent/diplomacy/messages/
 
         Upserts a batch of diplomacy messages captured from the inbox.
         Each message dict must have at minimum a 'game_msg_id' key.
         Returns {"saved": N, "new_count": N}.
         """
-        return self._post("/api/agent/diplomacy/messages", {
-            "game_account_id": game_account_id,
-            "messages": messages,
-        })
+        payload = {"game_account_id": game_account_id, "messages": messages}
+        if friends is not None:
+            payload["friends"] = friends                    # N-412: absent = not read, [] = no friends
+        return self._post("/api/agent/diplomacy/messages", payload)
 
     # ── Internal Market ──
 

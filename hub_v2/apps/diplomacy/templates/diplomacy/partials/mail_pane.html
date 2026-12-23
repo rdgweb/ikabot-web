@@ -1,0 +1,39 @@
+{% load static hub_tags %}
+{% if not pane %}
+<div class="dm-none"><img src="{% static 'game/buildings/embassy.png' %}" alt="">Escolha uma mensagem</div>
+{% elif pane.write %}
+<form style="display:contents" x-data="{ to: { id: '{{ pane.player_id|escapejs }}', name: '{{ pane.who|escapejs }}' }, from: '{{ pane.account.pk|default_if_none:''|escapejs }}' }" hx-post="{% url 'diplomacy:mail-send' %}" hx-target="#dm-read" hx-swap="innerHTML" hx-push-url="false" hx-disabled-elt="find button[type=submit]">
+  {% csrf_token %}
+  <div class="dm-who"><button type="button" class="dm-ib dm-back" @click="$dispatch('mail-close')" aria-label="Voltar"><i class="bi bi-arrow-left"></i></button><span class="dm-av pic"><i class="bi bi-pencil-square"></i></span><span><b>Nova mensagem</b></span></div>
+  <div class="dm-write">
+    <label><span>De</span><select name="conta" class="filter-select ik-pv" required x-model="from" @change="to = { id: '', name: '' }"><option value="">Escolha a conta</option>{% for w in worlds %}<optgroup label="{{ w.server|world }}">{% for ga in w.accounts %}<option value="{{ ga.pk }}"{% if ga == pane.account %} selected{% endif %}>{{ ga.name }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+    <div class="dm-line"><span>Para</span><input type="hidden" name="para" :value="to.id">
+      <input type="text" class="filter-input ik-pv" name="nome" autocomplete="off" placeholder="Nome do jogador" aria-label="Para" x-model="to.name" @input="to.id = ''" :disabled="!from" hx-get="{% url 'diplomacy:mail-players' %}" hx-include="closest form" hx-params="conta,nome" hx-trigger="input changed delay:300ms" hx-target="next .dm-names" hx-swap="innerHTML" hx-push-url="false">
+      <i class="bi bi-check-circle-fill" x-show="to.id" x-cloak style="color:var(--ik-good)"></i><div class="dm-names" x-ref="found" @click.outside="$refs.found.innerHTML = ''"></div></div>
+    <textarea class="ik-pv" name="texto" maxlength="5000" required placeholder="Mensagem" aria-label="Mensagem"></textarea>
+    <div style="text-align:right"><button type="submit" class="btn btn-primary btn-sm" :disabled="!to.id || !from"><i class="bi bi-send"></i> Enviar</button></div>
+  </div>
+</form>
+{% else %}
+{% with m=pane.message %}
+<div class="dm-who"><button type="button" class="dm-ib dm-back" @click="$dispatch('mail-close')" aria-label="Voltar"><i class="bi bi-arrow-left"></i></button>
+  <span class="dm-av"><span class="ik-pv">{{ pane.who|default:"IK"|slice:":2"|upper }}</span></span>
+  <span><b class="ik-pv">{{ pane.who|default:"Ikariam" }}</b><small>{% if m.kind == "circular" %}circular da aliança · {% endif %}com <span class="ik-pv">{% for ga in pane.accounts %}{{ ga.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span> · {{ pane.account.server_id|world }}</small></span>
+  {% if m and can_manage %}<form hx-post="{% url 'diplomacy:mail-do' %}" hx-target="#dm-read" hx-swap="innerHTML" hx-push-url="false" @htmx:after-request="$dispatch('mail-close')">
+    {% csrf_token %}<input type="hidden" name="ids" value="{{ pane.ids|join:',' }}"><button class="dm-ib" name="op" value="unread" title="Marcar como nova" aria-label="Marcar como nova"><i class="bi bi-envelope"></i></button>
+    {% if m.archived %}<button class="dm-ib" name="op" value="unarchive" title="Tirar do arquivo" aria-label="Tirar do arquivo"><i class="bi bi-box-arrow-up"></i></button>{% else %}<button class="dm-ib" name="op" value="archive" title="Arquivar" aria-label="Arquivar"><i class="bi bi-archive"></i></button>{% endif %}</form>{% endif %}</div>
+<div class="dm-talk" x-init="$nextTick(() => { const now = $el.querySelector('.now'); if (now) $el.scrollTop = now.offsetTop - 16 })">
+  {% for i in pane.thread %}
+  {% if i.message.topic %}
+  <div class="dm-ask{% if i.now %} now{% endif %}">{% if i.message.image %}<img src="{% static i.message.image %}" alt="">{% endif %}<div><b>{{ i.message.title }}</b>{% if i.message.note %}<p class="ik-pv">{{ i.message.note }}</p>{% endif %}<small>{{ i.at|date:"d/m/Y H:i" }}{% if i.message.status == "action_taken" %} · <span class="dm-st">resolvido</span>{% endif %}</small></div>
+    {% if i.message.open_request and can_manage %}<form hx-post="{% url 'diplomacy:mail-do' %}" hx-target="#dm-read" hx-swap="innerHTML" hx-push-url="false">{% csrf_token %}<input type="hidden" name="ids" value="{{ i.message.pk }}"><button class="btn btn-primary btn-sm" name="op" value="accept">Aceitar</button><button class="btn btn-secondary btn-sm" name="op" value="decline">Recusar</button></form>{% endif %}</div>
+  {% else %}
+  <div class="dm-b{% if i.mine %} ours{% endif %}{% if i.now %} now{% endif %}"><p class="ik-pv">{{ i.text }}</p><footer>{% if i.mine %}{% include "diplomacy/partials/mail_state.html" with state=i.reply.state %}{% endif %}<time>{{ i.at|date:"d/m/Y H:i" }}</time></footer></div>
+  {% endif %}{% endfor %}
+</div>
+{% if pane.can_reply and can_manage %}<form class="dm-reply" hx-post="{% url 'diplomacy:mail-send' %}" hx-target="#dm-read" hx-swap="innerHTML" hx-push-url="false" hx-disabled-elt="find button">
+  {% csrf_token %}<input type="hidden" name="conta" value="{{ pane.account.pk }}"><input type="hidden" name="para" value="{{ pane.player_id }}">{% if m.kind == "message" %}<input type="hidden" name="resposta_a" value="{{ m.reply_to_game_id }}">{% endif %}
+  <textarea class="ik-pv" name="texto" rows="1" maxlength="5000" required placeholder="{% if m.kind == 'circular' %}Só para {{ pane.who }}{% else %}Responder a {{ pane.who }}{% endif %}" aria-label="Resposta"></textarea><button class="btn btn-primary btn-sm" style="height:42px"><i class="bi bi-send"></i> Enviar</button></form>{% endif %}
+{% endwith %}
+{% endif %}
+{% if pane_part %}{% include "diplomacy/partials/mail_oob.html" %}{% endif %}

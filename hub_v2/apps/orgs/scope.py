@@ -59,6 +59,8 @@ SCOPES: dict[str, tuple[str, str, bool]] = {
     "worldintel.WorldDumpPlayer": ("dump__account", "account", False),
     # by game account (sub-account)
     "diplomacy.DiplomacyMessage": ("game_account", "game_account", False),
+    "diplomacy.DiplomacyReply": ("game_account", "game_account", False),       # N-412
+    "diplomacy.FriendsSnapshot": ("game_account", "game_account", False),      # N-412
     "diplomacy.IPSharingSnapshot": ("game_account", "game_account", False),
     "diplomacy.PlayerInteraction": ("game_account", "game_account", False),   # N-377
     "diplomacy.IPSharingPairResult": ("game_account", "game_account", False),   # N-334

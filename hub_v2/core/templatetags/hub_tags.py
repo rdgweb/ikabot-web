@@ -103,6 +103,22 @@ def localtime_format(dt, fmt="%d/%m/%Y %H:%M"):
 
 
 @register.filter
+def mail_when(dt):
+    """N-412: today the hour, this week the day, before that the date."""
+    if not dt:
+        return ""
+    local, now = timezone.localtime(dt), timezone.localtime()
+    days = (now.date() - local.date()).days
+    if days == 0:
+        return local.strftime("%H:%M")
+    if days == 1:
+        return "ontem"
+    if days < 7:
+        return ("seg", "ter", "qua", "qui", "sex", "sáb", "dom")[local.weekday()]
+    return local.strftime("%d/%m" if local.year == now.year else "%d/%m/%y")
+
+
+@register.filter
 def building_name(building_id):
     """Return localized building name: {{ 'townHall'|building_name }} → 'Câmara Municipal'"""
     from core.contracts import get_building_info

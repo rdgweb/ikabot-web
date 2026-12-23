@@ -345,6 +345,8 @@ class WorldPlayerDetailView(WorldIntelBaseView):
                                                                owner_name__iexact=first.owner_name)} if organization else {}
         ctx["mark_multi"] = marks.get(PlayerMark.KIND_MULTI)
         ctx["mark_pirate"] = marks.get(PlayerMark.KIND_PIRATE)
+        from .services.marks import friends, is_marked
+        ctx["is_friend"] = is_marked(first.owner_id, first.owner_name, friends(organization, server_id))
         from apps.diplomacy.sharing import player_partners
         ctx["ip_sharing_partners"] = player_partners(organization, server_id, first.owner_name) if organization else []
         return ctx
@@ -494,6 +496,9 @@ class WorldCityDetailView(WorldIntelBaseView):
             f"&input_target_city_id={city.game_city_id}"
             f"&input_island_id={city.island.island_id}"
         )
+        from .services.marks import friends, is_marked
+        world = current_dump.game_account.server_id if current_dump and current_dump.game_account else ""
+        ctx["is_friend"] = is_marked(owner_id, owner_name, friends(getattr(self.request, "organization", None), world))
         # Back to player detail
         ctx["player_url"] = (
             f"/intel/players/detail/?owner_id={owner_id}"
@@ -867,6 +872,15 @@ class WorldTargetsView(WorldIntelBaseView):
 
 def _targets_version_key(organization) -> str:
     return f"targets_raid_ver:{getattr(organization, 'pk', '-')}"
+
+
+def targets_changed(organization) -> None:
+    """The kept list of targets no longer holds: the next page builds it again."""
+    from time import time_ns
+
+    from django.core.cache import cache
+
+    cache.set(_targets_version_key(organization), time_ns(), 24 * 3600)
 
 
 class WorldTargetRaidView(WorldIntelBaseView):

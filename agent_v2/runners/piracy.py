@@ -1078,7 +1078,7 @@ class PiracyMissionRunner(BaseRunner):
                         )
 
                     self.log(jid, "info", f"Fortaleza pronta na colonia {temp_city_id}; executando raid em {target_city_id}")
-                    blocked = self.interaction_gate(jid, game_account_id, city_id=target_city_id)
+                    blocked = self.interaction_gate(jid, game_account_id, city_id=target_city_id, attack=True)
                     if blocked:
                         self.save_game_client(game_account_id, client)
                         return RunnerResult(success=True, reschedule_seconds=blocked["wait_seconds"],
@@ -1324,7 +1324,7 @@ class PiracyMissionRunner(BaseRunner):
                                     data={"status": "plan_converting", "route": str(route.get("route_id") or "")})
             if route:
                 # N-377: another character sharing IP with this one dealing with the same player -> the game refuses
-                blocked = self.interaction_gate(jid, game_account_id, city_id=str(route.get("target_city_id") or ""))
+                blocked = self.interaction_gate(jid, game_account_id, city_id=str(route.get("target_city_id") or ""), attack=True)
                 if blocked:
                     self.save_game_client(game_account_id, client)
                     return RunnerResult(success=True, reschedule_seconds=blocked["wait_seconds"],

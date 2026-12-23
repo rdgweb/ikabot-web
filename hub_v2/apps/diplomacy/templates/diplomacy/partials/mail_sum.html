@@ -1,0 +1,1 @@
+<p id="dm-sum"{% if oob %} hx-swap-oob="true"{% endif %}>{% if says.unread %}{{ says.unread }} mensage{{ says.unread|pluralize:"m,ns" }} nova{{ says.unread|pluralize }}{% else %}Nenhuma mensagem nova{% endif %}{% if says.asks %} · {{ says.asks }} pedido{{ says.asks|pluralize }} sem resposta{% endif %}</p>

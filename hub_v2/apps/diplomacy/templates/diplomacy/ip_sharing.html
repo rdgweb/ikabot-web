@@ -1,12 +1,13 @@
 {% extends base_template|default:"base.html" %}
 {% block title %}Partilha de IP{% endblock %}
 {% block content %}
+{% include "diplomacy/_head.html" with active="sharing" %}
 {# N-280: ip-sharing.js/.css load with the layout (base.html): here, menu navigation ran Alpine before the script #}
 <section class="ip-share" x-data="ipSharingPanel()" hx-push-url="false" data-url="{% url 'diplomacy:ip-sharing' %}" data-manage="{% if can_manage_sharing %}1{% else %}0{% endif %}">
   <div class="ip-share-heading ik-responsive-header mb-6 flex items-center justify-between">
     <div>
       <h1 class="text-2xl font-bold text-ink">Partilha de IP</h1>
-      <p class="text-sm text-muted mt-1">Acordos entre jogadores, com a última confirmação do jogo · <a class="underline" href="{% url 'diplomacy:inbox' %}">Central de Mensagens</a></p>
+      <p class="text-sm text-muted mt-1">Acordos entre jogadores, com a última confirmação do jogo</p>
     </div>
     <div class="ip-share-live ik-responsive-actions">
       <span class="ip-share-live-dot" :class="{'is-busy':syncing, 'is-limited':limited, 'is-error':connectionError}"></span>

@@ -1,6 +1,7 @@
 {% extends base_template|default:"base.html" %}
 {% block title %}Histórico de IP{% endblock %}
 {% block content %}
+{% include "diplomacy/_head.html" with active="sharing" %}
 {# N-297: by which address each account left for the game, and when two owners shared one #}
 <style>
   .ih-sum { display:grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap:12px; margin: 18px 0; }

@@ -106,25 +106,30 @@ class BaseRunner:
                 pass
         if code == "same_group":
             return f"{who} tem partilha de IP com esta conta: não é possível interagir"
+        if code == "friend":
+            return f"{who} é amigo no jogo e não pode ser alvo"
         if code == "refused":
             return f"o jogo recusou {who} por partilha de IP; nova tentativa{' às ' + hhmm if hhmm else ' mais tarde'}"
         return (f"{verdict.get('by') or 'outra conta'} (partilha de IP) está com {who}"
                 f"{'; livre por volta de ' + hhmm if hhmm else ''}")
 
-    def interaction_gate(self, job_id: str, ga_id: str, *, city_id: Any = "", player_id: Any = "") -> dict | None:
+    def interaction_gate(self, job_id: str, ga_id: str, *, city_id: Any = "", player_id: Any = "",
+                         attack: bool = False) -> dict | None:
         """None when this character may deal with the player now; otherwise the verdict, with "wait_seconds"
-        and "permanent" (a player this character shares IP with: never). A hub error lets the job go on."""
+        and "permanent" (a player this character shares IP with or, when `attack`, a friend: never). A hub error lets the job go on."""
         key = str(city_id or player_id or "").strip()
         if not key or not ga_id:
             return None
         verdicts = self.hub.interaction_check(ga_id, city_ids=[key] if city_id else [],
-                                              player_ids=[key] if not city_id else [])
+                                              player_ids=[key] if not city_id else [],
+                                              **({"attack": True} if attack else {}))
         verdict = verdicts.get(key) if isinstance(verdicts, dict) else None
         if not verdict or verdict.get("ok", True):
             return None
         verdict = {**verdict, "wait_seconds": self._interaction_wait(verdict),
-                   "permanent": verdict.get("code") == "same_group"}
-        self.log(job_id, "info", f"Interação em espera: {self._interaction_text(verdict)}.")
+                   "permanent": verdict.get("code") in ("same_group", "friend")}
+        what = "recusada" if verdict["permanent"] else "em espera"
+        self.log(job_id, "info", f"Interação {what}: {self._interaction_text(verdict)}.")
         return verdict
 
     def interaction_sent(self, job_id: str, ga_id: str, kind: str, *, city_id: Any = "", player_id: Any = "",

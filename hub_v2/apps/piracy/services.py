@@ -495,7 +495,11 @@ def search_targets(server_id: str, query: str, limit: int = 20) -> list[dict]:
     dump = WorldDump.objects.filter(game_account__server_id=server_id).order_by("-captured_at", "-created_at").first()
     if dump is None:
         return []
-    own = {str(ga.name or "").strip().casefold() for ga in accounts_on(server_id)}
+    from apps.worldintel.services.marks import friends
+
+    ours = list(accounts_on(server_id))
+    own = {str(ga.name or "").strip().casefold() for ga in ours}
+    own |= friends(ours[0].account.organization if ours else None, server_id)[1]      # N-412: a friend is never a target
     rows = []
     cities = (WorldDumpCity._base_manager.filter(dump=dump).filter(
         Q(owner_name__icontains=query) | Q(ally_tag__icontains=query) | Q(name__icontains=query))
@@ -515,9 +519,11 @@ def search_targets(server_id: str, query: str, limit: int = 20) -> list[dict]:
 
 def marked_targets(organization, server_id: str) -> list[str]:
     """Players marked as piracy targets in Inteligência — suggested on the page."""
-    from apps.worldintel.services.marks import marks_of
+    from apps.worldintel.services.marks import _norm, friends, marks_of
 
-    return sorted(marks_of(organization, server_id, "pirate_target").values_list("owner_name", flat=True))
+    mates = friends(organization, server_id)[1]
+    return sorted(n for n in marks_of(organization, server_id, "pirate_target").values_list("owner_name", flat=True)
+                  if _norm(n) not in mates)
 
 
 # ── the agent's side ───────────────────────────────────────────────────────────────────────────────────────────────

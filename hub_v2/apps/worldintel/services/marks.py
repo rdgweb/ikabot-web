@@ -43,6 +43,40 @@ def is_marked(owner_id, owner_name, marks: tuple[set[str], set[str]]) -> bool:
     return (bool(owner_id) and str(owner_id) in ids) or (bool(owner_name) and _norm(owner_name) in names)
 
 
+def friends(organization, server_id: str) -> tuple[set[str], set[str]]:
+    """N-412: (player ids, names casefolded) of the friends of any character of the organization in that world."""
+    from apps.diplomacy.models import FriendsSnapshot
+
+    ids, names = set(), set()
+    if organization is not None:
+        for shot in FriendsSnapshot._base_manager.filter(game_account__account__organization=organization,
+                                                         game_account__server_id=server_id).values_list("friends", flat=True):
+            for f in shot or ():
+                ids.add(str(f.get("id") or ""))
+                names.add(_norm(f.get("name")))
+    return ids - {""}, names - {""}
+
+
+def off_limits(organization, server_id: str) -> tuple[set[str], set[str]]:
+    """Who is never a target: a possible multi account and, N-412, a friend."""
+    multi, mates = marked(organization, server_id, "multi"), friends(organization, server_id)
+    return multi[0] | mates[0], multi[1] | mates[1]
+
+
+def friend_target(game_account, *, city_id="", owner_id="", owner_name="") -> str:
+    """The friend's name when that city or player belongs to a friend of the organization; "" otherwise."""
+    mates = friends(game_account.account.organization, game_account.server_id)
+    if not mates[0] and not mates[1]:
+        return ""
+    if city_id:
+        from apps.diplomacy.interactions import owners_of
+
+        found = owners_of(game_account, [city_id]).get(str(city_id))
+        if found:
+            owner_id, owner_name = found            # the newest reading of the world, not what the form says
+    return (str(owner_name or "") or "Este jogador") if is_marked(owner_id, owner_name, mates) else ""
+
+
 def toggle(organization, server_id: str, kind: str, *, owner_id: str, owner_name: str, user: str = "",
            main_owner_name: str = "", note: str = "") -> bool:
     """Mark the player, or unmark it if it was marked. Returns whether it is marked now."""

@@ -303,7 +303,10 @@ def start_queues(rows, organization, *, insert_next=False):
 def _drop_reason(ga, item):
     """Why a confirmed city can no longer be raided ("" when it can). The stock reading may have expired while the
     queue worked: the target was already confirmed, and the raid stops by itself when the city has little left."""
+    from .marks import friend_target
     from .targets import raid_targets
+    if friend_target(ga, city_id=item["city"], owner_id=item["owner"]):
+        return "o jogador é seu amigo"
     result = raid_targets(ga.account.organization, ga.server_id, min_total=0, city_ids=[item["city"]], expired=True)
     target = next((t for t in result["targets"] if str(t["city_id"]) == item["city"]), None)
     if not target:

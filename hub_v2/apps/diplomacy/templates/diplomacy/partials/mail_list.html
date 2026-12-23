@@ -1,0 +1,14 @@
+{% load static hub_tags %}
+{% for r in box.rows %}
+<div class="dm-l{% if r.unread %} new{% endif %}" :class="{ on: on == '{{ r.id }}' }" role="link" tabindex="0" hx-get="{% url 'diplomacy:mail-pane' %}?m={{ r.id }}" hx-target="#dm-read" hx-swap="innerHTML" hx-trigger="click, keyup[key=='Enter']"
+     hx-push-url="{% url 'diplomacy:inbox' %}?{{ query }}{% if query %}&amp;{% endif %}m={{ r.id }}" @click="on = '{{ r.id }}'; $el.classList.remove('new')">
+  {% if r.message.image %}<span class="dm-av pic"><img src="{% static r.message.image %}" alt=""></span>{% elif r.message.kind == "circular" %}<span class="dm-av pic"><i class="bi bi-megaphone-fill"></i></span>{% elif r.message.topic %}<span class="dm-av pic"><i class="bi {% if r.message.topic == 'friend' %}bi-person-plus-fill{% elif r.message.topic == 'ip' %}bi-link-45deg{% else %}bi-bell-fill{% endif %}"></i></span>{% else %}<span class="dm-av"><span class="ik-pv">{{ r.who|slice:":2"|upper }}</span></span>{% endif %}
+  {% if r.ids and can_manage %}<label class="dm-ck" :class="{ keep: picked.length }" @click.stop data-ids="{{ r.ids|join:',' }}"><input type="checkbox" value="{{ r.ids|join:',' }}" x-model="picked" aria-label="Selecionar"></label>{% endif %}
+  <div style="min-width:0"><div class="dm-l1"><b class="ik-pv">{{ r.who }}</b><time title="{{ r.at|date:'d/m/Y H:i' }}">{{ r.at|mail_when }}</time></div>
+    <span class="dm-t{% if not r.message.topic %} ik-pv{% endif %}">{{ r.title }}{% if r.preview %} · {{ r.preview }}{% endif %}</span>
+    <span class="dm-to">{% if r.state %}{% include "diplomacy/partials/mail_state.html" with state=r.state %} · de {% elif r.message.kind == "circular" %}aliança · {% else %}para {% endif %}<span class="ik-pv">{% for ga in r.accounts %}{{ ga.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% if worlds|length > 1 %} · {% firstof r.accounts.0.server_id|world_name r.accounts.0.server_id %}{% endif %}{% if r.message.status == "replied" %} · <span class="dm-st">respondida</span>{% elif r.message.status == "action_taken" %} · <span class="dm-st">resolvido</span>{% endif %}</span></div>
+</div>
+{% empty %}<div class="dm-none"><img src="{% static 'game/buildings/embassy.png' %}" alt="">{% if text %}Nada com “{{ text }}”{% elif unread %}Nada novo{% else %}Nada em {{ folder_label }}{% endif %}</div>{% endfor %}
+{% if page > 1 or box.more %}<div style="display:flex;justify-content:space-between;padding:10px 14px">
+  {% if page > 1 %}<a class="btn btn-secondary btn-sm" href="{% url 'diplomacy:inbox' %}?{{ query }}&amp;p={{ page|add:-1 }}">Mais novas</a>{% else %}<span></span>{% endif %}{% if box.more %}<a class="btn btn-secondary btn-sm" href="{% url 'diplomacy:inbox' %}?{{ query }}&amp;p={{ page|add:1 }}">Mais antigas</a>{% endif %}</div>{% endif %}
+{% if not pane_part %}{% include "diplomacy/partials/mail_oob.html" %}{% endif %}

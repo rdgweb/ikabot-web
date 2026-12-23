@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import logging
 
+from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -153,9 +154,22 @@ class _MessageSerializer(serializers.Serializer):
     actions = _ActionSerializer(many=True, required=False, default=list)
 
 
+class _FriendSerializer(serializers.Serializer):
+    id = serializers.RegexField(r"^\d+$", max_length=32)
+    name = serializers.CharField(max_length=128, allow_blank=True)
+    ally = serializers.CharField(max_length=32, allow_blank=True, required=False, default="")
+    position = serializers.IntegerField(required=False, default=0)
+    state = serializers.IntegerField(required=False, default=0)              # 1 online, 2 offline, 4 inactive
+    last_click = serializers.IntegerField(required=False, default=0, min_value=0)
+    vacation = serializers.BooleanField(required=False, default=False)
+    inactive = serializers.BooleanField(required=False, default=False)
+    banned = serializers.BooleanField(required=False, default=False)
+
+
 class _SaveSerializer(serializers.Serializer):
     game_account_id = serializers.UUIDField()
     messages = _MessageSerializer(many=True)
+    friends = _FriendSerializer(many=True, required=False, allow_null=True, max_length=500)   # N-412: absent = not read
 
 
 class DiplomacyMessagesSaveView(APIView):
@@ -179,6 +193,9 @@ class DiplomacyMessagesSaveView(APIView):
         except GameAccount.DoesNotExist:
             return Response({"error": "GameAccount not found."}, status=status.HTTP_404_NOT_FOUND)
 
+        from . import inbox
+
+        inbox.save_friends(ga, data.get("friends"))
         saved = 0
         new_count = 0
         # game_msg_id → str(db_uuid) — so the runner can reference messages by UUID
@@ -194,16 +211,23 @@ class DiplomacyMessagesSaveView(APIView):
                 "receiver_id": msg_data.get("receiver_id") or "",
                 "reply_to_game_id": msg_data.get("reply_to") or "",
                 "actions_json": actions_json,
+                "in_inbox": True,
             }
+            defaults["kind"] = inbox.kind_of(defaults["subject"], bool(msg_data.get("actions")))
+            sent_at = inbox.game_time(defaults["game_date"])
+            if sent_at:
+                defaults["sent_at"] = sent_at
 
             obj, created = DiplomacyMessage.objects.get_or_create(
                 game_account=ga,
                 game_msg_id=msg_data["game_msg_id"],
-                defaults={**defaults, "status": "new"},
+                defaults={"sent_at": timezone.now(), **defaults, "status": "new"},
             )
 
             if not created:
                 # Atualiza campos mutáveis mas preserva status (pode ter sido marcado como lido)
+                if not defaults["body"]:
+                    defaults.pop("body")            # N-412: a reading without the text never erases the text we have
                 for field, value in defaults.items():
                     setattr(obj, field, value)
                 obj.save(update_fields=list(defaults.keys()) + ["updated_at"])
@@ -213,6 +237,8 @@ class DiplomacyMessagesSaveView(APIView):
             message_ids[msg_data["game_msg_id"]] = str(obj.pk)
             saved += 1
 
+        if message_ids:                                 # nothing read (or only the friends) says nothing about the box
+            inbox.leave_inbox(ga, set(message_ids))
         logger.info("DiplomacyMessages: %d salvas (%d novas) para GA %s", saved, new_count, ga.pk)
         return Response(
             {"saved": saved, "new_count": new_count, "message_ids": message_ids},
@@ -266,7 +292,7 @@ class InteractionView(APIView):
         if op == "check":
             cities = [str(i) for i in (data.get("city_ids") or ([city] if city else []))][:500]
             players = [str(i) for i in (data.get("player_ids") or ([player] if player else []))][:500]
-            verdicts = interactions.check_many(ga, players=players, cities=cities)
+            verdicts = interactions.check_many(ga, players=players, cities=cities, attack=data.get("purpose") == "attack")
             return Response({"verdicts": {k: v.as_dict() for k, v in verdicts.items()}})
         if op == "record":
             kind = data.get("kind") if data.get("kind") in dict(PlayerInteraction.KINDS) else PlayerInteraction.OTHER

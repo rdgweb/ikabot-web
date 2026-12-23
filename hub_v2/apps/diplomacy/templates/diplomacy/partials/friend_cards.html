@@ -1,0 +1,20 @@
+{% load static hub_tags humanize %}
+<div id="dm-people"{% if reading %} hx-get="{% url 'diplomacy:friends' %}" hx-include="#dm-who" hx-trigger="every 15s [!document.querySelector('#dm-people .dm-f.open')]" hx-target="#dm-people" hx-swap="outerHTML" hx-push-url="false"{% endif %}>
+  {% if reading %}<p class="dm-reading"><i class="bi bi-arrow-repeat"></i> Lendo {{ reading }} conta{{ reading|pluralize }}</p>{% endif %}
+  {% for b in blocks %}
+  {% if worlds|length > 1 %}<h2 class="dm-world"><i class="bi bi-globe2"></i> {{ b.server|world }}<small>{{ b.friends|length }} amigo{{ b.friends|length|pluralize }}{% if b.online %} · {{ b.online }} online{% endif %}</small></h2>{% endif %}
+  <div class="dm-people">{% for p in b.friends %}
+    <div class="dm-f{% if p.state == 'inactive' or p.state == 'banned' %} gone{% endif %}" x-data="{ open: false }" :class="{ open }" @click.outside="open = false" @keydown.escape="open = false" style="--d:{% if p.state == 'online' %}#4f9a45{% elif p.state == 'vacation' %}#3f86b5{% elif p.state == 'inactive' %}#8a6fb5{% elif p.state == 'banned' %}#b3402f{% else %}#a6a49d{% endif %}">{# theme:keep #}
+      <button type="button" @click="open = !open" :aria-expanded="open"><span class="dm-av"><span class="ik-pv">{{ p.name|slice:":2"|upper }}</span></span>
+        <span><b class="ik-pv" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ p.name }}</b><small>{% if p.ally %}[{{ p.ally }}] · {% endif %}{% if p.state == 'online' %}online{% elif p.state == 'vacation' %}férias{% elif p.state == 'inactive' %}inativo{% elif p.state == 'banned' %}banido{% elif p.last_click %}{{ p.last_click|mail_when }}{% else %}offline{% endif %}</small></span>
+        {% if p.sharing %}<i class="bi bi-link-45deg" title="Partilha de IP ativa" style="color:var(--t-5a8a3c, #5a8a3c);font-size:16px"></i>{% endif %}{% if p.own %}<i class="bi bi-person-check" title="Sua conta" style="color:var(--ik-sea)"></i>{% endif %}</button>
+      <div class="dm-more" x-show="open" x-cloak>
+        <div><b class="ik-pv">{{ p.name }}</b>{% if p.last_click %} · visto {{ p.last_click|naturaltime }}{% endif %}</div>
+        <div>Amigo de <b class="ik-pv">{% for ga in p.of %}{{ ga.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</b></div>
+        {% if p.sharing %}<div><span class="dm-st"><i class="bi bi-link-45deg"></i> partilha ativa</span> com <b class="ik-pv">{{ p.sharing|join:", " }}</b></div>{% endif %}
+        {% for c in p.cities %}<div><i class="bi bi-geo-alt"></i> <b class="ik-pv">{{ c.name }}</b> [{{ c.x }}:{{ c.y }}]</div>{% endfor %}
+        <div>{% if can_manage %}<a class="btn btn-primary btn-sm" style="color:#fff" href="{% url 'diplomacy:inbox' %}?escrever=1&amp;conta={{ p.of.0.pk }}&amp;para={{ p.id }}"><i class="bi bi-pencil-square"></i> Escrever</a>{% endif %}</div>
+      </div></div>{% endfor %}</div>
+  {% empty %}<div class="dm-none"><img src="{% static 'game/buildings/embassy.png' %}" alt="">{% if counts.all %}Ninguém neste filtro{% else %}Nenhum amigo lido ainda{% endif %}</div>{% endfor %}
+  {% if missing %}<details class="text-sm text-muted" style="padding:0 16px 14px"><summary style="cursor:pointer">{{ missing|length }} conta{{ missing|length|pluralize }} sem leitura</summary><span class="ik-pv">{% for ga in missing %}{{ ga.name }}{% if worlds|length > 1 %} ({% firstof ga.server_id|world_name ga.server_id %}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</span></details>{% endif %}
+</div>

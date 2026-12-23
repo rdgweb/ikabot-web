@@ -131,6 +131,11 @@ def _prepare_raid(
     if not GameAccount.objects.filter(enabled_game_accounts(), pk=ga.pk).exists():
         return False, f"{ga.name} está desativada (conta, lobby ou agente)."
 
+    from apps.worldintel.services.marks import friend_target
+    mate = friend_target(ga, city_id=target_city_id)
+    if mate:
+        return False, f"{mate} é seu amigo no jogo e não pode ser alvo."
+
     node = ga.account.node
     if not node:
         return False, "Nenhum nó disponível para esta conta."
@@ -353,7 +358,7 @@ def _create_diplomacy_send_job_from_uuid(
     if dm.reply_to_game_id:
         inputs["reply_to"] = int(dm.reply_to_game_id)
 
-    create_job_with_workflow(
+    job = create_job_with_workflow(
         account=ga.account,
         game_account=ga,
         node=ga.account.node,
@@ -361,6 +366,9 @@ def _create_diplomacy_send_job_from_uuid(
         inputs=inputs,
         status="queued",
     )
+    if msg_type == 50:
+        from apps.diplomacy.inbox import keep_reply
+        keep_reply(ga, receiver_id, dm.sender, extra_text, job)       # N-412: our side of the conversation
     logger.info(
         "Created diplomacy_send job: ga=%s receiver=%s msg_type=%s uuid=%s",
         ga.pk, receiver_id, msg_type, db_uuid,

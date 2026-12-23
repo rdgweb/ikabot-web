@@ -212,6 +212,7 @@ class DiplomacyCheckRunner(BaseRunner):
         city_id          — ID de qualquer cidade do jogador (necessário para GET)
         interval_minutes — Intervalo de recheck em minutos (padrão 60)
         notify_telegram  — Enviar notificações pelo Telegram (padrão True)
+        once             — uma leitura só, sem reagendar (N-412)
     """
 
     def execute(self, job: dict[str, Any]) -> RunnerResult:
@@ -228,6 +229,8 @@ class DiplomacyCheckRunner(BaseRunner):
             return RunnerResult(success=False, data={"error": "city_id é obrigatório"})
 
         interval_minutes = max(5, int(inputs.get("interval_minutes") or 60))
+        # N-412: "Atualizar agora" asks for one reading only
+        again = 0 if inputs.get("once") else interval_minutes * 60
         notify_telegram = bool(inputs.get("notify_telegram", True))
 
         # Carregar IDs já vistos do estado salvo
@@ -244,11 +247,13 @@ class DiplomacyCheckRunner(BaseRunner):
 
             result = client.get_diplomacy_inbox(city_id)
             messages = result.get("messages", [])
-            self.log(jid, "info", f"Inbox: {len(messages)} mensagens encontradas")
+            friends = result.get("friends")
+            self.log(jid, "info", f"Inbox: {len(messages)} mensagens encontradas"
+                                  + (f"; {len(friends)} amigo(s)" if friends is not None else "; amigos não lidos"))
 
             # Salvar todas as mensagens no hub (upsert) e obter UUIDs para referência no Telegram
             msg_uuid_map: dict[str, str] = {}  # game_msg_id → db_uuid
-            if messages:
+            if messages or friends is not None:
                 hub_messages = [
                     {
                         "game_msg_id": m["id"],
@@ -263,7 +268,7 @@ class DiplomacyCheckRunner(BaseRunner):
                     for m in messages
                 ]
                 try:
-                    save_result = self.hub.save_diplomacy_messages(ga_id, hub_messages)
+                    save_result = self.hub.save_diplomacy_messages(ga_id, hub_messages, friends=friends)
                     msg_uuid_map = save_result.get("message_ids") or {}
                     self.log(jid, "info",
                              f"Mensagens salvas no hub: {save_result.get('saved', 0)} "
@@ -297,7 +302,7 @@ class DiplomacyCheckRunner(BaseRunner):
 
             return RunnerResult(
                 success=True,
-                reschedule_seconds=interval_minutes * 60,
+                reschedule_seconds=again,
                 reschedule_inputs={
                     **inputs,
                     "__recovery": {_SEEN_KEY: list(seen_ids)},
@@ -312,7 +317,7 @@ class DiplomacyCheckRunner(BaseRunner):
             self.log(jid, "error", f"Erro ao verificar diplomacia: {exc}")
             return RunnerResult(
                 success=False,
-                reschedule_seconds=interval_minutes * 60,
+                reschedule_seconds=again,
                 reschedule_inputs={
                     **inputs,
                     "__recovery": {_SEEN_KEY: list(seen_ids)},

@@ -3272,6 +3272,15 @@ class JobSubmitView(LoginRequiredMixin, View):
         if not action_meta:
             return self._error("Ação não encontrada.")
 
+        if int(action_code) in (15, 1008):
+            from django.utils.html import escape
+
+            from apps.worldintel.services.marks import friend_target
+            mate = friend_target(ga, city_id=request.POST.get("target_city_id") or "", owner_id=request.POST.get("target_owner_id") or "",
+                                 owner_name=request.POST.get("target_owner") or "")
+            if mate:
+                return self._error(f"{escape(mate)} é seu amigo no jogo e não pode ser alvo.")
+
         cities = _get_cities(ga)
         construction_cities = _construction_city_data(cities)
 

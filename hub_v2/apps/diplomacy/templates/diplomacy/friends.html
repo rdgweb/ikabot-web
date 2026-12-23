@@ -1,0 +1,17 @@
+{% extends base_template|default:"base.html" %}
+{% load static hub_tags %}
+{% block title %}Amigos{% endblock %}
+{% block breadcrumb_items %}<span class="mx-1">/</span> <a href="{% url 'diplomacy:inbox' %}" class="hover:text-ink">Diplomacia</a> <span class="mx-1">/</span> <span class="text-ink">Amigos</span>{% endblock %}
+{% block content %}
+{# N-412: the friends of every character, one small piece per player; a click opens the rest #}
+{% include "diplomacy/_head.html" %}
+<div class="dm-card">
+  <form class="dm-bar" id="dm-who" hx-get="{% url 'diplomacy:friends' %}" hx-target="#dm-people" hx-swap="outerHTML" hx-trigger="change, submit, input changed delay:350ms from:find input[name=q]" hx-push-url="false">
+    <input type="hidden" name="lista" value="1">
+    <div class="dm-pills">{% for key, label, n in filters %}<label class="{% if state == key %}on{% endif %}" onclick="for (const c of this.parentNode.children) c.classList.toggle('on', c === this)"><input type="radio" name="situacao" value="{{ key }}"{% if state == key %} checked{% endif %}>{{ label }}{% if n %}<span class="dm-n">{{ n }}</span>{% endif %}</label>{% endfor %}</div>
+    <input type="search" class="filter-input dm-find" name="q" value="{{ text }}" placeholder="Jogador ou aliança" aria-label="Procurar">
+    <select name="conta" class="filter-select ik-pv" style="width:auto;margin:0" aria-label="Conta">{% include "diplomacy/partials/world_options.html" %}</select>
+  </form>
+  {% include "diplomacy/partials/friend_cards.html" %}
+</div>
+{% endblock %}

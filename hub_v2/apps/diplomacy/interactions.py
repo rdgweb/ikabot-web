@@ -37,7 +37,7 @@ REFUSAL_TEXTS = ("partilha de ip", "ip sharing", "ip-sharing")
 @dataclass
 class Verdict:
     ok: bool
-    code: str = "ok"            # ok | own | same_group | partner_busy | refused
+    code: str = "ok"            # ok | own | same_group | friend | partner_busy | refused
     reason: str = ""
     by: str = ""                # the character holding the player
     until: datetime | None = None
@@ -181,8 +181,9 @@ def seen_links(accounts) -> list[dict]:
     return out
 
 
-def check_many(ga, *, players=(), cities=(), now=None) -> dict[str, Verdict]:
-    """One verdict per key given (player id or city id)."""
+def check_many(ga, *, players=(), cities=(), now=None, attack=False) -> dict[str, Verdict]:
+    """One verdict per key given (player id or city id). `attack` (raid, spies, piracy): a friend is refused (N-412);
+    trading with a friend or stationing troops there stays allowed."""
     from apps.accounts.models import GameAccount
     from .models import PlayerInteraction
 
@@ -225,6 +226,10 @@ def check_many(ga, *, players=(), cities=(), now=None) -> dict[str, Verdict]:
                 until = link["ends"] if link["ends"] and link["ends"] > now else now + SEEN_RECHECK
                 hold(player, Verdict(False, "partner_busy", "Outra conta da partilha de IP está com este jogador",
                                      partner_names[link["account"]], until))
+    mates = set()
+    if attack:
+        from apps.worldintel.services.marks import friends
+        mates = friends(ga.account.organization, ga.server_id)[0]
     for key, player in key_player.items():
         if not player:
             continue
@@ -232,6 +237,8 @@ def check_many(ga, *, players=(), cities=(), now=None) -> dict[str, Verdict]:
             out[key] = Verdict(True, "own", player_id=player, player=names.get(player, ""))
         elif player in group:
             out[key] = Verdict(False, "same_group", "Partilha de IP com este jogador", player_id=player, player=names.get(player, ""))
+        elif player in mates:
+            out[key] = Verdict(False, "friend", "Este jogador é seu amigo", player_id=player, player=names.get(player, ""))
         elif player in busy:
             v = busy[player]
             out[key] = Verdict(False, v.code, v.reason, v.by, v.until, player, names.get(player, ""))

@@ -435,7 +435,7 @@ class SpyRunner(BaseRunner):
                     self.log(jid, "info",
                         f"[INFILTRATING_ONLY] Enviando {agents}ag+{decoys}dec "
                         f"→ sucesso={opt['success']}% risco={opt['agent_risk']}%")
-                    blocked = self.interaction_gate(jid, ga_id, city_id=target_city_id, player_id=target_owner_id)
+                    blocked = self.interaction_gate(jid, ga_id, city_id=target_city_id, player_id=target_owner_id, attack=True)
                     if blocked:
                         self.save_game_client(ga_id, client)
                         return self._interaction_blocked(jid, inputs, blocked, stationed=stationed, in_transit=in_transit,
@@ -624,7 +624,7 @@ class SpyRunner(BaseRunner):
                         f"(precisamos {needed} estacionados no total, temos {stationed})")
 
                     # N-377: another character sharing IP with this one dealing with the same player -> the game refuses
-                    blocked = self.interaction_gate(jid, ga_id, city_id=target_city_id, player_id=target_owner_id)
+                    blocked = self.interaction_gate(jid, ga_id, city_id=target_city_id, player_id=target_owner_id, attack=True)
                     if blocked:
                         self.save_game_client(ga_id, client)
                         return self._interaction_blocked(jid, inputs, blocked, stationed=stationed, in_transit=in_transit,
