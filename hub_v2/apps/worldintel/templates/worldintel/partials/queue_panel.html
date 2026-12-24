@@ -14,7 +14,7 @@
     <b class="rq-who">{{ queue.job.game_account.name }}</b>
     <span class="rq-stage {{ now.voyage.stage }}">{% if queue.paused %}Pausada{% elif running == 'running' %}Executando{% else %}{{ now.voyage.label }}{% endif %}</span>
     <span class="rq-mini rq-sea {{ now.voyage.stage }}" style="--at:{{ now.voyage.at }}"><span class="rq-lane"><i></i><em><i class="bi {{ now.voyage.icon }}"></i></em></span></span>
-    <span class="rq-to">{{ now.name }}</span>
+    <span class="rq-to"><b>{{ now.name }}</b>{% if now.owner or now.coords %}<small>{{ now.owner }}{% if now.coords %} [{{ now.coords }}]{% endif %}</small>{% endif %}</span>
     <span class="rq-when">{% if now.voyage.eta %}<span data-rq-clock="{{ now.voyage.eta }}"></span>{% endif %}</span>
     <span class="rq-more" title="Alvos depois deste">{% if queue.waiting %}+{{ queue.waiting|length }}{% endif %}</span>
     <i class="bi bi-chevron-down rq-chev"></i>
@@ -41,7 +41,7 @@
       <div class="rq-port"><img src="{% static 'game/city/b/port_l.png' %}" alt=""><b>{{ now.origin|default:"Origem" }}</b></div>
       <div class="rq-lane"><i></i><em role="img" aria-label="{{ now.voyage.label }}"><i class="bi {{ now.voyage.icon }}"></i></em>
         {% if now.voyage.eta %}<span class="rq-eta" data-rq-eta="{{ now.voyage.eta }}"></span>{% endif %}</div>
-      <div class="rq-port"><img src="{% static 'game/city/b/townhall_l.png' %}" alt=""><b>{{ now.name }}</b></div>
+      <div class="rq-port"><img src="{% static 'game/city/b/townhall_l.png' %}" alt=""><b>{{ now.name }}</b>{% if now.owner or now.coords %}<small>{{ now.owner }}{% if now.coords %} [{{ now.coords }}]{% endif %}</small>{% endif %}</div>
     </div>
     {% if now.total %}
     <div class="rq-loot" title="Saqueado até agora, do estoque espionado"><i style="width:{{ now.looted_percent }}%"></i></div>
@@ -64,7 +64,7 @@
         <input type="hidden" name="city_id" value="{{ item.city }}">
         <input type="hidden" name="to" value="">
         <span class="rq-n">{{ item.position }}</span>
-        <span class="rq-city"><b>{{ item.name }}</b><small>de {{ item.origin }}</small></span>
+        <span class="rq-city"><b>{{ item.name }}</b><small>{% if item.owner or item.coords %}{{ item.owner }}{% if item.coords %} [{{ item.coords }}]{% endif %} · {% endif %}sai de {{ item.origin }}</small></span>
         <span class="rq-est"><b>{{ item.total|default:0|intcomma }}</b><small>{{ item.estimate }}</small></span>
         <details class="tg-more">
           <summary title="Opções" aria-label="Opções de {{ item.name }}"><i class="bi bi-three-dots-vertical"></i></summary>

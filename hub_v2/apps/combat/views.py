@@ -43,15 +43,18 @@ def _number(value) -> str:
 
 
 def loot_by_resource(loots) -> list:
-    """N-420: what one or more combats brought, by resource, in the game's order (only what there was)."""
+    """N-420: what one or more combats brought, by resource: the five of the game in its order, or none."""
     found = dict.fromkeys(RESOURCE_LABELS, 0)
     for loot in loots:
         for key, amount in (loot.items() if isinstance(loot, dict) else ()):
             key = "glass" if key == "crystal" else key
             if key in found:
                 found[key] += int(amount or 0)
-    return [{"key": key, "label": RESOURCE_LABELS[key], "amount": _number(amount), "icon": f"game/resources/icon_{key}.png"}
-            for key, amount in found.items() if amount > 0]
+    found = {key: found[key] for key in ("wood", "wine", "marble", "glass", "sulfur")}
+    if not any(found.values()):
+        return []
+    return [{"key": key, "label": RESOURCE_LABELS[key], "amount": _number(amount), "share": amount, "icon": f"game/resources/icon_{key}.png"}
+            for key, amount in found.items()]
 
 
 def _losses(losses) -> list:
@@ -124,15 +127,15 @@ class CombatListView(LoginRequiredMixin, TemplateView):
                 {"label": "Em andamento", "value": _number(totals["live"]), "state": "live", "tone": "live"},
                 {"label": "Vitórias", "value": _number(totals["won"]), "state": "victory", "tone": "win"},
                 {"label": "Derrotas", "value": _number(totals["lost"]), "state": "defeat", "tone": "loss"},
-                {"label": "Saque", "value": _number(totals["loot"]), "state": None, "tone": "", "loot": loot_by},
+                {"label": "Saque", "value": _number(totals["loot"]), "state": None, "tone": "loot", "loot": loot_by},
             ],
             "geometry": GEOMETRY,
             "simulator": _simulator_chip(),
             "outgoing": _outgoing(),
         })
-        if ctx["outgoing"]["count"]:
-            ctx["tiles"].insert(1, {"label": "A caminho", "value": _number(ctx["outgoing"]["count"]), "state": None,
-                                    "tone": "live", "anchor": "#a-caminho"})
+        count = ctx["outgoing"]["count"]
+        ctx["tiles"].insert(1, {"label": "A caminho", "value": _number(count), "state": None, "tone": "live",
+                                "anchor": "#a-caminho" if count else ""})
         return ctx
 
 

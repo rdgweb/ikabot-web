@@ -24,11 +24,10 @@
   {% for tile in tiles %}
   {% if tile.anchor %}
   <a class="cbt-tile {{ tile.tone }}" href="{{ tile.anchor }}"><b>{{ tile.value }}</b><span>{{ tile.label }}</span></a>
-  {% elif tile.loot %}
-  <div class="cbt-tile loot"><div><b>{{ tile.value }}</b><span>{{ tile.label }}</span></div>
-    <ul>{% for item in tile.loot %}<li title="{{ item.label }}"><img src="{% static item.icon %}" alt="{{ item.label }}">{{ item.amount }}</li>{% endfor %}</ul></div>
+  {% elif tile.tone == 'loot' %}
+  <div class="cbt-tile loot"><div><b>{{ tile.value }}</b><span>{{ tile.label }}</span></div>{% if tile.loot %}{% include "combat/loot.html" with parts=tile.loot %}{% endif %}</div>
   {% elif tile.state is None %}
-  <div class="cbt-tile"><b>{{ tile.value }}</b><span>{{ tile.label }}</span></div>
+  <div class="cbt-tile {{ tile.tone }}"><b>{{ tile.value }}</b><span>{{ tile.label }}</span></div>
   {% else %}
   <a class="cbt-tile {{ tile.tone }}{% if state == tile.state %} on{% endif %}" href="?{% if tile.state %}state={{ tile.state }}{% endif %}{% if account %}{% if tile.state %}&{% endif %}account={{ account }}{% endif %}"><b>{{ tile.value }}</b><span>{{ tile.label }}</span></a>
   {% endif %}
@@ -157,12 +156,12 @@
       </div>
     </div>
     {% if item.loot_by %}
-    <ul class="cbt-loot">{% for part in item.loot_by %}<li title="{{ part.label }}"><img src="{% static part.icon %}" alt="{{ part.label }}">{{ part.amount }}</li>{% endfor %}</ul>
+    <div class="cbt-loot"><p>Saque <b>{{ item.loot }}</b></p>{% include "combat/loot.html" with parts=item.loot_by %}</div>
     {% endif %}
     <div class="cbt-foot">
       <span><i class="bi bi-clock"></i> {{ item.when|date:"d/m H:i" }}</span>
       <span><i class="bi bi-arrow-repeat"></i> {{ item.report.total_rounds }} round{{ item.report.total_rounds|pluralize }}</span>
-      {% if item.loot %}<span><i class="bi bi-box-seam"></i> {{ item.loot }}</span>{% endif %}
+      {% if item.loot and not item.loot_by %}<span><i class="bi bi-box-seam"></i> {{ item.loot }}</span>{% endif %}
       {% if item.account %}<span class="cbt-account">{{ item.account }}</span>{% endif %}
     </div>
   </a>

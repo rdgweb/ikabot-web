@@ -186,12 +186,21 @@ def queue_panel(jobs):
     if unknown or any(data.get("_source_city_id") for _, (_, data) in entries):
         for pk, places in AccountSnapshot.objects.filter(game_account_id__in=capacity).values_list("game_account_id", "cities"):
             cities[str(pk)] = {str(c["id"]): c.get("name") for c in places or [] if c.get("id")}
-    if unknown:
-        first_job = entries[0][1][0]
-        reports = SpyReport.objects.filter(game_account__account__organization_id=first_job.account.organization_id,
-            game_account__server_id=first_job.game_account.server_id, target_city_id__in=unknown).exclude(target_city_name="")
-        for city, name in reports.order_by("created_at").values_list("target_city_id", "target_city_name"):
-            names[str(city)] = name
+    # Whose each city is and where, from its last reading: the job only keeps the city's name.
+    first_job = entries[0][1][0]
+    targets = {str(data["target_city_id"]) for _, (_, data) in entries}
+    targets.update(str(item["city"]) for _, (_, data) in entries for item in data.get("raid_queue") or [])
+    owners, coords = {}, {}
+    for city, name, owner, x, y in SpyReport.objects.filter(
+            game_account__account__organization_id=first_job.account.organization_id,
+            game_account__server_id=first_job.game_account.server_id, target_city_id__in=targets,
+    ).order_by("created_at").values_list("target_city_id", "target_city_name", "target_owner", "target_x", "target_y"):
+        if name:
+            names[city] = name
+        if owner:
+            owners[city] = owner
+        if x is not None and y is not None:
+            coords[city] = f"{x}:{y}"
     panels = []
     now = timezone.now().timestamp()
     for key, (job, data) in entries:
@@ -210,7 +219,9 @@ def queue_panel(jobs):
                 trip_state = voyage(job, data, trip, now)
                 trip_state["icon"] = STAGE_ICONS[trip_state["stage"]]
                 trip_state["rank"] = list(STAGE_ICONS).index(trip_state["stage"])
-            rows.append({**item, "position": pos + idx, "done": done, "collected": collected,
+            city = str(item["city"])
+            rows.append({**item, "owner": owners.get(city) or ("" if idx else data.get("target_owner") or ""), "coords": coords.get(city, ""),
+                "position": pos + idx, "done": done, "collected": collected,
                 "voyage": None if idx else trip_state,
                 "looted_percent": min(100, round(100 * collected / item["total"])) if item.get("total") else 0,
                 "workflow": item.get("workflow") if idx else str(job.workflow_id or ""),

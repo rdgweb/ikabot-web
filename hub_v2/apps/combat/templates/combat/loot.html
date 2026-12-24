@@ -1,0 +1,5 @@
+{% load static %}{# N-420: a loot by resource: the bar and the five amounts, as on the Alvos cards #}
+<div class="lt">
+  <div class="lt-bar">{% for part in parts %}{% if part.share %}<i class="lt-{{ part.key }}" title="{{ part.label }}" style="flex:{{ part.share|stringformat:'d' }} 1 0"></i>{% endif %}{% endfor %}</div>
+  <div class="lt-res">{% for part in parts %}<div{% if not part.share %} class="none"{% endif %} title="{{ part.label }}"><img src="{% static part.icon %}" alt="{{ part.label }}"><b>{{ part.amount }}</b></div>{% endfor %}</div>
+</div>

@@ -104,3 +104,11 @@ class TabTests(TestCase):
         form = self.client.get(reverse("jobs:job-form"), {"action": "15", "ga": str(self.ga.pk), "input_target_city_id": "2",
                                                          "input_island_id": "32"}, HTTP_HX_REQUEST="true")
         self.assertEqual(form.status_code, 200)
+
+    def test_the_queue_says_whose_the_city_is_and_where(self):
+        self.raid("2", "1", "99")
+        now, first, unread = self.page().context["raid_queues"][0]["rows"]
+        self.assertEqual((now["name"], now["owner"], now["coords"]), ("Vilhena Up", "Dono 2", "50:50"))
+        self.assertEqual((first["owner"], first["coords"]), ("Dono 1", "50:50"))
+        self.assertEqual((unread["owner"], unread["coords"]), ("", ""))
+        self.assertContains(self.page(), "Dono 1 [50:50] · sai de Perto")
