@@ -1,0 +1,16 @@
+{% if groups %}
+{% include "jobs/partials/_dup_style.html" %}
+<div class="card mb-6" style="border-color: var(--l-c99c4e-550, rgba(201,156,78,.55));">
+  <div class="flex items-center justify-between gap-3 flex-wrap mb-3">
+    <h3 class="text-sm font-semibold text-ink"><i class="bi bi-shuffle" style="color: var(--ik-gold);"></i> Rodando com outra configuração</h3>
+    <form hx-post="{% url 'profiles:preset-execute' preset.pk %}" hx-target="#preset-running" hx-swap="none" hx-push-url="false"
+          hx-disabled-elt="find button" class="ik-run-form">
+      {% csrf_token %}<input type="hidden" name="dup_decision" value="update">
+      <button type="submit" class="btn btn-primary btn-sm">
+        <span class="ik-run-idle"><i class="bi bi-arrow-repeat"></i> Usar a deste preset</span>
+        <span class="ik-run-busy"><i class="bi bi-arrow-repeat"></i> Trocando…</span></button>
+    </form>
+  </div>
+  <div class="space-y-2">{% include "profiles/partials/_preset_running_groups.html" %}</div>
+</div>
+{% endif %}

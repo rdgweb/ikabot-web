@@ -10,7 +10,7 @@ from typing import Any
 
 from ..constants import GAME_AJAX_HEADERS
 from ..exceptions import ActionError
-from .base_action import BaseAction
+from .base_action import BaseAction, header_gold
 
 logger = logging.getLogger(__name__)
 
@@ -158,7 +158,7 @@ class WorkshopAction(BaseAction):
                         land_state.setdefault("improvements", []).append(imp)
                 land_state["units"] = {**(fleet_state.get("units") or {}), **(land_state.get("units") or {})}
             except Exception:
-                pass  # fleet tab unavailable or parse error — use land-only result
+                land_state["partial"] = True   # N-419: the ships were not read; nothing can be called complete
 
             return land_state
         except Exception:
@@ -182,7 +182,7 @@ class WorkshopAction(BaseAction):
             self.client._action_request = token_match.group(1)
 
         gold_match = re.search(r'"gold"\s*:\s*"?([\d.]+)"?', html)
-        gold = _to_int(gold_match.group(1)) if gold_match else 0
+        gold = header_gold(gold_match.group(1)) if gold_match else 0
 
         if "startWorkshopResearch" in html or "improveUnit" in html or "js_WorkshopResearch" in html:
             return self._parse_html(html, gold)
@@ -267,7 +267,7 @@ class WorkshopAction(BaseAction):
                 if token:
                     self.client._action_request = token
                 header = item[1].get("headerData") or {}
-                gold = _to_int(header.get("gold") or gold, gold)
+                gold = header_gold(header.get("gold")) or gold
         return {"ok": True, "gold": gold}
 
     def _parse_state_payload(self, payload: Any) -> dict[str, Any]:
@@ -298,7 +298,7 @@ class WorkshopAction(BaseAction):
                 if token:
                     self.client._action_request = token
                 header = data.get("headerData") or {}
-                gold = _to_int(header.get("gold") or 0, 0)
+                gold = header_gold(header.get("gold"))
                 server_time = _to_int(data.get("time") or server_time, server_time)
 
             elif name == "changeView":

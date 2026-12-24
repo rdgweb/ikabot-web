@@ -14,6 +14,16 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+def header_gold(raw: Any) -> int:
+    """N-419: the account's gold as the game sends it in headerData: a decimal ("2467246.8665"), never with thousands
+    separators. Dropping the point read trillions, and no gold reserve ever held."""
+    try:
+        return max(0, int(float(str(raw or 0).strip())))
+    except (TypeError, ValueError, OverflowError):
+        digits = "".join(c for c in str(raw or "") if c.isdigit())
+        return int(digits or 0)
+
+
 class BaseAction:
     """Abstract base for game actions that communicate via AJAX.
 

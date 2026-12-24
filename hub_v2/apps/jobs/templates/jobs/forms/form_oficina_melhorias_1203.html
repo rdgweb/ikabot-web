@@ -19,9 +19,10 @@
                const hasAttack = t.attack_max !== null && t.attack_max !== undefined;
                const hasDefense = t.defense_max !== null && t.defense_max !== undefined;
                const hasCapacity = t.capacity_max !== null && t.capacity_max !== undefined;
-               this.units[t.key] = { enabled: true, attack: hasAttack, attack_max: hasAttack ? String(t.attack_max) : '',
-                                     defense: hasDefense, defense_max: hasDefense ? String(t.defense_max) : '',
-                                     capacity: hasCapacity, capacity_max: hasCapacity ? String(t.capacity_max) : '' };
+               if (!hasAttack && !hasDefense && !hasCapacity) continue;
+               this.units[t.key] = { enabled: true, attack: hasAttack, attack_max: t.attack_max ? String(t.attack_max) : '',
+                                     defense: hasDefense, defense_max: t.defense_max ? String(t.defense_max) : '',
+                                     capacity: hasCapacity, capacity_max: t.capacity_max ? String(t.capacity_max) : '' };
              }
              if (init.priority_mode) this.priorityMode = init.priority_mode;
              if (init.min_crystal_reserve) this.minCrystal = String(init.min_crystal_reserve);
@@ -72,26 +73,32 @@
              const unit = this.units[key];
              return !!(unit && unit.enabled);
            },
+           // N-419: a marked unit always has something to research: marking it takes all its branches (it used to look
+           // chosen and was not saved), and taking the last branch out unmarks it
+           cargo: [{% for unit in upgrade_units_ui.all_units %}{% if unit.cargo %}'{{ unit.key }}', {% endif %}{% endfor %}],
            toggleUnit(key) {
              const unit = this.units[key];
              if (!unit) return;
              unit.enabled = !unit.enabled;
-             if (!unit.enabled) {
-               unit.attack = false;
-               unit.attack_max = '';
-               unit.defense = false;
-               unit.defense_max = '';
-               unit.capacity = false;
-               unit.capacity_max = '';
+             const branches = this.cargo.includes(key) ? ['capacity'] : ['attack', 'defense'];
+             for (const branch of ['attack', 'defense', 'capacity']) {
+               unit[branch] = unit.enabled && branches.includes(branch);
+               unit[`${branch}_max`] = '';
              }
            },
            toggleBranch(key, branch) {
              const unit = this.units[key];
              if (!unit || !unit.enabled) return;
              unit[branch] = !unit[branch];
-             if (!unit[branch]) {
-               unit[`${branch}_max`] = '';
-             }
+             if (!unit[branch]) unit[`${branch}_max`] = '';
+             if (!unit.attack && !unit.defense && !unit.capacity) unit.enabled = false;
+           },
+           // N-419: every unit of the open tab at once
+           tabKeys() { return this.activeTab === 'land' ? [{% for unit in upgrade_units_ui.land_units %}'{{ unit.key }}', {% endfor %}] : [{% for unit in upgrade_units_ui.sea_units %}'{{ unit.key }}', {% endfor %}]; },
+           tabCount(keys) { return keys.filter(key => this.units[key].enabled).length; },
+           toggleTab() {
+             const keys = this.tabKeys(), on = this.tabCount(keys) < keys.length;
+             for (const key of keys) if (this.units[key].enabled !== on) this.toggleUnit(key);
            },
            normalizeLevel(value) {
              if (value === '' || value === null || typeof value === 'undefined') return 0;
@@ -125,10 +132,6 @@
           <div class="max-w-2xl">
             <div class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--ik-sea);">Oficina</div>
             <h3 class="mt-2 text-xl font-bold text-ink">Configure quais unidades evoluir</h3>
-            <p class="mt-2 text-sm leading-relaxed text-muted">
-              Defina separadamente os ramos de <strong>ataque</strong> e <strong>defesa</strong> por unidade, além da prioridade global do job.
-              Se deixar tudo desmarcado, o runner evolui <strong>qualquer melhoria disponível</strong>.
-            </p>
             <div class="mt-3 flex flex-wrap gap-1.5" data-upgrade-summary>
               <template x-for="item in summaryItems()" :key="'sum-' + item.key">
                 <span class="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px]"
@@ -136,9 +139,9 @@
                   <b class="text-ink" x-text="item.name"></b><span class="text-muted" x-text="item.text"></span>
                 </span>
               </template>
-              <span x-show="!summaryItems().length" class="text-[11px] text-muted">Nada escolhido: evolui qualquer melhoria disponível.</span>
+              <span x-show="!summaryItems().length" class="text-[11px] text-muted">Todas as unidades</span>
               <span class="text-[11px] text-muted">· prioridade <b class="text-ink" x-text="{offensive_first: 'ataque primeiro', defensive_first: 'defesa primeiro', shortest_first: 'menor tempo', cheapest_first: 'menor custo'}[priorityMode] || priorityMode"></b></span>
-              <span class="text-[11px] text-muted" x-show="(parseInt(minCrystal) || 0) || (parseInt(minGold) || 0)">· reserva <span x-text="(parseInt(minCrystal) || 0) + ' cristal / ' + (parseInt(minGold) || 0) + ' ouro'"></span></span>
+              <span class="text-[11px] text-muted" x-show="(parseInt(minCrystal) || 0) || (parseInt(minGold) || 0)">· reserva <span x-text="(parseInt(minCrystal) || 0).toLocaleString('pt-BR') + ' cristal / ' + (parseInt(minGold) || 0).toLocaleString('pt-BR') + ' ouro'"></span></span>
             </div>
           </div>
           <div class="grid grid-cols-2 gap-3 lg:min-w-[20rem]">
@@ -174,7 +177,7 @@
             {# Selected count #}
             <div class="rounded-2xl border px-4 py-3"
                  style="border-color: var(--l-dc4b23-180, rgba(220,75,35,0.18)); background: var(--b-ffffff-760, rgba(255,255,255,0.76));">
-              <div class="text-[10px] uppercase tracking-[0.16em] text-muted">Ramos</div>
+              <div class="text-[10px] uppercase tracking-[0.16em] text-muted">Melhorias</div>
               <div class="mt-2 flex items-center gap-3">
                 <span class="inline-flex h-10 w-10 items-center justify-center rounded-2xl"
                       style="background: var(--b-dc4b23-100, rgba(220,75,35,0.10));">
@@ -182,9 +185,9 @@
                 </span>
                 <div class="min-w-0">
                   <div class="text-sm font-semibold text-ink">
-                    <span x-text="branchCount() === 0 ? 'Todas' : branchCount() + ' selecionado' + (branchCount() === 1 ? '' : 's')"></span>
+                    <span x-text="branchCount() === 0 ? 'Todas' : branchCount() + (branchCount() === 1 ? ' ramo' : ' ramos')"></span>
                   </div>
-                  <div class="text-[11px] text-muted" x-text="branchCount() === 0 ? 'Evolui qualquer disponível' : 'Ataque e defesa filtrados'"></div>
+                  <div class="text-[11px] text-muted" x-text="branchCount() === 0 ? 'Qualquer melhoria liberada' : 'Só o que está marcado'"></div>
                 </div>
               </div>
             </div>
@@ -200,10 +203,11 @@
           <section class="rounded-[22px] border p-4"
                    style="border-color: var(--l-3291d2-220, rgba(50,145,210,0.22)); background: linear-gradient(180deg, var(--b-3291d2-60, rgba(50,145,210,0.06)), var(--b-ffffff-820, rgba(255,255,255,0.82)));">
             {# Tab selector #}
-            <div class="mb-4 flex items-center justify-between gap-3">
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-sea);">Unidades</div>
-                <div class="mt-1 text-sm font-semibold text-ink">Selecione quais tipos evoluir</div>
+                <button type="button" class="mt-1 text-xs link-sea" @click="toggleTab()"
+                        x-text="tabCount(tabKeys()) < tabKeys().length ? 'Marcar todas' : 'Desmarcar todas'"></button>
               </div>
               <div class="flex items-center gap-1 rounded-2xl border p-1"
                    style="border-color: var(--l-dbc9a7-700, rgba(219,201,167,0.7)); background: var(--b-ffffff-700, rgba(255,255,255,0.70));">
@@ -211,13 +215,13 @@
                         @click="activeTab = 'land'"
                         :class="activeTab === 'land' ? 'bg-white text-ink shadow-sm' : 'text-muted hover:text-ink'"
                         class="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all">
-                  <i class="bi bi-shield-fill"></i> Terrestres
+                  <i class="bi bi-shield-fill"></i> Terrestres <span class="text-muted" x-text="tabCount([{% for unit in upgrade_units_ui.land_units %}'{{ unit.key }}', {% endfor %}]) || ''"></span>
                 </button>
                 <button type="button"
                         @click="activeTab = 'sea'"
                         :class="activeTab === 'sea' ? 'bg-white text-ink shadow-sm' : 'text-muted hover:text-ink'"
                         class="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all">
-                  <i class="bi bi-water"></i> Navais
+                  <i class="bi bi-water"></i> Navais <span class="text-muted" x-text="tabCount([{% for unit in upgrade_units_ui.sea_units %}'{{ unit.key }}', {% endfor %}]) || ''"></span>
                 </button>
               </div>
             </div>
@@ -261,9 +265,10 @@
                   {% endif %}
                   <div class="mt-2 space-y-2" x-show="unitSelected('{{ unit.key }}')" x-cloak>
                     <div class="flex flex-wrap gap-2">
+                      <div class="flex items-center gap-1.5">
                       <button type="button"
                               @click.stop="toggleBranch('{{ unit.key }}', 'attack')"
-                              class="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-all"
+                              class="inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] font-semibold transition-all"
                               :style="units.{{ unit.key }}.attack
                                 ? 'border-color: {{ unit.accent }}; background: {{ unit.surface }}; color: {{ unit.accent }};'
                                 : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-820, rgba(255,255,255,0.82)); color: var(--ik-ink);'">
@@ -275,9 +280,16 @@
                         </span>
                         Ataque
                       </button>
+                      <input type="number" min="0" max="99" x-show="units.{{ unit.key }}.attack" x-cloak
+                             x-model="units.{{ unit.key }}.attack_max" @click.stop placeholder="máx"
+                             title="Nível máximo{% if not preset and unit.stats.off_lv %} · agora {{ unit.stats.off_lv }}{% endif %}"
+                             class="rounded-lg border text-center text-xs font-semibold text-ink focus:outline-none"
+                             style="width: 2.75rem; padding: .15rem .1rem; border-color: {{ unit.accent }}; background: var(--b-ffffff-900, rgba(255,255,255,0.9));">
+                      </div>
+                      <div class="flex items-center gap-1.5">
                       <button type="button"
                               @click.stop="toggleBranch('{{ unit.key }}', 'defense')"
-                              class="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-all"
+                              class="inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] font-semibold transition-all"
                               :style="units.{{ unit.key }}.defense
                                 ? 'border-color: {{ unit.accent }}; background: {{ unit.surface }}; color: {{ unit.accent }};'
                                 : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-820, rgba(255,255,255,0.82)); color: var(--ik-ink);'">
@@ -289,29 +301,11 @@
                         </span>
                         Defesa
                       </button>
-                    </div>
-                    <div class="flex flex-wrap gap-3">
-                      <div class="flex items-center gap-2" x-show="units.{{ unit.key }}.attack" x-cloak>
-                        <span class="min-w-[3.75rem] text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Ataque</span>
-                        <input type="number"
-                               min="0" max="99"
-                               x-model="units.{{ unit.key }}.attack_max"
-                               @click.stop
-                               placeholder="max"
-                               class="w-16 rounded-lg border px-2 py-0.5 text-center text-xs font-semibold text-ink focus:outline-none"
-                               style="border-color: {{ unit.accent }}; background: var(--b-ffffff-900, rgba(255,255,255,0.9));">
-                        <span class="text-[10px] text-muted">nível ou 0=max</span>
-                      </div>
-                      <div class="flex items-center gap-2" x-show="units.{{ unit.key }}.defense" x-cloak>
-                        <span class="min-w-[3.75rem] text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Defesa</span>
-                        <input type="number"
-                               min="0" max="99"
-                               x-model="units.{{ unit.key }}.defense_max"
-                               @click.stop
-                               placeholder="max"
-                               class="w-16 rounded-lg border px-2 py-0.5 text-center text-xs font-semibold text-ink focus:outline-none"
-                               style="border-color: {{ unit.accent }}; background: var(--b-ffffff-900, rgba(255,255,255,0.9));">
-                        <span class="text-[10px] text-muted">nível ou 0=max</span>
+                      <input type="number" min="0" max="99" x-show="units.{{ unit.key }}.defense" x-cloak
+                             x-model="units.{{ unit.key }}.defense_max" @click.stop placeholder="máx"
+                             title="Nível máximo{% if not preset and unit.stats.def_lv %} · agora {{ unit.stats.def_lv }}{% endif %}"
+                             class="rounded-lg border text-center text-xs font-semibold text-ink focus:outline-none"
+                             style="width: 2.75rem; padding: .15rem .1rem; border-color: {{ unit.accent }}; background: var(--b-ffffff-900, rgba(255,255,255,0.9));">
                       </div>
                     </div>
                   </div>
@@ -360,7 +354,7 @@
                     <div class="flex flex-wrap items-center gap-2">
                       <button type="button"
                               @click.stop="toggleBranch('{{ unit.key }}', 'capacity')"
-                              class="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-all"
+                              class="inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] font-semibold transition-all"
                               :style="units.{{ unit.key }}.capacity
                                 ? 'border-color: {{ unit.accent }}; background: {{ unit.surface }}; color: {{ unit.accent }};'
                                 : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-820, rgba(255,255,255,0.82)); color: var(--ik-ink);'">
@@ -372,24 +366,20 @@
                         </span>
                         Carga
                       </button>
-                      <div class="flex items-center gap-2" x-show="units.{{ unit.key }}.capacity" x-cloak>
-                        <input type="number"
-                               min="0" max="99"
-                               x-model="units.{{ unit.key }}.capacity_max"
-                               @click.stop
-                               placeholder="max"
-                               class="w-16 rounded-lg border px-2 py-0.5 text-center text-xs font-semibold text-ink focus:outline-none"
-                               style="border-color: {{ unit.accent }}; background: var(--b-ffffff-900, rgba(255,255,255,0.9));">
-                        <span class="text-[10px] text-muted">nível ou 0=max</span>
-                      </div>
+                      <input type="number" min="0" max="99" x-show="units.{{ unit.key }}.capacity" x-cloak
+                             x-model="units.{{ unit.key }}.capacity_max" @click.stop placeholder="máx"
+                             title="Nível máximo{% if not preset and unit.stats.cap_lv %} · agora {{ unit.stats.cap_lv }}{% endif %}"
+                             class="rounded-lg border text-center text-xs font-semibold text-ink focus:outline-none"
+                             style="width: 2.75rem; padding: .15rem .1rem; border-color: {{ unit.accent }}; background: var(--b-ffffff-900, rgba(255,255,255,0.9));">
                     </div>
                   </div>
                   {% else %}
                   <div class="mt-2 space-y-2" x-show="unitSelected('{{ unit.key }}')" x-cloak>
                     <div class="flex flex-wrap gap-2">
+                      <div class="flex items-center gap-1.5">
                       <button type="button"
                               @click.stop="toggleBranch('{{ unit.key }}', 'attack')"
-                              class="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-all"
+                              class="inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] font-semibold transition-all"
                               :style="units.{{ unit.key }}.attack
                                 ? 'border-color: {{ unit.accent }}; background: {{ unit.surface }}; color: {{ unit.accent }};'
                                 : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-820, rgba(255,255,255,0.82)); color: var(--ik-ink);'">
@@ -401,9 +391,16 @@
                         </span>
                         Ataque
                       </button>
+                      <input type="number" min="0" max="99" x-show="units.{{ unit.key }}.attack" x-cloak
+                             x-model="units.{{ unit.key }}.attack_max" @click.stop placeholder="máx"
+                             title="Nível máximo{% if not preset and unit.stats.off_lv %} · agora {{ unit.stats.off_lv }}{% endif %}"
+                             class="rounded-lg border text-center text-xs font-semibold text-ink focus:outline-none"
+                             style="width: 2.75rem; padding: .15rem .1rem; border-color: {{ unit.accent }}; background: var(--b-ffffff-900, rgba(255,255,255,0.9));">
+                      </div>
+                      <div class="flex items-center gap-1.5">
                       <button type="button"
                               @click.stop="toggleBranch('{{ unit.key }}', 'defense')"
-                              class="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-all"
+                              class="inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] font-semibold transition-all"
                               :style="units.{{ unit.key }}.defense
                                 ? 'border-color: {{ unit.accent }}; background: {{ unit.surface }}; color: {{ unit.accent }};'
                                 : 'border-color: var(--l-dbc9a7-900, rgba(219,201,167,0.9)); background: var(--b-ffffff-820, rgba(255,255,255,0.82)); color: var(--ik-ink);'">
@@ -415,29 +412,11 @@
                         </span>
                         Defesa
                       </button>
-                    </div>
-                    <div class="flex flex-wrap gap-3">
-                      <div class="flex items-center gap-2" x-show="units.{{ unit.key }}.attack" x-cloak>
-                        <span class="min-w-[3.75rem] text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Ataque</span>
-                        <input type="number"
-                               min="0" max="99"
-                               x-model="units.{{ unit.key }}.attack_max"
-                               @click.stop
-                               placeholder="max"
-                               class="w-16 rounded-lg border px-2 py-0.5 text-center text-xs font-semibold text-ink focus:outline-none"
-                               style="border-color: {{ unit.accent }}; background: var(--b-ffffff-900, rgba(255,255,255,0.9));">
-                        <span class="text-[10px] text-muted">nível ou 0=max</span>
-                      </div>
-                      <div class="flex items-center gap-2" x-show="units.{{ unit.key }}.defense" x-cloak>
-                        <span class="min-w-[3.75rem] text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Defesa</span>
-                        <input type="number"
-                               min="0" max="99"
-                               x-model="units.{{ unit.key }}.defense_max"
-                               @click.stop
-                               placeholder="max"
-                               class="w-16 rounded-lg border px-2 py-0.5 text-center text-xs font-semibold text-ink focus:outline-none"
-                               style="border-color: {{ unit.accent }}; background: var(--b-ffffff-900, rgba(255,255,255,0.9));">
-                        <span class="text-[10px] text-muted">nível ou 0=max</span>
+                      <input type="number" min="0" max="99" x-show="units.{{ unit.key }}.defense" x-cloak
+                             x-model="units.{{ unit.key }}.defense_max" @click.stop placeholder="máx"
+                             title="Nível máximo{% if not preset and unit.stats.def_lv %} · agora {{ unit.stats.def_lv }}{% endif %}"
+                             class="rounded-lg border text-center text-xs font-semibold text-ink focus:outline-none"
+                             style="width: 2.75rem; padding: .15rem .1rem; border-color: {{ unit.accent }}; background: var(--b-ffffff-900, rgba(255,255,255,0.9));">
                       </div>
                     </div>
                   </div>
@@ -556,7 +535,7 @@
                     <input type="number" min="0" x-model="minCrystal" placeholder="0"
                            class="w-full rounded-xl border px-3 py-2 text-sm text-ink focus:outline-none"
                            style="border-color: var(--l-3291d2-250, rgba(50,145,210,0.25)); background: var(--b-ffffff-880, rgba(255,255,255,0.88));">
-                    <p class="mt-1 text-[10px] text-muted">Se o estoque de cristal for menor que este valor, a melhoria não é iniciada nessa rodada.</p>
+                    <p class="mt-1 text-[10px] text-muted">Fica sempre em cada cidade.</p>
                   </div>
                   <div>
                     <label class="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-gold-dark);">
@@ -566,36 +545,8 @@
                     <input type="number" min="0" x-model="minGold" placeholder="0"
                            class="w-full rounded-xl border px-3 py-2 text-sm text-ink focus:outline-none"
                            style="border-color: var(--l-c99c4e-250, rgba(201,156,78,0.25)); background: var(--b-ffffff-880, rgba(255,255,255,0.88));">
-                    <p class="mt-1 text-[10px] text-muted">Se o ouro disponível for menor que este valor, a melhoria não é iniciada.</p>
+                    <p class="mt-1 text-[10px] text-muted">Fica sempre na conta.</p>
                   </div>
-                </div>
-              </div>
-            </div>
-
-            {# Info card #}
-            <div class="rounded-[22px] border p-4"
-                 style="border-color: var(--l-5f8c4e-240, rgba(95,140,78,0.24)); background: linear-gradient(180deg, var(--b-5f8c4e-80, rgba(95,140,78,0.08)), var(--b-ffffff-840, rgba(255,255,255,0.84)));">
-              <div class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--ik-good);">Como funciona</div>
-              <div class="mt-2 space-y-2 text-sm text-muted">
-                <div class="flex items-start gap-2">
-                  <i class="bi bi-check2-circle mt-0.5 shrink-0 text-[var(--ik-good)]"></i>
-                  <span>O runner acessa a Oficina em cada cidade e inicia a próxima melhoria disponível.</span>
-                </div>
-                <div class="flex items-start gap-2">
-                  <i class="bi bi-check2-circle mt-0.5 shrink-0 text-[var(--ik-good)]"></i>
-                  <span>Após iniciar, reprograma automaticamente para quando o timer terminar.</span>
-                </div>
-                <div class="flex items-start gap-2">
-                  <i class="bi bi-check2-circle mt-0.5 shrink-0 text-[var(--ik-good)]"></i>
-                  <span>Com ramos marcados, o job respeita separadamente os limites de ataque e defesa por unidade.</span>
-                </div>
-                <div class="flex items-start gap-2">
-                  <i class="bi bi-info-circle mt-0.5 shrink-0" style="color: var(--ik-sea);"></i>
-                  <span>Ramo desmarcado = ignorar. Campo vazio ou valor 0 = evoluir até o máximo daquele ramo.</span>
-                </div>
-                <div class="flex items-start gap-2">
-                  <i class="bi bi-info-circle mt-0.5 shrink-0" style="color: var(--ik-sea);"></i>
-                  <span>A prioridade global define a ordem entre ataque, defesa, menor tempo ou menor custo.</span>
                 </div>
               </div>
             </div>

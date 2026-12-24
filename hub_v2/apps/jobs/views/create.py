@@ -2081,6 +2081,7 @@ def _upgrade_units_form_context(cities, snapshot=None):
             "speed": us.get("speed", 0),
             "off_lv": off_lv,
             "def_lv": def_lv,
+            "cap_lv": int(imp.get("capacity") or 0),
             "off_bonus": off_bonus,
             "def_bonus": def_bonus,
         }
@@ -3464,7 +3465,10 @@ class JobSubmitView(LoginRequiredMixin, View):
             response["HX-Trigger"] = json.dumps({"jobsCreated": True})
             return response
 
-        # N-321: the same action for this character -- ask before making it again
+        return self._create_checked(request, ga, action_code, action_meta, inputs, construction_cities)
+
+    def _create_checked(self, request, ga, action_code, action_meta, inputs, construction_cities):
+        """N-321: the same action for this character -- ask before making it again."""
         guard = None
         if self._duplicates_checked(action_code, inputs):
             decision = str(request.POST.get("dup_decision") or "")
@@ -3518,7 +3522,7 @@ class JobSubmitView(LoginRequiredMixin, View):
         return not (code == 35 and str(inputs.get("target_mode") or "") == "island_faith")
 
     def _render_duplicates(self, request, ga, action_meta, planned):
-        from apps.jobs.services.duplicates import cities_of, city_names, differences
+        from apps.jobs.services.duplicates import EXCLUSIVE_ACTIONS, cities_of, city_names, differences
 
         names = city_names(ga)
 
@@ -3553,7 +3557,7 @@ class JobSubmitView(LoginRequiredMixin, View):
         return render_to_string("jobs/partials/create_step_duplicates.html", {
             "game_account": ga, "action_name": action_meta.get("name", ""), "action_icon": action_meta.get("icon", ""),
             "same": same, "alike": alike, "new": [label for label in new if label], "new_count": len(new),
-            "hidden": hidden, "replaceable": len(same) + len(alike),
+            "hidden": hidden, "replaceable": len(same) + len(alike), "exclusive": bool(planned) and planned[0].action_code in EXCLUSIVE_ACTIONS,
         }, request=request)
 
     # Chaves internas de estado que NUNCA devem ser sobrescritas pela edicao.
@@ -3945,25 +3949,13 @@ class JobSubmitView(LoginRequiredMixin, View):
         return resp
 
     def _submit_upgrade_units(self, request, ga, action_code, action_meta, cities):
+        """N-419: editing changes the running job (it used to make a second one) and a repeat is asked about first."""
         inputs = upgrade_units_inputs(request.POST)
-
-        create_job_with_workflow(
-            account=ga.account,
-            game_account=ga,
-            node=ga.account.node,
-            action_code=action_code,
-            inputs=inputs,
-            status="queued",
-        )
-
-        resp = HttpResponse(
-            self._render_success(request, {"jobs_created": 1, "action_name": action_meta["name"]})
-        )
-        resp["HX-Trigger"] = json.dumps({
-            "toast": {"type": "success", "message": "Job Melhorar Unidades criado!"},
-            "jobsCreated": True,
-        })
-        return resp
+        edit_job_id = str(request.POST.get("edit_job_id") or "").strip()
+        if edit_job_id:
+            inputs.setdefault("city_id", "")      # "all the cities" replaces the city the job had
+            return self._apply_job_edit(request, edit_job_id, ga, action_code, action_meta, inputs)
+        return self._create_checked(request, ga, action_code, action_meta, inputs, cities)
 
     def _submit_construction_plan(self, request, ga, action_code, action_meta, cities):
         form = JobCreateForm(

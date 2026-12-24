@@ -1526,6 +1526,28 @@ class JobListView(FilterSortListView):
 
 
     @staticmethod
+    def _workshop_display(job):
+        """N-419: what Melhorar Unidades is set to research, so a job and its preset can be compared at a glance."""
+        if int(job.action_code) != 1203:
+            return None
+        from .create import WORKSHOP_UNITS_UI
+
+        inputs = _parse_json_object(job.inputs_json or "{}")
+        names = {unit["key"]: unit for unit in WORKSHOP_UNITS_UI}
+        units = []
+        for target in inputs.get("unit_targets") or []:
+            if not isinstance(target, dict) or target.get("key") not in names:
+                continue
+            branches = [name + (f" até {target[field]}" if target[field] else "")
+                        for field, name in (("attack_max", "ataque"), ("defense_max", "defesa"), ("capacity_max", "carga"))
+                        if target.get(field) is not None]
+            units.append({"name": names[target["key"]]["name"], "icon": names[target["key"]].get("icon"), "text": " · ".join(branches)})
+        orders = {"offensive_first": "Ataque primeiro", "defensive_first": "Defesa primeiro",
+                  "shortest_first": "Menor tempo primeiro", "cheapest_first": "Menor custo primeiro"}
+        return {"units": units, "order": orders.get(str(inputs.get("priority_mode") or "offensive_first"), ""),
+                "crystal": int(inputs.get("min_crystal_reserve") or 0), "gold": int(inputs.get("min_gold_reserve") or 0)}
+
+    @staticmethod
     def _train_display(job):
         if int(job.action_code) != 1005:
             return {}
@@ -3084,6 +3106,7 @@ class JobDetailView(LoginRequiredMixin, DetailView):
         context["spy_display"] = JobListView._spy_display(self.object)
         context["world_spy_campaign_lazy"] = int(self.object.action_code) == 16   # N-150: loaded after the page opens
         context["train_display"] = JobListView._train_display(self.object)
+        context["workshop_display"] = JobListView._workshop_display(self.object)
         context["station_display"] = JobListView._station_display(self.object)
         context["construction_plan"] = inputs.get("construction_plan_json") if isinstance(inputs.get("construction_plan_json"), list) else []
         context["construction_summary"] = inputs.get("construction_summary") if isinstance(inputs.get("construction_summary"), dict) else {}

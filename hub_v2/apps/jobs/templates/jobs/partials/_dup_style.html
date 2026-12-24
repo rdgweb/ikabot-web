@@ -1,0 +1,22 @@
+<style>
+  .dup-card { border: 1px solid var(--ik-line); border-radius: .75rem; padding: .7rem .85rem; }
+  .dup-card.is-same { border-color: var(--l-c99c4e-550, rgba(201,156,78,.55)); background: var(--b-c99c4e-60, rgba(201,156,78,.06)); }
+  .dup-tag { display: inline-flex; align-items: center; gap: .3rem; font-size: 10px; font-weight: 700; letter-spacing: .04em;
+             text-transform: uppercase; padding: .1rem .45rem; border-radius: 999px; flex-shrink: 0; }
+  .dup-tag.same { background: var(--b-c99c4e-180, rgba(201,156,78,.18)); color: var(--t-8a6220, #8a6220); }
+  .dup-tag.alike { background: var(--b-3e84a8-130, rgba(62,132,168,.13)); color: var(--ik-sea); }
+  .dup-diff { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .2rem .75rem; margin-top: .55rem;
+              padding-top: .5rem; border-top: 1px dashed var(--ik-line); font-size: 12px; }
+  .dup-diff .old { opacity: .6; text-decoration: line-through; }
+  .dup-diff .new { font-weight: 700; }
+  .dup-tile { flex: 1; border-radius: .75rem; padding: .6rem .75rem; text-align: center; min-width: 0; }
+  .dup-tile b { display: block; font-size: 1.5rem; line-height: 1.1; }
+  .dup-diff .truncate { min-width: 0; }
+  .dup-units { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .3rem; }
+  .dup-unit { display: inline-flex; align-items: center; gap: .3rem; padding: .12rem .5rem .12rem .25rem; border-radius: 999px;
+              border: 1px solid var(--ik-line); font-size: 11px; color: var(--ik-ink); }
+  .dup-unit img { width: 20px; height: 20px; object-fit: contain; }
+  .dup-unit.out { border-color: var(--l-b0402e-350, rgba(176,64,46,.35)); background: var(--b-b0402e-80, rgba(176,64,46,.08)); }
+  .dup-unit.out b { text-decoration: line-through; opacity: .75; }
+  .dup-unit.in { border-color: var(--l-5f8c4e-350, rgba(95,140,78,.35)); background: var(--b-5f8c4e-100, rgba(95,140,78,.10)); }
+</style>

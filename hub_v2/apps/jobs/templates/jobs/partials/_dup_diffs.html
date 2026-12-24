@@ -1,0 +1,17 @@
+{% load static %}{# N-321/N-419: what the new choice changes. Receives: diffs #}
+{% if diffs %}
+<div class="dup-diff">
+  {% for diff in diffs %}
+  {% if diff.removed or diff.added or diff.changed %}
+  <span class="dup-units">
+    {% for unit in diff.removed %}<span class="dup-unit out" title="Sai">{% if unit.icon %}<img src="{% static unit.icon %}" alt="">{% endif %}<b>{{ unit.name }}</b> <i class="bi bi-dash-lg" style="color: var(--ik-bad);"></i></span>{% endfor %}
+    {% for unit in diff.added %}<span class="dup-unit in" title="Entra">{% if unit.icon %}<img src="{% static unit.icon %}" alt="">{% endif %}<b>{{ unit.name }}</b> <i class="bi bi-plus-lg" style="color: var(--ik-good);"></i></span>{% endfor %}
+    {% for unit in diff.changed %}<span class="dup-unit" title="Muda">{% if unit.icon %}<img src="{% static unit.icon %}" alt="">{% endif %}<b>{{ unit.name }}</b> <span class="text-muted">{{ unit.note }}</span></span>{% endfor %}
+  </span>
+  {% else %}
+  <span class="text-muted truncate">{{ diff.label }}</span>
+  <span class="text-right whitespace-nowrap"><span class="old">{{ diff.old }}</span> <i class="bi bi-arrow-right text-muted"></i> <span class="new text-ink">{{ diff.new }}</span></span>
+  {% endif %}
+  {% endfor %}
+</div>
+{% endif %}

@@ -2,9 +2,9 @@
 {# Opens via: $dispatch('open-modal-jobcreate') #}
 {# Content loaded via HTMX into #job-modal-body #}
 
-<div x-data="{ open: false }"
+<div x-data="{ open: false, title: 'Novo Job' }"
      x-show="open"
-     @open-modal-jobcreate.window="open = true"
+     @open-modal-jobcreate.window="open = true; title = ($event.detail && $event.detail.title) || 'Novo Job'"
      @close-modal.window="open = false"
      @keydown.escape.window="if (open) open = false"
      @closeModal.window="open = false"
@@ -41,9 +41,9 @@
       <div class="flex items-center gap-2.5">
         <div class="w-7 h-7 rounded-lg flex items-center justify-center"
              style="background: var(--on-sea, var(--ik-sea)); color: #fff;">
-          <i class="bi bi-plus-lg text-sm"></i>
+          <i class="bi text-sm" :class="title === 'Novo Job' ? 'bi-plus-lg' : 'bi-play-fill'"></i>
         </div>
-        <h3 class="text-sm font-bold text-ink">Novo Job</h3>
+        <h3 class="text-sm font-bold text-ink" x-text="title">Novo Job</h3>
       </div>
       <button @click="open = false" class="text-muted hover:text-ink transition-colors p-1 -mr-1">
         <i class="bi bi-x-lg text-base"></i>

@@ -107,9 +107,14 @@ def _spawn_training(ga, inputs: dict, created_by, starts: Starts | None = None) 
     return create_training_jobs(ga, inputs, cities, created_by=created_by, start=starts.of(ga) if starts else None)
 
 
-def execute_preset(preset: Preset, created_by=None, report: dict | None = None) -> tuple[int, list[str]]:
+def execute_preset(preset: Preset, created_by=None, report: dict | None = None, *, decision: str = "all",
+                   plan: list | None = None) -> tuple[int, list[str]]:
     """
     Execute a preset by creating one job per (game_account, preset_action) combination.
+
+    N-419: ``plan`` (a list) only collects what would be made, with what already runs like it. ``decision``: "all" makes
+    the new ones beside the old, "replace" stops the loops running with other choices, "update" does only that (nothing
+    is made for an account that has none running).
 
     Returns:
         (jobs_created_count, error_messages)
@@ -149,12 +154,16 @@ def execute_preset(preset: Preset, created_by=None, report: dict | None = None) 
     starts = Starts()
 
     for pa in preset_actions:
+        if int(pa.action_code) == 1005 and (plan is not None or decision == "update"):
+            continue                        # training compares its own cities when it is made
         if int(pa.action_code) == 35:
             try:
                 saved = json.loads(pa.inputs_json or "{}")
             except Exception:
                 saved = {}
             if str(saved.get("target_mode") or "") == "island_faith":
+                if plan is not None or decision == "update":
+                    continue
                 # N-141: one plan for every island of the preset's accounts, balanced across them
                 from apps.game.services.temples import balance_jobs, islands_for_organization
 
@@ -207,7 +216,7 @@ def execute_preset(preset: Preset, created_by=None, report: dict | None = None) 
                 inputs.pop("city_id", None)
                 inputs.pop("city", None)
                 inputs["game_account"] = str(ga.pk)
-                if _already_there(ga, 1203, inputs, report):
+                if _already_there(ga, 1203, inputs, report, decision=decision, plan=plan, user=created_by):
                     continue
                 try:
                     create_job_with_workflow(account=account, game_account=ga, node=node, profile=None,
@@ -281,7 +290,8 @@ def execute_preset(preset: Preset, created_by=None, report: dict | None = None) 
 
             def _spawn(job_inputs: dict) -> None:
                 nonlocal jobs_created
-                if _already_there(ga, pa.action_code, job_inputs, report, city_picked=city_mode != "per_account"):
+                if _already_there(ga, pa.action_code, job_inputs, report, city_picked=city_mode != "per_account",
+                                  decision=decision, plan=plan, user=created_by):
                     return
                 try:
                     create_job_with_workflow(
@@ -322,22 +332,62 @@ def execute_preset(preset: Preset, created_by=None, report: dict | None = None) 
     return jobs_created, errors
 
 
-def _already_there(ga, action_code, inputs, report, city_picked=True) -> bool:
+def _already_there(ga, action_code, inputs, report, city_picked=True, *, decision="all", plan=None, user=None) -> bool:
     """N-321: a preset run again does not repeat what is already running the same way; it counts what it skipped
-    and what was made next to something alike."""
+    and what was made next to something alike. N-419: or takes the place of what runs with other choices."""
     from apps.jobs.services import duplicates
 
     try:
         found = duplicates.check(ga, action_code, inputs, city_picked=city_picked)
     except Exception:
         logger.exception("N-321: duplicate check failed for %s / ac=%s", ga, action_code)
-        return False
-    if report is not None:
-        if found.same:
-            report["skipped"] = report.get("skipped", 0) + 1
-        elif found.alike:
-            report["alike"] = report.get("alike", 0) + 1
-    return bool(found.same)
+        return plan is not None or decision == "update"
+    if plan is not None:
+        plan.append(found)
+        return True
+    report = report if report is not None else {}
+    replaces = duplicates.needs_choice(found)
+    if replaces and (decision in ("replace", "update") or found.action_code in duplicates.EXCLUSIVE_ACTIONS):
+        duplicates.cancel(found.alike, user=user)
+        report["replaced"] = report.get("replaced", 0) + 1
+    elif found.same:
+        report["skipped"] = report.get("skipped", 0) + 1
+    elif found.alike and decision != "update":
+        report["alike"] = report.get("alike", 0) + 1
+    return bool(found.same) or (decision == "update" and not replaces)
+
+
+def running_otherwise(preset: Preset) -> list[dict]:
+    """N-419: the loops of the preset's accounts that run with other choices than the preset has now, the accounts with the
+    same differences together: [{action, icon, diffs, jobs: [{ga, job}], exclusive}]."""
+    from core.actions import ACTION_CATALOG
+
+    from apps.jobs.services import duplicates
+
+    plan: list = []
+    execute_preset(preset, plan=plan)
+    groups: dict[str, dict] = {}
+    seen = set()
+    for item in plan:
+        if not duplicates.needs_choice(item):
+            continue
+        names = None
+        for job in item.alike:
+            if job.pk in seen:
+                continue
+            seen.add(job.pk)
+            names = duplicates.city_names(item.game_account) if names is None else names
+            try:
+                theirs = json.loads(job.inputs_json or "{}")
+            except ValueError:
+                theirs = {}
+            diffs = duplicates.differences(item.action_code, item.inputs, theirs if isinstance(theirs, dict) else {}, names)
+            meta = ACTION_CATALOG.get(item.action_code) or {}
+            key = json.dumps([item.action_code, diffs], sort_keys=True, ensure_ascii=False)
+            group = groups.setdefault(key, {"action": meta.get("name", ""), "icon": meta.get("icon", "bi-play"), "diffs": diffs,
+                                            "jobs": [], "exclusive": item.action_code in duplicates.EXCLUSIVE_ACTIONS})
+            group["jobs"].append({"ga": item.game_account, "job": job})
+    return sorted(groups.values(), key=lambda group: (group["action"], -len(group["jobs"])))
 
 
 def _seeded_key(organization) -> str:

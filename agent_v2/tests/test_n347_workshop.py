@@ -64,7 +64,7 @@ class PickTests(unittest.TestCase):
         state = WorkshopAction.__new__(WorkshopAction)._parse_template_data(DATA, gold=0)
         for imp in state["improvements"]:
             imp["id"] = imp["unit_id"] * 10 + (1 if imp["branch"] == "offensive" else 2)
-        pick = lambda limits: runner._pick_improvement(state["improvements"], {"fundeiro": limits}, False, 0, 0,
+        pick = lambda limits: runner._pick_improvement(state["improvements"], {"fundeiro": limits}, False,
                                                        "Atena", "j", "offensive_first")
         self.assertEqual(pick({"offensive": -1, "defensive": 0})["branch"], "defensive")
         self.assertEqual(pick({"offensive": 0, "defensive": -1})["branch"], "offensive")

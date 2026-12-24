@@ -8,7 +8,7 @@ import logging
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.http import Http404, HttpResponse
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
@@ -29,7 +29,7 @@ from core.mixins.views import FilterSortListView
 from .filters import ProfileFilter
 from .forms import ProfileForm
 from .models import Preset, PresetAction, PresetGameAccount, Profile
-from .services import execute_preset, last_start_text
+from .services import execute_preset, last_start_text, running_otherwise
 
 logger = logging.getLogger(__name__)
 
@@ -564,14 +564,33 @@ class PresetConfigureActionView(LoginRequiredMixin, View):
         return render(request, "profiles/preset_configure_action.html", ctx)
 
 
+class PresetRunningView(LoginRequiredMixin, View):
+    """GET — N-419: the notice of the preset page: what runs with other choices than the ones saved here."""
+
+    def get(self, request, pk):
+        preset = get_object_or_404(Preset, pk=pk)
+        return render(request, "profiles/partials/preset_running.html", {"preset": preset, "groups": running_otherwise(preset)})
+
+
 class PresetExecuteView(LoginRequiredMixin, View):
     """POST — execute preset (create all jobs)."""
 
     def post(self, request, pk):
         preset = get_object_or_404(Preset, pk=pk)
         report = {}
-        jobs_created, errors = execute_preset(preset, created_by=request.user, report=report)
-        skipped, alike = report.get("skipped", 0), report.get("alike", 0)
+        htmx = request.headers.get("HX-Request") == "true"
+        decision = str(request.POST.get("dup_decision") or "")
+        if decision not in ("all", "replace", "update"):
+            decision = "all"
+            groups = running_otherwise(preset) if htmx else []
+            if groups:                          # N-419: loops with other choices already run: the person decides
+                response = render(request, "profiles/partials/preset_running_modal.html",
+                                  {"preset": preset, "groups": groups, "exclusive": all(g["exclusive"] for g in groups)})
+                response["HX-Retarget"], response["HX-Reswap"] = "#job-modal-body", "innerHTML"
+                response["HX-Trigger"] = json.dumps({"open-modal-jobcreate": {"title": "Executar preset"}})
+                return response
+        jobs_created, errors = execute_preset(preset, created_by=request.user, report=report, decision=decision)
+        skipped, alike, replaced = report.get("skipped", 0), report.get("alike", 0), report.get("replaced", 0)
 
         if jobs_created:      # N-320: says it ran, how much, and where to follow it
             messages.success(request, f"Preset '{preset.name}' executado: {jobs_created} job{'s' if jobs_created != 1 else ''} "
@@ -579,17 +598,22 @@ class PresetExecuteView(LoginRequiredMixin, View):
         if errors:
             for err in errors[:5]:
                 messages.warning(request, err)
+        if replaced:     # N-419
+            messages.success(request, f"{replaced} em execução passa{'m' if replaced != 1 else ''} a usar a configuração atual do preset.",
+                             extra_tags="long")
         if skipped:      # N-321
             messages.info(request, f"{skipped} já existia{'m' if skipped != 1 else ''} igual e não foi repetid{'os' if skipped != 1 else 'o'}.",
                           extra_tags="long")
         if alike:
             messages.info(request, f"{alike} criado{'s' if alike != 1 else ''} ao lado de outro{'s' if alike != 1 else ''} da mesma ação "
                                    f"com configuração diferente.", extra_tags="long")
-        if not jobs_created and not errors and not skipped:
+        if not jobs_created and not errors and not skipped and not replaced:
             messages.warning(request, "Nenhum job criado. Verifique se o preset tem contas e ações configuradas.")
 
-        if request.headers.get("HX-Request") == "true":
-            return HttpResponse(status=204)     # N-321: stays on the page; the result comes as a toast (N-322)
+        if htmx:
+            response = HttpResponse(status=204)     # N-321: stays on the page; the result comes as a toast (N-322)
+            response["HX-Trigger"] = json.dumps({"close-modal": True, "presetRan": True})
+            return response
         back = request.POST.get("next") or request.GET.get("next") or ""
         if back and url_has_allowed_host_and_scheme(back, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
             return redirect(back)               # N-142: run from Ações do Jogo, back to it

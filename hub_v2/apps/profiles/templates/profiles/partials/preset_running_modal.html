@@ -1,0 +1,20 @@
+{# N-419: running a preset whose accounts already have the loop with other choices #}
+{% include "jobs/partials/_dup_style.html" %}
+<div class="p-5 space-y-3" style="max-width: 46rem; margin: 0 auto;">
+  <div class="flex items-center gap-3">
+    <span class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl" style="background: var(--b-3e84a8-120, rgba(62,132,168,.12));">
+      <i class="bi bi-shuffle text-xl" style="color: var(--ik-sea);"></i></span>
+    <div class="min-w-0">
+      <p class="text-base font-bold text-ink leading-tight">Já rodando com outra configuração</p>
+      <p class="text-xs text-muted truncate">Preset {{ preset.name }}</p>
+    </div>
+  </div>
+  <div class="space-y-2 overflow-y-auto pr-1" style="max-height: 22rem;">{% include "profiles/partials/_preset_running_groups.html" %}</div>
+  <form hx-post="{% url 'profiles:preset-execute' preset.pk %}" hx-target="#job-modal-body" hx-swap="none" hx-push-url="false"
+        hx-disabled-elt="find button" class="flex flex-wrap items-center justify-end gap-2 pt-3" style="border-top: 1px solid var(--ik-line);">
+    {% csrf_token %}
+    <button type="button" class="btn btn-secondary btn-sm" style="margin-right:auto;" @click="$dispatch('close-modal')">Cancelar</button>
+    {% if not exclusive %}<button type="submit" name="dup_decision" value="all" class="btn btn-secondary btn-sm"><i class="bi bi-plus-lg"></i> Criar também</button>{% endif %}
+    <button type="submit" name="dup_decision" value="replace" class="btn btn-primary btn-sm"><i class="bi bi-arrow-repeat"></i> Substituir e executar</button>
+  </form>
+</div>

@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 ACTIVE_STATUSES = ("queued", "scheduled", "running")
 EXCLUDED_ACTIONS = {1002, 1301}                 # construction plans merge on their own
 SINGLE_JOB_LIST_ACTIONS = {3, 27, 35, 601, 602, 810}   # a city list read by one job (JobSubmitView._create_jobs)
+EXCLUSIVE_ACTIONS = {1203}                      # N-419: two at once fight over the same Workshop, so never side by side
 CITY_KEYS = ("city_id", "city", "cities", "city_ids", "own_city_ids", "source_city_id", "buyer_city_id",
              "from_city", "from_city_id")
 
@@ -81,6 +82,37 @@ def city_is_scope(action_code: int) -> bool:
     return any(spec.get("type") == "city_select" and spec.get("multiple") for spec in _catalog(code).get("inputs") or [])
 
 
+def _workshop_difference(mine: dict, theirs: dict) -> dict | None:
+    """N-419: the units of Melhorar Unidades that leave, enter or change level, by name (the raw list says nothing)."""
+    from apps.jobs.views.create import WORKSHOP_UNITS_UI
+
+    units = {unit["key"]: unit for unit in WORKSHOP_UNITS_UI}
+    branches = (("attack_max", "ataque"), ("defense_max", "defesa"), ("capacity_max", "carga"))
+
+    def chosen(inputs):
+        found = {}
+        for target in inputs.get("unit_targets") or []:
+            if isinstance(target, dict) and target.get("key"):
+                found[str(target["key"])] = {name: target[field] for field, name in branches if target.get(field) is not None}
+        return found
+
+    def chip(key, note=""):
+        unit = units.get(key) or {}
+        return {"name": unit.get("name") or key, "icon": unit.get("icon") or "", "note": note}
+
+    new, old = chosen(mine), chosen(theirs)
+    if new == old:
+        return None
+    if not new or not old:                       # nothing chosen = every unit
+        return {"label": "Unidades", "old": f"{len(old)} escolhidas" if old else "todas", "new": f"{len(new)} escolhidas" if new else "todas"}
+
+    def words(levels):
+        return ", ".join(f"{name} {f'até {level}' if level else 'até o máximo'}" for name, level in levels.items())
+
+    return {"label": "Unidades", "removed": [chip(key) for key in old if key not in new], "added": [chip(key) for key in new if key not in old],
+            "changed": [chip(key, words(new[key])) for key in new if key in old and new[key] != old[key]]}
+
+
 def differences(action_code: int, mine: dict, theirs: dict, names: dict | None = None) -> list[dict]:
     """What the new one changes against an existing one: [{label, old, new}], in the form's order."""
     names = names or {}
@@ -91,6 +123,11 @@ def differences(action_code: int, mine: dict, theirs: dict, names: dict | None =
     for key in keys:
         if a.get(key) == b.get(key):
             continue
+        if int(action_code) == 1203 and key in ("unit_targets", "target_all"):
+            row = _workshop_difference(mine, theirs)
+            if row and row not in out:
+                out.append(row)
+            continue
         spec = fields.get(key) or {}
         choices = {str(k): v for k, v in (spec.get("choices") or [])}
 
@@ -99,6 +136,8 @@ def differences(action_code: int, mine: dict, theirs: dict, names: dict | None =
                 return "—"
             if isinstance(value, bool):
                 return "sim" if value else "não"
+            if isinstance(value, int) and spec.get("type") == "int" and abs(value) >= 10_000:
+                return f"{value:,}".replace(",", ".")
             items = value if isinstance(value, list) else [value]
             if spec.get("type") == "city_select" or key in CITY_KEYS:
                 return ", ".join(names.get(str(item), str(item)) for item in items)
@@ -173,6 +212,13 @@ def check(game_account, action_code: int, inputs: dict, *, existing=None, city_p
         elif not city_is_scope(action_code) or not my_cities or not cities_of(theirs) or my_cities & cities_of(theirs):
             planned.alike.append(job)
     return planned
+
+
+def needs_choice(planned: Planned) -> bool:
+    """N-419: a loop of this action already runs for the character with other choices. Where both can live side by
+    side, having also the same one means the person already chose to keep the two."""
+    code = int(planned.action_code)
+    return bool(planned.alike and _catalog(code).get("recurring") and (code in EXCLUSIVE_ACTIONS or not planned.same))
 
 
 def check_many(items) -> list[Planned]:

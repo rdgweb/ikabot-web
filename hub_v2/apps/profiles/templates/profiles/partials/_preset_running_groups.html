@@ -1,0 +1,14 @@
+{# N-419: what runs with other choices. Receives: groups #}
+{% for group in groups %}
+<div class="dup-card">
+  <div class="flex items-center gap-2 flex-wrap">
+    <span class="dup-tag alike"><i class="bi {{ group.icon }}"></i> {{ group.action }}</span>
+    {% for item in group.jobs|slice:":12" %}
+    <a href="{% url 'jobs:job-detail' item.job.pk %}" target="_blank" rel="noopener" class="link-sea text-xs whitespace-nowrap"
+       title="{{ item.job.get_status_display }}">{{ item.ga.name|default:item.ga.server_id }}{% if item.job.scheduled_for %} <span class="text-muted">· {{ item.job.scheduled_for|date:"d/m H:i" }}</span>{% endif %}</a>
+    {% endfor %}
+    {% if group.jobs|length > 12 %}<span class="text-xs text-muted">e mais {{ group.jobs|length|add:"-12" }}</span>{% endif %}
+  </div>
+  {% include "jobs/partials/_dup_diffs.html" with diffs=group.diffs %}
+</div>
+{% endfor %}

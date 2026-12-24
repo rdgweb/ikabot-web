@@ -1,18 +1,5 @@
 {# N-321: the same action already exists for this character -- the person chooses #}
-<style>
-  .dup-card { border: 1px solid var(--ik-line); border-radius: .75rem; padding: .7rem .85rem; }
-  .dup-card.is-same { border-color: var(--l-c99c4e-550, rgba(201,156,78,.55)); background: var(--b-c99c4e-60, rgba(201,156,78,.06)); }
-  .dup-tag { display: inline-flex; align-items: center; gap: .3rem; font-size: 10px; font-weight: 700; letter-spacing: .04em;
-             text-transform: uppercase; padding: .1rem .45rem; border-radius: 999px; flex-shrink: 0; }
-  .dup-tag.same { background: var(--b-c99c4e-180, rgba(201,156,78,.18)); color: var(--t-8a6220, #8a6220); }
-  .dup-tag.alike { background: var(--b-3e84a8-130, rgba(62,132,168,.13)); color: var(--ik-sea); }
-  .dup-diff { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .2rem .75rem; margin-top: .55rem;
-              padding-top: .5rem; border-top: 1px dashed var(--ik-line); font-size: 12px; }
-  .dup-diff .old { opacity: .6; text-decoration: line-through; }
-  .dup-diff .new { font-weight: 700; }
-  .dup-tile { flex: 1; border-radius: .75rem; padding: .6rem .75rem; text-align: center; min-width: 0; }
-  .dup-tile b { display: block; font-size: 1.5rem; line-height: 1.1; }
-</style>
+{% include "jobs/partials/_dup_style.html" %}
 
 <div class="p-5 space-y-3">
   <div class="flex items-center gap-3">
@@ -64,14 +51,7 @@
           {{ item.job.get_status_display }}{% if item.job.scheduled_for %} · {{ item.job.scheduled_for|date:"d/m H:i" }}{% endif %} <i class="bi bi-box-arrow-up-right"></i>
         </a>
       </div>
-      {% if item.diffs %}
-      <div class="dup-diff">
-        {% for diff in item.diffs %}
-        <span class="text-muted truncate">{{ diff.label }}</span>
-        <span class="text-right whitespace-nowrap"><span class="old">{{ diff.old }}</span> <i class="bi bi-arrow-right text-muted"></i> <span class="new text-ink">{{ diff.new }}</span></span>
-        {% endfor %}
-      </div>
-      {% endif %}
+      {% include "jobs/partials/_dup_diffs.html" with diffs=item.diffs %}
     </div>
     {% endfor %}
   </div>
@@ -87,10 +67,10 @@
       <button type="submit" name="dup_decision" value="replace" class="btn btn-secondary btn-sm"><i class="bi bi-arrow-repeat"></i> Substituir</button>
       <button type="submit" name="dup_decision" value="new_only" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Criar só a{{ new_count|pluralize }} nova{{ new_count|pluralize }}</button>
     {% elif same %}
-      <button type="submit" name="dup_decision" value="all" class="btn btn-secondary btn-sm">Criar mesmo assim</button>
+      {% if not exclusive %}<button type="submit" name="dup_decision" value="all" class="btn btn-secondary btn-sm">Criar mesmo assim</button>{% endif %}
       <button type="submit" name="dup_decision" value="replace" class="btn btn-primary btn-sm"><i class="bi bi-arrow-repeat"></i> Substituir</button>
     {% else %}
-      <button type="submit" name="dup_decision" value="all" class="btn btn-secondary btn-sm"><i class="bi bi-plus-lg"></i> Criar também</button>
+      {% if not exclusive %}<button type="submit" name="dup_decision" value="all" class="btn btn-secondary btn-sm"><i class="bi bi-plus-lg"></i> Criar também</button>{% endif %}
       <button type="submit" name="dup_decision" value="replace" class="btn btn-primary btn-sm"><i class="bi bi-arrow-repeat"></i> Substituir</button>
     {% endif %}
   </form>

@@ -99,6 +99,10 @@
   </div>
 </div>
 
+{# N-419: loops of these accounts running with other choices than the ones saved here #}
+<div id="preset-running" hx-get="{% url 'profiles:preset-running' preset.pk %}" hx-trigger="load, presetRan from:body"
+     hx-target="#preset-running" hx-swap="innerHTML" hx-push-url="false"></div>
+
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
   {# ── LEFT: Contas + Acoes ──────────────────────────────────────────────────── #}

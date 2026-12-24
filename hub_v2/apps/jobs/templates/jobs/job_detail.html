@@ -444,6 +444,8 @@
 </div>
 {% endif %}
 
+{% if workshop_display %}{% include "jobs/partials/workshop_config.html" with cfg=workshop_display %}{% endif %}
+
 {% if train_display and train_display.unit_rows or train_display and train_display.city_breakdown or train_display and train_display.maintain_rows %}
 <div class="card">
   <h3 class="mb-1 text-sm font-semibold text-ink">

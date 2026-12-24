@@ -8,7 +8,7 @@ from typing import Any
 
 from ..constants import GAME_AJAX_HEADERS
 from ..exceptions import ActionError
-from .base_action import BaseAction
+from .base_action import BaseAction, header_gold
 
 
 def _to_int(raw: Any, default: int = 0) -> int:
@@ -261,7 +261,7 @@ class AcademyAction(BaseAction):
             },
             "resources": {
                 "crystal": crystal_amount,
-                "gold": _to_int(header_data.get("gold") or 0, 0),
+                "gold": header_gold(header_data.get("gold")),
             },
             "updated_at": datetime.now(timezone.utc).isoformat(),
         }

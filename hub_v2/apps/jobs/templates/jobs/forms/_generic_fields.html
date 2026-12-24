@@ -54,8 +54,8 @@
         {% elif field.name in custom_field_names or action_code == 3 and field.name == "wood" or action_code == 3 and field.name == "wine" or action_code == 3 and field.name == "marble" or action_code == 3 and field.name == "crystal" or action_code == 3 and field.name == "sulfur" %}
         {% else %}
 
-        {# Action 1203 uses its own custom city selector card UI above #}
-        {% if field.name == "city_id" and action_code == 1203 %}
+        {# Action 1203 draws every field above (N-419: the raw list and "todas" used to show again under a preset) #}
+        {% if action_code == 1203 %}
 
         {# City multi-select spans full width #}
         {% elif field.name == "cities" and cities %}

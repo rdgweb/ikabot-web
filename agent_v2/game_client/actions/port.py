@@ -21,7 +21,7 @@ from typing import Any
 
 from ..constants import GAME_AJAX_HEADERS
 from ..exceptions import ActionError
-from .base_action import BaseAction
+from .base_action import BaseAction, header_gold
 
 
 def ship_cost(n: int) -> int:
@@ -83,7 +83,7 @@ class PortAction(BaseAction):
                 token = str(item[1].get("actionRequest") or "").strip()
                 if token:
                     self.client._action_request = token
-                gold = _to_int(_dget(item[1].get("headerData")).get("gold"))
+                gold = header_gold(_dget(item[1].get("headerData")).get("gold"))
 
         def _state(action_key):
             return str(_dget(td.get(action_key)).get("buttonState") or "")

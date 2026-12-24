@@ -1,0 +1,16 @@
+{% load static humanize %}{# N-419: what the Workshop job is set to research. Receives: cfg #}
+<div class="card" data-workshop-config>
+  <h3 class="mb-3 text-sm font-semibold text-ink"><i class="bi bi-arrow-up-square text-sea"></i> Unidades escolhidas</h3>
+  <div class="flex flex-wrap gap-1.5">
+    {% for unit in cfg.units %}
+    <span class="inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-xs" style="border-color: var(--ik-line);">
+      {% if unit.icon %}<img src="{% static unit.icon %}" alt="" style="width:22px;height:22px;object-fit:contain;">{% endif %}
+      <b class="text-ink">{{ unit.name }}</b><span class="text-muted">{{ unit.text }}</span></span>
+    {% empty %}<span class="text-sm text-ink">Todas</span>{% endfor %}
+  </div>
+  <div class="mt-3 flex flex-wrap gap-4 text-xs text-muted">
+    <span><i class="bi bi-sort-down"></i> <b class="text-ink">{{ cfg.order }}</b></span>
+    {% if cfg.gold %}<span title="Reserva de ouro"><i class="bi bi-coin"></i> guarda <b class="text-ink">{{ cfg.gold|intcomma }}</b> de ouro</span>{% endif %}
+    {% if cfg.crystal %}<span title="Reserva de cristal"><i class="bi bi-gem"></i> guarda <b class="text-ink">{{ cfg.crystal|intcomma }}</b> de cristal</span>{% endif %}
+  </div>
+</div>
