@@ -105,7 +105,7 @@ def blocked(user):
             organization_id=org_id, role=Membership.OWNER, user__is_active=True
         ).exclude(user=user).exclude(user_id__in=custom)
         if not other.exists():
-            return "Transfira a responsabilidade da organização para outro dono ativo antes de encerrar a conta."
+            return "Você é o único dono da organização. Passe a responsabilidade a outro dono ou peça ao suporte a exclusão da organização."
     return ""
 
 
@@ -122,8 +122,10 @@ def erase_due(user_id):
         item.save(update_fields=["erase_after"])
         record("privacy.blocked", target_label=str(user_id))
         return
+    accepted = [{"version": row.version, "accepted_at": row.accepted_at.isoformat(), "ip": row.ip, "browser": row.user_agent}
+                for row in user.terms_acceptances.all()[:10]]
     user.delete()
-    record("privacy.erased", target_label=str(user_id))
+    record("privacy.erased", target_label=str(user_id), details={"termos": accepted})      # N-122: kept with the activity log
 
 
 @sensitive_post_parameters("password", "otp")

@@ -22,9 +22,12 @@ def _billing(organization):
 def overview(organization) -> dict:
     """One organization as the administrator sees it."""
     from apps.accounts.models import Account, GameAccount, Node
+    from apps.billing.quotas import platform_in_use, platform_limit
     from apps.billing.services import active_subaccounts, free_addons, state_for
     from apps.settings_app.tour import _done_key
     from apps.settings_app.models import AppSetting
+
+    from apps.espionage.services.sharing import is_blocked, takes_part
 
     from .models import Membership
 
@@ -47,8 +50,10 @@ def overview(organization) -> dict:
         "nodes": len(nodes), "nodes_online": sum(1 for n in nodes if n.is_online),
         "proxies_on": sum(1 for a in accounts if a.platform_proxies),
         "agents_on": sum(1 for a in accounts if a.platform_agent),
+        "platform_used": platform_in_use(organization), "platform_limit": platform_limit(organization),      # N-301
         "free_addons": free, "free_until": free_until, "free_why": free_why,
         "is_platform": organization.slug == _default_slug(),
+        "sharing": "blocked" if is_blocked(organization) else "on" if takes_part(organization) else "off",      # N-423
     }
 
 
@@ -111,6 +116,15 @@ def _addons_follow(organization) -> None:
     end = until if free else timezone.now()
     Account._base_manager.filter(organization=organization, platform_proxies=True).update(platform_proxies_ends_at=end)
     Account._base_manager.filter(organization=organization, platform_agent=True).update(platform_agent_ends_at=end)
+
+
+def set_lobby_limit(organization, limit: int | None) -> None:
+    """N-301: accounts that may use the platform's agent or proxies (None: the rule of its situation). What is already
+    on stays on: the limit holds the next one."""
+    billing = _billing(organization)
+    billing.platform_lobby_limit = limit
+    billing.save(update_fields=["platform_lobby_limit", "updated_at"])
+    _record("organization.lobby_limit", organization, limit=limit)
 
 
 def set_active(organization, active: bool) -> None:

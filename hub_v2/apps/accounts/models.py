@@ -158,6 +158,9 @@ class DockerHost(UUIDTimestampModel):
     supervisor_image = models.CharField(max_length=255, blank=True, default="")
     last_seen_at = models.DateTimeField(blank=True, null=True)
     active = models.BooleanField(default=True)
+    # N-260: how many of the platform's agents it may host (empty: none, or the general limit on the configured one)
+    platform_limit = models.PositiveIntegerField(null=True, blank=True)
+    platform_drain = models.BooleanField(default=False)      # in maintenance: takes no new agent; the running ones stay
 
     class Meta:
         ordering = ["name"]
@@ -560,7 +563,28 @@ class AgentProvisionRequest(UUIDTimestampModel):
     status = models.CharField(max_length=10, choices=STATUS, default="queued", db_index=True)
     token_enc = models.TextField(blank=True, default="")
     message = models.TextField(blank=True, default="")
+    choice = models.CharField(max_length=300, blank=True, default="")     # N-260: why this machine
     finished_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["created_at"]
+
+
+class PlatformReservation(UUIDTimestampModel):
+    """N-226: the platform's agent and proxy held on a waiting node until its GameForge account is registered."""
+
+    OUTCOMES = [("", "Valendo"), ("used", "Usada"), ("expired", "Venceu"), ("canceled", "Cancelada")]
+
+    objects = OrgScopedManager()
+    organization = models.ForeignKey("orgs.Organization", on_delete=models.CASCADE, related_name="platform_reservations")
+    node = models.ForeignKey(Node, on_delete=models.CASCADE, related_name="platform_reservations")
+    docker_host = models.ForeignKey(DockerHost, on_delete=models.SET_NULL, null=True, blank=True, related_name="platform_reservations")
+    joins = models.ForeignKey(Node, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")   # N-301: no slot of its own
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    choice = models.CharField(max_length=300, blank=True, default="")
+    expires_at = models.DateTimeField()
+    ended_at = models.DateTimeField(null=True, blank=True)
+    outcome = models.CharField(max_length=10, choices=OUTCOMES, blank=True, default="")
+
+    class Meta:
+        ordering = ["-created_at"]

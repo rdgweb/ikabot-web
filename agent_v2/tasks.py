@@ -7,14 +7,10 @@ from celery import Task
 from celery_app import app
 from core.hub_client import HubClient
 from job_executor import execute_job_payload
-from sessions import SessionManager
-
-# Import all runners so the registry is populated in worker startup.
-import runners  # noqa: F401
+from runtime import sessions as _sessions      # with every runner registered
 
 logger = logging.getLogger(__name__)
 
-_sessions = SessionManager()
 _proxy_url = ""
 
 

@@ -16,7 +16,14 @@
   .ins-cmd { position: relative; }
   .ins-cmd pre { margin: 0; padding: 1rem 1.1rem; border-radius: 12px; background: var(--b-1d1b17, #1d1b17); color: var(--t-b9e3a6, #b9e3a6); font-size: .8rem; line-height: 1.55; overflow-x: auto; }
   .ins-cmd button { position: absolute; top: .55rem; right: .55rem; }
-  .ins-tab { display: flex; gap: .4rem; margin-bottom: .6rem; }
+  .ins-tab { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .9rem; }
+  .ins-steps { display: grid; gap: 1.1rem; margin: 0; padding: 0; list-style: none; }
+  .ins-steps li { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: .8rem; }
+  .ins-steps li > div { display: grid; gap: .5rem; justify-items: start; min-width: 0; }
+  .ins-steps .ins-cmd { width: 100%; }
+  .ins-steps small { color: var(--ik-muted, #7a6a4f); font-size: .78rem; }
+  .ins-n { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 999px; font-weight: 700; font-size: .85rem; color: var(--ik-ink); background: var(--b-c99c4e-100, rgba(201, 156, 78, .1)); border: 1px solid var(--l-c99c4e-600, rgba(201, 156, 78, .6)); }
+  .ins-cmd pre.ins-code { white-space: pre-wrap; word-break: break-all; padding-right: 3.4rem; }
   .ins-key code { display: block; padding: .7rem .8rem; border-radius: 10px; background: var(--b-c99c4e-100, rgba(201, 156, 78, .1)); border: 1px dashed var(--l-c99c4e-600, rgba(201, 156, 78, .6)); font-size: .82rem; word-break: break-all; color: var(--ik-ink); }
   .ins-state { display: flex; align-items: center; gap: .6rem; font-size: .88rem; }
   .ins-dot { width: .7rem; height: .7rem; border-radius: 999px; background: var(--b-c9922e, #c9922e); }
@@ -29,20 +36,42 @@
 </div>
 
 <div class="ins-grid">
-  <div class="card p-5" x-data="{ tab: 'linux', copied: false }">
+  <div class="card p-5" x-data="{ tab: '{{ tab }}', copied: false }">
     <div class="ins-tab">
+      {% if program.version %}<button type="button" class="btn btn-sm" :class="tab === 'windows' ? 'btn-primary' : 'btn-secondary'" @click="tab = 'windows'"><i class="bi bi-windows"></i> Windows</button>{% endif %}
       <button type="button" class="btn btn-sm" :class="tab === 'linux' ? 'btn-primary' : 'btn-secondary'" @click="tab = 'linux'"><i class="bi bi-terminal"></i> Linux / macOS</button>
-      <button type="button" class="btn btn-sm" :class="tab === 'windows' ? 'btn-primary' : 'btn-secondary'" @click="tab = 'windows'"><i class="bi bi-windows"></i> Windows</button>
+      <button type="button" class="btn btn-sm" :class="tab === 'docker' ? 'btn-primary' : 'btn-secondary'" @click="tab = 'docker'"><i class="bi bi-box-seam"></i> Windows com Docker</button>
     </div>
+    {% if program.version %}
+    <div x-show="tab === 'windows'" x-cloak>
+      <ol class="ins-steps">
+        <li><span class="ins-n">1</span><div><b>Baixe e abra</b>
+          <a href="{{ program.url }}" class="btn btn-primary" hx-boost="false" rel="noopener"><i class="bi bi-download"></i> IkaHub Agente v{{ program.version }}</a>
+          <small>Windows 10 ou 11 · {{ program.megabytes }} MB</small></div></li>
+        <li><span class="ins-n">2</span><div><b>Cole o código deste nó</b>
+          {% if link_code %}
+          <div class="ins-cmd"><pre x-ref="code" class="ins-code">{{ link_code }}</pre>
+            <button type="button" class="btn btn-secondary btn-sm" aria-label="Copiar o código" @click="navigator.clipboard.writeText($refs.code.textContent); copied = true; setTimeout(() => copied = false, 2000)"><i class="bi" :class="copied ? 'bi-check' : 'bi-clipboard'"></i></button></div>
+          <small style="color: var(--t-8a6420, #8a6420);">Só aparece desta vez.</small>
+          {% elif can_change %}
+          <form method="post" action="{% url 'accounts:node-new-key' node.pk %}" onsubmit="return confirm('Gerar um novo código? O agente que usa o atual para de funcionar na hora.');">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-secondary btn-sm"><i class="bi bi-arrow-repeat"></i> Gerar novo código</button>
+          </form>
+          {% endif %}</div></li>
+        <li><span class="ins-n">3</span><div><b>Clique em Instalar</b><small>Ele abre junto com o Windows.</small></div></li>
+      </ol>
+    </div>
+    {% endif %}
     <div class="ins-cmd" x-show="tab === 'linux'">
       <pre x-ref="linux">{{ linux_command }}</pre>
       <button type="button" class="btn btn-secondary btn-sm" @click="navigator.clipboard.writeText($refs.linux.textContent); copied = true; setTimeout(() => copied = false, 2000)"><i class="bi" :class="copied ? 'bi-check' : 'bi-clipboard'"></i></button>
     </div>
-    <div class="ins-cmd" x-show="tab === 'windows'" x-cloak>
+    <div class="ins-cmd" x-show="tab === 'docker'" x-cloak>
       <pre x-ref="windows">{{ windows_command }}</pre>
       <button type="button" class="btn btn-secondary btn-sm" @click="navigator.clipboard.writeText($refs.windows.textContent); copied = true; setTimeout(() => copied = false, 2000)"><i class="bi" :class="copied ? 'bi-check' : 'bi-clipboard'"></i></button>
     </div>
-    <p class="text-xs text-muted mt-3">Precisa do Docker na máquina. O agente só fala com o hub por HTTPS; nenhuma porta precisa ser aberta.</p>
+    <p class="text-xs text-muted mt-3" x-show="tab !== 'windows'"{% if tab == 'windows' %} x-cloak{% endif %}>Precisa do Docker na máquina. O agente só fala com o hub por HTTPS; nenhuma porta precisa ser aberta.</p>
   </div>
 
   <div class="flex flex-col gap-4">
@@ -52,7 +81,7 @@
     <div class="card p-5 ins-key">
       <h3 class="text-sm font-semibold text-ink mb-2"><i class="bi bi-key"></i> Chave do nó</h3>
       {% if new_token %}
-      <p class="text-xs mb-2" style="color: var(--t-8a6420, #8a6420);"><i class="bi bi-exclamation-triangle"></i> Copie agora: ela só aparece desta vez e já está no comando.</p>
+      <p class="text-xs mb-2" style="color: var(--t-8a6420, #8a6420);"><i class="bi bi-exclamation-triangle"></i> Copie agora: ela só aparece desta vez e já está no código e no comando.</p>
       <code>{{ new_token }}</code>
       {% else %}
       <p class="text-xs text-muted mb-3">A chave não fica guardada no hub. Gerar uma nova desliga a atual na hora.</p>

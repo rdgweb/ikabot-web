@@ -25,6 +25,8 @@ from apps.jobs.models import Job, Workflow
 RESOURCES = ("wood", "wine", "marble", "crystal", "sulfur")
 # A snapshot older than this means the account is not being read.
 STALE_SNAPSHOT = timedelta(hours=3)
+# A world that has just arrived is not "without reading" while its first one is on the way.
+FIRST_READING = timedelta(hours=1)
 FULL_WAREHOUSE_PCT = 95
 # Spending more than it earns only matters when the gold is about to end.
 GOLD_RUNWAY_WARN = timedelta(hours=48)
@@ -242,6 +244,8 @@ def build_alerts(rows, nodes, now, *, problem_workflows=0, pending_captchas=0, p
         add("warn", "bi-bug-fill", f"{problem_workflows} workflow(s) com problema", jobs + "?workflow_state=problem",
             "Pararam por erro e esperam uma decisão.")
     for row in rows:
+        if row.get("first_reading"):          # N-425: just arrived, its first reading is on the way
+            continue
         if row["stale"] and not row["vacation"] and not row["blocked_until"] and not row["manual_control"]:
             add("warn", "bi-clock-history", f"{row['name']} sem leitura" + (f" há {row['snapshot_age']}" if row["snapshot_age"] else ""),
                 jobs, "O Verificar Status desta conta não está rodando ou está falhando.")
@@ -562,6 +566,13 @@ def build_dashboard(now=None) -> dict:
         ManualControlSession.objects.filter(status=ManualControlSession.ACTIVE).values_list("game_account_id", flat=True)
     )
     rows = [account_row(ga, snapshots.get(ga.pk), now, manual_control=ga.pk in controlled) for ga in accounts]
+    unread = [row["id"] for row in rows if not row["has_snapshot"]]
+    if unread:
+        first = {str(pk) for pk in Job.objects.filter(
+            game_account__in=unread, action_code=100, status__in=("queued", "scheduled", "running"),
+            created_at__gte=now - FIRST_READING).values_list("game_account_id", flat=True)}
+        for row in rows:
+            row["first_reading"] = row["id"] in first
     nodes = node_rows(now)
     workflows = workflow_health(now)
     pending_captchas = CaptchaChallenge.objects.filter(status__in=("pending", "solving")).exclude(expires_at__lt=now).count()

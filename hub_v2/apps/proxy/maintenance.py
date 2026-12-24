@@ -314,6 +314,14 @@ def run_proxy_maintenance(*, reason: str = "") -> dict:
 
     try:
         agents_end_due(now=now)                 # N-131: platform agents over or held
+        from apps.accounts.platform_agent import retry_failed
+        from apps.accounts.platform_reserve import release_expired
+
+        release_expired(now)                    # N-226: agent and proxy held for an account that never came
+        retry_failed()                          # N-260
+        from apps.notifications import admin
+
+        admin.check(now)
     except Exception:  # noqa: BLE001 - the proxies are maintained even if this fails
         logger.exception("Platform agents could not be checked")
     _heal_nodes(report, now)

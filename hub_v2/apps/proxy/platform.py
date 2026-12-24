@@ -46,16 +46,24 @@ def lend(account, wanted: int) -> list:
 
     if wanted <= 0:
         return []
+    from apps.accounts.platform_reserve import held_proxy
+
     from .ownership import blocked_addresses
 
     with transaction.atomic():
+        held = held_proxy(account.node)         # N-226: the one that waited for this account on its node
+        if held is not None and not (held.active and held.last_test_status):
+            held.assigned_node = None           # it failed while waiting: another one
+            held.save(update_fields=["assigned_node"])
+            held = None
         # N-298: the account's own ones given back earlier come back first; a new one only if never used
         mine = list(ProxyProfile._base_manager.filter(
             organization=_platform_org(), owner_account=account, lent_to__isnull=True, active=True, last_test_status=True,
             account_reservation__isnull=True, assigned_node__isnull=True).values_list("pk", flat=True)[:wanted])
         blocked = blocked_addresses(account=account)
         fresh = [pk for pk, address in platform_free().values_list("pk", "address") if address not in blocked]
-        free = list(ProxyProfile._base_manager.select_for_update().filter(pk__in=(mine + fresh)[:wanted]))
+        free = list(ProxyProfile._base_manager.select_for_update().filter(
+            pk__in=(([held.pk] if held else []) + mine + fresh)[:wanted]))
         for proxy in free:
             proxy.organization_id = account.organization_id
             proxy.lent_to = account
@@ -71,7 +79,7 @@ def _point_node(account) -> None:
     from .models import ProxyProfile
 
     node = account.node
-    if node is None or node.proxy:
+    if node is None or node.proxy or ProxyProfile._base_manager.filter(assigned_node=node).exists():
         return
     proxy = ProxyProfile._base_manager.filter(lent_to=account, active=True, last_test_status=True,
                                               assigned_node__isnull=True).first()

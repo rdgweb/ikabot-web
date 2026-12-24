@@ -45,19 +45,19 @@ test('estimate updates automatically without navigation, scroll jumps or losing 
       await page.goto('http://offer.test/pt/precos/');
       // Before any field is focused: a smooth scroll still running would move the position measured below.
       await page.evaluate(() => document.documentElement.style.scrollBehavior = 'auto');
-      await page.getByLabel('Personagens ativos (subcontas)',{exact:true}).fill('6');
-      await page.getByLabel('Contas GameForge (lobbies)',{exact:true}).fill('6');
-      await page.getByLabel('Lobbies com agente da plataforma',{exact:true}).fill('6');
+      await page.getByLabel('Subcontas ativas',{exact:true}).fill('6');
+      await page.getByLabel('Contas GameForge',{exact:true}).fill('6');
+      await page.getByLabel('Contas rodando na nossa plataforma',{exact:true}).fill('6');
       const updated = page.waitForResponse(response => response.request().headers()['hx-request'] === 'true' && response.url().includes('platform_proxies=6'));
-      await page.getByLabel('Lobbies com pacote de proxies da plataforma',{exact:true}).fill('6');
+      await page.getByLabel('Contas com proxies da plataforma',{exact:true}).fill('6');
       await updated;
       assert.equal(await page.getByRole('button',{name:'Calcular estimativa'}).count(),0);
-      await page.getByText('R$ 148,70',{exact:false}).waitFor();
+      await page.getByText('R$ 89,10',{exact:false}).waitFor();
       assert.equal(page.url(),'http://offer.test/pt/precos/');
       assert.ok(state.requests.some(query => query.includes('platform_proxies=6')));
-      assert.ok(await page.getByText('R$ 89,40',{exact:true}).isVisible());
-      await page.getByLabel('Lobbies com agente da plataforma',{exact:true}).fill('1');
-      const proxy = page.getByLabel('Lobbies com pacote de proxies da plataforma',{exact:true});
+      assert.ok(await page.getByText('R$ 29,80',{exact:true}).isVisible());
+      await page.getByLabel('Contas rodando na nossa plataforma',{exact:true}).fill('1');
+      const proxy = page.getByLabel('Contas com proxies da plataforma',{exact:true});
       await proxy.focus();
       await proxy.scrollIntoViewIfNeeded();
       const y = await page.evaluate(() => scrollY);
@@ -82,7 +82,7 @@ test('empty values and connection failures hide stale totals and recover on edit
   const {browser,page,state} = await setup({width:390,height:844});
   try {
     await page.goto('http://offer.test/pt/precos/?estimate=1');
-    const proxy = page.getByLabel('Lobbies com pacote de proxies da plataforma',{exact:true});
+    const proxy = page.getByLabel('Contas com proxies da plataforma',{exact:true});
     await proxy.fill('');
     await page.getByText('Informe uma quantidade.',{exact:false}).waitFor();
     assert.equal(await page.locator('#estimate-result .cost-breakdown').count(),0);
@@ -91,7 +91,7 @@ test('empty values and connection failures hide stale totals and recover on edit
     await page.locator('#estimate-network-error').waitFor();
     assert.equal(await page.locator('#estimate-result').textContent(),'');
     state.fail = false;
-    await page.getByLabel('Lobbies com agente da plataforma',{exact:true}).fill('1');
+    await page.getByLabel('Contas rodando na nossa plataforma',{exact:true}).fill('1');
     await proxy.fill('0');
     await proxy.fill('1');
     await page.getByText('R$ 49,70',{exact:false}).waitFor();
@@ -103,12 +103,23 @@ test('invalid estimate, English BRL prices and checkout disclosure stay clear', 
   const {browser,page} = await setup({width:1440,height:1000});
   try {
     await page.goto('http://offer.test/pt/precos/?platform_agents=2');
-    assert.ok(await page.getByText('A quantidade não pode exceder os lobbies.',{exact:false}).isVisible());
+    assert.ok(await page.getByText('Não pode passar do número de contas.',{exact:false}).isVisible());
     await page.goto('http://offer.test/en/pricing/');
-    assert.ok(await page.getByText('R$ 148,70',{exact:false}).isVisible());
+    assert.ok(await page.getByText('R$ 89,10',{exact:false}).isVisible());
     assert.equal(await page.getByText('US$',{exact:false}).count(),0);
     await page.goto('http://offer.test/organizacao/plano/');
-    assert.ok(await page.getByText('checkout cobra a faixa do plano',{exact:false}).isVisible());
-    assert.ok(await page.getByText('R$ 148,70',{exact:false}).isVisible());
+    const total = () => page.locator('.pl-total b').innerText();
+    assert.match(await total(),/R\$\s89,10/);
+    assert.ok(await page.getByText('7 dias para desistir',{exact:false}).isVisible());
+    // N-239: the size above the table is sent as shown.
+    await page.getByRole('button',{name:'Mais',exact:true}).click();
+    await page.waitForFunction(() => new FormData(document.querySelector('form.pl-grid')).get('limit') === '100');
+    assert.match(await total(),/R\$\s249,20/);
+    // Six accounts take two agents; without two of them one is enough, and their proxies leave with the switch.
+    for(const at of [0,1]) {
+      await page.locator('.pl-lobby').nth(at).getByText('Meu computador').click();
+      await page.locator('.pl-lobby').nth(at).getByRole('switch').click();
+    }
+    assert.match(await total(),/R\$\s224,50/);
   } finally {await browser.close();}
 });

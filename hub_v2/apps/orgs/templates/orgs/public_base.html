@@ -21,6 +21,10 @@
     .pub-card { background: var(--b-fffdf7, #fffdf7); border: 1px solid var(--l-dbc9a7, #dbc9a7); border-radius: 14px; padding: 1.5rem; box-shadow: 0 4px 16px rgba(87,66,24,0.12); }
     .pub-card label { display: block; font-size: .85rem; font-weight: 600; color: var(--t-4a4639, #4a4639); margin-bottom: .3rem; }
     .pub-error { margin-bottom: 1rem; padding: .7rem .8rem; border-radius: 10px; background: var(--b-fde8e5, #fde8e5); border: 1px solid var(--l-e8b4af, #e8b4af); color: var(--t-8c3028, #8c3028); font-size: .86rem; }
+    .pub-card label:has(.pub-tick) { display: flex; align-items: flex-start; gap: .65rem; margin-bottom: 1rem; }
+    .pub-tick { appearance: none; -webkit-appearance: none; flex: none; width: 20px; height: 20px; margin: 1px 0 0; padding: 0; border: 1.5px solid var(--l-c99c4e, #c99c4e); border-radius: 6px; background: var(--b-fffdf8, #fffdf8) center / 14px no-repeat; cursor: pointer; }
+    .pub-tick:checked { background-color: var(--b-4f86b9, #4f86b9); border-color: var(--l-4f86b9, #4f86b9); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E"); }
+    .pub-tick:focus-visible { outline: 2px solid var(--l-4f86b9, #4f86b9); outline-offset: 2px; }
     .pub-muted { color: var(--t-6f6b63, #6f6b63); font-size: .84rem; }
     .pub-terms h2 { font-family: Rajdhani, 'Segoe UI', sans-serif; font-size: 1.15rem; font-weight: 700; color: var(--t-654b1f, #654b1f); margin: 1.3rem 0 .4rem; }
     .pub-terms p, .pub-terms li { font-size: .92rem; line-height: 1.55; color: var(--t-3c3830, #3c3830); }

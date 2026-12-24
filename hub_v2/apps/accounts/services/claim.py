@@ -91,6 +91,7 @@ def find(token: str):
 def confirm(token: str) -> bool:
     """The lobby changes registration: paused where it was, on where it was asked (within the plan)."""
     from apps.audit.services import record
+    from apps.billing.quotas import plan_lock
     from apps.billing.services import room_for
     from apps.notifications.services import deliver, members
 
@@ -103,12 +104,16 @@ def confirm(token: str) -> bool:
         if not AccountClaim._base_manager.filter(pk=claim.pk, used_at__isnull=True).update(used_at=timezone.now()):
             return False
         account, holder = claim.account, claim.holder
+        plan_lock(account.organization)
         now = timezone.now()
         GameAccount._base_manager.filter(account=holder).update(active=False, in_use_elsewhere=True, updated_at=now)
         for ga in GameAccount._base_manager.filter(account=account).order_by("created_at"):
             ga.in_use_elsewhere = False
             ga.active = not ga.blocked and room_for(account.organization, 1)
             ga.save(update_fields=["active", "in_use_elsewhere", "updated_at"])
+    from .first_read import ask
+
+    ask(GameAccount._base_manager.filter(account=account).select_related("account__node").order_by("created_at"))      # N-425
     mine, theirs = account.organization, holder.organization
     key = f"account_claim:{claim.pk}"
     if theirs is not None:

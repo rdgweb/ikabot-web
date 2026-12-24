@@ -22,6 +22,7 @@ def eligible(node, release):
         and node.active
         and node.is_online
         and node.supervisor_is_online
+        and node.agent_image != "windows-exe"                # N-228: the Windows program has its own release
         and classify_agent_version(node.agent_version, release.version).code == "outdated"
     )
 

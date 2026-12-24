@@ -2,10 +2,13 @@
 {# N-102: everything the dashboard shows. Replaced as a whole every minute by the element below. #}
 <div id="dash-live">
   {# a leaf of its own, so the links of the page do not inherit its target #}
-  <span style="display: none;" hx-get="{% url 'dashboard:live' %}" hx-trigger="every 60s [document.visibilityState === 'visible']"
+  <span style="display: none;" hx-get="{% url 'dashboard:live' %}" hx-trigger="every {% if start %}10{% else %}60{% endif %}s [document.visibilityState === 'visible']"
         hx-target="#dash-live" hx-swap="outerHTML" hx-push-url="false"></span>
 
+  {% if start %}{% include "dashboard/partials/start.html" %}{% endif %}
+
   {# 1. does anything need me now? #}
+  {% if not start or dash.alerts %}
   <section class="dash-block" id="dash-attention">
     <h2 class="dash-title">
       <i class="bi bi-bell-fill"></i> Precisa de atenção
@@ -30,7 +33,9 @@
     </div>
     {% endif %}
   </section>
+  {% endif %}
 
+  {% if not start %}
   {# 2. the empire in numbers #}
   <section class="dash-block" id="dash-empire">
     <h2 class="dash-title"><i class="bi bi-globe-americas"></i> Império em números
@@ -250,6 +255,7 @@
     </div>
   </section>
 
+  {% endif %}
   {# 6. the system, compact #}
   <section class="dash-block" id="dash-system" style="margin-bottom: 0;">
     <h2 class="dash-title"><i class="bi bi-hdd-rack-fill"></i> Sistema</h2>

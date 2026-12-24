@@ -29,8 +29,8 @@ META = {
                  "Painel único para várias contas e mundos do Ikariam: construção, transporte, mercado entre as suas "
                  "contas e alertas no Telegram, com o agente rodando na sua máquina."),
         "pricing": ("Preços — IkaHub",
-                    "Preço por subcontas ativas, a partir de R$ 14,90 por mês, com Pix, cartão ou boleto. Agente e proxy próprios "
-                    "incluídos; 7 dias grátis para começar."),
+                    "Preço por subcontas ativas, a partir de R$ 14,90 por mês, com Pix, cartão ou boleto. Agente próprio, "
+                    "agente da plataforma ou instalação própria; 7 dias grátis para começar."),
         "faq": ("Perguntas frequentes — IkaHub",
                 "Subcontas, agente, proxies, segurança da senha, risco de banimento e cancelamento: as dúvidas mais comuns sobre o IkaHub."),
         "contact": ("Pedir convite — IkaHub", "O IkaHub está em beta fechado. Peça um convite e fale com a equipe."),
@@ -86,7 +86,7 @@ HOME = {
                 "com o agente rodando na sua máquina, por um proxy para cada conta.",
         "steps_title": "Em três passos",
         "steps": [
-            ("bi-hdd-network", "Instale o agente", "Um comando, em Linux ou Windows com Docker. O hub já entrega o comando com a chave do agente."),
+            ("bi-hdd-network", "Instale o agente", "No Windows, um programa: abrir, colar o código e instalar. No Linux, um comando do Docker já com a chave."),
             ("bi-person-badge", "Cadastre a conta", "A senha do GameForge fica cifrada e só vai para o seu agente."),
             ("bi-play-circle", "Escolha o que fazer", "Mundos, cidades e ações em fila. O painel mostra tudo acontecendo."),
         ],
@@ -124,7 +124,7 @@ HOME = {
                 "with the agent running on your own machine, through one proxy per account.",
         "steps_title": "Three steps",
         "steps": [
-            ("bi-hdd-network", "Install the agent", "One command, on Linux or Windows with Docker. The hub hands you the command with the agent's key."),
+            ("bi-hdd-network", "Install the agent", "On Windows, a program: open it, paste the code, install. On Linux, one Docker command with the key already in it."),
             ("bi-person-badge", "Add the account", "The GameForge password is stored encrypted and only goes to your agent."),
             ("bi-play-circle", "Choose what to do", "Worlds, cities and queued actions. The dashboard shows it all happening."),
         ],
@@ -179,7 +179,7 @@ def price_range(lang: str) -> tuple[str, str, str]:
 PRICING = {
     "pt": {
         "title": "Preço por subcontas ativas",
-        "lead": "O plano considera subcontas ativas. Hospedagem e proxies da plataforma são adicionais por lobby.",
+        "lead": "Você paga pelo que está ativo. Rodar na nossa plataforma é opcional.",
         "note": "Pix, cartão ou boleto, renovação mensal; cancele quando quiser. Durante o beta fechado o acesso é por convite.",
         "per_month": "/mês", "subaccounts": "subcontas", "up_to": "até", "above": "Acima de 80",
         "above_text": "R$ 1,90 por subconta ativa",
@@ -194,7 +194,7 @@ PRICING = {
     },
     "en": {
         "title": "Priced by active sub-accounts",
-        "lead": "The plan covers active sub-accounts. Platform hosting and proxies are separate add-ons per lobby.",
+        "lead": "You pay for what is active. Running on our platform is optional.",
         "note": "Prices in Brazilian reais. During the closed beta access is by invitation.",
         "per_month": "/mo", "subaccounts": "sub-accounts", "up_to": "up to", "above": "Above 80",
         "above_text": "R$ 1.90 BRL per active sub-account",
@@ -215,11 +215,11 @@ FAQ = {
          "Cada conta de jogo num mundo, dentro da sua conta GameForge. Uma conta GameForge com 4 mundos são 4 subcontas. "
          "O preço conta só as ativas: pausar uma subconta libera a vaga."),
         ("Preciso deixar o computador ligado?",
-         "O agente roda em qualquer máquina com Docker — PC, servidor ou VPS. Enquanto ele estiver ligado, as contas trabalham. "
-         "A hospedagem na plataforma é um adicional por lobby GameForge e depende de disponibilidade."),
+         "O agente roda no Windows, como um programa comum, ou em qualquer máquina com Docker — PC, servidor ou VPS. Enquanto ele estiver ligado, as contas trabalham. "
+         "O agente da plataforma é um adicional, atende até 4 contas GameForge e depende de disponibilidade."),
         ("Preciso de proxy?",
          "Para várias contas no mesmo mundo, sim: cada conta GameForge sai por um IP próprio, para não parecer multiconta. "
-         "Você pode fornecer os seus ou usar o pacote da plataforma, cobrado separadamente por lobby. O agente da plataforma exige proxies."),
+         "Você pode fornecer os seus ou usar o pacote da plataforma, cobrado separadamente por conta GameForge. O agente da plataforma exige proxies."),
         ("Minha senha está segura?",
          "A senha do GameForge fica cifrada no banco e só é entregue ao seu agente, por HTTPS e com a chave daquele agente. "
          "Cada entrega fica no registro de atividades da sua organização."),
@@ -240,11 +240,11 @@ FAQ = {
          "Each game account in one world, inside your GameForge account. One GameForge account in 4 worlds is 4 sub-accounts. "
          "Only active ones count: pausing a sub-account frees the slot."),
         ("Does my computer need to stay on?",
-         "The agent runs on any machine with Docker — a PC, a server or a VPS. While it is on, your accounts work. "
-         "Platform hosting is a separate add-on per GameForge lobby, subject to availability."),
+         "The agent runs on Windows as a regular program, or on any machine with Docker — a PC, a server or a VPS. While it is on, your accounts work. "
+         "The platform agent is a separate add-on for up to 4 GameForge accounts, subject to availability."),
         ("Do I need proxies?",
          "For several accounts in the same world, yes: each GameForge account goes out through its own IP, so it does not look like a multi-account. "
-         "Bring your own proxies or use a separate platform package per lobby. Platform agents require proxies."),
+         "Bring your own proxies or use a separate platform package per GameForge account. Platform agents require proxies."),
         ("Is my password safe?",
          "The GameForge password is stored encrypted and is only handed to your agent, over HTTPS and with that agent's key. "
          "Every hand-over is written to your organization's activity log."),

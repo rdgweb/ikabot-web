@@ -1,0 +1,89 @@
+{% comment %}N-260: the platform's machines: how many agents each one holds, how full it is, and the agents that came and went.{% endcomment %}
+<style>
+  .mc-list { display: grid; gap: 1rem; margin-bottom: 1.1rem; }
+  .mc { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1.1rem 2.2rem; align-items: center; }
+  .mc-top { display: flex; align-items: center; gap: .8rem; min-width: 0; }
+  .mc-top b { font-size: 1.05rem; color: var(--ik-ink); overflow-wrap: anywhere; }
+  .mc-slots { margin-top: 1rem; }
+  .mc-slots .n { display: flex; justify-content: space-between; gap: 1rem; font-size: .84rem; color: var(--ik-ink); margin-bottom: .45rem; }
+  .mc-slots .n span { color: var(--ik-muted); }
+  .mc-pips { display: flex; gap: 4px; }
+  .mc-pips i { flex: 1; height: 12px; border-radius: 4px; background: var(--b-786446-140, rgba(120,100,70,.14)); }
+  .mc-pips i.on { background: var(--b-c99c4e, #c99c4e); }
+  .mc-bars { display: grid; gap: .75rem; }
+  .mc-bar { display: grid; grid-template-columns: 3rem minmax(0, 1fr) 8.6rem; align-items: center; gap: .7rem; font-size: .8rem; color: var(--ik-ink); }
+  .mc-bar .org-meter { margin: 0; }
+  .mc-bar em { font-style: normal; color: var(--ik-muted); text-align: right; white-space: nowrap; }
+  .mc-set { grid-column: 1 / -1; border-top: 1px solid var(--ik-line); padding-top: .8rem; font-size: .84rem; }
+  .mc-set > summary { cursor: pointer; color: var(--ik-muted); font-weight: 600; list-style: none; display: inline-flex; gap: .45rem; align-items: center; }
+  .mc-set > summary::-webkit-details-marker { display: none; }
+  .mc-set form { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-top: .8rem; }
+  .mc-set label { display: inline-flex; align-items: center; gap: .5rem; color: var(--ik-muted); }
+  .mc-set input[type=number] { width: 5rem; padding: .3rem .55rem; }
+  .mc-set table { width: 100%; margin-top: .9rem; border-collapse: collapse; font-size: .8rem; }
+  .mc-set th { text-align: left; color: var(--ik-muted); font-weight: 600; }
+  .mc-set td, .mc-set th { padding: .3rem .6rem .3rem 0; white-space: nowrap; }
+  @media (max-width: 760px) { .mc { grid-template-columns: minmax(0, 1fr); } .mc-bar { grid-template-columns: 2.8rem minmax(0, 1fr) auto; } }
+</style>
+<div class="mc-list">
+  {% for item in capacity.hosts %}{% if item.room %}
+  <section class="org-panel mc" data-host="{{ item.host.pk }}">
+    <div>
+      <div class="mc-top"><span class="org-icon {% if item.room.free %}ok{% else %}warn{% endif %}"><i class="bi bi-hdd-rack"></i></span>
+        <div style="min-width: 0;"><b>{{ item.host.name }}</b><br>
+          {% if not item.host.is_online %}<span class="org-chip bad">fora do ar</span>
+          {% elif item.host.platform_drain %}<span class="org-chip gold">em manutenção</span>
+          {% elif item.room.free %}<span class="org-chip ok">{{ item.room.free }} vaga{{ item.room.free|pluralize }}{% if item.room.measured and item.room.why != "limite configurado" %} · limite: {{ item.room.why }}{% endif %}</span>
+          {% else %}<span class="org-chip gold">cheia</span>{% endif %}</div></div>
+      <div class="mc-slots">
+        <div class="n"><b>{{ item.room.taken }} agente{{ item.room.taken|pluralize }}</b><span>limite {{ item.room.limit }}</span></div>
+        <div class="mc-pips" aria-hidden="true">{% for on in item.pips %}<i{% if on %} class="on"{% endif %}></i>{% endfor %}</div>
+      </div>
+    </div>
+    <div class="mc-bars">
+      {% for bar in item.bars %}<div class="mc-bar"><span>{{ bar.name }}</span><div class="org-meter{% if bar.used >= 85 %} full{% endif %}"><i style="width: {{ bar.used }}%"></i></div><em>{{ bar.text }}</em></div>
+      {% empty %}<span class="text-sm text-muted">Sem medição</span>{% endfor %}
+    </div>
+    <details class="mc-set"><summary><i class="bi bi-sliders"></i> Ajustar</summary>
+      <form method="post" hx-boost="false">{% csrf_token %}<input type="hidden" name="host" value="{{ item.host.pk }}">
+        <label>Limite de agentes <input class="form-input" type="number" name="limit" min="0" max="500" value="{{ item.room.limit }}"></label>
+        <button class="btn btn-primary btn-sm" name="action" value="host_limit">Salvar</button>
+        <button class="btn btn-secondary btn-sm" name="action" value="{% if item.host.platform_drain %}host_open{% else %}host_drain{% endif %}">{% if item.host.platform_drain %}Voltar a receber agentes{% else %}Pôr em manutenção{% endif %}</button>
+        {% if not item.platform %}<button class="btn btn-secondary btn-sm" name="action" value="{% if item.collecting %}capacity_off{% else %}capacity_on{% endif %}">{% if item.collecting %}Parar medição{% else %}Medir{% endif %}</button>{% endif %}
+      </form>
+      {% with latest=item.samples.0 %}{% if latest.ikahub.components %}
+      <div style="overflow-x: auto;"><table><tr><th>Parte</th><th>RAM</th><th>CPU</th><th>Disco</th><th>Volumes</th></tr>
+      {% for c in latest.ikahub.components %}<tr><td>{{ c.component|capfirst }} ({{ c.containers }})</td>
+        <td>{% if c.memory_bytes != None %}{{ c.memory_bytes|filesizeformat }}{% else %}—{% endif %}</td>
+        <td>{% if c.cpu_percent != None %}{{ c.cpu_percent|floatformat:1 }}%{% else %}—{% endif %}</td>
+        <td>{% if c.writable_bytes != None %}{{ c.writable_bytes|filesizeformat }}{% else %}—{% endif %}</td>
+        <td>{% if c.volume_bytes != None %}{{ c.volume_bytes|filesizeformat }}{% else %}—{% endif %}</td></tr>{% endfor %}
+      {% if latest.ikahub.shared_volume_bytes %}<tr><td>Compartilhados</td><td></td><td></td><td></td><td>{{ latest.ikahub.shared_volume_bytes|filesizeformat }}</td></tr>{% endif %}
+      </table></div>{% endif %}{% endwith %}
+    </details>
+  </section>
+  {% endif %}{% endfor %}
+</div>
+{% if capacity.held or capacity.choices %}
+<section class="org-panel" style="margin-bottom: 1.1rem;">
+  <h3><i class="bi bi-clock-history"></i> Agentes recentes</h3>
+  {% for item in capacity.held %}
+  <div class="org-row"><div class="main"><b>{{ item.organization.name }}</b><span>{{ item.docker_host.name|default:"—" }}</span></div><span class="org-chip gold">reservado até {{ item.expires_at|date:"d/m H:i" }}</span></div>
+  {% endfor %}
+  {% for item in capacity.choices %}
+  <div class="org-row"><div class="main"><b>{{ item.node.organization.name|default:"—" }}</b><span>{{ item.docker_host.name|default:"—" }} · {{ item.created_at|date:"d/m H:i" }}{% if item.status == 'failed' %} · {{ item.message|truncatechars:90 }}{% endif %}</span></div>
+    <span class="org-chip {% if item.status == 'succeeded' %}ok{% elif item.status == 'failed' %}bad{% else %}gold{% endif %}">{% if item.status == 'failed' %}falhou{% elif item.status != 'succeeded' %}a caminho{% elif item.action == 'remove' %}removido{% else %}criado{% endif %}</span></div>
+  {% endfor %}
+</section>
+{% endif %}
+{% if capacity.others %}
+<section class="org-panel">
+  <h3><i class="bi bi-hdd"></i> Outras máquinas</h3>
+  {% for item in capacity.others %}
+  <div class="org-row"><div class="main"><b>{{ item.host.name }}</b><span>{{ item.host.organization.name|default:"" }} · {% if item.host.is_online %}no ar{% else %}fora do ar{% endif %}</span></div>
+    <form method="post" hx-boost="false" style="display: flex; gap: .4rem;">{% csrf_token %}<input type="hidden" name="host" value="{{ item.host.pk }}">
+      <button class="btn btn-secondary btn-sm" name="action" value="{% if item.collecting %}capacity_off{% else %}capacity_on{% endif %}">{% if item.collecting %}Parar medição{% else %}Medir{% endif %}</button>
+      {% if item.host.organization.slug == 'principal' %}<input type="hidden" name="limit" value="4"><button class="btn btn-secondary btn-sm" name="action" value="host_limit">Usar para agentes</button>{% endif %}</form></div>
+  {% endfor %}
+</section>
+{% endif %}

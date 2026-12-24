@@ -143,7 +143,7 @@ services:
       # agente da plataforma (N-131): o Host Docker cujo supervisor cria os agentes dos clientes
       PLATFORM_AGENT_HOST_ID: ${PLATFORM_AGENT_HOST_ID:-}
       PLATFORM_AGENT_LIMIT: ${PLATFORM_AGENT_LIMIT:-10}
-      PLATFORM_AGENT_MEMORY_MB: ${PLATFORM_AGENT_MEMORY_MB:-256}
+      PLATFORM_AGENT_MEMORY_MB: ${PLATFORM_AGENT_MEMORY_MB:-512}
       TZ: ${TZ:-America/Sao_Paulo}
     ports:
       # com o Nginx Proxy Manager na frente, o instalador põe HUB_BIND=127.0.0.1

@@ -104,7 +104,8 @@ class SitePageView(View):
                             'proxies': plans.brl(quote.proxies), 'total': plans.brl(quote.total)}
             pricing = dict(C.PRICING[lang])
             pricing['above_text'] = plans.brl(plans.ABOVE_EACH) + (' por subconta ativa' if lang == 'pt' else ' BRL per active sub-account')
-            extra = {"t": pricing, "tiers": C.tiers_for(lang)}
+            from .modalities import places
+            extra = {"t": pricing, "tiers": C.tiers_for(lang), "places": places(lang)}
             extra.update(estimate_form=form, estimate=estimate)
         elif page == "faq":
             extra = {"faq": C.FAQ[lang]}

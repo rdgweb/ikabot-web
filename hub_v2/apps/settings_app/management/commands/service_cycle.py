@@ -1,6 +1,7 @@
 """Run once for an external scheduler, or continuously alongside the Hub."""
 import logging
 import time
+from datetime import timedelta
 
 from django.core.cache import cache
 from django.core.management.base import BaseCommand
@@ -22,6 +23,14 @@ def cleanup():
             erase_due(user_id)
         except Exception:
             logger.exception("Could not process account closure for user %s", user_id)
+    cleanup_invites()
+
+
+def cleanup_invites():
+    """What the privacy policy promises: requests for an invitation are not kept beyond 12 months."""
+    from apps.website.models import InviteRequest
+
+    InviteRequest.objects.filter(created_at__lt=timezone.now() - timedelta(days=365)).delete()
 
 
 def cycle():

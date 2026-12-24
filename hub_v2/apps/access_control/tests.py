@@ -79,7 +79,7 @@ class AccessControlTests(TestCase):
         self.assertContains(response, 'href="/settings/uso/?org=')
         partial = self.client.get("/sistema/organizacoes/", HTTP_HX_REQUEST="true")
         self.assertNotContains(partial, 'id="main-sidebar"')
-        self.assertContains(partial, 'id="capacidade"')
+        self.assertContains(partial, 'id="maquinas"')
 
     def test_permissions_only_cannot_see_global_users_or_telegram(self):
         role = self.role(name="Auditor de acessos", scope="platform", perms=["platform.access.view"])

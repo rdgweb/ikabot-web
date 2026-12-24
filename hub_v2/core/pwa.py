@@ -16,9 +16,9 @@ from django.views.decorators.http import require_GET
 @cache_control(max_age=3600, public=True)
 def manifest(request):
     data = {
-        "name": "ikabot hub",
-        "short_name": "ikabot",
-        "description": "Painel do ikabot: contas, cidades e ações do jogo.",
+        "name": "IkaHub",
+        "short_name": "IkaHub",
+        "description": "Painel do IkaHub: contas, cidades e ações do jogo.",
         "lang": "pt-BR",
         "start_url": "/",
         "scope": "/",

@@ -1,0 +1,20 @@
+{# N-425: the next step of someone who has nothing read yet #}
+<section class="dash-block fl fl-{{ start.state }}" id="dash-start" aria-live="polite">
+  <div class="fl-steps">
+    {% for step in start.steps %}
+    <div class="fl-step {{ step.state }}">
+      <span class="fl-dot"><i class="bi {% if step.state == 'ok' %}bi-check-lg{% elif step.state == 'bad' %}bi-x-lg{% else %}{{ step.icon }}{% endif %}" aria-hidden="true"></i></span>
+      <b>{{ step.label }}</b><span>{{ step.text }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="fl-end">
+    <div><strong>{{ start.title }}</strong>{% if start.next %}<p>{{ start.next }}</p>{% endif %}</div>
+    {% if start.read_all %}
+    <form hx-post="{% url 'game:check-status-all' %}" hx-swap="none" hx-push-url="false">{% csrf_token %}
+      <button type="submit" class="btn btn-primary"><i class="bi bi-arrow-clockwise"></i> {{ start.action }}</button></form>
+    {% elif start.href %}
+    <a class="btn {% if start.action == 'Acompanhar' or start.action == 'Ver na fila' %}btn-secondary{% else %}btn-primary{% endif %}" href="{{ start.href }}">{{ start.action }} <i class="bi bi-arrow-right"></i></a>
+    {% endif %}
+  </div>
+</section>

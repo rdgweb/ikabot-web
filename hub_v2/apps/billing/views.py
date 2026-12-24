@@ -15,6 +15,7 @@ from django.views.generic import TemplateView
 from apps.orgs.models import Membership
 
 from . import asaas, plans
+from .ledger import charges
 from .models import BillingAccount
 from .services import account_for, active_subaccounts, handle_event, local, state_of
 
@@ -33,12 +34,6 @@ def _monthly(account):
     from .services import monthly_value
 
     return monthly_value(account)
-
-
-def _addons(organization) -> int:
-    from apps.proxy.platform import accounts_with_addon
-
-    return accounts_with_addon(organization)
 
 
 def _leave_to(request, url: str):
@@ -84,44 +79,52 @@ class PlanView(LoginRequiredMixin, TemplateView):
         return super().dispatch(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
+        from apps.accounts import platform_agent
+        from apps.accounts.models import Account
+
+        from .ledger import withdrawal
+        from .services import current_choice, subscribed, upgrade_cost
+
         ctx = super().get_context_data(**kwargs)
-        account = account_for(self.request.organization)
-        state = state_of(account)
-        active = active_subaccounts(self.request.organization)
-        current = account.limit if account.status in (BillingAccount.ACTIVE, BillingAccount.CANCELED) else None
-        subscribed = bool(account.subscription_id and account.status == BillingAccount.ACTIVE and account.paid_until)
-        from .services import upgrade_cost
-        from apps.accounts.platform_agent import accounts_with_agent
-        from .offers import estimate_monthly
-        from apps.proxy.platform import PROXIES_PER_ACCOUNT
-        agent_count = accounts_with_agent(self.request.organization)
-        proxy_count = _addons(self.request.organization)
-        def estimate(limit):
-            return estimate_monthly(active_subaccounts=active, platform_agents=agent_count,
-                                    platform_proxies=proxy_count, limit=limit)
-        addon_total = plans.ADDON_AGENT * agent_count + plans.ADDON_PROXIES * proxy_count
+        organization = self.request.organization
+        account = account_for(organization)
+        active = active_subaccounts(organization)
+        paying = subscribed(account)
+        choice = {**current_choice(organization), **(account.link_choice or {})}
+        lobbies = [{"account": row, "agent": choice[str(row.pk)]["agent"], "proxies": choice[str(row.pk)]["proxies"],
+                    "own_proxies": not row.platform_proxies and platform_agent.has_proxies(row)}
+                   for row in Account._base_manager.filter(organization=organization, active=True).order_by("label")]
+        agents, proxies = sum(1 for row in lobbies if row["agent"]), sum(1 for row in lobbies if row["proxies"])
+        agent_extra = plans.ADDON_AGENT * plans.agents_for(agents)
+        extra = agent_extra + plans.ADDON_PROXIES * proxies
+        top = plans.TIERS[-1][0]
+        chosen = account.limit if paying else max(account.link_limit or 0, plans.tier_for(active))
+        sizes = [{"limit": limit, "price": plans.brl(price), "total": plans.brl(price + extra), "value": str(price),
+                  "fits": active <= limit or (paying and limit < account.limit), "current": paying and limit == account.limit,
+                  "suggested": not paying and limit == plans.tier_for(active), "chosen": limit == chosen,
+                  "now": plans.brl(upgrade_cost(account, limit)) if paying and limit > account.limit else "",
+                  "later": paying and limit < account.limit} for limit, price in plans.TIERS]
+        paid_rows = charges(organization, 24)
         ctx.update({
-            "account": account, "state": state, "active": active, "can_change": _is_owner(self.request),
-            "configured": asaas.configured(), "sandbox": settings.ASAAS_SANDBOX,
-            "options": [{"limit": limit, "price": plans.brl(plans.price_for(limit)), "total": plans.brl(estimate(limit).total),
-                         "fits": active <= limit or (subscribed and limit < account.limit),
-                         "current": limit == current, "suggested": limit == plans.tier_for(active),
-                         "now": plans.brl(upgrade_cost(account, limit)) if subscribed and limit > account.limit else "",
-                         "later": subscribed and limit < account.limit}
-                        for limit in plans.limits()[:7]],
-            "subscribed": subscribed,
+            "account": account, "state": state_of(account), "active": active, "can_change": _is_owner(self.request),
+            "configured": asaas.configured(), "sandbox": settings.ASAAS_SANDBOX, "subscribed": paying,
+            "options": sizes, "chosen": chosen,
+            "big": {"first": top + plans.ABOVE_STEP, "step": plans.ABOVE_STEP, "last": plans.ABOVE_MAX, "each": str(plans.ABOVE_EACH),
+                    "value": chosen if chosen > top else top + plans.ABOVE_STEP, "chosen": chosen > top,
+                    "current": paying and account.limit > top},
+            "lobbies": lobbies, "agent_addons": agents, "addons": proxies, "extra": str(extra),
+            "agent_price": str(plans.ADDON_AGENT), "proxy_price": str(plans.ADDON_PROXIES),
+            "agents": plans.agents_for(agents), "per_agent": plans.ACCOUNTS_PER_AGENT, "agent_total": plans.brl(agent_extra), "proxy_total": plans.brl(plans.ADDON_PROXIES * proxies),
+            "agent_unit_price": plans.brl(plans.ADDON_AGENT), "proxy_unit_price": plans.brl(plans.ADDON_PROXIES),
+            "full": not paying and platform_agent.slots_left() < 1 and platform_agent.seats_left(organization) < 1,
+            "price": plans.brl(account.price) if account.price else "", "monthly": plans.brl(_monthly(account)) if paying else "",
             "upgrade_value": plans.brl(account.upgrade_value) if account.upgrade_payment_id else "",
-            "monthly": plans.brl(_monthly(account)) if subscribed else "",
-            "addons": _addons(self.request.organization),
-            "agent_addons": agent_count, "proxy_unit_price": plans.brl(plans.ADDON_PROXIES),
-            "proxy_package_size": PROXIES_PER_ACCOUNT,
-            "agent_unit_price": plans.brl(plans.ADDON_AGENT), "addon_total": plans.brl(addon_total),
-            "has_addons": bool(agent_count or proxy_count),
-            "more": [{"limit": limit, "price": plans.brl(plans.price_for(limit)), "total": plans.brl(estimate(limit).total)} for limit in plans.limits()[7:]],
-            "price": plans.brl(account.price) if account.price else "",
-            "returned": self.request.GET.get("ok") == "1",
+            "returned": self.request.GET.get("ok") == "1", "charges": paid_rows, "withdraw_days": plans.WITHDRAW_DAYS,
+            "withdrawal": withdrawal(account), "refund_done": bool(account.refund_asked_at) and not any(row["state"] == "paid" for row in paid_rows),
             **_org_tabs(self.request, "plan"),
         })
+        if ctx["withdrawal"]:
+            ctx["withdrawal"]["text"] = plans.brl(ctx["withdrawal"]["value"])
         return ctx
 
     def post(self, request):
@@ -132,6 +135,8 @@ class PlanView(LoginRequiredMixin, TemplateView):
         try:
             if action == "cancel":
                 self._cancel(request, account)
+            elif action == "withdraw":
+                self._withdraw(request, account)
             elif action == "keep":
                 from .services import change_tier
 
@@ -155,23 +160,69 @@ class PlanView(LoginRequiredMixin, TemplateView):
             messages.error(request, str(exc))
         return redirect("billing:plan")
 
+    def _choice(self, request) -> dict:
+        """N-239: where each GameForge account will run. The platform's agent always leaves through a proxy, so without
+        proxies of its own the account takes the platform's too. Nothing sent for an account: it stays as it is."""
+        from apps.accounts.models import Account
+        from apps.accounts.platform_agent import has_proxies
+
+        from .services import current_choice
+
+        choice = current_choice(request.organization)
+        for lobby in Account._base_manager.filter(organization=request.organization, pk__in=list(choice)):
+            where = request.POST.get(f"run_{lobby.pk}")
+            if where not in ("own", "platform"):
+                continue
+            agent = where == "platform"
+            proxies = request.POST.get(f"proxies_{lobby.pk}") == "on"
+            choice[str(lobby.pk)] = {"agent": agent, "proxies": proxies or (agent and (lobby.platform_proxies or not has_proxies(lobby)))}
+        return choice
+
+    @staticmethod
+    def _addons_text(choice) -> str:
+        from .services import addons_words
+
+        return addons_words(sum(1 for row in choice.values() if row["agent"]), sum(1 for row in choice.values() if row["proxies"]))
+
+    def _withdraw(self, request, account):
+        """N-231: gives up in the first 7 days: everything paid goes back."""
+        from apps.audit.services import record
+
+        from .services import withdraw
+
+        done = withdraw(account)
+        if done is None:
+            messages.error(request, "O prazo de desistência já passou.")
+            return
+        record("billing.withdrawn", target=request.organization, target_label=f"{request.organization.name} · {plans.brl(done['value'])}")
+        messages.success(request, f"Assinatura encerrada. {plans.brl(done['value'])} voltam para quem pagou.")
+
     def _subscribe(self, request, account, limit):
         from apps.audit.services import record
 
-        if account.link_id and account.link_limit == limit and account.link_url:
+        from .services import choice_refusal, choice_value
+
+        choice = self._choice(request)
+        price = choice_value(limit, choice)        # N-231: the first charge is the monthly total the page shows
+        refusal = choice_refusal(request.organization, choice)
+        if refusal:
+            messages.error(request, refusal)
+            return redirect("billing:plan")
+        if (account.link_id and account.link_limit == limit and account.link_url and account.link_value == price
+                and account.link_choice == choice):
             return _leave_to(request, account.link_url)
         if account.link_id:
             try:
                 asaas.delete_payment_link(account.link_id)
             except asaas.AsaasError:
                 pass                                                    # an old link left behind is harmless
-        price = plans.price_for(limit)
         link_id, url = asaas.create_payment_link(
-            organization=request.organization, limit=limit, value=price,
+            organization=request.organization, limit=limit, value=price, addons=self._addons_text(choice),
             success_url=_public_url(request, "/organizacao/plano/?ok=1"),
         )
-        account.link_id, account.link_url, account.link_limit = link_id, url, limit
-        account.save(update_fields=["link_id", "link_url", "link_limit", "updated_at"])
+        account.link_id, account.link_url, account.link_limit, account.link_value = link_id, url, limit, price
+        account.link_choice = choice
+        account.save(update_fields=["link_id", "link_url", "link_limit", "link_value", "link_choice", "updated_at"])
         record("billing.checkout", target=request.organization, target_label=f"até {limit} subcontas · {plans.brl(price)}")
         return _leave_to(request, url)
 
@@ -220,6 +271,22 @@ class PlanView(LoginRequiredMixin, TemplateView):
             agents_off(request.organization, account.paid_until)
         record("billing.canceled", target=request.organization, target_label=request.organization.name)
         messages.success(request, "Assinatura cancelada. O plano vale até o fim do período já pago.")
+
+
+class ReceiptView(PlanView):
+    """GET /organizacao/plano/recibo/<payment>/ — the receipt of one payment, to print or save as PDF."""
+
+    template_name = "billing/receipt.html"
+
+    def get_context_data(self, **kwargs):
+        row = next((row for row in charges(self.request.organization, None)
+                    if row["id"] == self.kwargs["payment"] and row.get("paid_at")), None)
+        if row is None or not _is_owner(self.request):
+            raise Http404()
+        return {"row": row, "organization": self.request.organization, "value": plans.brl(row["value"] or 0), "view": self,
+                "back": "/organizacao/plano/"}
+
+    http_method_names = ["get", "head"]
 
 
 @csrf_exempt

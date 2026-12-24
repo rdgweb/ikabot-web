@@ -17,9 +17,12 @@ from .api.supervisor import (
     SupervisorUpdateStatusView,
 )
 
+from .api.windows import WindowsUpdateView
+
 app_name = "agent-accounts"
 
 urlpatterns = [
+    path("windows/update/", WindowsUpdateView.as_view(), name="windows-update"),
     path("operation/", AgentOperationView.as_view(), name="operation"),
     path("supervisor/heartbeat/", SupervisorHeartbeatView.as_view(), name="supervisor-heartbeat"),
     path("supervisor/updates/next/", SupervisorUpdateNextView.as_view(), name="supervisor-update-next"),

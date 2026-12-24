@@ -72,6 +72,7 @@ def _fp_eval_id() -> str:
 
 
 CONFLICT_HINT = "a conta do lobby pode estar aberta em outro aparelho ou navegador (com outra personagem): saia de lá"
+CREDENTIALS_HINT = "a Gameforge recusou o login: confira e-mail e senha ou entre pelo token"
 _CONFLICT_KEYS = ("type", "error", "code", "reason", "message", "detail")
 
 
@@ -109,6 +110,10 @@ def conflict_message(resp) -> str:
         hint = "Gameforge recusou o login; IP bloqueado"
     elif isinstance(error_types, (list, tuple)) and error_types:
         detail = (detail + ", " if detail else "") + "errorTypes=" + ",".join(str(x)[:40] for x in error_types)
+        if "CREDENTIALS_INVALID" in {str(x) for x in error_types}:
+            hint = CREDENTIALS_HINT
+    elif "invalid credentials" in detail.lower():
+        hint = CREDENTIALS_HINT          # N-318: a refused password was told as "open on another device"
     return f"Conflito no login: status=409{f' ({detail})' if detail else ''} — {hint}"
 
 
@@ -161,6 +166,9 @@ class LobbyAuthenticator:
         self.user_agent = user_agent
         self._context = dict(context) if context else None
         self.user: dict = {}      # N-409: what the lobby says about the logged-in user, from the last token check
+        self.login_source = ""        # N-318: "token", "password" or "session"
+        self.token_refused = False
+        self.token_status = 0
 
     # ── Regional context (N-74) ──────────────────────────────────────────
 
@@ -202,10 +210,13 @@ class LobbyAuthenticator:
             LoginError: On authentication failure (bad credentials, 2FA, captcha).
         """
         # Fast path: validate existing token
+        self.token_refused = False
         if existing_token:
             if self.validate_token(existing_token):
                 logger.info("Existing lobby token valid, skipping full login")
+                self.login_source = "token"
                 return existing_token
+            self.token_refused = self.token_status in (401, 403)
             logger.info("Existing lobby token invalid, doing full login")
             self.session.cookies.clear()
 
@@ -222,6 +233,7 @@ class LobbyAuthenticator:
         token = self._post_credentials(
             email, password, platform_game_id, game_environment_id, blackbox,
         )
+        self.login_source = "password"
 
         return token
 
@@ -248,11 +260,13 @@ class LobbyAuthenticator:
             "Authorization": f"Bearer {token}",
         })
 
+        self.token_status = 0            # N-318: 0 = no answer, which says nothing about the token
         try:
             resp = self.session.get(
                 "https://lobby.ikariam.gameforge.com/api/users/me",
                 timeout=15,
             )
+            self.token_status = resp.status_code
             if resp.status_code != 200:
                 return False
         except Exception:

@@ -173,6 +173,12 @@ def _prepare_raid(
         "wall_level": enemy_wall_level,
         "wall_source": wall_source,
     }
+    from apps.espionage.models import SpyReport
+    owner = (SpyReport.objects.filter(target_city_id=target_city_id, game_account__server_id=ga.server_id,
+                                      game_account__account__organization=ga.account.organization)
+             .exclude(target_owner_id="").order_by("-created_at").values_list("target_owner_id", flat=True).first())
+    if owner:
+        inputs["target_owner_id"] = str(owner)          # N-422: the raid stops when the city is no longer this player's
     if garrison_report:
         inputs["garrison_report"] = garrison_report
     if enemy_units:

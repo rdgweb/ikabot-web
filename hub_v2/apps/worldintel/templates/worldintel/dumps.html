@@ -35,10 +35,10 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
             <span class="font-semibold text-ink text-sm">{{ dump.title|default:"Dump" }}</span>
-            <span class="badge badge-secondary text-[10px]">{{ dump.scope_mode }}</span>
+            {% if dump.shared %}<i class="bi bi-people text-sea"></i>{% else %}<span class="badge badge-secondary text-[10px]">{{ dump.scope_mode }}</span>{% endif %}
           </div>
           <div class="text-xs text-muted mt-0.5">
-            {{ dump.game_account.name|default:dump.game_account.server_id|default:"—" }}
+            {% if dump.shared %}{{ dump.game_account.server_id }}{% else %}{{ dump.game_account.name|default:dump.game_account.server_id|default:"—" }}{% endif %}
             · {{ dump.captured_at|date:"d/m/Y H:i" }}
           </div>
         </div>
@@ -60,7 +60,7 @@
                class="btn btn-secondary btn-sm !py-0.5 !px-2 text-[10px]">Players</a>
             <a href="{% url 'worldintel:islands' %}?dump={{ dump.pk }}{% if dump.game_account %}&ga={{ dump.game_account.pk }}{% endif %}"
                class="btn btn-secondary btn-sm !py-0.5 !px-2 text-[10px]">Ilhas</a>
-            <button type="button"
+            {% if not dump.shared %}<button type="button"
                     class="btn btn-danger btn-sm !py-0.5 !px-2 text-[10px]"
                     @click="$dispatch('confirm', {
                       title: 'Excluir dump',
@@ -71,7 +71,7 @@
                       label: 'Excluir'
                     })">
               <i class="bi bi-trash"></i>
-            </button>
+            </button>{% endif %}
           </div>
         </div>
       </div>

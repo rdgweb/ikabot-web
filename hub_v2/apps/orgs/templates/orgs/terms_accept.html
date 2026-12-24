@@ -1,0 +1,20 @@
+{% extends "orgs/public_base.html" %}
+{% block title %}Termos — IkaHub{% endblock %}
+
+{% block content %}
+<div class="pub-card">
+  <h1 class="text-lg font-bold">Os termos mudaram</h1>
+  <p class="pub-muted mb-4">Versão {{ version }}</p>
+  {% if error %}<div class="pub-error">{{ error }}</div>{% endif %}
+  {% if changes %}<div class="pub-terms mb-4"><ul>{% for change in changes %}<li>{{ change }}</li>{% endfor %}</ul></div>{% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <label class="flex items-start gap-2 mb-4" style="font-weight: 400;">
+      <input type="checkbox" name="accept_terms" value="1" required class="pub-tick">
+      <span class="text-sm">Li e aceito os <a href="/pt/termos/" target="_blank" rel="noopener" style="color: var(--t-4f86b9, #4f86b9); font-weight: 600;">termos de uso</a> e a <a href="/pt/privacidade/" target="_blank" rel="noopener" style="color: var(--t-4f86b9, #4f86b9); font-weight: 600;">política de privacidade</a>.</span>
+    </label>
+    <button type="submit" class="btn btn-primary w-full"><i class="bi bi-check-lg"></i> Aceitar e continuar</button>
+  </form>
+  <form method="post" action="{% url 'logout' %}" class="mt-3">{% csrf_token %}<button type="submit" class="btn btn-secondary btn-sm w-full">Sair</button></form>
+</div>
+{% endblock %}

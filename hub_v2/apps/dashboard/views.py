@@ -12,7 +12,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.views.generic import TemplateView, View
 
-from .services.overview import dashboard_data
+from .services.overview import build_dashboard, dashboard_data
 
 
 class DashboardView(LoginRequiredMixin, TemplateView):
@@ -28,7 +28,10 @@ class DashboardView(LoginRequiredMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        ctx["dash"] = dashboard_data()
+        from .services.start import next_step
+
+        ctx["start"] = next_step(getattr(self.request, "organization", None), self.request.user)
+        ctx["dash"] = build_dashboard() if ctx["start"] else dashboard_data()       # nothing old while things are arriving
         return ctx
 
 

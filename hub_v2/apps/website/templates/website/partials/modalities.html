@@ -1,0 +1,17 @@
+{% comment %}N-239: where the agent runs: the only choice that changes the price besides the number of sub-accounts.{% endcomment %}
+<section id="compare" style="padding-top: 10px;">
+  <div class="wrap">
+    <h2 class="sec-title">{{ places.title }}</h2>
+    <div class="split">
+      {% for option in places.options %}
+      <article class="card place">
+        <span class="icon"><i class="bi {{ option.icon }}"></i></span>
+        <div><h3>{{ option.name }}</h3><div class="cost">{{ option.price }}{% if option.per %} <small>{{ option.per }}</small>{% endif %}</div>
+          <ul class="check">{% for point in option.points %}<li><i class="bi bi-check2"></i> {{ point }}</li>{% endfor %}</ul></div>
+      </article>
+      {% endfor %}
+    </div>
+    <div class="card place-line"><i class="bi bi-shield-lock"></i><div><b>{{ places.proxy.name }}</b><span>{{ places.proxy.text }}</span></div><div class="cost">{{ places.proxy.price }} <small>{{ places.proxy.per }}</small></div></div>
+    <p class="note"><a href="{{ places.repository }}" rel="noopener">{{ places.self.name }}</a> · {{ places.self.text }} · <a href="{{ places.license }}" rel="noopener">{{ places.license_label }}</a></p>
+  </div>
+</section>

@@ -391,6 +391,7 @@ class AccountLobbyProxiesView(APIView):
                     "ok": drf_serializers.BooleanField(),
                     "account_id": drf_serializers.UUIDField(),
                     "proxies": drf_serializers.JSONField(),
+                    "only_own": drf_serializers.BooleanField(),
                 },
             )
         },
@@ -422,11 +423,14 @@ class AccountLobbyProxiesView(APIView):
                 "last_test_status": proxy.last_test_status,
             })
 
+        from apps.proxy.ownership import only_its_own
+
         return Response(
             {
                 "ok": True,
                 "account_id": str(account.pk),
                 "proxies": payload,
+                "only_own": only_its_own(account),         # N-301
             },
             status=status.HTTP_200_OK,
         )

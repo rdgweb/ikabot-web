@@ -161,7 +161,7 @@ def queue_jobs(organization, server):
 
 
 def queue_panel(jobs):
-    from apps.espionage.models import SpyReport
+    from apps.espionage.services.sharing import readings
     heads = {}
     singles = {}
     for job in jobs:
@@ -191,9 +191,8 @@ def queue_panel(jobs):
     targets = {str(data["target_city_id"]) for _, (_, data) in entries}
     targets.update(str(item["city"]) for _, (_, data) in entries for item in data.get("raid_queue") or [])
     owners, coords = {}, {}
-    for city, name, owner, x, y in SpyReport.objects.filter(
-            game_account__account__organization_id=first_job.account.organization_id,
-            game_account__server_id=first_job.game_account.server_id, target_city_id__in=targets,
+    for city, name, owner, x, y in readings(first_job.account.organization, first_job.game_account.server_id).filter(
+            target_city_id__in=targets,
     ).order_by("created_at").values_list("target_city_id", "target_city_name", "target_owner", "target_x", "target_y"):
         if name:
             names[city] = name
@@ -321,7 +320,7 @@ def _drop_reason(ga, item):
     result = raid_targets(ga.account.organization, ga.server_id, min_total=0, city_ids=[item["city"]], expired=True)
     target = next((t for t in result["targets"] if str(t["city_id"]) == item["city"]), None)
     if not target:
-        return "sem relatório de estoque"
+        return "a cidade não existe mais" if item["city"] in result["gone"] else "sem relatório de estoque"
     if str(target["island_id"]) != item["island"] or str(target["owner_id"] or "") != item["owner"]:
         return "a cidade mudou de dono ou de ilha"
     if target["multi"]:

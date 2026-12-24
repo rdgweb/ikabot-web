@@ -1,0 +1,85 @@
+name: Windows Agent
+
+# N-228: builds IkaHubAgente.exe, tests it from the installation to the removal on Windows, and publishes the version of
+# agent_v2/VERSION as the release "agent-windows-vX.Y.Z". The hub offers the newest of these releases.
+on:
+  pull_request:
+    branches: [main]
+    paths: ["agent_v2/**", ".github/workflows/windows-agent.yml"]
+  push:
+    branches: [main]
+    paths: ["agent_v2/**", ".github/workflows/windows-agent.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: agent_v2
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Read the version
+        id: version
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "newer=${version%.*}.$(( ${version##*.} + 1 ))" >> "$GITHUB_OUTPUT"
+
+      - name: Install
+        run: python -m pip install -r windows_app/requirements.txt
+
+      - name: Build the program and, for the update test, a newer one
+        run: |
+          python windows_app/build.py dist &
+          first=$!
+          python windows_app/build.py dist-newer "${{ steps.version.outputs.newer }}"
+          wait "$first"
+
+      - name: Test the installation, the restart and the removal
+        run: python tests/windows_e2e.py dist/IkaHubAgente.exe life
+
+      - name: Test the updates and the way back
+        run: python tests/windows_e2e.py dist/IkaHubAgente.exe updates dist-newer/IkaHubAgente.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IkaHubAgente
+          path: agent_v2/dist/IkaHubAgente.exe
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: IkaHubAgente
+
+      - name: Publish, once per version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          tag="agent-windows-v$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag is already published"; exit 0
+          fi
+          gh release create "$tag" IkaHubAgente.exe --target "$GITHUB_SHA" --latest=false \
+            --title "IkaHub Agente $VERSION (Windows)" --notes "Programa do agente para Windows 10 e 11."

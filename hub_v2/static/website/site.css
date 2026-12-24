@@ -92,6 +92,16 @@ section { padding: 52px 0; }
 .chip i { color: var(--gold); }
 
 .split { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.place { display: flex; gap: 18px; align-items: flex-start; }
+.place h3 { margin: 0 0 2px; }
+.place .check { margin-top: 14px; }
+.cost { font-family: var(--head); font-weight: 700; font-size: 1.6rem; color: var(--brown); line-height: 1.2; }
+.cost small { font-family: var(--body, inherit); font-size: .86rem; font-weight: 600; color: var(--muted); }
+.place-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 18px; padding: 16px 22px; }
+.place-line > i { font-size: 1.3rem; color: var(--gold-2); }
+.place-line > div:first-of-type { flex: 1 1 220px; }
+.place-line span { display: block; color: var(--ink-2); font-size: .95rem; }
+.place-line .cost { font-size: 1.3rem; }
 .cost-breakdown { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 16px; margin: 24px 0; }
 .cost-breakdown dt { color: var(--ink-2); }
 .cost-breakdown dd { margin: 0; font-weight: 700; color: var(--brown); text-align: right; white-space: nowrap; }
@@ -140,6 +150,9 @@ section { padding: 52px 0; }
 .form input, .form select, .form textarea { width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff;
        font: inherit; color: var(--ink); }
 .form input:focus, .form select:focus, .form textarea:focus { outline: 2px solid rgba(201,156,78,.45); border-color: var(--gold); }
+.form .tick { appearance: none; -webkit-appearance: none; flex: none; width: 20px; height: 20px; margin: 1px 0 0; padding: 0; border: 1.5px solid var(--gold); border-radius: 6px; background: #fffdf8 center / 14px no-repeat; cursor: pointer; }
+.form .tick:checked { background-color: var(--gold-2); border-color: var(--gold-2); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E"); }
+.form .tick:focus-visible { outline: 2px solid var(--gold-2); outline-offset: 2px; }
 .form .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 .error { padding: 11px 13px; border-radius: 10px; background: #fde8e5; border: 1px solid #e8b4af; color: #8c3028; margin-bottom: 12px; }
 .success { padding: 18px; border-radius: 12px; background: rgba(95,140,78,.12); border: 1px solid rgba(95,140,78,.35); }
@@ -170,3 +183,5 @@ footer a:hover { color: var(--brown); }
   .brand { font-size: 1.25rem; }
   .legal { padding: 20px; }
 }
+
+/* N-239: three ways of using it */

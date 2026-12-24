@@ -337,15 +337,18 @@ def ikahub_usage(client, node_ids, project):
     if 0 < len(measure) <= 64:
         with ThreadPoolExecutor(max_workers=8) as executor:
             usage = dict(zip((c.id for c in measure), executor.map(container_usage, measure)))
-    sizes = {}
+    sizes, volumes = {}, None
     if measure:
         try:
-            for entry in client.df().get("Containers") or []:
+            used = client.df()
+            for entry in used.get("Containers") or []:
                 size = entry.get("SizeRw")
                 if isinstance(size, int) and size >= 0:
                     sizes[entry["Id"]] = size
+            volumes = {entry["Name"]: (entry.get("UsageData") or {}).get("Size", -1) for entry in used.get("Volumes") or []}
         except (docker.errors.DockerException, requests.RequestException, ValueError):
             logger.warning("Docker writable layer sizes unavailable")
+    by_component, shared = volume_usage(groups, volumes)
     rows = []
     for component, containers in sorted(groups.items()):
         memory, cpu = zip(*(usage.get(c.id, (None, None)) for c in containers))
@@ -353,8 +356,32 @@ def ikahub_usage(client, node_ids, project):
         rows.append({"component": component, "containers": len(containers),
                      "memory_bytes": sum(memory) if None not in memory else None,
                      "cpu_percent": round(sum(cpu), 2) if None not in cpu else None,
-                     "writable_bytes": sum(disk) if None not in disk else None})
-    return rows
+                     "writable_bytes": sum(disk) if None not in disk else None,
+                     "volume_bytes": by_component.get(component)})
+    return rows, shared
+
+
+def volume_usage(groups, volumes):
+    """Volumes of each component, each volume once; one that several components mount goes to the shared total.
+    None: a size Docker did not give."""
+    if volumes is None:
+        return {}, None
+    owners = defaultdict(set)
+    for component, containers in groups.items():
+        for container in containers:
+            for mount in container.attrs.get("Mounts") or []:
+                if mount.get("Type") == "volume" and mount.get("Name"):
+                    owners[mount["Name"]].add(component)
+    totals, shared = {component: 0 for component in groups}, 0
+    for name, components in owners.items():
+        size = volumes.get(name, -1)
+        if len(components) > 1:
+            shared = None if shared is None or size < 0 else shared + size
+            continue
+        component = next(iter(components))
+        if totals[component] is not None:
+            totals[component] = None if size < 0 else totals[component] + size
+    return totals, shared
 
 
 def host_headroom(info):
@@ -386,7 +413,7 @@ def send_heartbeat(client, machine_id, *, config=None):
                 "cpu_count": info.get("NCPU"),
                 "running_containers": info.get("ContainersRunning"),
             }
-            payload["capacity"]["ikahub"] = ikahub_usage(
+            payload["capacity"]["ikahub"], payload["capacity"]["shared_volume_bytes"] = ikahub_usage(
                 client, set(config.get("managed_node_ids") or []), config.get("capacity_compose_project", ""),
             )
             payload["capacity"]["headroom"] = host_headroom(info)

@@ -30,6 +30,7 @@ SCOPES: dict[str, tuple[str, str, bool]] = {
     "accounts.DockerHost": ("organization", "org", False),
     "accounts.PlatformHostSample": ("host__organization", "org", False),
     "accounts.Account": ("organization", "org", False),
+    "accounts.PlatformReservation": ("organization", "org", False),
     "profiles.Profile": ("organization", "org", False),
     "profiles.Preset": ("organization", "org", False),
     "piracy.PiracyMonth": ("organization", "org", False),
@@ -106,6 +107,8 @@ SCOPES: dict[str, tuple[str, str, bool]] = {
     "profiles.PresetAction": ("preset", "preset", False),
 }
 
+MAP_ROWS = {"worldintel.WorldDumpIsland", "worldintel.WorldDumpCity", "worldintel.WorldDumpPlayer"}
+
 # Platform-wide for now (per-organization settings are stage 4).
 GLOBAL_MODELS = {
     # Platform service announcements: publication filters expose only approved messages;
@@ -147,6 +150,14 @@ class Scope:
             self._ids[anchor] = list(source().values_list("pk", flat=True))
         return self._ids[anchor]
 
+    def shared_maps(self) -> list:
+        """N-423: the maps of the world this organization receives; their rows say nothing about who read them."""
+        if "shared_maps" not in self._ids:
+            from apps.worldintel.services.shared_map import shared_ids
+
+            self._ids["shared_maps"] = list(shared_ids(self.organization).values())
+        return self._ids["shared_maps"]
+
     def apply(self, queryset):
         rule = SCOPES.get(queryset.model._meta.label)
         if rule is None:
@@ -155,6 +166,8 @@ class Scope:
             return queryset.none()
         lookup, anchor, shared_when_empty = rule
         condition = Q(**{lookup: self.organization}) if anchor == "org" else Q(**{f"{lookup}__in": self.ids(anchor)})
+        if queryset.model._meta.label in MAP_ROWS and self.shared_maps():
+            condition |= Q(dump_id__in=self.shared_maps())
         if shared_when_empty:
             condition |= Q(**{f"{lookup}__isnull": True})
         return queryset.filter(condition)

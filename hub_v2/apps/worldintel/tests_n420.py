@@ -54,11 +54,11 @@ class TabTests(TestCase):
         return [t["name"] for t in page.context["targets"]], {t["key"]: t["count"] for t in page.context["tabs"]}
 
     def test_a_reading_that_ran_out_goes_to_its_own_tab(self):
-        self.assertEqual(self.shown(), (["Aberta"], {"open": 1, "raiding": 0, "expired": 2, "ignored": 0}))
+        self.assertEqual(self.shown(), (["Aberta"], {"open": 1, "raiding": 0, "expired": 3, "ignored": 0}))
         names, _ = self.shown(tab="expired")
-        self.assertEqual(sorted(names), ["Cujubim", "Vilhena Up"])                 # not the one of 8 days ago
+        self.assertEqual(sorted(names), ["Antiga", "Cujubim", "Vilhena Up"])       # N-421: the one of 8 days ago too
         page = self.page(tab="expired")
-        self.assertContains(page, "Espionar de novo", count=2)
+        self.assertContains(page, "Espionar de novo", count=3)
         self.assertContains(page, "input_target_city_id=2")
         self.assertNotContains(page, 'class="tg-sel"')                              # an old reading is not raided from here
         self.assertNotContains(page, "tg-individual")
@@ -92,7 +92,7 @@ class TabTests(TestCase):
         self.assertContains(found, 'data-who="city:2"')
         self.assertContains(found, 'data-tab="expired"')
         self.assertContains(self.page("tgWhoList", q="cujub"), "em saque")
-        self.assertContains(self.page("tgWhoList", q="50:50"), "data-who=\"city:", count=3)          # the poor one is under the minimum
+        self.assertContains(self.page("tgWhoList", q="50:50"), "data-who=\"city:", count=4)          # the poor one is under the minimum
         self.assertContains(self.page("tgWhoList", q="zzz"), "Nenhum alvo encontrado")
         self.assertEqual(self.shown(tab="expired", who="city:2")[0], ["Vilhena Up"])
         full = self.page("", who="city:2")

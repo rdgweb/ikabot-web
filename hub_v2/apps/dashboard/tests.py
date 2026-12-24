@@ -353,7 +353,7 @@ class DashboardPageTests(TestCase):
         self.client.force_login(self.user)
         response = self.client.get(reverse("dashboard:index"))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Nenhuma conta ativa.")
+        self.assertContains(response, "Cadastre sua primeira conta do jogo")      # N-425: the next step, not an empty empire
         self.assertContains(response, "Nenhum nó cadastrado")
 
     def test_the_page_never_calls_out_to_another_service(self):
@@ -373,6 +373,7 @@ class DashboardPageTests(TestCase):
         self.assertIn('hx-push-url="false"', body)
 
     def test_the_data_is_built_once_for_requests_close_together(self):
+        AccountSnapshot.objects.create(account=self.account, game_account=self.ga, base_snapshot={"gold": 1}, cities=[], military={})
         self.client.force_login(self.user)
         with patch("apps.dashboard.services.overview.build_dashboard", wraps=build_dashboard) as build:
             self.client.get(reverse("dashboard:index"))

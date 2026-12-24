@@ -4,14 +4,17 @@ Account CRUD views.
 
 import json
 from django.core.exceptions import ValidationError
+from django.db import transaction
 
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.http import HttpResponse
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, render
 from django.urls import reverse_lazy
 from django.views import View
 from django.views.generic import DetailView, CreateView, UpdateView, DeleteView
 
+from apps.billing.quotas import plan_lock
+from core.encryption import encrypt
 from core.mixins.views import FilterSortListView
 from ..avatars import avatar_bytes, avatar_url, clean_avatar
 from ..models import Account, GameAccount
@@ -91,6 +94,12 @@ class AccountDetailView(LoginRequiredMixin, DetailView):
                 "uses_global": not (tg and tg.chat_id) and bool(bot_config.chat_id),
             })
 
+        from ..services import first_login
+        from ..services.login_hold import login_hold
+
+        ctx["first_login"] = first_login.panel(account)
+        for ga in account.game_accounts.all():             # each character's own login wait (N-337), on its row
+            ga.login_wait = login_hold(ga)
         ctx["bot_config"] = bot_config
         from apps.telegram.services.config import platform_bot
 
@@ -105,7 +114,10 @@ class AccountCreateView(LoginRequiredMixin, CreateView):
     model = Account
     form_class = AccountCreateForm
     template_name = "accounts/account_create.html"
-    success_url = reverse_lazy("accounts:account-list")
+
+    def get_success_url(self):
+        """N-318: straight to the account's page, where the first login shows its result."""
+        return reverse_lazy("accounts:account-detail", kwargs={"pk": self.object.pk})
 
     def get_initial(self):
         """?node=<pk>: the node just made (the platform's, from Nós or Proxies) comes chosen."""
@@ -116,22 +128,27 @@ class AccountCreateView(LoginRequiredMixin, CreateView):
         return initial
 
     def get_context_data(self, **kwargs):
-        from apps.accounts import platform_agent
+        from apps.accounts import platform_agent, platform_reserve
 
         ctx = super().get_context_data(**kwargs)
         nodes = list(ctx["form"].fields["node"].queryset)
         ctx["platform_offer"] = platform_agent.offer_for(self.request.user, getattr(self.request, "organization", None))
         ctx["has_nodes"] = bool(nodes)
+        ctx["platform_held"] = platform_reserve.live(organization=getattr(self.request, "organization", None)) if ctx["platform_offer"]["offered"] else None
         ctx["platform_node_ids"] = [str(n.pk) for n in nodes if platform_agent.is_waiting(n)]
         return ctx
 
     def form_valid(self, form):
         from apps.accounts import platform_agent
+        from apps.accounts.services import first_login
 
         try:
             if platform_agent.is_waiting(form.cleaned_data.get("node")):
-                return self._with_platform_agent(form)
-            return super().form_valid(form)
+                response = self._with_platform_agent(form)
+            else:
+                response = super().form_valid(form)
+            first_login.start(self.object)          # with or without a token: the login is proved now
+            return response
         except ValidationError as exc:
             form.add_error(None, '; '.join(exc.messages))
             return self.form_invalid(form)
@@ -171,11 +188,64 @@ class AccountEditView(LoginRequiredMixin, UpdateView):
         return reverse_lazy("accounts:account-detail", kwargs={"pk": self.object.pk})
 
     def form_valid(self, form):
+        from ..services import first_login
+
+        # a new e-mail, password or token is proved right away (N-318); the other fields don't touch the login
+        prove = any(form.cleaned_data.get(name) for name in ("password", "gf_token")) or "email" in form.changed_data
         try:
-            return super().form_valid(form)
+            response = super().form_valid(form)
         except ValidationError as exc:
             form.add_error(None, '; '.join(exc.messages))
             return self.form_invalid(form)
+        if prove and self.object.active:
+            first_login.start(self.object)
+        return response
+
+
+class AccountFirstLoginView(LoginRequiredMixin, View):
+    """N-318: the first access card of an account. GET renews it while the login goes; POST tries again, with a new
+    password or token when the last one was refused."""
+
+    def _card(self, request, account, *, error="", before=""):
+        from ..services import first_login
+
+        state = first_login.panel(account)
+        response = render(request, "accounts/partials/first_login.html", {"account": account, "first_login": state, "error": error})
+        if before == "pending" and not (state and state["pending"]):
+            response["HX-Refresh"] = "true"        # it ended: the characters below come with the page
+        return response
+
+    def get(self, request, pk):
+        return self._card(request, get_object_or_404(Account.objects.select_related("node"), pk=pk), before="pending")
+
+    def post(self, request, pk):
+        from ..forms import normalize_gf_token
+        from ..services import first_login
+
+        account = get_object_or_404(Account.objects.select_related("node"), pk=pk)
+        state = first_login.panel(account)
+        if state is None or not state["can_retry"]:
+            return self._card(request, account)
+        password = request.POST.get("password") or ""
+        try:
+            token = normalize_gf_token(request.POST.get("gf_token", ""))
+        except ValidationError as exc:
+            return self._card(request, account, error="; ".join(exc.messages))
+        if state["retry"] == "token" and not token:
+            return self._card(request, account, error="Cole o token do lobby para tentar de novo.")
+        if state["retry"] == "required" and not (token or password):
+            return self._card(request, account, error="Informe a senha ou o token: repetir o mesmo login pode travar a conta.")
+        fields = []
+        if password:
+            account.password_enc = encrypt(password)
+            fields.append("password_enc")
+        if token:
+            account.gf_token_enc = encrypt(token)
+            fields.append("gf_token_enc")
+        if fields:
+            account.save(update_fields=[*fields, "updated_at"])     # a new token already asks for the login (signals)
+        first_login.start(account)
+        return self._card(request, account)
 
 
 class AccountDeleteView(LoginRequiredMixin, DeleteView):
@@ -215,14 +285,16 @@ class AccountToggleView(LoginRequiredMixin, View):
 
     def post(self, request, pk):
         account = get_object_or_404(Account, pk=pk)
-        if not account.active:
-            refused = _over_plan(account.organization, GameAccount._base_manager.filter(account=account, active=True, blocked=False).count())
-            if refused:
-                return refused
-            if held_by(account) is not None:      # N-407: while it was off, another account took the lobby
-                return _held()
-        account.active = not account.active
-        account.save(update_fields=["active"])
+        with transaction.atomic():
+            if not account.active:
+                plan_lock(account.organization)      # N-301: two clicks for the last room of the plan
+                refused = _over_plan(account.organization, GameAccount._base_manager.filter(account=account, active=True, blocked=False).count())
+                if refused:
+                    return refused
+                if held_by(account) is not None:      # N-407: while it was off, another account took the lobby
+                    return _held()
+            account.active = not account.active
+            account.save(update_fields=["active"])
 
         status_label = "ativada" if account.active else "desativada"
         trigger = json.dumps({
@@ -244,12 +316,18 @@ class GameAccountToggleView(LoginRequiredMixin, View):
         ga = get_object_or_404(GameAccount, pk=pk)
         if not ga.active and not may_turn_on(ga.account):
             return _held()
-        if not ga.active and not ga.blocked and ga.account.active:
-            refused = _over_plan(ga.account.organization, 1)
-            if refused:
-                return refused
-        ga.active = not ga.active
-        ga.save(update_fields=["active"])
+        with transaction.atomic():
+            if not ga.active and not ga.blocked and ga.account.active:
+                plan_lock(ga.account.organization)
+                refused = _over_plan(ga.account.organization, 1)
+                if refused:
+                    return refused
+            ga.active = not ga.active
+            ga.save(update_fields=["active"])
+        if ga.active:
+            from apps.accounts.services.first_read import ask
+
+            ask([ga])                              # N-425: only when it was never read
 
         status_label = "ativada" if ga.active else "desativada"
         trigger = json.dumps({

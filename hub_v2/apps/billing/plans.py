@@ -16,10 +16,13 @@ ABOVE_MAX = 300
 TRIAL_DAYS = 7
 TRIAL_LIMIT = 4
 GRACE_DAYS = 3                       # after the due date, work goes on this long
-MIN_CHARGE = Decimal("5.00")
-# N-129: add-ons, per GameForge account, per month
+WITHDRAW_DAYS = 7                    # giving up right after contracting gives all the money back
+MIN_CHARGE = Decimal("5.00")         # the Asaas' smallest charge; a smaller difference goes up for free
+# N-129: add-ons, per month
 ADDON_PROXIES = Decimal("4.90")      # 3 proxies of the platform's pool, only for that account
-ADDON_AGENT = Decimal("14.90")       # the platform runs the agent (phase 2)         # the Asaas' smallest charge; a smaller difference goes up for free
+ADDON_AGENT = Decimal("14.90")       # one agent of the platform, for up to ACCOUNTS_PER_AGENT GameForge accounts
+# N-301: measured in December 2026: an empty agent takes 58 MB, each account 55 MB more (100 MB the heaviest), and an agent has 512 MB
+ACCOUNTS_PER_AGENT = 4
 READ_ONLY_DAYS = 30                  # after the due date, the organization only reads
 
 
@@ -41,6 +44,11 @@ def tier_for(active: int) -> int:
         if active <= limit:
             return limit
     return limits()[-1]
+
+
+def agents_for(accounts: int) -> int:
+    """Agents of the platform that this many GameForge accounts pay for."""
+    return -(-accounts // ACCOUNTS_PER_AGENT)
 
 
 def brl(value) -> str:

@@ -108,6 +108,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "apps.users.account_middleware.AccountSessionMiddleware",
+    "apps.orgs.terms.TermsMiddleware",
     "apps.orgs.middleware.OrganizationScopeMiddleware",
     "apps.orgs.middleware.PlatformPagesMiddleware",
     "apps.access_control.middleware.CapabilityMiddleware",
@@ -331,7 +332,7 @@ SIGNUP_OPEN = os.environ.get("SIGNUP_OPEN", "false").strip().lower() in ("1", "t
 # --- Platform agents (N-131): the platform's machine (a Docker host with its supervisor) ---
 PLATFORM_AGENT_HOST_ID = os.environ.get("PLATFORM_AGENT_HOST_ID", "").strip()
 PLATFORM_AGENT_LIMIT = int(os.environ.get("PLATFORM_AGENT_LIMIT", "10").strip() or 10)
-PLATFORM_AGENT_MEMORY_MB = int(os.environ.get("PLATFORM_AGENT_MEMORY_MB", "256").strip() or 256)
+PLATFORM_AGENT_MEMORY_MB = int(os.environ.get("PLATFORM_AGENT_MEMORY_MB", "512").strip() or 512)
 
 # --- Billing (N-124): Asaas. The key only in the environment; sandbox until said otherwise ---
 ASAAS_API_KEY = os.environ.get("ASAAS_API_KEY", "").strip()

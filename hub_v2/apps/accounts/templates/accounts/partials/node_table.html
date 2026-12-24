@@ -71,6 +71,10 @@
         <td>
           {% if node.is_online %}
             <span class="badge badge-success"><i class="bi bi-circle-fill text-xs"></i> Online</span>
+          {% elif node.active and node.platform_managed and not node.docker_host_id %}
+            {% if platform_held.node_id == node.pk %}
+            <span class="badge badge-info" style="white-space: nowrap;"><i class="bi bi-bookmark-check"></i> Reservado até {{ platform_held.expires_at|date:"d/m H:i" }}</span>
+            {% else %}<span class="badge badge-secondary">À espera da conta</span>{% endif %}
           {% elif node.active %}
             <span class="badge badge-warning"><i class="bi bi-circle text-xs"></i> Offline</span>
           {% else %}
@@ -78,6 +82,11 @@
           {% endif %}
         </td>
         <td class="text-right">
+          {% if platform_held.node_id == node.pk %}
+          <a href="{% url 'accounts:account-create' %}?node={{ node.pk }}" class="btn btn-primary btn-sm"><i class="bi bi-person-plus"></i> Cadastrar conta</a>
+          <form method="post" action="{% url 'accounts:node-platform' %}" hx-boost="false" style="display: inline;">{% csrf_token %}<input type="hidden" name="cancel" value="1">
+            <button class="btn btn-secondary btn-sm" title="Cancelar reserva"><i class="bi bi-x-lg"></i></button></form>
+          {% endif %}
           <a href="{% url 'accounts:node-detail' node.pk %}" class="btn btn-secondary btn-sm" title="Ver">
             <i class="bi bi-eye"></i>
           </a>

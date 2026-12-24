@@ -28,6 +28,7 @@ REASONS = {
     "lobby": ("Lobby do jogo não respondeu", "bi-cloud-slash"),
     "login400": ("Jogo recusou o login", "bi-x-octagon"),
     "conflict": ("Login aberto em outro lugar", "bi-people"),
+    "credentials": ("GameForge recusou o login", "bi-key"),
 }
 
 
@@ -77,9 +78,11 @@ def guess_kind(reason: str) -> str:
 
 def reason_code(kind: str, reason: str) -> str:
     kind = kind or guess_kind(reason)
+    text = str(reason or "").lower()
+    if kind == "conflict" and ("credentials_invalid" in text or "invalid credentials" in text):
+        return "credentials"             # N-318: a 409 that refuses the login is not a lobby open elsewhere
     if kind in {"conflict", "login400"}:
         return kind
-    text = str(reason or "").lower()
     if any(f"//{host}" in text or f"host='{host}'" in text for host in _hub_hosts()):
         return "hub"
     return "proxy" if is_proxy_side_failure(reason) else "lobby"

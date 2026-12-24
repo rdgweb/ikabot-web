@@ -67,9 +67,10 @@
             <span class="text-xl text-ink" style="font-weight:800;">{{ t.total|intcomma }}</span>
             {% if t.expired %}<span class="tg-chip gold" title="A leitura do estoque venceu {{ t.expires_at|date:'d/m H:i' }}"><i class="bi bi-hourglass-bottom"></i> Venceu {{ t.expires_at|date:"d/m H:i" }}</span>{% else %}<span class="text-[10px] text-muted">Válido até {{ t.expires_at|date:"d/m H:i" }}</span>{% endif %}
           </div>
-          <a class="link-sea text-[11px] flex items-center gap-1 mb-2" href="{% url 'espionage:list' %}?report={{ t.report_pk }}" title="Abrir relatório de recursos">
+          {% if t.shared %}<div class="text-[11px] text-muted flex items-center gap-1 mb-2"><i class="bi bi-people"></i> Compartilhado · {{ t.read_at|date:"d/m H:i" }}</div>
+          {% else %}<a class="link-sea text-[11px] flex items-center gap-1 mb-2" href="{% url 'espionage:list' %}?report={{ t.report_pk }}" title="Abrir relatório de recursos">
             <i class="bi bi-binoculars"></i> Espiado por {{ t.scout|default:"Origem desconhecida" }} · {{ t.read_at|date:"d/m H:i" }} <i class="bi bi-arrow-up-right"></i>
-          </a>
+          </a>{% endif %}
           {% if t.looted %}
           <div class="tg-looted" title="Último saque {{ t.looted_at|date:'d/m H:i' }}">
             <span>Saqueado <b>{{ t.looted|intcomma }}</b> · {{ t.raids }} saque{{ t.raids|pluralize }}</span>

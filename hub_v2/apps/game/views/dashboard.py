@@ -25,7 +25,7 @@ from apps.accounts.models import Account, GameAccount, Node
 from apps.game.models import AccountSnapshotHistory
 from apps.game.services.dashboard_cache import get_dashboard_cache_key
 from apps.game.services.kpi_history import build_history_map, clean_period, score_parts
-from apps.game.services.gold import gold_income, net_gold_income
+from apps.game.services.gold import gold_flow, gold_income, net_gold_income
 from apps.game.services.vacation import read_vacation_state
 from apps.game.services.transit import units_in_transit
 from apps.game.services.workshop import unit_cards, workshop_reservations
@@ -546,6 +546,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
                     "player_score": base.get("player_score") or {},
                     "score": acct_score,
                     "income": acct_income,
+                    "gold_flow": gold_flow(base),                                       # N-305
                     "gross_income": gross_income,
                     "city_income": gold_parts["income"],
                     "accountant_bonus": gold_parts["accountant_bonus"],

@@ -156,10 +156,10 @@ def _parse_enemy_intel(target_city_id: str, target_owner_id: str, server_id: str
                         enemy_units[uid] = enemy_units.get(uid, 0) + cnt
 
     # Mission 26 — upgrades per unit_id
-    r26_qs = SpyReport.objects.filter(
-        mission_id=26,
-        game_account__server_id=server_id,
-    )
+    from apps.espionage.services.sharing import readings
+
+    r26_qs = (readings(organization, server_id) if organization else SpyReport.objects.filter(
+        game_account__server_id=server_id)).filter(mission_id=26)
     if target_owner_id and target_owner:
         r26_qs = r26_qs.filter(Q(target_owner_id=target_owner_id) | Q(target_owner__iexact=target_owner))
     elif target_owner_id:
@@ -1063,29 +1063,31 @@ class MissionsCoveredView(APIView):
 
         # Server scope
         server_id = ""
+        known = SpyReport.objects.all()
         if ga_id:
             try:
                 from apps.accounts.models import GameAccount
+                from apps.espionage.services.sharing import readings
+
                 ga = GameAccount.objects.get(pk=ga_id)
+                known = readings(ga.account.organization, ga.server_id)
                 server_id = ga.server_id
             except Exception:
                 pass
 
         covered: set[int] = set()
         # City-scope: same city only
-        city_qs = SpyReport.objects.filter(
+        city_qs = known.filter(
             target_city_id=target_city_id,
             created_at__gte=cutoff,
             result_status__icontains="sucess",
         )
-        if server_id:
-            city_qs = city_qs.filter(game_account__server_id=server_id)
         for mid in city_qs.values_list("mission_id", flat=True).distinct():
             if mid: covered.add(int(mid))
 
         # Player-scope: any city of the same owner
         if target_owner_id or target_owner:
-            owner_qs = SpyReport.objects.filter(
+            owner_qs = known.filter(
                 created_at__gte=cutoff,
                 result_status__icontains="sucess",
                 mission_id__in=self.PLAYER_SCOPE,
@@ -1096,8 +1098,6 @@ class MissionsCoveredView(APIView):
                 owner_qs = owner_qs.filter(target_owner_id=target_owner_id)
             else:
                 owner_qs = owner_qs.filter(target_owner__iexact=target_owner)
-            if server_id:
-                owner_qs = owner_qs.filter(game_account__server_id=server_id)
             for mid in owner_qs.values_list("mission_id", flat=True).distinct():
                 if mid: covered.add(int(mid))
 
@@ -1142,18 +1142,17 @@ class SpyIntelView(APIView):
             except Exception:
                 pass
 
-        qs = SpyReport.objects.filter(
+        from apps.espionage.services.sharing import readings
+
+        known = readings(ga.account.organization, server_id) if server_id else SpyReport.objects.all()
+        qs = known.filter(
             target_city_id=target_city_id,
             result_status__icontains="sucess",  # only successful reports
         ).order_by("-created_at")
-        if server_id:
-            qs = qs.filter(game_account__server_id=server_id, game_account__account__organization=ga.account.organization)
 
         # Also include reports without explicit result_status filter as fallback
         if not qs.exists():
-            qs = SpyReport.objects.filter(target_city_id=target_city_id).order_by("-created_at")
-            if server_id:
-                qs = qs.filter(game_account__server_id=server_id, game_account__account__organization=ga.account.organization)
+            qs = known.filter(target_city_id=target_city_id).order_by("-created_at")
 
         if not qs.exists():
             return Response({})
@@ -1330,6 +1329,9 @@ class SpyReportsSaveView(APIView):
             from django.core.cache import cache
             from apps.worldintel.views import _targets_version_key
             cache.set(_targets_version_key(ga.account.organization), time_ns(), 24 * 3600)
+            from apps.espionage.services.sharing import news
+
+            news(ga.account.organization)
         logger.info(
             "SpyReports: %d salvos (%d novos) para GA %s", saved, new_count, ga.pk
         )

@@ -90,6 +90,7 @@ def current_campaign_root(game_account=None, *, server_id=None, organization_id=
 
 def map_summary(dump, root=None, *, history=True) -> dict:
     key = f"world_map:3:{int(history)}:{dump.pk}:{dump.updated_at.timestamp()}:{root.pk if root else '-'}"
+    key += f":{dump.account.organization_id}"                # N-423: a shared map has other readings for each organization
     key += f":{timezone.get_current_timezone_name()}"        # its times are already written out
     summary = cache.get(key)
     if summary is None:
@@ -118,9 +119,13 @@ def _safehouses(root) -> tuple[list, dict]:
     return [[x, y, n] for (x, y), n in sorted(houses.items())], inputs
 
 
-def _reports(dump):
+def _reports(dump, *, own=False):
+    """The stock readings of that world; `own`: only what this organization spied (its campaign's history)."""
     from apps.espionage.models import SpyReport
+    from apps.espionage.services.sharing import readings
 
+    if dump.game_account_id and not own:
+        return readings(dump.account.organization, dump.game_account.server_id).filter(mission_id=STOCK)
     reports = SpyReport.objects.filter(mission_id=STOCK)
     if dump.game_account_id:
         reports = reports.filter(game_account__server_id=dump.game_account.server_id,
@@ -198,7 +203,7 @@ def build_summary(dump, root=None, *, history=True) -> dict:
         rereads = [dict.fromkeys(("new",) + REASONS, 0) for _ in days]
         prev = {}
         # a report whose job was deleted loses the link to the campaign (SET_NULL): it still counts
-        campaign_reports = (_reports(dump).filter(created_at__gte=root.created_at)
+        campaign_reports = (_reports(dump, own=True).filter(created_at__gte=root.created_at)
                             .filter(Q(created_by_job__root_job_id=root.pk) | Q(created_by_job__isnull=True)))
         for city_id, at, status, data in (campaign_reports.order_by("created_at")
                                           .values_list("target_city_id", "created_at", "result_status", "data_json")):

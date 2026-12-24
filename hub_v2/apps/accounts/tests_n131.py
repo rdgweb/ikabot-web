@@ -12,7 +12,7 @@ from django.utils import timezone
 from apps.accounts import platform_agent
 from apps.accounts.models import Account, AgentProvisionRequest, DockerHost, Node
 from apps.billing.models import BillingAccount
-from apps.billing.services import account_for, handle_event
+from apps.billing.services import account_for, handle_event, set_agent_addon
 from apps.notes.services import RegistryRelease
 from apps.orgs.models import Membership, Organization
 from apps.orgs.services import default_organization
@@ -118,7 +118,68 @@ class PlatformAgentTests(TestCase):
         with self.settings(PLATFORM_AGENT_LIMIT=1):
             other = Account._base_manager.create(node=self.own_node, label="Conta 2", email="d@example.com", password_enc="x",
                                                  organization=self.org)
+            self.assertNotIn("esgotadas", platform_agent.why_not(other))            # there is room in the agent it has
+            Node._base_manager.filter(pk=self.account.node_id).update(agent_version="0.16.3")      # one that can't be shared
             self.assertIn("esgotadas", platform_agent.why_not(other))
+
+    def _others(self, count):
+        from apps.proxy.platform import enable
+
+        rows = [Account._base_manager.create(node=self.own_node, label=f"Outra {i}", email=f"o{i}@example.com", password_enc="x",
+                                             organization=self.org) for i in range(count)]
+        for row in rows:
+            enable(row)
+        return rows
+
+    def _switch(self, account, on=True, pay="pay_x"):
+        with patch("apps.billing.asaas.update_subscription_value") as update, \
+             patch("apps.billing.asaas.create_charge", return_value=(pay, f"https://x/{pay}")) as charge:
+            outcome = set_agent_addon(account_for(self.org), account, on)
+        account.refresh_from_db()
+        return outcome, update, charge
+
+    def _paid(self, pay):
+        with patch("apps.billing.asaas.update_subscription_value") as update, patch("apps.billing.services._notify"), \
+             patch("apps.billing.asaas.delete_charge") as dropped:
+            handle_event({"id": f"evt_{pay}", "event": "PAYMENT_CONFIRMED",
+                          "payment": {"object": "payment", "id": pay, "customer": "cus_1", "value": 7.0}})
+        return update, dropped
+
+    def test_n301_the_price_is_per_agent_and_four_accounts_fit(self):
+        self._subscribe(days_left=15)
+        self._proxies_on()
+        self._agent()
+        self._paid("pay_ag")
+        others = self._others(4)
+        for row in others[:3]:
+            outcome, update, charge = self._switch(row)
+            charge.assert_not_called()                                              # a place in the agent already paid for
+            self.assertEqual((outcome["kind"], row.platform_agent_billed), ("on", True))
+        self.assertEqual(update.call_args.args[1], Decimal("29.90") + 5 * Decimal("4.90") + Decimal("14.90"))
+        self.account.refresh_from_db()
+        self.assertEqual({row.node_id for row in others[:3]}, {self.account.node_id})
+        outcome, _update, charge = self._switch(others[3], pay="pay_5")
+        self.assertEqual(outcome["kind"], "charge")                                 # the fifth needs another agent
+        self.assertGreater(charge.call_args.kwargs["value"], Decimal("5"))
+        update, _dropped = self._paid("pay_5")
+        self.assertEqual(update.call_args.args[1], Decimal("29.90") + 5 * Decimal("4.90") + 2 * Decimal("14.90"))
+        others[3].refresh_from_db()
+        self.assertNotEqual(others[3].node_id, self.account.node_id)
+        outcome, update, _charge = self._switch(others[0], on=False)                # one leaves: four are left, one agent
+        self.assertEqual(update.call_args.args[1], Decimal("29.90") + 5 * Decimal("4.90") + Decimal("14.90"))
+
+    def test_n301_whoever_waited_for_the_same_agent_pays_nothing(self):
+        self._subscribe(days_left=15)
+        first, second = self._others(2)
+        for row, pay in ((first, "pay_1"), (second, "pay_2")):
+            self.assertEqual(self._switch(row, pay=pay)[0]["kind"], "charge")
+        _update, dropped = self._paid("pay_1")
+        dropped.assert_called_once_with("pay_2")
+        for row in (first, second):
+            row.refresh_from_db()
+            self.assertTrue(row.platform_agent and row.platform_agent_billed)
+            self.assertEqual(row.platform_agent_payment_id, "")
+        self.assertEqual(first.node_id, second.node_id)
 
     def test_switching_off_lasts_the_period_then_the_container_goes_and_the_account_returns(self):
         self._subscribe(days_left=0.1)

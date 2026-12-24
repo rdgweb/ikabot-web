@@ -48,11 +48,11 @@ def _call(method: str, path: str, body: dict | None = None) -> dict:
         return {}
 
 
-def create_payment_link(*, organization, limit: int, value: Decimal, success_url: str) -> tuple[str, str]:
+def create_payment_link(*, organization, limit: int, value: Decimal, success_url: str, addons: str = "") -> tuple[str, str]:
     """A recurring monthly link for this organization's plan. Returns (id, url)."""
     data = _call("POST", "/paymentLinks", {
         "name": f"IkaHub — até {limit} subcontas",
-        "description": f"Assinatura mensal do IkaHub para {organization.name}: até {limit} subcontas ativas.",
+        "description": f"Assinatura mensal do IkaHub para {organization.name}: até {limit} subcontas ativas{addons}.",
         "billingType": "UNDEFINED",
         "chargeType": "RECURRENT",
         "subscriptionCycle": "MONTHLY",
@@ -68,6 +68,10 @@ def create_payment_link(*, organization, limit: int, value: Decimal, success_url
 def delete_payment_link(link_id: str) -> None:
     if link_id:
         _call("DELETE", f"/paymentLinks/{link_id}")
+
+
+def subscription(subscription_id: str) -> dict:
+    return _call("GET", f"/subscriptions/{subscription_id}")
 
 
 def update_subscription_value(subscription_id: str, value: Decimal, description: str) -> None:
@@ -93,6 +97,15 @@ def delete_charge(payment_id: str) -> None:
         _call("DELETE", f"/payments/{payment_id}")
 
 
+def refund(payment_id: str, billing_type: str, description: str) -> str:
+    """The whole value back to whoever paid. Card and Pix go straight back; for a boleto the Asaas answers with the page
+    where the payer says the bank account ('' for the others)."""
+    if billing_type == "BOLETO":
+        return str(_call("POST", f"/payments/{payment_id}/bankSlip/refund", {}).get("requestUrl") or "")
+    _call("POST", f"/payments/{payment_id}/refund", {"description": description})
+    return ""
+
+
 def cancel_subscription(subscription_id: str) -> None:
     _call("DELETE", f"/subscriptions/{subscription_id}")
 
@@ -103,8 +116,8 @@ def create_webhook(*, url: str, token: str, email: str) -> str:
         "apiVersion": 3, "authToken": token, "sendType": "SEQUENTIALLY",
         "events": [
             "PAYMENT_CREDIT_CARD_CAPTURE_REFUSED", "PAYMENT_REPROVED_BY_RISK_ANALYSIS",
-            "PAYMENT_CREATED", "PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_OVERDUE", "PAYMENT_REFUNDED",
-            "PAYMENT_DELETED", "SUBSCRIPTION_CREATED", "SUBSCRIPTION_UPDATED", "SUBSCRIPTION_INACTIVATED",
+            "PAYMENT_CREATED", "PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_OVERDUE", "PAYMENT_REFUNDED", "PAYMENT_REFUND_DENIED",
+            "PAYMENT_DELETED", "PAYMENT_CHARGEBACK_REQUESTED", "SUBSCRIPTION_CREATED", "SUBSCRIPTION_UPDATED", "SUBSCRIPTION_INACTIVATED",
             "SUBSCRIPTION_DELETED",
         ],
     })

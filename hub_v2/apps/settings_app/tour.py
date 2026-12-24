@@ -54,10 +54,11 @@ def set_enabled(enabled: bool) -> None:
 def state(organization=None) -> dict:
     """What the installation already has, so each step of the tour talks about the real hub. N-203: a customer of a
     hub whose platform runs agents is led to the platform's agent (no Docker at home) instead of a node of its own."""
-    from apps.accounts import platform_agent
+    from apps.accounts import platform_hosts
     from apps.accounts.models import Account, GameAccount, Node
     from apps.orgs.services import DEFAULT_SLUG
     from apps.billing import plans
+    from apps.billing.services import account_for, billing_open, free_addons
 
     nodes = list(Node.objects.all())
     account = Account.objects.order_by("created_at").first()
@@ -68,7 +69,10 @@ def state(organization=None) -> dict:
         "accounts": Account.objects.count(),
         "worlds": GameAccount.objects.filter(active=True).count(),
         "first_account": str(account.pk) if account else "",
-        "platform": bool(customer and platform_agent.host() is not None),
+        "customer": customer,
+        "platform": bool(customer and platform_hosts.machines()),
+        "platform_free": bool(customer and free_addons(account_for(organization))[0]),      # N-425
+        "prices": bool(customer and billing_open()),                                       # N-208: none while the plans are closed
         "platform_agents": Account.objects.filter(platform_agent=True).count(),
         "platform_agent_price": plans.brl(plans.ADDON_AGENT),
         "platform_proxy_price": plans.brl(plans.ADDON_PROXIES),

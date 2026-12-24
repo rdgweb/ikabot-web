@@ -214,6 +214,13 @@
   .tg-who-menu h6 { margin: 6px 8px 2px; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ik-muted); }
   .tg-who-menu button > i { color: var(--ik-sea); }
   .tg-who-menu p { margin: 0; padding: 8px; color: var(--ik-muted); font-size: 13px; }
+  /* N-421: the list a filter opens, in the page's own look (phones keep their native picker) */
+  .tf-menu { position: fixed; z-index: 60; max-height: min(320px, 60vh); overflow: auto; padding: 5px; border: 1px solid var(--ik-line); border-radius: 12px; background: var(--ik-paper); box-shadow: 0 10px 28px #0003; }
+  .tf-menu button { display: flex; align-items: center; justify-content: space-between; gap: 18px; width: 100%; padding: 8px 11px; border: 0; border-radius: 8px; background: none; color: var(--ik-ink); font-size: 13px; font-weight: 500; text-align: left; white-space: nowrap; cursor: pointer; }
+  .tf-menu button:hover, .tf-menu button:focus { background: var(--b-c99c4e-122, #c99c4e1f); outline: 0; }
+  .tf-menu button[aria-selected=true] { background: var(--b-4f86b9-100, rgba(79,134,185,.10)); color: var(--ik-sea-dark); font-weight: 700; }
+  .tf-menu button > i { font-size: 13px; color: var(--ik-sea); }
+  .tf-pick:has(select[aria-expanded=true]) { border-color: var(--ik-sea); box-shadow: 0 0 0 3px var(--b-3999cd-150, #3999cd26); }
   /* N-382: the bar to raid the selected targets */
   .tg-card:has(.tg-sel) { cursor:pointer; transition:box-shadow .16s,border-color .16s; }
   .tg-card:has(.tg-sel):hover { border-color:var(--ik-sea); }
@@ -283,6 +290,70 @@
     <label class="tf-flag"><input type="checkbox" name="hide_raided" value="1" {% if hide_raided %}checked{% endif %}><i class="bi bi-check2-circle"></i> Sem roubados</label>
   </form>
   <script>
+    (function () {
+      if (window.ikFilterMenu) return;
+      window.ikFilterMenu = true;
+      const PICK = '.tf-pick select, select[data-tg-sort]';
+      let menu = null, owner = null;
+      const close = (back) => {
+        if (!menu) return;
+        menu.remove(); menu = null;
+        owner.setAttribute('aria-expanded', 'false');
+        if (back && owner.isConnected) owner.focus();
+        owner = null;
+      };
+      const open = (select) => {
+        close();
+        owner = select;
+        menu = document.createElement('div');
+        menu.className = 'tf-menu';
+        menu.setAttribute('role', 'listbox');
+        menu.setAttribute('aria-label', select.getAttribute('aria-label') || 'Organizar');
+        for (const option of select.options) {
+          const b = document.createElement('button');
+          b.type = 'button'; b.dataset.value = option.value;
+          b.setAttribute('role', 'option'); b.setAttribute('aria-selected', option.selected);
+          b.append(option.text.trim());
+          if (option.selected) { const i = document.createElement('i'); i.className = 'bi bi-check-lg'; b.append(i); }
+          menu.append(b);
+        }
+        document.body.append(menu);
+        const at = (select.closest('.tf-pick') || select).getBoundingClientRect();
+        menu.style.minWidth = at.width + 'px';
+        const below = at.bottom + 5 + menu.offsetHeight <= innerHeight || at.top < menu.offsetHeight + 5;
+        menu.style.top = (below ? at.bottom + 5 : at.top - 5 - menu.offsetHeight) + 'px';
+        menu.style.left = Math.max(8, Math.min(at.left, innerWidth - menu.offsetWidth - 8)) + 'px';
+        select.setAttribute('aria-expanded', 'true');
+        menu.querySelector('[aria-selected=true]')?.focus({ preventScroll: true });
+      };
+      document.addEventListener('mousedown', (e) => {
+        if (menu && menu.contains(e.target)) return;
+        const pill = e.target.closest?.('.tf-pick');
+        const select = pill ? pill.querySelector('select') : e.target.closest?.(PICK);
+        if (!select || matchMedia('(pointer: coarse)').matches) { close(); return; }
+        e.preventDefault();
+        if (owner === select) close(true); else open(select);
+      });
+      document.addEventListener('click', (e) => {
+        const b = menu && e.target.closest?.('.tf-menu button');
+        if (!b) return;
+        const select = owner, changed = select.value !== b.dataset.value;
+        select.value = b.dataset.value;
+        close(true);
+        if (changed) select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      document.addEventListener('keydown', (e) => {
+        if (!menu) {
+          if (['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key) && e.target.matches?.(PICK)) { e.preventDefault(); open(e.target); }
+          return;
+        }
+        const all = [...menu.children], here = all.indexOf(document.activeElement);
+        if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); close(true); }
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); all[(here + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length].focus(); }
+      });
+      addEventListener('scroll', (e) => { if (menu && e.target !== menu) close(); }, true);
+      addEventListener('resize', () => close());
+    })();
     (function () {
       const box = document.getElementById('tgWho');
       if (!box || box.dataset.ready) return;

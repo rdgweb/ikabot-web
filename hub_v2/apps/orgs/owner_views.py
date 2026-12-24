@@ -14,6 +14,7 @@ from .models import Invite, Membership
 from .services import create_member_invite, role_of
 from django.db import transaction
 from apps.access_control.policy import allowed
+from apps.billing.quotas import plan_lock
 
 
 class OrgPage(LoginRequiredMixin, TemplateView):
@@ -141,11 +142,18 @@ class SubaccountsView(OrgPage):
             if not may_turn_on(world.account):
                 messages.error(request, HELD_TEXT)
                 return redirect("orgs:subaccounts")
-            if world.account.active and not room_for(request.organization, 1):
-                messages.error(request, limit_message(request.organization))
-                return redirect("orgs:subaccounts")
-        world.active = not world.active
-        world.save(update_fields=["active", "updated_at"])
+        with transaction.atomic():
+            if not world.active and world.account.active:
+                plan_lock(request.organization)          # N-301: two clicks for the last room of the plan
+                if not room_for(request.organization, 1):
+                    messages.error(request, limit_message(request.organization))
+                    return redirect("orgs:subaccounts")
+            world.active = not world.active
+            world.save(update_fields=["active", "updated_at"])
+        if world.active:
+            from apps.accounts.services.first_read import ask
+
+            ask([world])                                 # N-425: only when it was never read
         record("gameaccount.updated", target=world, target_label=f"{world.name or world.server_id}: {'ativa' if world.active else 'pausada'}")
         return redirect("orgs:subaccounts")
 

@@ -67,7 +67,7 @@ def captcha_goes_to_telegram(organization, platform_config) -> bool:
     return platform_config.solve_method == "telegram" or platform_config.fallback_method == "telegram"
 
 
-TERMS_VERSION = "beta-2026-10-15b"   # b: plans and payment (N-124); nobody had accepted the first
+TERMS_VERSION = "beta-2026-12-24"    # N-122/N-239: platform agent and proxies, first charge, what is kept and deleted
 INVITE_DAYS = 7
 
 

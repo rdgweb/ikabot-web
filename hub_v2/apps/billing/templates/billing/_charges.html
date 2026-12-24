@@ -1,0 +1,24 @@
+{% comment %}N-231: the charges as the Asaas told them. receipts: the customer's page; admin: the platform's (refund, organization).{% endcomment %}
+{% if charges %}
+<style>
+  .ch-row { display: grid; grid-template-columns: minmax(0, 1fr) 6.4rem 5.2rem{% if not admin %} 6.4rem{% endif %}; gap: .3rem 1rem; align-items: center; padding: .7rem 0; border-top: 1px solid var(--ik-line); font-size: .86rem; }
+  .ch-row:first-child { border-top: 0; }
+  .ch-row > div:first-child { min-width: 0; overflow-wrap: anywhere; color: var(--ik-ink); font-weight: 600; }
+  .ch-row small { display: block; color: var(--ik-muted); font-size: .75rem; font-weight: 400; }
+  .ch-row > .org-chip { justify-self: end; }
+  .ch-row strong { text-align: right; white-space: nowrap; color: var(--ik-ink); }
+  .ch-row .act { text-align: right; }
+  @media (max-width: 560px) { .ch-row { grid-template-columns: minmax(0, 1fr) auto; } .ch-row > .org-chip { justify-self: start; } .ch-row .act { justify-self: end; } }
+</style>
+<div class="ch-list">
+  {% for c in charges %}
+  <div class="ch-row"><div>{% if admin %}<a href="{% url 'system-organization' c.organization.pk %}">{{ c.organization.name }}</a>{% else %}{{ c.what|default:c.kind }}{% endif %}
+      <small>{% if admin %}{{ c.what|default:c.kind }} · {% endif %}{% if c.state == 'paid' %}paga em {{ c.paid_at|date:"d/m/Y" }}{% elif c.back_at %}devolvida em {{ c.back_at|date:"d/m/Y" }}{% elif c.due %}vencimento {{ c.due|date:"d/m/Y" }}{% endif %}{% if c.method %} · {{ c.method }}{% endif %}</small></div>
+    <strong>{% if c.value != None %}R$ {{ c.value|floatformat:"2g" }}{% endif %}</strong>
+    <span class="org-chip {% if c.state == 'paid' %}ok{% elif c.state == 'overdue' or c.state == 'refused' %}bad{% elif c.state == 'open' %}gold{% else %}off{% endif %}">{{ c.label }}</span>
+    {% if not admin %}<span class="act">{% if receipts and c.paid_at %}<a class="btn btn-secondary btn-sm" href="{% url 'billing:receipt' c.id %}" hx-boost="false"><i class="bi bi-receipt"></i> Recibo</a>
+      {% elif receipts and c.pay_url %}<a class="btn btn-primary btn-sm" href="{{ c.pay_url }}" hx-boost="false" target="_blank" rel="noopener">Pagar</a>
+      {% elif refunds and c.state == 'paid' %}<form method="post" hx-boost="false" onsubmit="return confirm('Devolver R$ {{ c.value|floatformat:'2g' }} para quem pagou?');">{% csrf_token %}<input type="hidden" name="payment" value="{{ c.id }}"><button class="btn btn-secondary btn-sm" name="action" value="refund">Devolver</button></form>{% endif %}</span>{% endif %}</div>
+  {% endfor %}
+</div>
+{% endif %}

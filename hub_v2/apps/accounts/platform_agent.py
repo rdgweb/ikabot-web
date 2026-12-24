@@ -13,7 +13,14 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.billing.plans import ACCOUNTS_PER_AGENT
+
 logger = logging.getLogger(__name__)
+
+FULL = "As vagas de agente da plataforma estão esgotadas no momento."
+CHARACTERS_PER_AGENT = 24             # N-301: past this many active characters one more account prefers a new agent
+SHARES_SINCE = (0, 16, 4)             # the agent that never uses the proxy of another account
+TRIES = 3          # N-260: times a container is tried before someone has to look
 
 
 def host():
@@ -26,19 +33,54 @@ def host():
 
 
 def running_count() -> int:
-    from .models import Node, AgentProvisionRequest
+    """Slots taken in every machine: until removal is confirmed, orphaned agents and live reservations included."""
+    from .platform_hosts import taken
 
-    # Reserve capacity until removal is confirmed, including orphaned agents.
-    allocated = Node._base_manager.filter(platform_managed=True, docker_host__isnull=False,
-                                          active=True).order_by().values_list('pk', flat=True)
-    removing = AgentProvisionRequest._base_manager.filter(action='remove',
-        status__in=['queued', 'running', 'failed']).order_by().values_list('node_ref', flat=True)
-    # node_ref survives organization/node deletion; the nullable FK does not.
-    return allocated.union(removing).count()
+    return taken()
 
 
 def slots_left() -> int:
-    return max(0, settings.PLATFORM_AGENT_LIMIT - running_count())
+    from .platform_hosts import rooms
+
+    return sum(room.free for room in rooms())
+
+
+def shared_agent(organization, account=None):
+    """N-301: the agent this organization already has and where one more account fits, the least busy one (None: a new
+    agent). Every account keeps leaving through its own proxies."""
+    found = _with_seats(organization, account)
+    if not found:
+        return None
+    node = min(found, key=lambda item: item.characters)
+    return node if node.characters < CHARACTERS_PER_AGENT or slots_left() < 1 else None
+
+
+def seats_left(organization) -> int:
+    """How many more accounts fit in the agents this organization already has."""
+    return sum(ACCOUNTS_PER_AGENT - node.used for node in _with_seats(organization))
+
+
+def _with_seats(organization, account=None) -> list:
+    from django.db.models import Count, Q
+
+    from apps.orgs.services import DEFAULT_SLUG
+
+    from .models import GameAccount, Node
+    from .services.agent_versions import parse_version
+
+    if organization is None or organization.slug == DEFAULT_SLUG:        # the platform's own accounts: one agent each
+        return []
+    nodes = Node._base_manager.filter(organization=organization, platform_managed=True, active=True, docker_host__isnull=False)
+    if account is not None:
+        nodes = nodes.exclude(pk=account.node_id)
+    found = []
+    for node in (nodes.annotate(used=Count("accounts", filter=Q(accounts__platform_agent=True)))
+                 .filter(used__gt=0, used__lt=ACCOUNTS_PER_AGENT).select_related("docker_host").order_by("created_at")):
+        # one that is still going up has no version yet: it will come with the current one
+        if not node.agent_version or (parse_version(node.agent_version) or (0,)) >= SHARES_SINCE:
+            node.characters = GameAccount._base_manager.filter(account__platform_agent_node=node, active=True).count()
+            found.append(node)
+    return found
 
 
 def has_proxies(account) -> bool:
@@ -50,13 +92,23 @@ def has_proxies(account) -> bool:
 
 def why_not(account) -> str:
     """Why switching on is not possible now ('' when it is)."""
-    machine = host()
-    if machine is None:
+    from apps.billing.quotas import platform_refusal
+
+    from .platform_hosts import rooms
+    from .platform_reserve import live
+
+    found = rooms()
+    if not found:
         return "O agente da plataforma ainda não está disponível."
-    if not machine.is_online:
+    if not any(room.machine.is_online for room in found):
         return "A máquina da plataforma está fora do ar no momento. Tente mais tarde."
-    if not account.platform_agent and slots_left() < 1:
-        return "As vagas de agente da plataforma estão esgotadas no momento."
+    if not account.platform_agent:
+        if (live(node=account.node) is None and not any(room.free > 0 for room in found)
+                and shared_agent(account.organization, account) is None):
+            return FULL
+        refusal = platform_refusal(account.organization, account)
+        if refusal:
+            return refusal
     if not account.platform_proxies and not has_proxies(account):
         return "Ligue os proxies da plataforma (ou cadastre os seus) antes: o agente da plataforma nunca sai pelo IP do servidor."
     return ""
@@ -79,7 +131,9 @@ def offer(organization) -> dict:
     from apps.billing.services import account_for, free_addons, subscribed
     from apps.orgs.services import DEFAULT_SLUG
 
-    if organization is None or organization.slug == DEFAULT_SLUG or host() is None:
+    from .platform_hosts import machines
+
+    if organization is None or organization.slug == DEFAULT_SLUG or not machines():
         return {"offered": False, "free": False, "reason": ""}
     billing = account_for(organization)
     free = free_addons(billing)[0]
@@ -136,14 +190,14 @@ def provision(account, *, internal=False) -> None:
     the supervisor for the container."""
     from core.encryption import encrypt
 
-    from .models import Account, AgentProvisionRequest, DockerHost, Node
+    from . import platform_hosts, platform_reserve
+    from .models import Account, AgentProvisionRequest, Node
 
-    machine = host()
-    if machine is None:
+    if not platform_hosts.machines():
         raise RuntimeError('O agente da plataforma ainda nao esta disponivel.')
     with transaction.atomic():
-        # One host lock serializes capacity reservations; the account lock makes retries idempotent.
-        DockerHost._base_manager.select_for_update().get(pk=machine.pk)
+        # The machines' lock serializes capacity reservations; the account lock makes retries idempotent.
+        platform_hosts.lock()
         locked = Account._base_manager.select_for_update().get(pk=account.pk)
         if locked.platform_agent:
             validate_account_node(locked)
@@ -169,6 +223,18 @@ def provision(account, *, internal=False) -> None:
                 raise RuntimeError("O lobby tem trabalhos pendentes ou em execução. Aguarde antes de implantar.")
             _image()
         account.refresh_from_db()
+        shared = None if internal else shared_agent(account.organization, account)
+        if shared is not None:
+            _join(account, shared)
+            return
+        held = platform_reserve.live(node=account.node)
+        machine, why = None, ""
+        if held is not None and held.docker_host is not None and held.docker_host.is_online and not held.docker_host.platform_drain:
+            machine, why = held.docker_host, f"Reserva de {timezone.localtime(held.created_at):%d/%m %H:%M}. {held.choice}"[:300]
+        if machine is None:
+            machine, why = platform_hosts.choose()
+        if machine is None:
+            raise RuntimeError(FULL)
         if is_waiting(account.node):
             node = account.node
             node.docker_host = machine
@@ -188,7 +254,7 @@ def provision(account, *, internal=False) -> None:
             )
             token = node.new_agent_token
         AgentProvisionRequest._base_manager.create(docker_host=machine, node=node, node_ref=node.pk, action="create",
-                                                   token_enc=encrypt(token))
+                                                   token_enc=encrypt(token), choice=why)
         account.previous_node = account.node if account.node_id and not account.node.platform_managed else account.previous_node
         account.node = node
         account.platform_agent_node = node
@@ -205,10 +271,33 @@ def provision(account, *, internal=False) -> None:
                 raise RuntimeError("Reserve um proxy saudável e livre para este lobby antes de implantar.")
     if not internal:
         _point_node_to_proxy(account, node)
+    platform_reserve.use(node)
+
+
+def _join(account, node) -> None:
+    """The account goes to the agent already running: nothing is created, its proxies stay only its own."""
+    from apps.proxy.models import ProxyProfile
+
+    from . import platform_reserve
+    from .models import Node
+
+    before = account.node
+    if before is not None and before.platform_managed:
+        ProxyProfile._base_manager.filter(assigned_node=before, account_reservation__account=account).update(assigned_node=None)
+        platform_reserve.use(before)
+    elif before is not None:
+        account.previous_node = before
+    account.node = account.platform_agent_node = node
+    account.platform_agent, account.platform_agent_ends_at = True, None
+    account.save(update_fields=["previous_node", "node", "platform_agent_node", "platform_agent", "platform_agent_ends_at", "updated_at"])
+    if is_waiting(before) and not before.accounts.exists():
+        Node._base_manager.filter(pk=before.pk).update(active=False, proxy="", description="Conta no agente que já existia")
+    Node._base_manager.filter(pk=node.pk).update(description="Agente da plataforma para " + ", ".join(
+        node.accounts.order_by("label").values_list("label", flat=True))[:200])
 
 
 def validate_account_node(account, *, lock=False):
-    """A platform node belongs to one account and its add-on must point to that same node."""
+    """A platform node belongs to one organization's account (or the few that share it, all with the add-on on)."""
     from django.core.exceptions import ValidationError
     from django.db.models import Q
     from .models import Account, Node
@@ -225,10 +314,26 @@ def validate_account_node(account, *, lock=False):
         return
     if account.organization_id != node.organization_id:
         raise ValidationError({'node': 'O agente pertence a outra organizacao.'})
-    if Account._base_manager.filter(Q(node=node) | Q(platform_agent_node=node)).exclude(pk=account.pk).exists():
+    others = Account._base_manager.filter(Q(node=node) | Q(platform_agent_node=node)).exclude(pk=account.pk)
+    if others.exists() and not (account.platform_agent and others.count() < ACCOUNTS_PER_AGENT
+                                and not others.filter(platform_agent=False).exists()):
         raise ValidationError({'node': 'Este agente da plataforma ja pertence a outra conta.'})
     if account._state.adding and node.docker_host_id and not account.platform_agent:
         raise ValidationError({'node': 'Crie um novo no de plataforma para cadastrar esta conta.'})
+
+
+def _queue_removal(node, machine_id) -> None:
+    """Ask once for the container to go; a container created again after the last removal needs a new one."""
+    from .models import AgentProvisionRequest
+
+    requests = AgentProvisionRequest._base_manager.filter(node_ref=node.pk)
+    last = requests.filter(action='remove').order_by('-created_at').first()
+    created = requests.filter(action='create').order_by('-created_at').first()
+    if last is None or (created is not None and created.created_at > last.created_at):
+        AgentProvisionRequest._base_manager.create(docker_host_id=machine_id, node=node, node_ref=node.pk, action='remove')
+    elif last.status == 'failed':
+        last.status, last.message = 'queued', ''
+        last.save(update_fields=['status', 'message', 'updated_at'])
 
 
 def retire_node(node, *, excluding_account=None):
@@ -258,12 +363,7 @@ def retire_node(node, *, excluding_account=None):
         node.active, node.proxy = False, ''
         node.save(update_fields=['active', 'proxy', 'updated_at'])
         if node.docker_host_id:
-            last = AgentProvisionRequest._base_manager.filter(node_ref=node.pk, action='remove').order_by('-created_at').first()
-            if last is None:
-                AgentProvisionRequest._base_manager.create(docker_host_id=node.docker_host_id, node=node, node_ref=node.pk, action='remove')
-            elif last.status == 'failed':
-                last.status, last.message = 'queued', ''
-                last.save(update_fields=['status', 'message', 'updated_at'])
+            _queue_removal(node, node.docker_host_id)
 
 
 def deleting_account(account):
@@ -271,7 +371,25 @@ def deleting_account(account):
     from .models import Node
     ids = {account.node_id, account.platform_agent_node_id} - {None}
     for node in Node._base_manager.filter(pk__in=ids, platform_managed=True).order_by('pk'):
+        if _goes_on_without(account, node):
+            continue
         retire_node(node, excluding_account=account)
+
+
+def _goes_on_without(account, node) -> bool:
+    """N-301: another account still uses this agent: it stays, now with a proxy of whoever stays."""
+    from apps.proxy.models import ProxyProfile
+
+    from .models import Account
+
+    other = Account._base_manager.filter(platform_agent_node=node, platform_agent=True).exclude(pk=account.pk).first()
+    if other is None:
+        return False
+    if ProxyProfile._base_manager.filter(assigned_node=node, account_reservation__account=account).update(assigned_node=None):
+        node.proxy = ""
+        node.save(update_fields=["proxy", "updated_at"])
+        _point_node_to_proxy(other, node)
+    return True
 
 
 def _point_node_to_proxy(account, node) -> None:
@@ -306,7 +424,7 @@ def end(account) -> None:
     """Remove the container, move the account back and leave the platform node inactive."""
     from apps.proxy.models import ProxyProfile
 
-    from .models import Account, AgentProvisionRequest
+    from .models import Account
 
     with transaction.atomic():
         Account._base_manager.select_for_update().get(pk=account.pk)
@@ -314,7 +432,8 @@ def end(account) -> None:
         if not account.platform_agent and not account.platform_agent_node_id:
             return
         node = account.platform_agent_node
-        if node is not None:
+        stays = node is not None and _goes_on_without(account, node)
+        if node is not None and not stays:
             from django.db.models import Q
             if Account._base_manager.filter(Q(node=node) | Q(platform_agent_node=node)).exclude(pk=account.pk).exists():
                 raise RuntimeError('O agente ainda esta vinculado a outra conta. Concilie os vinculos antes de desativar.')
@@ -324,14 +443,16 @@ def end(account) -> None:
             node.save(update_fields=["active", "proxy", "updated_at"])
             machine = node.docker_host or host()
             if machine is not None:
-                removal, _ = AgentProvisionRequest._base_manager.get_or_create(
-                    node_ref=node.pk, action='remove', defaults={'docker_host': machine, 'node': node})
-                if removal.status == 'failed':
-                    removal.status = 'queued'
-                    removal.save(update_fields=['status', 'updated_at'])
+                _queue_removal(node, machine.pk)
         previous = account.previous_node
         if previous is not None and previous.active:
             account.node = previous                        # without one, it stays on the switched-off platform node
+        elif stays:                                        # ... or on a switched-off one, never on the agent it no longer has
+            from .models import Node
+
+            account.node = Node._base_manager.create(name=f"sem-agente-{account.pk.hex[:8]}-{timezone.now():%d%H%M%S}", active=False,
+                                                     organization=account.organization, transport=Node.TRANSPORT_HTTPS,
+                                                     platform_managed=True, description=f"{account.label} sem agente")
         account.platform_agent, account.platform_agent_ends_at, account.platform_agent_billed = False, None, False
         account.platform_agent_node = None
         account.platform_agent_payment_id, account.platform_agent_payment_url = "", ""
@@ -435,4 +556,56 @@ def finish_request(machine, request_id, status: str, message: str) -> bool:
     job.save(update_fields=["status", "message", "finished_at", "updated_at"])
     if status == "failed":
         logger.warning("Platform agent %s for node %s failed: %s", job.action, job.node_ref, job.message[:200])
+    try:
+        if job.action == "create" and status == "failed" and job.node is not None and job.node.active:
+            _queue_removal(job.node, machine.pk)       # whatever was left behind goes; then it is tried again
+        elif job.action == "remove" and status == "succeeded" and job.node is not None and job.node.active:
+            create_again(job.node, first_only=True)
+    except Exception:  # noqa: BLE001 - the answer to the supervisor stands; the maintenance run tries again
+        logger.exception("Platform agent of node %s could not be tried again", job.node_ref)
+    from apps.notifications import admin
+
+    admin.agent(job)
     return True
+
+
+def create_again(node, *, first_only: bool = False) -> bool:
+    """N-260: the container failed and its remains are gone: the slot is free, and the agent is asked again, on another
+    machine when there is one. The first time at once, then in the maintenance run, up to TRIES."""
+    from core.encryption import encrypt
+
+    from . import platform_hosts
+    from .models import Account, AgentProvisionRequest, Node
+
+    with transaction.atomic():
+        platform_hosts.lock()
+        node = Node._base_manager.select_for_update().get(pk=node.pk)
+        requests = AgentProvisionRequest._base_manager.filter(node_ref=node.pk)
+        last = requests.order_by("-created_at").first()
+        failed = requests.filter(action="create", status="failed")
+        if (not node.active or last is None or last.action != "remove" or last.status != "succeeded" or not failed.exists()
+                or not Account._base_manager.filter(platform_agent_node=node, platform_agent=True).exists()):
+            return False
+        if node.docker_host_id is not None:
+            node.docker_host = None                    # its slot is free for whoever comes first
+            node.save(update_fields=["docker_host", "updated_at"])
+        if failed.count() >= (2 if first_only else TRIES):
+            return False
+        machine, why = platform_hosts.choose(avoid=failed.values_list("docker_host_id", flat=True))
+        if machine is None:
+            return False
+        node.docker_host = machine
+        token = node.issue_agent_token()
+        node.save(update_fields=["docker_host", "agent_token_hash", "deploy_token", "updated_at"])
+        AgentProvisionRequest._base_manager.create(docker_host=machine, node=node, node_ref=node.pk, action="create",
+                                                   token_enc=encrypt(token), choice=f"Nova tentativa. {why}"[:300])
+    return True
+
+
+def retry_failed() -> int:
+    """Every account whose platform agent has no container yet because creating it failed."""
+    from .models import Account
+
+    waiting = Account._base_manager.filter(platform_agent=True, platform_agent_node__active=True,
+                                           platform_agent_node__docker_host__isnull=True).select_related("platform_agent_node")
+    return sum(create_again(account.platform_agent_node) for account in waiting)

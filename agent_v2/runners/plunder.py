@@ -46,6 +46,7 @@ from typing import Any, NamedTuple
 
 from core.runner_registry import register_runner
 from runners.base import BaseRunner, RunnerResult
+from services.target_presence import says_city_not_found, target_left
 from services.combat import (
     format_battle_summary,
     loot_capacity,
@@ -87,6 +88,7 @@ NO_SHIPS_RECHECK_SECONDS = 30 * 60  # no ship at sea known: look again in this l
 TRANSSHIP_MIN = 2000               # a route smaller than this is not worth a trip
 TRANSSHIP_MAX_ROUTES = 5
 TRANSSHIP_FREIGHTER_MIN = 30000    # from this load a free freighter carries it
+NOT_FOUND_TRIES       = 3
 ERROR_RESCHEDULE      = 5  * 60
 
 
@@ -301,12 +303,29 @@ class RaidCityRunner(BaseRunner):
         snap  = self._get_snapshot(jid, ga_id)
         units = _parse_units(inputs.get("units") or {})
 
+        # Verificar recursos restantes (viagens 2+)
+        if trips_done > 0 and min_res_cont > 0:
+            intel = self._check_remaining_resources(jid, ga_id, target_city_id)
+            left = self._left(intel, _parse_int(inputs.get("_looted_total"), 0)) if intel and intel.get("total") else None
+            if left is not None and left < min_res_cont:
+                self.log(jid, "info",
+                         f"[Raid] Restam cerca de {left:,} no alvo, mínimo {min_res_cont:,}. "
+                         f"Encerrando após {trips_done} viagem(ns).")
+                return self._next_target(jid, inputs)
+
         policy = inputs.get("raid_policy")
-        client = None
+        try:
+            client = self._get_client(jid, ga_id, aid, inputs)
+        except Exception as exc:
+            self.log(jid, "error", f"[Raid] Falha de sessão: {exc}")
+            return RunnerResult(success=bool(policy), reschedule_seconds=ERROR_RESCHEDULE,
+                                reschedule_inputs=inputs if policy else None)
+        left = self._read_target(jid, ga_id, client, inputs)
+        if left:
+            return self._target_lost(jid, inputs, left)
         last_origin = source_city_id
         if policy:
             try:
-                client = self._get_client(jid, ga_id, aid, inputs)
                 chosen = self._configured_force(jid, client, snap, source_city_id, inputs, trips_done)
             except Exception as exc:
                 self.log(jid, "warn", f"[Raid] Falha na validação das tropas: {exc}")
@@ -352,23 +371,6 @@ class RaidCityRunner(BaseRunner):
             if not units:
                 self.log(jid, "error", "[Raid] Sem tropas para enviar.")
                 return RunnerResult(success=False, reschedule_seconds=ERROR_RESCHEDULE)
-
-        # Verificar recursos restantes (viagens 2+)
-        if trips_done > 0 and min_res_cont > 0:
-            intel = self._check_remaining_resources(jid, ga_id, target_city_id)
-            left = self._left(intel, _parse_int(inputs.get("_looted_total"), 0)) if intel and intel.get("total") else None
-            if left is not None and left < min_res_cont:
-                self.log(jid, "info",
-                         f"[Raid] Restam cerca de {left:,} no alvo, mínimo {min_res_cont:,}. "
-                         f"Encerrando após {trips_done} viagem(ns).")
-                return self._next_target(jid, inputs)
-
-        try:
-            if client is None:
-                client = self._get_client(jid, ga_id, aid, inputs)
-        except Exception as exc:
-            self.log(jid, "error", f"[Raid] Falha de sessão: {exc}")
-            return RunnerResult(success=False, reschedule_seconds=ERROR_RESCHEDULE)
 
         # Plan from the quota, never from the cached number of free ships. Only
         # the game's final plunder form can authorize a departure.
@@ -520,6 +522,8 @@ class RaidCityRunner(BaseRunner):
             text = str(exc).lower()
             if trips_done == 0 and ("barcos mercantes disponíveis" in text or "não têm espaço suficiente" in text):
                 return self._wait_for_ships(jid, ga_id, inputs, source_city_id)
+            if says_city_not_found(str(exc)):
+                return self._target_not_found(jid, ga_id, client, inputs)
             self.log(jid, "error", f"[Raid] Plunder falhou: {exc}")
             if trips_done > 0 and "barcos de comércio não têm espaço suficiente" in str(exc).lower():
                 self.log(
@@ -866,6 +870,40 @@ class RaidCityRunner(BaseRunner):
                                 reschedule_inputs={**inputs, "_phase": "recall_fleet", "_missing_report": True})
         return RunnerResult(success=False, data={"error": "missing_combat_report"})
 
+    def _read_target(self, jid, ga_id, client, inputs):
+        """N-422, as spying does (N-404): read the island before every departure, keep the map with it, and tell whether
+        the city left it or changed owner. "" when it is there, or when the island could not be read."""
+        city, island_id = str(inputs["target_city_id"]), str(inputs["island_id"])
+        chosen = inputs.get("raid_target") or {}
+        owner = str(inputs.get("target_owner_id") or (chosen.get("owner") if str(chosen.get("city")) == city else "") or "")
+        island = {}
+        try:
+            island = client.fetch_island_by_id(island_id)
+            if island:
+                self.hub.refresh_island(ga_id, island)
+        except Exception as exc:  # noqa: BLE001 - the raid goes on: the game still refuses a city that is gone
+            self.log(jid, "warn", f"[Raid] Não foi possível conferir a ilha do alvo ({type(exc).__name__}).")
+        return target_left(island, island_id, city, owner)
+
+    def _target_lost(self, jid, inputs, left):
+        gone = left == "target_gone"
+        self.log(jid, "info", "[Raid] " + ("A cidade não existe mais na ilha." if gone else "A cidade mudou de dono.") + " Saque encerrado.")
+        if inputs.get("_blockade_origin") and not gone:
+            return RunnerResult(success=True, reschedule_seconds=60, reschedule_inputs={**inputs, "_phase": "recall_fleet"})
+        return self._next_target(jid, inputs)
+
+    def _target_not_found(self, jid, ga_id, client, inputs):
+        """The game does not find the city although the island was not read, or still showed it."""
+        left = self._read_target(jid, ga_id, client, inputs)
+        if left:
+            return self._target_lost(jid, inputs, left)
+        tries = _parse_int(inputs.get("_not_found")) + 1
+        if tries < NOT_FOUND_TRIES:
+            self.log(jid, "warn", f"[Raid] O jogo não encontrou a cidade-alvo ({tries}/{NOT_FOUND_TRIES}). Nova tentativa em 5 min.")
+            return RunnerResult(success=True, reschedule_seconds=ERROR_RESCHEDULE, reschedule_inputs={**inputs, "_not_found": tries})
+        self.log(jid, "warn", "[Raid] O jogo continua sem encontrar a cidade-alvo. Saque encerrado.")
+        return self._next_target(jid, inputs)
+
     def _next_target(self, jid, inputs):
         if inputs.get("_missing_report"):
             return RunnerResult(success=False, data={"error": "missing_combat_report"})
@@ -874,7 +912,7 @@ class RaidCityRunner(BaseRunner):
         if inputs.get("raid_paused"):
             return RunnerResult(success=True, reschedule_seconds=120, reschedule_inputs={
                 **inputs, "_phase": "send", "raid_skip": True, "_blockade_origin": ""})
-        self.log(jid, "info", "[Raid] Alvo concluído. Revalidando a próxima cidade da fila.")
+        self.log(jid, "info", "[Raid] Revalidando a próxima cidade da fila.")
         # The Hub owns the confirmed list. Never carry combat or shipment state into another city.
         return RunnerResult(success=True, reschedule_seconds=30, reschedule_inputs={"_advance_raid": True})
 

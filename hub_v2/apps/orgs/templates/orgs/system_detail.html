@@ -42,7 +42,7 @@
   {% if row.is_platform %}
   <div class="card sx-stat"><small>Membros</small><b>{{ row.members|length }}</b></div>
   {% else %}
-  <div class="card sx-stat"><small>Proxies · agente</small><b>{{ row.proxies_on }}<span> · </span>{{ row.agents_on }}</b></div>
+  <div class="card sx-stat"><small>Contas com recursos</small><b>{{ row.platform_used }}{% if row.platform_limit != None %}<span>/{{ row.platform_limit }}</span>{% endif %}</b></div>
   {% endif %}
 </div>
 
@@ -75,6 +75,26 @@
     <div class="sx-row">
       {% if row.state.code == 'exempt' %}<button class="sx-pill" name="action" value="unexempt">Retirar</button>
       {% else %}<button class="sx-pill" name="action" value="exempt">Isentar</button>{% endif %}
+    </div>
+  </form>
+
+  <form method="post" class="card sx-tile" hx-boost="false">{% csrf_token %}
+    <h3><i class="bi bi-speedometer2"></i> Contas com agente ou proxies</h3>
+    <div class="big">{{ row.platform_used }}{% if row.platform_limit != None %} de {{ row.platform_limit }}{% else %} · sem limite{% endif %}</div>
+    <div class="sx-row">
+      <input type="number" name="lobbies" class="form-input" style="max-width:5rem;padding:.25rem .5rem;" min="0" max="500" required
+             value="{{ row.billing.platform_lobby_limit|default_if_none:'' }}" placeholder="{{ row.platform_limit|default_if_none:'—' }}">
+      <button class="sx-pill on" name="action" value="lobby_limit">Salvar</button>
+      {% if row.billing.platform_lobby_limit != None %}<button class="sx-pill" name="action" value="lobby_limit_off" formnovalidate>Padrão</button>{% endif %}
+    </div>
+  </form>
+
+  <form method="post" class="card sx-tile" hx-boost="false">{% csrf_token %}
+    <h3><i class="bi bi-people"></i> Espionagem compartilhada</h3>
+    <div class="big">{% if row.sharing == "blocked" %}bloqueada{% elif row.sharing == "on" %}participa{% else %}não participa{% endif %}</div>
+    <div class="sx-row">
+      {% if row.sharing == "blocked" %}<button class="sx-pill on" name="action" value="sharing_on">Desbloquear</button>
+      {% else %}<button class="sx-pill" name="action" value="sharing_off">{% if row.sharing == "on" %}Tirar{% else %}Bloquear{% endif %}</button>{% endif %}
     </div>
   </form>
 
@@ -131,6 +151,21 @@
     {% empty %}<div class="sx-acc text-muted text-sm">Nenhuma conta</div>{% endfor %}
   </div>
 </section>
+
+{% if charges or row.billing.subscription_id %}
+<section class="card mb-5">
+  <div class="card-header" style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;"><h2 class="font-semibold" style="flex:1"><i class="bi bi-cash-coin"></i> Cobrança</h2>
+    {% if row.billing.subscription_id %}<form method="post" hx-boost="false" class="sx-row">{% csrf_token %}
+      {% if billing_check.fix %}<button class="sx-pill on" name="action" value="billing_fix">Corrigir próxima cobrança</button>{% endif %}
+      <button class="sx-pill" name="action" value="billing_check"><i class="bi bi-arrow-left-right"></i> Conferir com o Asaas</button></form>{% endif %}
+  </div>
+  {% for line in billing_check.rows %}
+  <div class="sx-acc"><i class="bi {% if line.ok %}bi-check-circle{% else %}bi-exclamation-triangle{% endif %}" style="color: {% if line.ok %}var(--t-2f6b2f, #2f6b2f){% else %}var(--t-9a3b2e, #9a3b2e){% endif %};"></i>
+    <b class="text-ink" style="flex:1">{{ line.name }}</b><span class="text-sm">IkaHub {{ line.here }}</span><span class="text-sm">Asaas {{ line.there }}</span></div>
+  {% endfor %}
+  <div style="padding: 0 1.1rem 1rem;">{% include "billing/_charges.html" with refunds=True %}</div>
+</section>
+{% endif %}
 
 <section class="card mb-5">
   <div class="card-header"><h2 class="font-semibold"><i class="bi bi-people"></i> Membros</h2></div>

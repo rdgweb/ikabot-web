@@ -1217,28 +1217,30 @@ def _raid_cities_for_select(cities: list) -> list:
 
 def _raid_context(ga, initial: dict | None = None) -> dict:
     """Build raid form context — target city intel from latest spy reports."""
-    from apps.espionage.models import SpyReport
     initial = initial or {}
     target_city_id = str(initial.get("target_city_id") or "").strip()
 
     raid_target = None
     if target_city_id:
+        from apps.espionage.services.sharing import readings
+
+        known = readings(ga.account.organization, ga.server_id)
         # Latest successful report for resources (mission 5)
         res_report = (
-            SpyReport.objects
+            known
             .filter(target_city_id=target_city_id, mission_id=5)
             .order_by("-created_at")
             .first()
         )
         # Latest report for troops (mission 6)
         troop_report = (
-            SpyReport.objects
+            known
             .filter(target_city_id=target_city_id, mission_id__in=[6, 7])
             .order_by("-created_at")
             .first()
         )
         any_report = res_report or troop_report or (
-            SpyReport.objects.filter(target_city_id=target_city_id).order_by("-created_at").first()
+            known.filter(target_city_id=target_city_id).order_by("-created_at").first()
         )
 
         if any_report:
@@ -1462,6 +1464,10 @@ def _abandon_colony_context(all_cities: list, selected_city_id: str = "") -> dic
 
 
 def _latest_world_dump_for_ga(ga: GameAccount):
+    from apps.worldintel.services.shared_map import newest, shared_ids
+
+    if ga.server_id in shared_ids(ga.account.organization):                    # N-423
+        return newest(ga.account.organization, ga.server_id), "server"
     exact = (
         WorldDump.objects.filter(game_account=ga)
         .order_by("-captured_at")
@@ -2695,7 +2701,6 @@ class RaidCityLookupView(LoginRequiredMixin, View):
 
     def get(self, request):
         from apps.worldintel.models import WorldDump, WorldDumpCity
-        from apps.espionage.models import SpyReport
         from django.utils import timezone
 
         ga_id    = (request.GET.get("raid_ga") or request.GET.get("ga") or "").strip()
@@ -2713,6 +2718,7 @@ class RaidCityLookupView(LoginRequiredMixin, View):
                 error = "Coordenadas inválidas."
             else:
                 # Get latest dump
+                ga = None
                 qs = WorldDump.objects.filter(status="complete").order_by("-captured_at")
                 if ga_id:
                     try:
@@ -2720,7 +2726,13 @@ class RaidCityLookupView(LoginRequiredMixin, View):
                         qs = qs.filter(game_account__server_id=ga.server_id)
                     except GameAccount.DoesNotExist:
                         pass
+                from apps.espionage.services.sharing import readings
+                from apps.worldintel.services.shared_map import newest
+
                 dump = qs.first()
+                if ga is not None:
+                    dump = newest(ga.account.organization, ga.server_id, dump)
+                known = readings(dump.account.organization, dump.game_account.server_id) if dump and dump.game_account else None
 
                 if dump:
                     # Collect own city IDs to exclude
@@ -2759,9 +2771,8 @@ class RaidCityLookupView(LoginRequiredMixin, View):
                         player_scores[p.owner_id] = p.army_score
 
                     for city in city_qs:
-                        has_intel = SpyReport.objects.filter(
-                            target_city_id=city.game_city_id, expires_at__gt=now
-                        ).exists()
+                        has_intel = known is not None and known.filter(
+                            target_city_id=city.game_city_id, expires_at__gt=now).exists()
                         cities.append({
                             "game_city_id": city.game_city_id,
                             "name":         city.name,
@@ -3401,6 +3412,12 @@ class JobSubmitView(LoginRequiredMixin, View):
         inputs = form.get_inputs_json()
         if int(action_code) == 17:
             inputs = self._normalize_piracy_inputs(inputs, request)
+        if int(action_code) == 602 and inputs.get("dump_mode") == "region":
+            from apps.worldintel.services.shared_map import why_not_another
+
+            not_needed = why_not_another(ga.account.organization, ga.server_id)               # N-423: one map per world
+            if not_needed:
+                return self._error(not_needed)
         if int(action_code) == 821:
             error_message = self._validate_abandon_colony_inputs(form, request, construction_cities)
             if error_message:

@@ -290,14 +290,15 @@ def thread(ga, player_id: str, name: str, opened) -> list[dict]:
 
 def find_players(ga, text: str, limit: int = 8) -> list[dict]:
     """Who a new message can go to: the character's friends first, then the newest reading of the world."""
-    from apps.worldintel.models import WorldDump, WorldDumpPlayer
+    from apps.worldintel.models import WorldDumpPlayer
+    from apps.worldintel.services.shared_map import newest
 
     wanted, found = _plain(text), OrderedDict()
     shot = FriendsSnapshot.objects.filter(game_account=ga).first()
     for f in shot.friends if shot else ():
         if wanted in _plain(f.get("name")):
             found[str(f["id"])] = {"id": str(f["id"]), "name": f["name"], "ally": f.get("ally", ""), "friend": True}
-    dump = WorldDump.objects.filter(game_account__server_id=ga.server_id).order_by("-captured_at").first()
+    dump = newest(ga.account.organization, ga.server_id)
     if dump and len(wanted) >= 2:
         for p in WorldDumpPlayer.objects.filter(dump=dump, owner_name__icontains=text.strip()).order_by("owner_name")[:limit]:
             found.setdefault(p.owner_id, {"id": p.owner_id, "name": p.owner_name, "ally": p.ally_tag, "friend": False})
@@ -404,13 +405,14 @@ def _partners() -> dict:
 
 def _places(people: list[dict]) -> None:
     """The cities of each friend in the newest world reading."""
-    from apps.worldintel.models import WorldDump, WorldDumpCity
+    from apps.worldintel.models import WorldDumpCity
+    from apps.worldintel.services.shared_map import in_use
 
     for p in people:
         p["cities"] = []
     for server in {p["server"] for p in people}:
         here = {p["id"]: p for p in people if p["server"] == server}
-        dump = WorldDump.objects.filter(game_account__server_id=server).order_by("-captured_at").first()
+        dump = in_use(server)
         if dump:
             for c in WorldDumpCity.objects.filter(dump=dump, owner_id__in=list(here)).select_related("island").order_by("-level"):
                 here[c.owner_id]["cities"].append({"name": c.name, "x": c.island.x, "y": c.island.y, "level": c.level})

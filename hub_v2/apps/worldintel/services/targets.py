@@ -10,7 +10,6 @@ RESOURCES = (("wood", "Madeira", "game/resources/icon_wood.png"), ("wine", "Vinh
              ("sulfur", "Enxofre", "game/resources/icon_sulfur.png"))
 RAID = 1008
 PIRACY = 17
-EXPIRED_DAYS = 7                    # N-420: how long a city whose reading ran out stays in "Vencidos", to be spied again
 TABS = (("open", "Disponíveis", "bi-gem"), ("raiding", "Em saque", "bi-arrow-right-circle"),
         ("expired", "Vencidos", "bi-hourglass-bottom"), ("ignored", "Ignorados", "bi-eye-slash"))
 
@@ -89,6 +88,23 @@ def _accounts_by_trip(own, target) -> list[dict]:
     return sorted(rows, key=lambda r: r["trip"])
 
 
+def _gone_cities(organization, server_id: str, dump_city: dict, latest: dict) -> set:
+    """N-422: spied cities that a later reading of their island no longer has (deleted accounts leave the map)."""
+    from apps.worldintel.models import WorldDump, WorldDumpCity, WorldDumpIsland
+
+    from .shared_map import newest, shared_ids
+
+    dump = newest(organization, server_id) if server_id in shared_ids(organization) else WorldDump.objects.filter(
+        account__organization=organization, game_account__server_id=server_id, status="complete").order_by("-captured_at").first()
+    if dump is None or not dump_city:
+        return set()
+    here = set(WorldDumpCity.objects.filter(dump=dump, game_city_id__in=list(dump_city)).values_list("game_city_id", flat=True))
+    missing = {cid: row[0] for cid, row in dump_city.items() if cid not in here}
+    read = {island: at or dump.captured_at for island, at in WorldDumpIsland.objects.filter(
+        dump=dump, island_id__in=set(missing.values())).values_list("island_id", "refreshed_at")} if missing else {}
+    return {cid for cid, island in missing.items() if island in read and read[island] > latest[cid].created_at}
+
+
 def tab_of(target: dict) -> str:
     """N-420: where a target is shown. A city being raided, or in a queue, is always under "Em saque"."""
     if target["state"] == "raiding":
@@ -119,11 +135,8 @@ def raid_targets(organization, server_id: str, *, min_total: int, order: str = "
     nearest city, and alert and raid state; richest first (or by one resource, or nearest). Possible multi accounts
     come marked and last. `expired` also takes readings past their validity (a queue already confirmed).
     `tabs` (N-420, the page) also takes what is being raided, whatever its reading, stock and defense, and the readings
-    that ran out in the last EXPIRED_DAYS.
+    that ran out, however long ago (N-421): a city leaves "Vencidos" only when it is spied again.
     Everything is read in a few queries: the page shows hundreds of targets."""
-    from datetime import timedelta
-
-    from django.db.models import Q
     from django.templatetags.static import static
 
     from apps.espionage.api.views import _guess_wall_level_from_city_level
@@ -138,19 +151,20 @@ def raid_targets(organization, server_id: str, *, min_total: int, order: str = "
 
     now = timezone.now()
     latest = {}
-    reports = SpyReport.objects.filter(shown_records(), mission_id=5, game_account__server_id=server_id,
-                                       game_account__account__organization=organization)
+    from apps.espionage.services.sharing import readings
+
+    from .shared_map import rows_of
+
+    reports = readings(organization, server_id).filter(shown_records(), mission_id=5)
     jobs = Job.objects.filter(action_code=RAID, game_account__server_id=server_id, account__organization=organization)
     raiding, waiting = _raids_under_way(jobs)
-    if tabs:
-        reports = reports.filter(Q(expires_at__gt=now - timedelta(days=EXPIRED_DAYS)) | Q(target_city_id__in=list(raiding)))
-    elif not expired:
+    if not (tabs or expired):
         reports = reports.filter(expires_at__gt=now)
     if city_ids is not None:
         reports = reports.filter(target_city_id__in=city_ids)
     for report in (reports
-                   .filter(_success_q()).select_related("game_account").order_by("created_at", "pk")
-                   .only("game_account__name", "report_id", "target_city_id", "target_city_name", "target_owner", "target_owner_id", "target_x", "target_y",
+                   .filter(_success_q()).select_related("game_account__account").order_by("created_at", "pk")
+                   .only("game_account__name", "game_account__account__organization_id", "report_id", "target_city_id", "target_city_name", "target_owner", "target_owner_id", "target_x", "target_y",
                          "data_json", "date_str", "created_at", "expires_at")):
         latest[report.target_city_id] = report
     loot = looted_since(organization, server_id, latest)
@@ -163,8 +177,9 @@ def raid_targets(organization, server_id: str, *, min_total: int, order: str = "
     spied = latest_garrisons(organization, server_id, ids)
     garrison = adjusted_garrisons(organization, server_id, spied)
     dump_city = {cid: (island, level, ally) for cid, island, level, ally in WorldDumpCity.objects.filter(
-        game_city_id__in=ids, dump__game_account__server_id=server_id, dump__account__organization=organization).order_by("dump__captured_at")
+        rows_of(organization), game_city_id__in=ids, dump__game_account__server_id=server_id).order_by("dump__captured_at")
         .values_list("game_city_id", "island__island_id", "level", "ally_tag")}
+    gone = _gone_cities(organization, server_id, dump_city, latest)
     # Job creation alone does not mean that the agent sent an army.
     from apps.jobs.models import JobLog
 
@@ -205,8 +220,11 @@ def raid_targets(organization, server_id: str, *, min_total: int, order: str = "
 
     out = []
     for city_id, report, total, data in rows:
+        if city_id in gone and not (tabs and city_id in raiding):
+            continue
         if is_marked(report.target_owner_id, report.target_owner, mates):
             continue                                                  # N-412: a friend is never a target
+        shared = report.game_account.account.organization_id != organization.pk       # N-423: nothing of who spied is shown
         defense, changes = garrison.get(city_id, ({}, ""))
         troops, ships, units = _defense(defense)
         # A city whose garrison was never spied is unknown, not undefended.
@@ -253,7 +271,7 @@ def raid_targets(organization, server_id: str, *, min_total: int, order: str = "
             "defense_changes": changes,
             "wall": _guess_wall_level_from_city_level(level) if level else None,
             "trip": trip, "trip_human": travel.human(trip) if trip else "", "origin": origin, "accounts": accounts,
-            "report_pk": str(report.pk), "scout": report.game_account.name,
+            "report_pk": "" if shared else str(report.pk), "scout": "" if shared else report.game_account.name, "shared": shared,
             "queue_position": waiting.get(city_id), "raiding_by": ", ".join(dict.fromkeys(filter(None, raiding.get(city_id, [])))),
             "expired": bool(report.expires_at and report.expires_at <= now),
             "ignored": ignored, "ignore_reasons": reasons, "state": state, "multi": is_marked(report.target_owner_id, report.target_owner, multi),
@@ -265,7 +283,7 @@ def raid_targets(organization, server_id: str, *, min_total: int, order: str = "
         out.sort(key=lambda t: (t["multi"], -next(r["amount"] for r in t["resources"] if r["key"] == order)))
     else:
         out.sort(key=lambda t: (t["multi"], -t["total"]))
-    return {"targets": out, "count": len(out)}
+    return {"targets": out, "count": len(out), "gone": gone}
 
 
 # what the list can be sorted by, with the direction each one starts in

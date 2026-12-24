@@ -27,7 +27,7 @@
     <div style="min-width: 0;">
       <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Ouro</p>
       <p class="text-base font-bold ik-pv" style="color: var(--ik-ink);" x-text="fmt(kpi.gold)">{{ kpi.gold|intcomma }}</p>
-      <p :style="'font-size: 10px; font-weight: 700; line-height: 1.3; color:' + (kpi.income >= 0 ? '#2d7a2d' : '#b3402f')" title="Ritmo atual do ouro (renda líquida)" x-text="(kpi.income > 0 ? '+' : (kpi.income < 0 ? '−' : '')) + compactFmt(Math.abs(kpi.income)) + '/h'"></p>
+      <p :style="'font-size: 10px; font-weight: 700; line-height: 1.3; color:' + (kpi.income > 0 ? '#2d7a2d' : (kpi.income < 0 ? '#b3402f' : '#8a7a60'))" title="Ritmo atual do ouro (renda líquida)"><i class="bi" :class="kpi.income > 0 ? 'bi-graph-up-arrow' : (kpi.income < 0 ? 'bi-graph-down-arrow' : 'bi-dash-lg')"></i> <span x-text="(kpi.income > 0 ? '+' : (kpi.income < 0 ? '−' : '')) + compactFmt(Math.abs(kpi.income)) + '/h'"></span></p>
       <p :style="'font-size: 10px; font-weight: 600; line-height: 1.2; min-height: 12px; color:' + kpiTrend('gold').color" :title="kpiTrend('gold').title" x-text="kpiTrend('gold').text"></p>
     </div>
   </div>
@@ -38,7 +38,7 @@
     </span>
     <div style="min-width: 0;">
       <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Renda/h</p>
-      <p class="text-base font-bold ik-pv" :style="'color:' + (kpi.income >= 0 ? '#2d7a2d' : '#b3402f')" x-text="(kpi.income > 0 ? '+' : '') + fmt(kpi.income)">{{ kpi.income|intcomma }}</p>
+      <p class="text-base font-bold ik-pv" :style="'color:' + (kpi.income > 0 ? '#2d7a2d' : (kpi.income < 0 ? '#b3402f' : '#8a7a60'))" x-text="(kpi.income > 0 ? '+' : '') + fmt(kpi.income)">{{ kpi.income|intcomma }}</p>
       <p :style="'font-size: 10px; font-weight: 600; line-height: 1.2; min-height: 12px; color:' + kpiTrend('income').color" :title="kpiTrend('income').title" x-text="kpiTrend('income').text"></p>
     </div>
   </div>

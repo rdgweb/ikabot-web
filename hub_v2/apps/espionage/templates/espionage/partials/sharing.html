@@ -1,0 +1,25 @@
+{% load humanize %}
+<style>
+  .sh-card{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid var(--ik-line);border-radius:12px;background:var(--b-fffdf8, #fffdf8);padding:10px 12px;margin-bottom:12px}
+  .sh-card i.lead{font-size:18px;color:var(--ik-sea)}
+  .sh-card h2{font-size:15px;font-weight:700;color:var(--t-3b2f22, #3b2f22);margin:0}
+  .sh-card .nums{display:flex;gap:16px;margin-left:auto;font-size:12px;color:var(--t-7a6a55, #7a6a55)}
+  .sh-card .nums b{color:var(--t-3b2f22, #3b2f22);font-size:14px;font-variant-numeric:tabular-nums}
+  .sh-switch{position:relative;width:42px;height:24px;border-radius:999px;border:0;cursor:pointer;background:var(--b-cfc6b4, #cfc6b4);flex-shrink:0}
+  .sh-switch::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--b-ffffff, #fff);transition:transform .15s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+  .sh-switch.on{background:var(--b-5f9a56, #5f9a56)}
+  .sh-switch.on::after{transform:translateX(18px)}
+  .sh-switch:focus-visible{outline:2px solid var(--ik-sea);outline-offset:2px}
+  .sh-switch:disabled{opacity:.6;cursor:default}
+  @media (max-width:640px){.sh-card .nums{order:3;width:100%;margin-left:0}.sh-card form{margin-left:auto}}
+</style>
+<div class="sh-card">
+  <i class="bi bi-people lead"></i>
+  <h2>Espionagem compartilhada</h2>
+  <div class="nums">{% if on %}<span><b>{{ received|intcomma }}</b> recebidas</span><span><b>{{ offered|intcomma }}</b> oferecidas</span>{% elif blocked %}<span>Suspensa pela administração</span>{% else %}<span>Desligada</span>{% endif %}</div>
+  <form hx-post="{% url 'espionage:sharing' %}" hx-target="#spy-sharing" hx-swap="innerHTML" hx-push-url="false"
+        {% if not on %}hx-confirm="Suas leituras válidas e o mapa do mundo passam a servir a quem também participa, sem mostrar quem espionou. Você recebe os deles. Ligar?"{% endif %}>
+    {% csrf_token %}<input type="hidden" name="on" value="{% if on %}0{% else %}1{% endif %}">
+    <button type="submit" class="sh-switch{% if on %} on{% endif %}" role="switch" aria-checked="{% if on %}true{% else %}false{% endif %}" aria-label="Espionagem compartilhada"{% if blocked %} disabled title="Fale com o suporte"{% elif not may_change %} disabled title="Só o dono da organização muda"{% endif %}></button>
+  </form>
+</div>

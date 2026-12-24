@@ -15,8 +15,8 @@
         hx-vals='{"account_id": "{{ account.pk }}", "action_code": "101"}'
         hx-swap="none"
         data-tour="discover"
-        class="btn btn-primary btn-sm" title="Descobrir personagens no lobby Gameforge">
-  <i class="bi bi-search"></i> Discover Characters
+        class="btn btn-primary btn-sm" title="Entra no lobby e traz os personagens da conta">
+  <i class="bi bi-search"></i> Buscar personagens
 </button>
 <a href="{% url 'accounts:account-edit' account.pk %}" class="btn btn-secondary btn-sm">
   <i class="bi bi-pencil"></i> Editar
@@ -48,6 +48,7 @@
 {% endblock %}
 
 {% block detail_main %}
+{% include "accounts/partials/first_login.html" %}
 <div class="card mb-4">
   <h3 class="text-sm font-semibold text-ink mb-3">Informações do Lobby</h3>
   <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
@@ -205,13 +206,14 @@
             {% else %}
               <span class="badge badge-secondary">Inativo</span>
             {% endif %}
+            {% if ga.login_wait and ga.active %}<div class="text-xs text-muted" style="margin-top:3px; white-space:nowrap" title="{{ ga.login_wait.label }}"><i class="bi {{ ga.login_wait.icon }}"></i> login às {{ ga.login_wait.until_text }}</div>{% endif %}
           </td>
           <td class="py-2 px-2 text-center">
             <div class="flex items-center justify-center gap-1">
               <button hx-post="{% url 'game:run-action' %}"
                       hx-vals='{"game_account_id": "{{ ga.pk }}", "action_code": "100"}'
                       hx-swap="none"
-                      class="btn btn-secondary btn-sm !px-2 !py-0.5" title="Check Status">
+                      class="btn btn-secondary btn-sm !px-2 !py-0.5" title="Verificar Status">
                 <i class="bi bi-arrow-clockwise text-[10px]"></i>
               </button>
               <button type="button"
@@ -237,7 +239,7 @@
   <div class="text-center py-6 text-sm text-muted">
     <i class="bi bi-info-circle text-lg block mb-2"></i>
     Nenhuma conta de jogo encontrada.
-    <p class="text-xs mt-1">Clique em "Discover Characters" para buscar os personagens no lobby.</p>
+    <p class="text-xs mt-1">Eles chegam quando o login no lobby entra.</p>
   </div>
   {% endif %}
 </div>

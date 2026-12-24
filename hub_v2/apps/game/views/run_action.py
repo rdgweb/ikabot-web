@@ -20,11 +20,11 @@ from apps.jobs.services.workflows import create_job_with_workflow
 from apps.jobs.services.eligibility import enabled_game_accounts
 
 ACTION_NAMES = {
-    100: "Check Status",
-    101: "Discover Characters",
-    102: "Donate",
-    103: "Login Daily",
-    602: "Dump Mundo",
+    100: "Verificar Status",
+    101: "Buscar personagens",
+    102: "Doação",
+    103: "Login Diário",
+    602: "Mapa do mundo",
     9002: "Revolta",
 }
 

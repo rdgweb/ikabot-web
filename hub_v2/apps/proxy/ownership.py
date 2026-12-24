@@ -189,6 +189,20 @@ def reserve(account, proxy) -> bool:
         return False
 
 
+def only_its_own(account) -> bool:
+    """N-301: the account never falls back to its agent's proxy: another account lives there, and this one has
+    (or had) a proxy of its own, or the agent's proxy is another account's."""
+    from apps.accounts.models import Account
+
+    AccountProxyReservation, _, ProxyProfile = _models()
+    if not account.node_id or not Account._base_manager.filter(node_id=account.node_id, active=True).exclude(pk=account.pk).exists():
+        return False
+    mine = Q(owner_account=account) | Q(lent_to=account) | Q(account_reservation__account=account)
+    others = (Q(owner_account__isnull=False) | Q(lent_to__isnull=False) | Q(account_reservation__isnull=False)) & ~mine
+    return (account.platform_proxies or ProxyProfile._base_manager.filter(mine).exists()
+            or ProxyProfile._base_manager.filter(others, assigned_node_id=account.node_id).exists())
+
+
 def release(proxy, now=None) -> bool:
     """'Liberar': a parked proxy is free again (its history stays; its addresses stop blocking)."""
     AccountProxyReservation, ProxyPeriod, ProxyProfile = _models()

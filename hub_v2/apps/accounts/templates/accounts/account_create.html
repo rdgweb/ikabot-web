@@ -40,7 +40,7 @@
 {% endfor %}
 
 {# N-318: "Agente da plataforma" asks for the node without reloading, so what was typed stays #}
-<form method="post" x-data="{ node: '{{ form.node.value|default_if_none:'' }}', platformIds: {{ platform_node_ids|safe }}, picked: '', busy: false, platformError: '',
+<form method="post" x-data="{ node: '{{ form.node.value|default_if_none:'' }}', platformIds: {{ platform_node_ids|safe }}, picked: '', until: '{% if platform_held %}{{ platform_held.expires_at|date:"d/m" }} às {{ platform_held.expires_at|date:"H:i" }}{% endif %}', busy: false, platformError: '',
   async usePlatform() {
     const f = document.getElementById('ac-platform-node');
     this.busy = true; this.platformError = '';
@@ -52,7 +52,7 @@
       const sel = this.$root.querySelector('select[name=node]');
       if (sel && !sel.querySelector('option[value=&quot;' + d.node + '&quot;]')) sel.add(new Option(d.name + ' · agente da plataforma', d.node));
       if (!this.platformIds.includes(d.node)) this.platformIds.push(d.node);
-      this.node = d.node; this.picked = d.name;
+      this.node = d.node; this.picked = d.name; this.until = d.until || '';
     } catch (e) { this.platformError = 'Não foi possível usar o agente da plataforma agora.'; }
     finally { this.busy = false; }
   } }">
@@ -80,7 +80,7 @@
         <p class="form-error" x-show="platformError" x-cloak><i class="bi bi-exclamation-circle"></i> <span x-text="platformError"></span></p>
         <div class="ac-note" x-show="platformIds.includes(node)" x-cloak>
           <i class="bi bi-cloud-check"></i>
-          <span>Agente da plataforma: ao criar a conta, os proxies e o agente ligam sozinhos{% if platform_offer.free %}, sem cobrança durante o teste{% endif %}.</span>
+          <span><b x-show="until">Reservado até <span x-text="until"></span>.</b> Agente e proxy ligam com a conta{% if platform_offer.free %}, sem cobrança durante o teste{% endif %}.</span>
         </div>
         <div style="display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem;">
           {% if platform_offer.offered and not platform_node_ids %}
@@ -92,7 +92,7 @@
         <p class="text-sm text-muted" style="margin: 0 0 .8rem;">Nenhum nó ainda. Escolha quem vai jogar por esta conta:</p>
         <div class="ac-note" x-show="picked" x-cloak>
           <i class="bi bi-cloud-check"></i>
-          <span>Agente da plataforma escolhido: ao criar a conta, os proxies e o agente ligam sozinhos{% if platform_offer.free %}, sem cobrança durante o teste{% endif %}.</span>
+          <span><b>Reservado até <span x-text="until"></span>.</b> Agente e proxy ligam com a conta{% if platform_offer.free %}, sem cobrança durante o teste{% endif %}.</span>
         </div>
         <div class="ac-who" x-show="!picked">
           {% if platform_offer.offered %}
@@ -103,7 +103,7 @@
           {% endif %}
           <a href="{% url 'accounts:node-create' %}" class="ac-choice">
             <b><i class="bi bi-pc-display"></i> Meu agente</b>
-            <span>Roda no seu computador ou servidor com Docker; o hub mostra o comando de instalação.</span>
+            <span>Roda no seu computador com Windows ou em um servidor com Docker.</span>
           </a>
         </div>
         <input type="hidden" name="node" :value="node">

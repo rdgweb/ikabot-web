@@ -24,6 +24,7 @@ from .accounts import (
     AccountEditView,
     AccountDeleteView,
     AccountToggleView,
+    AccountFirstLoginView,
     GameAccountToggleView,
     GameAccountAvatarView,
     GameAccountBuildTimeView,

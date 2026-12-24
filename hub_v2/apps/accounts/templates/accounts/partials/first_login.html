@@ -1,0 +1,44 @@
+{% comment %}N-318: the first access of the account — agent, route, login, characters — and what to do when it stops.
+Renews itself while the login goes on; when it ends the page comes again with the characters.{% endcomment %}
+{% if first_login %}
+{% url 'accounts:account-first-login' account.pk as fl_url %}
+<section id="first-login" class="fl fl-{{ first_login.state }}" aria-live="polite"
+         {% if first_login.pending %}hx-get="{{ fl_url }}" hx-trigger="every 5s" hx-target="#first-login" hx-swap="outerHTML" hx-push-url="false"{% endif %}>
+  {% include "accounts/partials/first_login_style.html" %}
+  <div class="fl-steps">
+    {% for step in first_login.steps %}
+    <div class="fl-step {{ step.state }}">
+      <span class="fl-dot"><i class="bi {% if step.state == 'ok' %}bi-check-lg{% elif step.state == 'bad' %}bi-x-lg{% else %}{{ step.icon }}{% endif %}" aria-hidden="true"></i></span>
+      <b>{{ step.label }}</b>
+      {% if step.link %}<a href="{{ step.link }}">{{ step.text }} <i class="bi bi-arrow-right"></i></a>{% else %}<span>{{ step.text }}</span>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <div class="fl-end">
+    <div>
+      <strong>{{ first_login.title }}{% if first_login.when %} para {{ first_login.when|date:"H:i" }}{% endif %}</strong>
+      {% if first_login.next %}<p>{{ first_login.next }}</p>{% elif first_login.token_refused %}<p>O token do lobby não vale mais; a conta entrou com a senha.</p>{% endif %}
+    </div>
+    {% if first_login.can_retry and not first_login.retry %}
+    <form hx-post="{{ fl_url }}" hx-target="#first-login" hx-swap="outerHTML" hx-push-url="false" hx-disabled-elt="find button">{% csrf_token %}
+      <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-arrow-repeat"></i> Tentar de novo</button></form>
+    {% endif %}
+  </div>
+  {% if first_login.can_retry and first_login.retry %}
+  <form class="fl-form" hx-post="{{ fl_url }}" hx-target="#first-login" hx-swap="outerHTML" hx-push-url="false" hx-disabled-elt="find button[type=submit]" autocomplete="off">
+    {% csrf_token %}
+    <div class="fl-ways">
+      <div><label for="fl-token">Token do lobby</label>
+        <input id="fl-token" name="gf_token" class="form-input" placeholder="gf-token-production" autocomplete="off" spellcheck="false"></div>
+      {% if first_login.retry != "token" %}
+      <div><label for="fl-pass">Senha do GameForge</label>
+        <input id="fl-pass" name="password" type="password" class="form-input" autocomplete="new-password"></div>
+      {% endif %}
+    </div>
+    {% if error %}<p class="form-error" role="alert"><i class="bi bi-exclamation-circle"></i> {{ error }}</p>{% endif %}
+    <details><summary>Como pegar o token</summary>{% include "accounts/partials/gftoken_help.html" %}</details>
+    <footer><button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-arrow-repeat"></i> {% if first_login.state == "idle" %}Testar login{% else %}Tentar de novo{% endif %}</button></footer>
+  </form>
+  {% endif %}
+</section>
+{% endif %}

@@ -48,7 +48,8 @@ class ProxiesView(OrgPage):
         from apps.accounts.models import Account
         from apps.billing import plans
         from apps.billing.services import account_for, free_addons, subscribed
-        from apps.accounts import platform_agent
+        from apps.accounts import platform_agent, platform_hosts
+        from apps.billing.quotas import platform_in_use, platform_limit
         from apps.proxy import platform
         from apps.diplomacy.exit_ips import mask
         from apps.proxy.models import AccountProxyReservation, ProxyProfile
@@ -114,8 +115,10 @@ class ProxiesView(OrgPage):
             "own": own, "own_ok": sum(1 for proxy in own if proxy.active and proxy.last_test_status is True),
             "rows": rows, "addon_price": plans.brl(plans.ADDON_PROXIES), "subscribed": subscribed(billing),
             "available": platform.accounts_available(), "is_platform": getattr(organization, "slug", DEFAULT_SLUG) == DEFAULT_SLUG,
-            "agent_price": plans.brl(plans.ADDON_AGENT), "agent_slots": platform_agent.slots_left(),
-            "agent_offered": platform_agent.host() is not None,
+            "agent_price": plans.brl(plans.ADDON_AGENT), "accounts_per_agent": plans.ACCOUNTS_PER_AGENT,
+            "agent_slots": platform_agent.slots_left() or platform_agent.seats_left(organization),
+            "agent_offered": bool(platform_hosts.machines()),
+            "platform_used": platform_in_use(organization), "platform_limit": platform_limit(organization),
         })
         return ctx
 

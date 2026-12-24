@@ -37,7 +37,9 @@ class PlatformAgentRequestTests(Base):
         self._work_in_org(self.tester)
         response = self.client.post("/accounts/nodes/plataforma/", HTTP_ACCEPT="application/json")
         node = Node._base_manager.get(organization=self.org)
-        self.assertEqual(response.json(), {"node": str(node.pk), "name": node.name})
+        answer = response.json()
+        self.assertEqual((answer["node"], answer["name"]), (str(node.pk), node.name))
+        self.assertTrue(answer["until"])                                         # N-226: how long it is kept
         page = self.client.get("/accounts/create/").content.decode()
         self.assertIn("usePlatform()", page)
         self.assertNotIn('type="submit" form="ac-platform-node"', page)

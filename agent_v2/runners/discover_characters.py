@@ -37,6 +37,9 @@ from runners.base import BaseRunner, RunnerResult
 
 logger = logging.getLogger(__name__)
 
+# N-318: how the account got in, read by the hub's first access panel
+SOURCE_TEXT = {"token": " (pelo token)", "password": " (com e-mail e senha)", "session": " (sessão já aberta)"}
+
 
 @register_runner(101)
 class DiscoverCharactersRunner(BaseRunner):
@@ -107,6 +110,7 @@ class DiscoverCharactersRunner(BaseRunner):
                     password=password,
                     user_agent=user_agent,
                     hint=existing_token,
+                    log=lambda level, message: self.log(jid, level, message),
                 )
             except LoginError as e:
                 self.log(jid, "error", f"Falha na autenticação do lobby: {e}")
@@ -115,7 +119,10 @@ class DiscoverCharactersRunner(BaseRunner):
                     data={"error": "lobby_auth_failed", "detail": str(e)},
                 )
 
-            self.log(jid, "info", "Autenticação no lobby bem-sucedida")
+            source = getattr(auth, "login_source", "")
+            if existing_token and source == "password" and getattr(auth, "token_refused", False) is True:
+                self.log(jid, "warn", "Token do lobby recusado; entrou com e-mail e senha")
+            self.log(jid, "info", "Autenticação no lobby bem-sucedida" + SOURCE_TEXT.get(source, ""))
             if not getattr(auth, "user", None) and auth.validate_token(lobby_token):
                 self.game_sessions.report_lobby_user(aid, auth)      # N-409: a login just made did not read it yet
 
@@ -213,19 +220,9 @@ class DiscoverCharactersRunner(BaseRunner):
             config = self.hub.get_config()
             accounts = config.get("accounts", [])
 
-            # Try exact match first
+            # N-318: only this account's own — another account's login would list its characters here
             for acc in accounts:
-                if acc.get("id") == account_id:
-                    if acc.get("email") and acc.get("password"):
-                        return {
-                            "email": acc["email"],
-                            "password": acc["password"],
-                            "lobby_token": acc.get("gf_token", "") or acc.get("lobby_token", ""),
-                        }
-
-            # Fall back to any account with credentials
-            for acc in accounts:
-                if acc.get("email") and acc.get("password"):
+                if acc.get("id") == account_id and acc.get("email") and acc.get("password"):
                     return {
                         "email": acc["email"],
                         "password": acc["password"],

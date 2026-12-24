@@ -71,6 +71,23 @@ class GoldIncomeConsumersTests(TestCase):
         self.assertIn("Deuses (Pluto)", html)
         self.assertNotIn("{#", html)
 
+    def test_the_arrow_the_color_and_the_words_follow_the_income_not_the_stored_gold(self):
+        """N-305: a rich account losing gold points down; without a reading nothing is guessed."""
+        cases = {
+            "up": ({"gold": 5, "income": 100}, "bi-graph-up-arrow", "+100/h"),
+            "down": ({"gold": 9_000_000, "income": 100, "upkeep": -500}, "bi-graph-down-arrow", "-400/h"),
+            "stable": ({"gold": 9_000_000, "income": 500, "upkeep": -500}, "bi-dash-lg", "0/h"),
+            "missing": ({"gold": 9_000_000}, "bi-question-circle", "sem leitura"),
+        }
+        for state, (base, icon, text) in cases.items():
+            bump_dashboard_cache_version()
+            self.snapshot.base_snapshot = base
+            self.snapshot.save(update_fields=["base_snapshot"])
+            html = self._dashboard().content.decode()
+            chip = html.split(f'data-gold-flow="{state}"', 1)[1].split("pointer-events-none", 1)[0]
+            self.assertIn(icon, chip, state)
+            self.assertIn(text, " ".join(chip.split()), state)
+
     def test_rows_of_the_bonuses_only_appear_when_there_is_one(self):
         self.snapshot.base_snapshot = dict(REAL)
         self.snapshot.save(update_fields=["base_snapshot"])

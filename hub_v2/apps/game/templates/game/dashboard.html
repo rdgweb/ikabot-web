@@ -343,11 +343,11 @@
             </div>
           </span>
           {% endif %}
-          <span class="relative group flex items-center gap-1 {% if card.income > 0 %}text-green-600{% elif card.income < 0 %}text-red-500{% endif %} cursor-help" data-gc-ind="income" {% if "income" not in card.pref.indicators %}data-gc-off{% endif %}>
-            <i class="bi bi-graph-up-arrow"></i> {{ card.income|intcomma }}/h
+          <span class="relative group flex items-center gap-1 {{ card.gold_flow.color }} cursor-help" data-gc-ind="income" data-gold-flow="{{ card.gold_flow.state }}" {% if "income" not in card.pref.indicators %}data-gc-off{% endif %}>
+            <i class="bi {{ card.gold_flow.icon }}" role="img" aria-label="{{ card.gold_flow.label }}"></i> {% if card.gold_flow.state == "missing" %}sem leitura{% else %}{% if card.income > 0 %}+{% endif %}{{ card.income|intcomma }}/h{% endif %}
             {# Financial breakdown tooltip #}
             <div class="pointer-events-none absolute right-0 top-full z-20 mt-1 hidden w-48 rounded-lg border border-[var(--ik-line)] bg-paper p-2.5 text-left shadow-xl group-hover:block">
-              <div class="text-[10px] font-bold text-ink mb-1.5">Detalhamento Financeiro</div>
+              <div class="text-[10px] font-bold text-ink mb-1.5">{{ card.gold_flow.label }}</div>
               <div class="space-y-1">
                 <div class="flex justify-between text-[10px]">
                   <span class="text-muted">Rendimento</span>
@@ -835,7 +835,7 @@
                 hx-vals='{"game_account_id": "{{ card.game_account.pk }}", "action_code": "100"}'
                 hx-swap="none"
                 class="btn btn-primary btn-sm mt-3">
-          <i class="bi bi-arrow-clockwise"></i> Executar Check Status
+          <i class="bi bi-arrow-clockwise"></i> Verificar Status
         </button>
       </div>
       {% endif %}

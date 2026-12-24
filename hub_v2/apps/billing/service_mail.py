@@ -96,20 +96,45 @@ def payment(account, event, obj):
         except (InvalidOperation, KeyError, ValueError):
             amount = "valor disponível no painel"
         queue(account.organization_id, "receipt:" + ref, "Recibo de pagamento",
-              f"Pagamento confirmado pelo Asaas. Referência {ref} · {amount}. Consulte Minha organização › Plano.")
+              f"Pagamento confirmado: {amount}. Veja o recibo em {settings.SITE_URL}/organizacao/plano/recibo/{ref}/")
     elif event in ("PAYMENT_OVERDUE", "PAYMENT_CREDIT_CARD_CAPTURE_REFUSED", "PAYMENT_REPROVED_BY_RISK_ANALYSIS"):
         queue(account.organization_id, "failure:" + ref, "Pagamento vencido" if event == "PAYMENT_OVERDUE" else "Falha no pagamento",
               f"A cobrança {ref} exige atenção. Consulte o pagamento em Minha organização › Plano.")
 
 
+def _how_to_go_on() -> str:
+    """N-425: the plan's page only when customers can open it."""
+    from .services import billing_open
+
+    if billing_open():
+        return f"escolha o seu plano: {settings.SITE_URL}/organizacao/plano/"
+    return f"fale com a gente pelo suporte: {settings.SITE_URL}/suporte/"
+
+
+def trial_ended():
+    """N-425: one message when the trial is over (not to who never had one: the same person signing up again)."""
+    now = timezone.now()
+    for account in BillingAccount.objects.filter(status=BillingAccount.TRIAL, trial_ends_at__lte=now, trial_ends_at__gt=now - timedelta(days=2),
+                                                 organization__active=True):
+        if account.trial_ends_at - account.created_at < timedelta(days=1):
+            continue
+        queue(account.organization_id, "trial-ended:" + account.trial_ends_at.isoformat(), "Seu teste terminou",
+              "Seu teste grátis terminou e as automações pararam.\n\n"
+              "Suas contas, jobs e leituras continuam guardados, e nada foi cobrado.\n\n"
+              f"Para voltar a usar, {_how_to_go_on()}")
+
+
 def trial_notices():
     from apps.settings_app.operations import policy
+    trial_ended()
     now = timezone.now()
     end = now + timedelta(days=policy()["trial_days"])
     for account in BillingAccount.objects.filter(status="trial", trial_ends_at__gt=now, trial_ends_at__lte=end):
         date = timezone.localtime(account.trial_ends_at, timezone.get_default_timezone())
-        queue(account.organization_id, "trial:" + date.isoformat(), "Seu teste está terminando",
-              f"O teste termina em {date:%d/%m/%Y às %H:%M}. Confira as opções em Minha organização › Plano.")
+        queue(account.organization_id, "trial:" + date.isoformat(), f"Seu teste termina em {date:%d/%m}",
+              f"Seu teste grátis termina em {date:%d/%m/%Y às %H:%M}. Depois disso as automações param; "
+              "nada é apagado e nada é cobrado.\n\n"
+              f"Para continuar, {_how_to_go_on()}")
 
 
 def deliver():

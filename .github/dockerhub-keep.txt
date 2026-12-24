@@ -5,3 +5,4 @@ blackoneal/ikabot-web-agent:v0.1.190
 blackoneal/ikabot-web-agent:v0.1.195
 blackoneal/ikabot-web-supervisor:v0.5.0
 blackoneal/ikabot-web-supervisor:v0.4.1
+blackoneal/ikabot-web-supervisor:v0.6.0

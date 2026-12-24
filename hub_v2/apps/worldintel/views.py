@@ -15,6 +15,7 @@ from django.views.generic import TemplateView
 from apps.accounts.models import GameAccount
 
 from .models import WorldDump, WorldDumpCity, WorldDumpIsland, WorldDumpPlayer
+from .services.shared_map import newest, rows_of, shared_map, shared_maps
 from apps.jobs.services.eligibility import enabled_game_accounts
 
 
@@ -41,16 +42,24 @@ class WorldIntelBaseView(LoginRequiredMixin, TemplateView):
         if selected_ga:
             qs = qs.filter(game_account=selected_ga)
         if dump_id:
-            selected = qs.filter(pk=dump_id).first()
+            selected = qs.filter(pk=dump_id).first() or shared_map(self.request.organization, dump_id)
             if selected:
                 return selected
-        return qs.order_by("-captured_at").first()
+        return self._or_shared(qs.order_by("-captured_at").first(), selected_ga)
+
+    def _or_shared(self, own, selected_ga=None):
+        """N-423: the map in use: the shared one while it is newer than the organization's own."""
+        organization = self.request.organization
+        server_id = selected_ga.server_id if selected_ga else own.game_account.server_id if own and own.game_account else ""
+        if server_id:
+            return newest(organization, server_id, own) if own or selected_ga else own
+        return own or next(iter(shared_maps(organization)), None)
 
     def _dump_choices(self, selected_ga):
         qs = WorldDump.objects.select_related("game_account").order_by("-captured_at")
         if selected_ga:
             qs = qs.filter(game_account=selected_ga)
-        return qs[:30]
+        return [*shared_maps(self.request.organization, selected_ga.server_id if selected_ga else ""), *qs[:30]]
 
     def _base_context(self):
         selected_ga = self._selected_game_account()
@@ -90,7 +99,8 @@ class WorldDumpListView(WorldIntelBaseView):
         dumps = WorldDump.objects.select_related("account", "game_account").order_by("-captured_at")
         if base["selected_game_account"]:
             dumps = dumps.filter(game_account=base["selected_game_account"])
-        ctx["dumps"] = dumps[:100]
+        ctx["dumps"] = [*shared_maps(self.request.organization, base["selected_game_account"].server_id
+                                     if base["selected_game_account"] else ""), *dumps[:100]]
         return ctx
 
 
@@ -373,7 +383,7 @@ class WorldCityDetailView(WorldIntelBaseView):
             raise Http404("Mundo não encontrado.")
 
         city = WorldDumpCity.objects.select_related("island", "dump").filter(
-            game_city_id=city_id, dump__account__organization=self.request.organization,
+            rows_of(self.request.organization), game_city_id=city_id,
             dump__game_account__server_id=current_dump.game_account.server_id
         ).order_by("-dump__captured_at").first()
 
@@ -390,7 +400,10 @@ class WorldCityDetailView(WorldIntelBaseView):
         from django.utils import timezone
         now = timezone.now()
         latest_by_mission: dict = {}
-        for report in spy_reports:
+        from apps.espionage.services.sharing import received
+
+        shared = received(self.request.organization, current_dump.game_account.server_id, target_city_id=city_id)
+        for report in sorted([*spy_reports, *shared], key=lambda r: r.created_at, reverse=True):      # N-423
             mid = report.mission_id
             if mid not in latest_by_mission:
                 latest_by_mission[mid] = report
@@ -437,7 +450,7 @@ class WorldCityDetailView(WorldIntelBaseView):
                 from apps.espionage.services.garrison import adjusted_garrisons
                 data, changes = mx.data_json, ""
                 if mid == 6:
-                    data, changes = adjusted_garrisons(self.request.organization, mx.game_account.server_id,
+                    data, changes = adjusted_garrisons(self.request.organization, current_dump.game_account.server_id,
                                                         {city_id: mx})[city_id]
                 sections = []
                 for section in data["troops_data"]:
@@ -519,7 +532,7 @@ class WorldMapView(WorldIntelBaseView):
         selected = self._selected_game_account()
         if selected:
             qs = qs.filter(game_account=selected)
-        return qs.order_by("-captured_at").first()
+        return self._or_shared(qs.order_by("-captured_at").first(), selected)
 
     def get_template_names(self):
         if self.request.GET.get("campaign") == "1":
@@ -659,7 +672,8 @@ class PlayerMarkToggleView(WorldIntelBaseView):
 
     def _selected_dump_from(self, data):
         dump_id = str(data.get("dump") or "").strip()
-        return WorldDump.objects.select_related("game_account").filter(pk=dump_id).first() if dump_id else None
+        return (WorldDump.objects.select_related("game_account").filter(pk=dump_id).first()
+                or shared_map(self.request.organization, dump_id)) if dump_id else None
 
 
 class RaidQueueView(WorldIntelBaseView):

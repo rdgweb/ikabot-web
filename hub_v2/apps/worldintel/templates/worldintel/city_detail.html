@@ -133,6 +133,7 @@
             <span class="text-[10px] text-muted font-mono flex-shrink-0">M{{ mid }}</span>
           </div>
           <div class="flex items-center gap-1.5 flex-shrink-0 ml-2">
+            {% if report.shared %}<i class="bi bi-people text-muted" title="Compartilhado"></i>{% endif %}
             {% if report.is_valid %}
               <span class="badge badge-success text-[10px]">✓ Válido</span>
             {% elif report.expires_at %}

@@ -67,6 +67,14 @@ class SupervisorSafetyTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
+    def test_each_volume_counts_once_and_a_shared_one_has_its_own_total(self):
+        def box(*names):
+            return SimpleNamespace(attrs={"Mounts": [{"Type": "volume", "Name": name} for name in names] + [{"Type": "bind"}]})
+
+        groups = {"hub": [box("backup", "static"), box("static")], "database": [box("backup", "data")], "agent": [box("lost")]}
+        totals, shared = supervisor.volume_usage(groups, {"backup": 100, "static": 7, "data": 500, "lost": -1})
+        self.assertEqual((totals, shared), ({"hub": 7, "database": 500, "agent": None}, 100))
+        self.assertEqual(supervisor.volume_usage(groups, None), ({}, None))
 
 
 class PlatformAgentTests(unittest.TestCase):

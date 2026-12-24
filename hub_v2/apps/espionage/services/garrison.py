@@ -11,9 +11,11 @@ from apps.espionage.models import SpyReport
 
 
 def latest_garrisons(org, server, cities):
-    reports = SpyReport.objects.filter(
+    from apps.espionage.services.sharing import readings
+
+    known = readings(org, server) if org else SpyReport.objects.none()
+    reports = known.filter(
         Q(result_status__icontains="sucesso") | Q(result_status__icontains="success") | Q(result_status=""),
-        game_account__account__organization=org, game_account__server_id=server,
         target_city_id__in=cities, mission_id=6,
     ).only("target_city_id", "target_owner", "target_owner_id", "data_json", "created_at",
            "expires_at", "result_status").order_by("created_at", "pk")

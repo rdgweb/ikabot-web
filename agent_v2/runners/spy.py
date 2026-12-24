@@ -37,6 +37,7 @@ from game_client.actions.spy import (
     find_minimum_agents_decoys,
 )
 from runners.base import BaseRunner, RunnerResult
+from services.target_presence import target_left
 
 logger = logging.getLogger(__name__)
 
@@ -1617,20 +1618,7 @@ class SpyRunner(BaseRunner):
         return RunnerResult(success=True, reschedule_seconds=int(verdict.get("wait_seconds") or ERROR_RESCHEDULE),
                             reschedule_inputs={**inputs, "__recovery": recovery})
 
-    @staticmethod
-    def _target_left(island: dict, island_id: str, target_city_id: str, target_owner_id: str) -> str:
-        """"target_gone" / "target_owner_changed" when the island just read no longer has the target; "" otherwise.
-
-        Only a complete reading of the right island counts: a failed or empty one says nothing about the target.
-        """
-        cities = (island or {}).get("cities") or []
-        if not cities or str(island.get("island_id") or "") != str(island_id):
-            return ""
-        city = next((c for c in cities if str(c.get("id") or "") == str(target_city_id)), None)
-        if city is None:
-            return "target_gone"
-        owner = str(city.get("owner_id") or "")
-        return "target_owner_changed" if owner and target_owner_id and owner != str(target_owner_id) else ""
+    _target_left = staticmethod(target_left)
 
     def _notify_parent(self, jid: str, inputs: dict, *, success: bool, data: dict) -> None:
         """Notifica runner pai (WorldSpyRunner ac=16) via mailbox pattern.

@@ -42,7 +42,7 @@
         <input id="s-p2" type="password" name="password2" required autocomplete="new-password">
         <div class="hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
         <label style="display: flex; gap: 10px; align-items: flex-start; font-weight: 400; margin-top: 18px;">
-          <input type="checkbox" name="accept_terms" value="1" required style="width: auto; margin-top: 4px;">
+          <input type="checkbox" name="accept_terms" value="1" required class="tick">
           <span>{% if lang == 'pt' %}Li e aceito os <a href="{{ links.terms }}" target="_blank" rel="noopener">termos de uso</a> e a <a href="{{ links.privacy }}" target="_blank" rel="noopener">política de privacidade</a>, inclusive o risco de a automação violar as regras do Ikariam.{% else %}I have read and accept the <a href="{{ links.terms }}" target="_blank" rel="noopener">terms of use</a> and the <a href="{{ links.privacy }}" target="_blank" rel="noopener">privacy policy</a>, including the risk that automation breaks the Ikariam rules.{% endif %}</span>
         </label>
         <button class="btn btn-primary" type="submit" style="margin-top: 16px;"><i class="bi bi-rocket-takeoff"></i> {{ t.send }}</button>

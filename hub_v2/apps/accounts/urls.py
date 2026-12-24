@@ -6,7 +6,7 @@ from .views import (
     NodeToggleView, NodeTokenRotateView, NodeProxyTestView, NodeQueuePurgeView,
     NodeCancelUpdateView, NodeRequestUpdateView, PlatformNodeCreateView,
     AccountListView, AccountDetailView, AccountCreateView, AccountEditView, AccountDeleteView,
-    AccountToggleView,
+    AccountToggleView, AccountFirstLoginView,
     GameAccountToggleView,
     GameAccountAvatarView,
     GameAccountBuildTimeView,
@@ -46,6 +46,7 @@ urlpatterns = [
     path("<uuid:pk>/", AccountDetailView.as_view(), name="account-detail"),
     path("<uuid:pk>/edit/", AccountEditView.as_view(), name="account-edit"),
     path("<uuid:pk>/delete/", AccountDeleteView.as_view(), name="account-delete"),
+    path("<uuid:pk>/primeiro-acesso/", AccountFirstLoginView.as_view(), name="account-first-login"),
     path("<uuid:pk>/toggle/", AccountToggleView.as_view(), name="account-toggle"),
     # Game Accounts
     path("game-account/<uuid:pk>/toggle/", GameAccountToggleView.as_view(), name="game-account-toggle"),

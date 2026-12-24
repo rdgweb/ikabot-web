@@ -18,7 +18,7 @@ ACTIONS = {
         "inputs": [],
     },
     101: {
-        "name": "Descobrir Personagens",
+        "name": "Buscar Personagens",
         "name_en": "Discover characters",
         "category": CAT_ACCOUNT,
         "icon": "bi-search",

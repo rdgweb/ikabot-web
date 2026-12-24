@@ -65,6 +65,10 @@ class OrganizationPreferences(UUIDTimestampModel):
     # N-141: the miracles activated at the right moment (apps.game.services.miracle_rules); empty = the defaults
     miracle_rules = models.JSONField(default=dict, blank=True)
 
+    # N-423: valid spy readings and the world map go to, and come from, the other organizations that also chose this
+    share_readings = models.BooleanField(default=False)
+    share_blocked = models.BooleanField(default=False)     # the platform's administrator took it out
+
     class Meta:
         verbose_name = "Preferências da organização"
         verbose_name_plural = "Preferências das organizações"

@@ -13,7 +13,7 @@
 
 {% block detail_actions %}
 <a href="{% url 'accounts:node-deploy' node.pk %}" class="btn btn-secondary btn-sm">
-  <i class="bi bi-terminal"></i> Deploy
+  {% if node.transport == "https" %}<i class="bi bi-download"></i> Instalar{% else %}<i class="bi bi-terminal"></i> Deploy{% endif %}
 </a>
 <a href="{% url 'accounts:node-edit' node.pk %}" class="btn btn-secondary btn-sm">
   <i class="bi bi-pencil"></i> Editar
@@ -88,8 +88,8 @@
       </dd>
     </div>
     <div class="col-span-2">
-      <dt class="text-muted">Imagem</dt>
-      <dd class="mt-0.5 font-mono text-xs break-all">{{ node.agent_image|default:"—" }}</dd>
+      <dt class="text-muted">{% if windows %}Instalação{% else %}Imagem{% endif %}</dt>
+      <dd class="mt-0.5 {% if not windows %}font-mono text-xs break-all{% endif %}">{% if windows %}<i class="bi bi-windows"></i> Programa do Windows{% else %}{{ node.agent_image|default:"—" }}{% endif %}</dd>
     </div>
     <div>
       <dt class="text-muted">Host</dt>
@@ -114,7 +114,25 @@
   </dl>
 </div>
 
+{% if windows %}{% if windows.outdated or windows.waiting or windows.last.status == "failed" %}
+<div class="card">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h3 class="text-sm font-semibold text-ink"><i class="bi bi-arrow-up-circle"></i> {% if windows.waiting %}Atualizando para v{{ windows.last.target_version }}{% elif windows.outdated %}Versão v{{ windows.release.version }} disponível{% else %}Última atualização{% endif %}</h3>
+      {% if windows.waiting %}<p class="text-xs text-muted mt-1">{{ windows.last.status_message|default:"O programa aplica assim que terminar o que está fazendo." }}</p>
+      {% elif windows.last.status == "failed" %}<p class="text-xs mt-1" style="color: var(--ik-bad);">{{ windows.last.status_message }}</p>{% endif %}
+    </div>
+    {% if windows.can_change and windows.waiting and windows.last.status == "queued" %}
+    <form method="post" action="{% url 'accounts:node-cancel-update' node.pk %}">{% csrf_token %}<button class="btn btn-secondary btn-sm">Cancelar</button></form>
+    {% elif windows.can_change and windows.outdated and not windows.waiting %}
+    <form method="post" action="{% url 'accounts:node-request-update' node.pk %}">{% csrf_token %}<button class="btn btn-primary btn-sm"{% if not node.updater_is_online %} disabled title="O computador está desligado ou sem conexão"{% endif %}><i class="bi bi-download"></i> Atualizar</button></form>
+    {% endif %}
+  </div>
+</div>
+{% endif %}{% endif %}
+
 {# ── Fila Celery/Redis ── #}
+{% if node.transport != "https" %}
 <div class="card">
   <div class="mb-3 flex items-center justify-between">
     <h3 class="text-sm font-semibold text-ink"><i class="bi bi-stack"></i> Fila do agent (Celery/Redis)</h3>
@@ -148,6 +166,7 @@
   <p class="text-sm text-muted">Não foi possível ler a fila (Redis indisponível).</p>
   {% endif %}
 </div>
+{% endif %}
 
 {# ── Proxy card ── #}
 <div class="card">

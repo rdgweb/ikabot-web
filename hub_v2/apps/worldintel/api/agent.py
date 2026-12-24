@@ -388,13 +388,21 @@ class WorldSpyTargetsView(APIView):
         if game_account_id:
             try:
                 ga = GameAccount.objects.get(pk=game_account_id)
-                dump = dump_qs.filter(game_account__server_id=ga.server_id).first()
+                from apps.worldintel.services.shared_map import newest
+
+                dump = newest(ga.account.organization, ga.server_id)
             except GameAccount.DoesNotExist:
                 pass
         if not dump:
             dump = dump_qs.first()
         if not dump:
             return Response({"targets": [], "dump_id": None, "total": 0})
+
+        # N-423: what the organization already knows, with the readings it receives from the others that take part
+        from apps.espionage.services.sharing import being_read, readings
+
+        organization, world = dump.account.organization, dump.game_account.server_id if dump.game_account else ""
+        known = readings(organization, world) if world else SpyReport.objects.all()
 
         # ── Base queryset ─────────────────────────────────────────────────────
         cities_qs = (
@@ -515,6 +523,7 @@ class WorldSpyTargetsView(APIView):
                     pass
         except Exception:
             pass
+        occupied_targets |= being_read(organization, world)          # N-423: somebody is already there: wait for it
         if occupied_targets:
             cities = [c for c in cities if c.game_city_id not in occupied_targets]
         paused = paused_spy_targets([c.game_city_id for c in cities])
@@ -540,7 +549,7 @@ class WorldSpyTargetsView(APIView):
         if cities and (prioritize or (skip_if_valid and pass_since)):
             from apps.espionage.services.validity import stock_total as _stock_total
 
-            for row in (SpyReport.objects.filter(target_city_id__in=[c.game_city_id for c in cities], mission_id=5)
+            for row in (known.filter(target_city_id__in=[c.game_city_id for c in cities], mission_id=5)
                         .exclude(result_status__icontains="falh").order_by("created_at")
                         .values("target_city_id", "data_json", "created_at")):
                 last_stock[row["target_city_id"]] = _stock_total(row["data_json"])
@@ -588,7 +597,7 @@ class WorldSpyTargetsView(APIView):
                         if last_read_at.get(cid) and last_read_at[cid] >= poor_since:
                             city_valid_map[cid].add(5)
                 if city_missions:
-                    for row in SpyReport.objects.filter(
+                    for row in known.filter(
                         target_city_id__in=city_ids_check,
                         mission_id__in=list(city_missions),
                         **ttl_filter,
@@ -601,7 +610,7 @@ class WorldSpyTargetsView(APIView):
                 owner_valid_map: dict[str, set] = defaultdict(set)
                 owner_name_valid_map: dict[str, set] = defaultdict(set)
                 if player_missions and owner_ids_check:
-                    for row in SpyReport.objects.filter(
+                    for row in known.filter(
                         target_owner_id__in=owner_ids_check,
                         mission_id__in=list(player_missions),
                         **ttl_filter,
@@ -610,7 +619,7 @@ class WorldSpyTargetsView(APIView):
                 if player_missions:
                     owner_names_check = list({(c.owner_name or "").strip() for c in cities if (c.owner_name or "").strip()})
                     if owner_names_check:
-                        for row in SpyReport.objects.filter(
+                        for row in known.filter(
                             target_owner__in=owner_names_check,
                             mission_id__in=list(player_missions),
                             **ttl_filter,
@@ -635,7 +644,7 @@ class WorldSpyTargetsView(APIView):
 
                     succeeded = Q(result_status__icontains="sucesso") | Q(result_status__icontains="success")
                     for mission in city_missions:
-                        for city_id in SpyReport.objects.filter(
+                        for city_id in known.filter(
                             succeeded, target_city_id__in=city_ids_check, mission_id=mission,
                             created_at__gte=_pass_from(mission),
                         ).values_list("target_city_id", flat=True).distinct():
@@ -643,7 +652,7 @@ class WorldSpyTargetsView(APIView):
                                 city_pass_map[city_id].add(mission)
                     if owner_ids_check:
                         for mission in player_missions:
-                            for owner_id in SpyReport.objects.filter(
+                            for owner_id in known.filter(
                                 target_owner_id__in=owner_ids_check, mission_id=mission, created_at__gte=_pass_from(mission),
                             ).values_list("target_owner_id", flat=True).distinct():
                                 owner_pass_map[owner_id].add(mission)
@@ -668,7 +677,7 @@ class WorldSpyTargetsView(APIView):
                 cities = [c for c in cities if _missing_missions(c)]
             else:
                 has_valid = set(
-                    SpyReport.objects.filter(
+                    known.filter(
                         target_city_id__in=city_ids_check,
                         **ttl_filter,
                     ).values_list("target_city_id", flat=True).distinct()
@@ -735,9 +744,8 @@ class WorldDumpReplaceIslandsView(APIView):
     permission_classes = [IsAgent]
 
     def post(self, request, dump_id):
-        try:
-            dump = WorldDump.objects.get(pk=dump_id)
-        except WorldDump.DoesNotExist:
+        dump = WorldDump._base_manager.filter(pk=dump_id).first()        # agent_policy: of the organization, or shared
+        if dump is None:
             return Response({"error": "Dump not found."}, status=status.HTTP_404_NOT_FOUND)
 
         serializer = WorldDumpAppendSerializer(data=request.data)
@@ -793,12 +801,13 @@ class RefreshIslandView(APIView):
             return Response({"error": "Incomplete island."}, status=status.HTTP_400_BAD_REQUEST)
 
         with transaction.atomic():
-            dump = (
-                WorldDump.objects.select_for_update()
-                .filter(account__organization_id=ga.account.organization_id,
-                        game_account__server_id=ga.server_id, status="complete")
-                .order_by("-captured_at").first()
-            )
+            from apps.worldintel.services.shared_map import shared_ids
+
+            shared = shared_ids(ga.account.organization).get(ga.server_id)      # N-423: the map everybody uses
+            maps = WorldDump._base_manager.select_for_update()
+            dump = maps.filter(pk=shared).first() if shared else maps.filter(
+                account__organization_id=ga.account.organization_id, game_account__server_id=ga.server_id,
+                status="complete").order_by("-captured_at").first()
             if not dump:
                 return Response({"error": "no complete dump for this server."}, status=status.HTTP_404_NOT_FOUND)
             cities_added, players_added = _replace_islands_in_dump(dump, [island])

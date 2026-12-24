@@ -9,8 +9,8 @@
       <p>O IkaHub é um serviço de automação e painel para contas do jogo Ikariam{% if legal.name %}, oferecido por <b>{{ legal.name }}</b>{% if legal.document %} ({{ legal.document }}){% endif %}{% endif %}.
       {% if legal.email %}Contato: <a href="mailto:{{ legal.email }}">{{ legal.email }}</a>.{% endif %}</p>
 
-      <h2>2. Beta fechado</h2>
-      <p>O IkaHub está em beta, com acesso por convite. As funções podem mudar, ficar indisponíveis ou ser encerradas a qualquer momento.
+      <h2>2. Beta</h2>
+      <p>O IkaHub está em beta{% if not open_signup %}, com acesso por convite{% endif %}. As funções podem mudar, ficar indisponíveis ou ser encerradas a qualquer momento.
       Ao criar sua conta você aceita estes termos; registramos a versão aceita, a data, o IP e o navegador.</p>
 
       <h2>3. Sem vínculo com a Gameforge</h2>
@@ -23,13 +23,19 @@
       <h2>5. Sua conta e suas credenciais</h2>
       <ul>
         <li>Você só cadastra contas do jogo que são suas ou que tem autorização para usar.</li>
-        <li>A senha da conta do GameForge é guardada cifrada e entregue apenas ao seu agente, por HTTPS, com a chave daquele agente.</li>
+        <li>A senha da conta do GameForge é guardada cifrada e entregue apenas ao agente que cuida daquela conta (o seu ou, se você escolher, o da plataforma), por HTTPS, com a chave daquele agente.</li>
         <li>Você cuida do acesso ao IkaHub: senha forte, sem compartilhar o usuário. Avise-nos se suspeitar de acesso indevido.</li>
       </ul>
 
       <h2>6. Agentes e proxies</h2>
-      <p>O agente roda numa máquina sua. Você responde por essa máquina, pela rede dela e pelos proxies que cadastrar — inclusive pelo contrato com o provedor de proxies.
-      Agente e proxies da plataforma, quando existirem, terão condições próprias publicadas nesta página.</p>
+      <p><b>Seu agente:</b> roda numa máquina sua. Você responde por essa máquina, pela rede dela e pelos proxies que cadastrar — inclusive pelo contrato com o provedor de proxies.</p>
+      <p><b>Agente e proxies da plataforma:</b> são adicionais sujeitos a disponibilidade. O agente é cobrado por agente e atende até 4 contas GameForge suas; os proxies são cobrados por conta.</p>
+      <ul>
+        <li>O agente da plataforma roda nos nossos servidores e precisa de proxies, seus ou da plataforma.</li>
+        <li>O teste e as cortesias têm limite de contas com esses recursos, mostrado na sua organização. Um agente só atende contas da mesma organização, e cada conta sai sempre pelos próprios proxies.</li>
+        <li>Você pode reservar um agente antes de cadastrar a conta. A reserva dura 24 horas, não é cobrada e termina sozinha.</li>
+        <li>Ao desligar, sair ou ficar sem pagamento, o agente é removido e os proxies voltam para a plataforma. O endereço dos proxies pode mudar por falha ou manutenção.</li>
+      </ul>
 
       <h2>7. Uso aceitável</h2>
       <ul>
@@ -44,13 +50,14 @@
         <li>Depois, o plano é mensal, por faixa de subcontas ativas, com os valores da <a href="{{ links.pricing }}">página de preços</a>. O pagamento é feito pelo Asaas (Pix, cartão ou boleto) e renova todo mês até você cancelar.</li>
         <li>Subir de faixa: cobramos a diferença proporcional aos dias que faltam no período já pago, e a faixa nova vale quando ela for paga (diferenças abaixo de R$ 5,00 não são cobradas). Descer de faixa: vale a partir do próximo vencimento; se nesse dia houver mais subcontas ativas do que a faixa nova cobre, as mais recentes são pausadas. O hub não deixa ativar mais subcontas do que a faixa cobre.</li>
         <li>Se o pagamento atrasar, avisamos; 3 dias depois do vencimento os agentes deixam de receber jobs, sem apagar nada. Com 30 dias de atraso a organização fica só para leitura. Pagou, tudo volta.</li>
-        <li>Adicionais (proxies e agente da plataforma, por conta GameForge): valem a partir de quando são ligados, e a primeira mensalidade depois de ligar sempre inclui o adicional, mesmo que ele seja desligado antes. Depois de cobrado, desligar vale no fim do período já pago.</li>
+        <li>A primeira cobrança já inclui os adicionais escolhidos na contratação. Cada pagamento tem um recibo no sistema, que não é nota fiscal.</li>
+        <li>Ligar um adicional com a assinatura em andamento: uma conta que cabe num agente já pago entra sem custo; um agente a mais cobra os dias que faltam no período antes de começar (abaixo de R$ 5,00 não há essa cobrança); os proxies começam na hora. A mensalidade seguinte sempre inclui o adicional, mesmo que ele seja desligado antes. Depois de cobrado, desligar vale no fim do período já pago.</li>
         <li>Mudanças de preço são avisadas com pelo menos 30 dias de antecedência e valem a partir da cobrança seguinte.</li>
         <li>Cancelamento e reembolso seguem a <a href="{{ links.refund }}">política de cancelamento e reembolso</a>.</li>
       </ul>
 
       <h2>9. Suspensão e encerramento</h2>
-      <p>Você pode sair quando quiser. Podemos suspender ou encerrar contas que violem estes termos, que coloquem o serviço ou outros clientes em risco, ou quando a lei exigir.</p>
+      <p>Você pode sair quando quiser, em <b>Conta &gt; Privacidade</b>. A exclusão fica agendada por alguns dias, com o prazo mostrado na tela, e pode ser cancelada até lá. O único dono de uma organização pede antes a exclusão dela pelo suporte. Podemos suspender ou encerrar contas que violem estes termos, que coloquem o serviço ou outros clientes em risco, ou quando a lei exigir.</p>
 
       <h2>10. Sem garantia e limite de responsabilidade</h2>
       <p>O serviço é oferecido como está, sem garantia de disponibilidade, de resultado no jogo ou de compatibilidade com mudanças feitas pela Gameforge.

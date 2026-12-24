@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 import requests
 from urllib.parse import urlsplit, unquote
 
-from core.proxy import StrictProxySession
+from core.proxy import StrictProxySession, proxy_required
 from core.login_diagnostics import login_diagnostic, safe_text
 from game_client.auth.lobby import LobbyAuthenticator
 from game_client.client import GameClient
@@ -18,6 +18,8 @@ from game_client.exceptions import LoginError
 from .session_manager import SessionManager
 
 MAX_LOBBY_PROXY_ATTEMPTS = 3
+_own_proxies: dict[str, tuple[str, ...]] = {}      # account -> its own proxies, as the hub last said
+_only_own: dict[str, bool] = {}                    # account -> True when the node's proxy is not for it (other accounts here)
 HUB_RETRY_SECONDS = 90     # N-337: the hub failed during login — try again soon, without a login block
 
 
@@ -101,6 +103,7 @@ class GameSessionService:
             if failed:
                 kwargs["failed"] = failed
             data = self.hub.reserve_lobby_proxies(**kwargs)
+            _only_own[str(account_id)] = bool(data.get("only_own"))
             for item in data.get("proxies") or []:
                 proxy_url = self._normalize_proxy_url(item.get("proxy_url", ""))
                 if proxy_url and proxy_url not in urls:
@@ -113,6 +116,14 @@ class GameSessionService:
 
     def _candidate_proxy_urls(self, *, account_id: str, log=None) -> list[str]:
         candidates = self._lobby_proxy_urls(account_id=account_id, log=log)
+        if proxy_required() or _only_own.get(str(account_id)):
+            # N-301: an agent may serve several accounts: the node's proxy belongs to one of them, so an account
+            # only ever leaves through its own (the last ones known, while the hub does not answer)
+            candidates = candidates or list(_own_proxies.get(str(account_id), ()))
+            if not candidates:
+                raise LoginCooldownActive(delay_seconds=HUB_RETRY_SECONDS + random.randint(0, 60), reason="proxy da conta indisponivel")
+            _own_proxies[str(account_id)] = tuple(candidates)
+            return candidates[:MAX_LOBBY_PROXY_ATTEMPTS]
         fallback = self._normalize_proxy_url(self.proxy_url)
         if fallback and fallback not in candidates:
             candidates.append(fallback)
@@ -246,6 +257,7 @@ class GameSessionService:
                     )
                     auth.session.cookies.set_cookie(cookie_obj)
                     self.report_lobby_user(account_id, auth)
+                    auth.login_source = "session"
                     return cached
                 self.sessions.invalidate_lobby_token(account_id)
 
@@ -274,12 +286,47 @@ class GameSessionService:
         password: str,
         user_agent: str,
         hint: str = "",
+        log=None,
     ) -> tuple[LobbyAuthenticator, str]:
-        """Build a lobby authenticator and return it with a valid lobby token."""
-        session = StrictProxySession(self._normalize_proxy_url(self.proxy_url))
-        auth = LobbyAuthenticator(session, self.hub, user_agent)
-        token = self.acquire_lobby_token(account_id, auth, email, password, hint)
-        return auth, token
+        """Build a lobby authenticator and return it with a valid lobby token.
+
+        N-318: by the account's own route, as every login of the game does: its proxies first, the next one only when
+        a proxy does not answer. A refusal of the lobby is final — the password is never tried again by another route.
+        """
+        candidates = self._candidate_proxy_urls(account_id=account_id, log=log) or [""]
+        fallback = self._normalize_proxy_url(self.proxy_url)
+        lobby_urls = {url for url in candidates if url and url != fallback}
+        tried = 0
+        while True:
+            proxy_url = candidates[tried]
+            tried += 1
+            auth = LobbyAuthenticator(StrictProxySession(proxy_url), self.hub, user_agent)
+            try:
+                return auth, self.acquire_lobby_token(account_id, auth, email, password, hint)
+            except (LoginError, requests.RequestException) as exc:
+                if self._is_hub_failure(exc):
+                    raise LoginCooldownActive(delay_seconds=HUB_RETRY_SECONDS + random.randint(0, 60),
+                                              reason="hub indisponivel no login") from None
+                failure = LoginError(safe_text(str(exc), self._route_secrets(password, hint, candidates)) or type(exc).__name__)
+                if not (proxy_url and self._is_proxy_failover_error(exc)):
+                    raise failure from None
+                candidates = self._ask_next_proxy(account_id=account_id, failed_url=proxy_url, candidates=candidates,
+                                                  tried=tried, lobby_urls=lobby_urls, log=log)
+                if tried >= min(len(candidates), MAX_LOBBY_PROXY_ATTEMPTS):
+                    raise failure from None
+                if log:
+                    log("warn", f"O proxy não respondeu (tentativa {tried}); tentando pelo próximo.")
+
+    @staticmethod
+    def _route_secrets(password: str, token: str, urls: list[str]) -> list:
+        secrets = [password, token]
+        for url in urls:
+            try:
+                parsed = urlsplit(url)
+                secrets.extend([parsed.username, parsed.password, unquote(parsed.password or "")])
+            except ValueError:
+                continue
+        return secrets
 
     def get_game_client(self, game_account_id: str):
         """Return a GameClient for ``game_account_id``, restoring cached cookies.
@@ -293,7 +340,10 @@ class GameSessionService:
         if cached:
             proxy_url = self._normalize_proxy_url((cached.metadata or {}).get("proxy_url", ""))
             user_agent = str((cached.metadata or {}).get("user_agent", "") or "")
-        if not proxy_url:
+        if any(_only_own.values()):                        # N-301: this agent has more accounts: the route of its login, or none
+            if not cached:
+                raise LoginCooldownActive(delay_seconds=HUB_RETRY_SECONDS, reason="proxy da conta indisponivel")
+        elif not proxy_url and not proxy_required():       # there the node's proxy may be another account's
             proxy_url = self._normalize_proxy_url(self.proxy_url)
         client = self._build_game_client(account_id=game_account_id, proxy_url=proxy_url, user_agent=user_agent)
         if cached and cached.is_valid():

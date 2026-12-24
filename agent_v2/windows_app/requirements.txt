@@ -1,0 +1,6 @@
+requests==2.34.2
+pydantic==2.14.4
+pydantic-settings==2.16.4
+tzdata
+pyinstaller==6.16.0
+pillow==13.0.0

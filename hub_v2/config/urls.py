@@ -23,6 +23,7 @@ handler500 = "config.views.custom_500"
 
 from apps.accounts.views.claim import ClaimConfirmView  # noqa: E402
 from apps.orgs.invite_views import InviteAcceptView, InviteManageView  # noqa: E402
+from apps.orgs.terms import AcceptTermsView  # noqa: E402
 from apps.orgs.system_views import OrganizationsView, OrganizationView  # noqa: E402
 from apps.website import views as site_views  # noqa: E402
 from apps.billing import views as billing_views  # noqa: E402
@@ -38,6 +39,7 @@ urlpatterns = [
     path("manifest.webmanifest", pwa.manifest, name="pwa-manifest"),
     path("sw.js", pwa.service_worker, name="pwa-service-worker"),
     path("conta/dados/", privacy_manage, name="privacy-manage"),
+    path("termos/aceitar/", AcceptTermsView.as_view(), name="terms-accept"),   # N-122
     path("settings/servico/", PolicyView.as_view(), name="service-policy"),
     path("health/<str:component>/", probe, name="service-probe"),
     path("login/", ProtectedLoginView.as_view(), name="login"),

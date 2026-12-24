@@ -189,7 +189,7 @@ def handle_event(payload: dict) -> str:
     if not event_id or not event:
         return "ignored"
     keep = {key: obj.get(key) for key in ("object", "id", "subscription", "paymentLink", "customer", "value",
-                                          "status", "dueDate", "billingType") if obj.get(key) is not None}
+                                          "status", "dueDate", "billingType", "invoiceUrl") if obj.get(key) is not None}
     with transaction.atomic():
         try:
             record = BillingEvent.objects.create(event_id=event_id[:120], event=event[:64], data=keep)
@@ -197,15 +197,36 @@ def handle_event(payload: dict) -> str:
             return "duplicate"
         account = _find(obj)
         if account is None:
+            from apps.notifications import admin
+
+            admin.payment(event, obj, None, "unknown")
             return "unknown"
         account = BillingAccount.objects.select_for_update().get(pk=account.pk)
         record.organization_id = account.organization_id
         record.save(update_fields=["organization"])
-        result = _apply(account, event, obj)
+        from .ledger import late
         from .service_mail import payment
-        payment(account, event, obj)
+
+        result = late(record, obj)                   # N-231: the same payment told again, or out of order
+        if not result:
+            result = _apply(account, event, obj)
+            payment(account, event, obj)
+            if event in ("PAYMENT_CONFIRMED", "PAYMENT_RECEIVED"):       # what this payment was for, as it was that day
+                record.data["what"] = _paid_for(account, result)
+                record.save(update_fields=["data"])
+    from apps.notifications import admin
+
+    admin.payment(event, obj, account.organization, result)
     logger.info("Asaas %s for organization %s: %s", event, account.organization_id, result)
     return result
+
+
+def _paid_for(account: BillingAccount, result: str) -> str:
+    if result == "agent-on":
+        return "Agente da plataforma até o fim do período"
+    if result == "upgraded":
+        return f"Diferença para até {account.limit} subcontas"
+    return f"Até {account.limit} subcontas{addons_text(account)}"
 
 
 def _apply(account: BillingAccount, event: str, obj: dict) -> str:
@@ -214,13 +235,19 @@ def _apply(account: BillingAccount, event: str, obj: dict) -> str:
         account.customer_id = obj["customer"]
         fields.append("customer_id")
     subscription = obj.get("subscription") if obj.get("object") == "payment" else obj.get("id")
-    if subscription and event.startswith(("PAYMENT_", "SUBSCRIPTION_CREATED", "SUBSCRIPTION_UPDATED")) and account.subscription_id != subscription:
+    from .ledger import ENDED, told
+
+    gone = told(account.organization_id, ENDED, subscription)       # N-231: a subscription already ended never comes back
+    if (subscription and event.startswith(("PAYMENT_", "SUBSCRIPTION_CREATED", "SUBSCRIPTION_UPDATED")) and not gone
+            and account.subscription_id != subscription
+            and (not account.subscription_id or account.status != BillingAccount.ACTIVE or obj.get("paymentLink") == account.link_id != "")):
         account.subscription_id = subscription
         fields.append("subscription_id")
-        if account.link_limit:
+        if account.link_limit and not (account.paid_until and account.paid_until > timezone.now()):
             account.limit, account.price = account.link_limit, plans.price_for(account.link_limit)
             fields += ["limit", "price"]
-    result = "linked" if fields else "seen"
+    result, choice = "linked" if fields else "seen", None
+    monthly = bool(obj.get("subscription") or obj.get("paymentLink"))
 
     is_upgrade = bool(obj.get("object") == "payment" and account.upgrade_payment_id and obj.get("id") == account.upgrade_payment_id)
     agent_account = _agent_charge(account, obj)
@@ -241,15 +268,25 @@ def _apply(account: BillingAccount, event: str, obj: dict) -> str:
             result = "upgrade-dropped"
         else:
             result = "upgrade-" + event.lower()
-    elif event in ("PAYMENT_CONFIRMED", "PAYMENT_RECEIVED") and (obj.get("subscription") or obj.get("paymentLink")):
+    elif event in ("PAYMENT_CONFIRMED", "PAYMENT_RECEIVED") and monthly:
+        if account.link_limit and account.subscription_id == subscription:
+            # the first payment of the link: its tier starts now (one chosen inside a period still paid waited for it)
+            account.limit, account.price = account.link_limit, plans.price_for(account.link_limit)
+            account.link_id, account.link_url, account.link_limit, account.link_value = "", "", None, None
+            choice, account.link_choice = account.link_choice, {}
+            fields += ["limit", "price", "link_id", "link_url", "link_limit", "link_value", "link_choice"]
         due = _parse_day(obj.get("dueDate")) or local(timezone.now()).date()
         until = _end_of(_add_month(due))
         if account.paid_until is None or until > account.paid_until:
             account.paid_until = until
             fields.append("paid_until")
-        if account.status != BillingAccount.ACTIVE:
-            account.status = BillingAccount.ACTIVE
+        status = BillingAccount.CANCELED if gone else BillingAccount.ACTIVE      # paid after canceling: its period, no renewal
+        if account.status != status:
+            account.status = status
             fields.append("status")
+        if choice:
+            account.save(update_fields=list(dict.fromkeys(fields)) + ["updated_at"])
+            apply_choice(account, choice)
         from apps.accounts import platform_agent
         from apps.proxy.platform import end_due, mark_billed
 
@@ -271,17 +308,19 @@ def _apply(account: BillingAccount, event: str, obj: dict) -> str:
                 _notify(account, f"ℹ️ IkaHub: a faixa mudou para até {account.limit} subcontas; {paused} subconta(s) foram pausadas.")
         result = "paid"
         _notify(account, f"✅ IkaHub: pagamento confirmado. Plano ativo até {local(account.paid_until):%d/%m/%Y}.")
-    elif event == "PAYMENT_OVERDUE" and (obj.get("subscription") or obj.get("paymentLink")):
+    elif event == "PAYMENT_OVERDUE" and monthly:
         result = "overdue"
         _notify(account, "⚠️ IkaHub: o pagamento do plano venceu. Os jobs pausam em 3 dias se ele não for pago. "
                          "Veja em Minha organização > Plano.")
-    elif event == "PAYMENT_REFUNDED":
+    elif event in ("PAYMENT_REFUNDED", "PAYMENT_CHARGEBACK_REQUESTED") and monthly:
         due = _parse_day(obj.get("dueDate"))
         if due and account.paid_until and account.paid_until > _end_of(due):
             account.paid_until = _end_of(due)
             fields.append("paid_until")
         result = "refunded"
-    elif event in ("SUBSCRIPTION_DELETED", "SUBSCRIPTION_INACTIVATED"):
+    elif event in ENDED and subscription != account.subscription_id:
+        result = "old-subscription"                  # an earlier one ending says nothing about the current one
+    elif event in ENDED:
         if account.status == BillingAccount.ACTIVE:
             account.status = BillingAccount.CANCELED
             fields.append("status")
@@ -448,7 +487,21 @@ def monthly_value(account: BillingAccount, limit: int | None = None):
 
     tier = plans.price_for(limit or account.pending_limit or account.limit)
     return (tier + plans.ADDON_PROXIES * accounts_with_addon(account.organization)
-            + plans.ADDON_AGENT * accounts_with_agent(account.organization))
+            + plans.ADDON_AGENT * plans.agents_for(accounts_with_agent(account.organization)))
+
+
+def addons_text(account: BillingAccount) -> str:
+    from apps.accounts.platform_agent import accounts_with_agent
+    from apps.proxy.platform import accounts_with_addon
+
+    return addons_words(accounts_with_agent(account.organization), accounts_with_addon(account.organization))
+
+
+def addons_words(on_platform: int, proxies: int) -> str:
+    """What a charge covers, in words: accounts running on the platform and accounts with its proxies."""
+    agents = plans.agents_for(on_platform)
+    parts = [f"{agents} agente(s) da plataforma"] * bool(agents) + [f"proxies para {proxies} conta(s)"] * bool(proxies)
+    return ", com " + " e ".join(parts) if parts else ""
 
 
 def subscribed(account: BillingAccount) -> bool:
@@ -468,8 +521,16 @@ def set_proxy_addon(account: BillingAccount, game_account, on: bool) -> dict:
         free, until, _why = free_addons(account)
         if not paying and not free:
             return {"ok": False, "reason": "Os adicionais precisam de uma assinatura ativa."}
+        from .quotas import platform_refusal
+
+        refusal = platform_refusal(account.organization, game_account)
+        if refusal:
+            return {"ok": False, "reason": refusal}
         already = game_account.platform_proxies and not game_account.platform_proxies_ends_at
-        if not already and not game_account.platform_proxies and platform.accounts_available() < 1:
+        from apps.accounts.platform_reserve import held_proxy
+
+        if (not already and not game_account.platform_proxies and held_proxy(game_account.node) is None
+                and platform.accounts_available() < 1):
             return {"ok": False, "reason": "Os proxies da plataforma estão esgotados no momento."}
         lent = platform.enable(game_account)
         if paying:
@@ -496,6 +557,97 @@ def set_proxy_addon(account: BillingAccount, game_account, on: bool) -> dict:
     return {"ok": True}
 
 
+# --- Contracting (N-239): what was chosen before paying, and giving up in the first 7 days (N-231) ---
+
+def current_choice(organization) -> dict:
+    from apps.accounts.models import Account
+
+    return {str(row.pk): {"agent": row.platform_agent, "proxies": row.platform_proxies}
+            for row in Account._base_manager.filter(organization=organization, active=True).order_by("label")}
+
+
+def choice_value(limit: int, choice: dict):
+    return (plans.price_for(limit) + plans.ADDON_AGENT * plans.agents_for(sum(1 for row in choice.values() if row["agent"]))
+            + plans.ADDON_PROXIES * sum(1 for row in choice.values() if row["proxies"]))
+
+
+def choice_refusal(organization, choice: dict) -> str:
+    """Is there room for what was chosen? Told before the payment, not after it."""
+    from apps.accounts import platform_agent
+    from apps.proxy.platform import accounts_available
+
+    now = current_choice(organization)
+    agents = sum(1 for key, row in choice.items() if row["agent"] and not now.get(key, {}).get("agent"))
+    proxies = sum(1 for key, row in choice.items() if row["proxies"] and not now.get(key, {}).get("proxies"))
+    if plans.agents_for(max(0, agents - platform_agent.seats_left(organization))) > platform_agent.slots_left():
+        return platform_agent.FULL
+    return "Os proxies da plataforma estão esgotados no momento." if proxies > accounts_available() else ""
+
+
+def apply_choice(account: BillingAccount, choice: dict) -> None:
+    """The first payment arrived: each account goes to where it was said to run. What can't be done is told to the platform."""
+    from apps.accounts import platform_agent
+    from apps.accounts.models import Account
+    from apps.notifications import admin
+    from apps.proxy import platform as proxies
+
+    for lobby in Account._base_manager.filter(organization=account.organization, pk__in=list(choice)):
+        want = choice[str(lobby.pk)]
+        try:
+            with transaction.atomic():
+                if lobby.platform_agent and not want["agent"]:
+                    platform_agent.end(lobby)
+                if want["proxies"]:
+                    proxies.enable(lobby)
+                elif lobby.platform_proxies:
+                    proxies.end(lobby)
+                if want["agent"] and lobby.platform_agent:
+                    Account._base_manager.filter(pk=lobby.pk).update(platform_agent_ends_at=None)
+                elif want["agent"]:
+                    platform_agent.provision(lobby)
+        except Exception as exc:  # noqa: BLE001 - the payment stands; one account never stops the others
+            logger.exception("The choice for account %s could not be applied", lobby.pk)
+            admin.tell("admin_agent", f"Conta paga sem agente: {account.organization.name}", f"{lobby.label} · {str(exc)[:160]}",
+                       url=f"/sistema/organizacoes/{account.organization_id}/", tone="bad")
+
+
+def withdraw(account: BillingAccount, now=None) -> dict | None:
+    """Give up in the first 7 days: the subscription and its add-ons end now and everything paid goes back to who paid.
+    None when it is over (or already asked)."""
+    from apps.accounts.platform_agent import schedule_all_off as agents_off
+    from apps.notifications import admin
+    from apps.proxy.platform import schedule_all_off
+
+    from . import asaas
+    from .ledger import withdrawal
+
+    now = now or timezone.now()
+    found = withdrawal(account, now)
+    if found is None or not BillingAccount.objects.filter(pk=account.pk, refund_asked_at__isnull=True).update(refund_asked_at=now):
+        return None                                          # two clicks: only one goes on
+    try:
+        if account.status == BillingAccount.ACTIVE:
+            asaas.cancel_subscription(account.subscription_id)
+    except asaas.AsaasError:
+        BillingAccount.objects.filter(pk=account.pk).update(refund_asked_at=None)
+        raise
+    account.refund_asked_at, account.status, account.paid_until = now, BillingAccount.CANCELED, now
+    pending = []
+    for row in found["rows"]:
+        try:
+            account.refund_url = asaas.refund(row["id"], row["type"], "Desistência em até 7 dias") or account.refund_url
+        except asaas.AsaasError as exc:
+            pending.append(f"{plans.brl(row['value'] or 0)}: {exc}")
+    account.save(update_fields=["refund_asked_at", "status", "paid_until", "refund_url", "updated_at"])
+    schedule_all_off(account.organization, now)
+    agents_off(account.organization, now)
+    admin.tell("admin_payment", f"{'Devolução pendente' if pending else 'Desistência'}: {account.organization.name}",
+               "; ".join(pending) or f"{plans.brl(found['value'])} voltando para quem pagou",
+               url=f"/sistema/organizacoes/{account.organization_id}/", key=f"withdraw:{account.pk}:{now:%Y%m%d%H%M%S}",
+               tone="bad" if pending else "warn")
+    return {**found, "pending": pending}
+
+
 # --- Platform agent add-on (N-131) -------------------------------------------------------------
 
 def _agent_charge(account: BillingAccount, obj: dict):
@@ -505,6 +657,51 @@ def _agent_charge(account: BillingAccount, obj: dict):
     from apps.accounts.models import Account
 
     return Account._base_manager.filter(organization=account.organization, platform_agent_payment_id=obj["id"]).first()
+
+
+def _on_platform(organization):
+    from apps.accounts.models import Account
+
+    return Account._base_manager.filter(organization=organization, platform_agent=True)
+
+
+def _one_more_agent(organization) -> bool:
+    """Would one more account on the platform need an agent that this period has not paid for?"""
+    using = _on_platform(organization).count()
+    return plans.agents_for(using + 1) > plans.agents_for(using)
+
+
+def _take_seat(account: BillingAccount, game_account) -> None:
+    """The account goes to the platform with nothing to pay now. In a place of an agent already charged, this period is
+    paid; otherwise the next monthly charge includes it."""
+    from apps.accounts import platform_agent
+
+    paid = not _one_more_agent(account.organization) and _on_platform(account.organization).filter(platform_agent_billed=True).exists()
+    platform_agent.provision(game_account)
+    game_account.platform_agent_billed = paid
+    game_account.save(update_fields=["platform_agent_billed", "updated_at"])
+
+
+def _seat_the_waiting(account: BillingAccount) -> None:
+    """The agent just paid for has room: the other accounts waiting for a charge of their own go to it, without paying."""
+    from apps.accounts.models import Account
+
+    from . import asaas
+
+    for other in Account._base_manager.filter(organization=account.organization, platform_agent=False).exclude(platform_agent_payment_id=""):
+        if _one_more_agent(account.organization):
+            return
+        try:
+            asaas.delete_charge(other.platform_agent_payment_id)
+        except asaas.AsaasError:
+            continue                                             # perhaps being paid right now: its own payment settles it
+        other.platform_agent_payment_id, other.platform_agent_payment_url = "", ""
+        other.save(update_fields=["platform_agent_payment_id", "platform_agent_payment_url", "updated_at"])
+        try:
+            with transaction.atomic():
+                _take_seat(account, other)
+        except Exception:  # noqa: BLE001 - the payment that brought us here stands
+            logger.exception("Account %s could not go to the agent just paid", other.pk)
 
 
 def _finish_agent_charge(account: BillingAccount, game_account) -> str:
@@ -518,11 +715,12 @@ def _finish_agent_charge(account: BillingAccount, game_account) -> str:
         platform_agent.provision(game_account)
     game_account.platform_agent_billed = True                  # this period is paid
     game_account.save(update_fields=["platform_agent_billed", "updated_at"])
+    _seat_the_waiting(account)
     try:
         asaas.update_subscription_value(account.subscription_id, monthly_value(account), "IkaHub — plano e adicionais")
     except asaas.AsaasError:
         logger.warning("Subscription value of organization %s not updated after the agent charge", account.organization_id)
-    _notify(account, f"✅ IkaHub: pagamento confirmado. O agente da plataforma de {game_account.label} está sendo criado.")
+    _notify(account, f"✅ IkaHub: pagamento confirmado. {game_account.label} passa a rodar na plataforma.")
     return "agent-on"
 
 
@@ -565,7 +763,7 @@ def set_agent_addon(account: BillingAccount, game_account, on: bool, *, now=None
         if reason:
             return {"ok": False, "reason": reason}
         start, end = period_of(account)
-        cost = _prorated_addon(plans.ADDON_AGENT, start, end, now)
+        cost = _prorated_addon(plans.ADDON_AGENT, start, end, now) if _one_more_agent(account.organization) else 0
         if cost >= plans.MIN_CHARGE:
             payment_id, url = asaas.create_charge(
                 customer_id=account.customer_id, value=cost, reference=f"agent:{account.organization_id}:{game_account.pk}",
@@ -574,9 +772,7 @@ def set_agent_addon(account: BillingAccount, game_account, on: bool, *, now=None
             game_account.platform_agent_payment_id, game_account.platform_agent_payment_url = payment_id, url
             game_account.save(update_fields=["platform_agent_payment_id", "platform_agent_payment_url", "updated_at"])
             return {"ok": True, "kind": "charge", "cost": cost, "url": url}
-        platform_agent.provision(game_account)
-        game_account.platform_agent_billed = False
-        game_account.save(update_fields=["platform_agent_billed", "updated_at"])
+        _take_seat(account, game_account)
         asaas.update_subscription_value(account.subscription_id, monthly_value(account), "IkaHub — plano e adicionais")
         return {"ok": True, "kind": "on"}
     if game_account.platform_agent_payment_id and not game_account.platform_agent:

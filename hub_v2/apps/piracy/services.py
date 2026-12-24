@@ -486,13 +486,14 @@ def projection(month, rows_by_ga: dict) -> dict:
 def search_targets(server_id: str, query: str, limit: int = 20) -> list[dict]:
     """Cities with a Pirate Fortress (the game offers a piracy raid on them) of the latest world dump of the server,
     by player, alliance or city name; the organization's own players left out."""
-    from apps.worldintel.models import WorldDump, WorldDumpCity
+    from apps.worldintel.models import WorldDumpCity
+    from apps.worldintel.services.shared_map import in_use
     from django.db.models import Q
 
     query = (query or "").strip()
     if len(query) < 2:
         return []
-    dump = WorldDump.objects.filter(game_account__server_id=server_id).order_by("-captured_at", "-created_at").first()
+    dump = in_use(server_id)
     if dump is None:
         return []
     from apps.worldintel.services.marks import friends

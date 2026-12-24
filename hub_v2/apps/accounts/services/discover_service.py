@@ -9,6 +9,8 @@ Account.
 import logging
 from typing import Any
 
+from django.db import transaction
+
 from apps.accounts.models import Account, GameAccount
 
 logger = logging.getLogger(__name__)
@@ -82,6 +84,9 @@ def sync_game_accounts(account_id: str, characters_data: list[dict[str, Any]]) -
         logger.error("sync_game_accounts: Account %s not found", account_id)
         return 0
 
+    from apps.billing.quotas import plan_lock
+    from apps.billing.services import room_for
+
     if not characters_data:
         logger.warning(
             "sync_game_accounts: empty characters_data for account %s",
@@ -116,17 +121,21 @@ def sync_game_accounts(account_id: str, characters_data: list[dict[str, Any]]) -
             "blocked": char.get("blocked", False),
         }
 
-        game_account, created = GameAccount.objects.update_or_create(
-            account=account,
-            lobby_account_id=lobby_account_id,
-            server_id=server_id,
-            defaults=defaults,
-        )
-        if created and game_account.active and not game_account.blocked and getattr(account, "organization_id", None):
-            from apps.billing.services import room_for
-
-            # N-124: a new sub-account beyond the plan arrives paused; the customer chooses which ones work
-            if not room_for(account.organization, 0):
+        with transaction.atomic():
+            organization = account.organization if getattr(account, "organization_id", None) else None
+            plan_lock(organization)
+            was_blocked = GameAccount._base_manager.filter(
+                account=account, lobby_account_id=lobby_account_id, server_id=server_id, blocked=True).exists()
+            game_account, created = GameAccount.objects.update_or_create(
+                account=account,
+                lobby_account_id=lobby_account_id,
+                server_id=server_id,
+                defaults=defaults,
+            )
+            # N-124: a new sub-account beyond the plan arrives paused; the customer chooses which ones work.
+            # N-301: so does one the game unblocked (blocked ones don't count in the plan)
+            if ((created or was_blocked) and organization is not None and game_account.active and not game_account.blocked
+                    and not room_for(organization, 0)):
                 game_account.active = False
                 game_account.save(update_fields=["active", "updated_at"])
 

@@ -27,8 +27,8 @@
   var EXAMPLE_NODES =
     '<div class="card overflow-hidden p-0"><table class="data-table"><thead><tr><th>Nome</th><th>Localização</th><th>IP Externo</th>' +
     '<th>Proxy</th><th>Agent</th><th>Contas</th><th>Status</th></tr></thead><tbody><tr>' +
-    '<td><span class="font-medium link-sea">ikabot-agent</span></td><td class="text-muted">—</td><td><span class="text-muted text-xs">—</span></td>' +
-    '<td><span class="text-muted text-xs">Nenhum</span></td><td><span class="text-xs text-muted">v0.1.107</span></td><td>0</td>' +
+    '<td><span class="font-medium link-sea">Meu computador</span></td><td class="text-muted">—</td><td><span class="text-muted text-xs">—</span></td>' +
+    '<td><span class="text-muted text-xs">Nenhum</span></td><td><span class="text-xs text-muted">—</span></td><td>0</td>' +
     '<td><span class="badge badge-success"><i class="bi bi-circle-fill text-xs"></i> Online</span></td></tr></tbody></table></div>';
   function worldRow(server, name, lobby) {
     return '<tr style="border-bottom: 1px solid var(--ik-line);"><td class="py-2 px-2 font-mono font-medium text-ink">' + server + '</td>' +
@@ -45,36 +45,34 @@
     worldRow("s1-br", "Jogador", "1") + worldRow("s2-br", "Jogador", "2") + '</tbody></table></div>';
 
   var STEPS = [
-    { icon: "bi-stars", title: "Bem-vindo ao Ikabot",
-      text: "Vamos deixar a primeira conta jogando, na ordem certa: o agente, a conta, os mundos e o primeiro job. Esc sai a qualquer momento." },
+    { icon: "bi-stars", title: "Bem-vindo ao IkaHub",
+      text: "Em poucos passos a sua primeira conta fica jogando: o agente, a conta, os mundos e o primeiro job. Esc sai a qualquer momento." },
 
     { page: /^\/accounts\/nodes\/$/, go: "/accounts/nodes/", target: '[data-tour="nodes"]', icon: "bi-hdd-network",
       chapter: "1 · O agente", title: "Nós & Agents",
       text: function (s) {
-        if (s.online) return "O agente é o programa que entra no jogo e executa os jobs; cada agente conectado aparece aqui como um nó. "
+        if (s.online) return "O agente é o programa que entra no jogo e executa os jobs. Cada agente conectado aparece aqui como um nó. "
           + plural(s.online, "nó online", "nós online") + ": pronto para receber contas.";
         // N-203: on a hub whose platform runs agents, a customer installs nothing: the agent comes with the account
-        if (s.platform && !s.platform_agents && !s.online) return "Aqui você não precisa instalar nada: em \"Usar o agente da plataforma\" o hub cria o nó, "
-          + "e o agente sobe quando a conta for cadastrada nele. Agente e pacote de proxies são adicionais por lobby: "
-          + s.platform_agent_price + " + " + s.platform_proxy_price + "/mês, além do plano por personagens ativos. "
-          + "Teste ou cortesia podem cobrir esse custo durante o prazo liberado. Quem roda no próprio PC usa \"Meu agente\" e fornece os proxies.";
-        if (s.platform && s.platform_agents && !s.online) return "O agente da plataforma está subindo para a sua conta: leva alguns minutos. O tour continua quando ele conectar.";
-        if (s.nodes) return "O nó existe, mas o agente não fala com o hub há mais de 3 minutos. Sem agente online os jobs ficam parados na fila: confira se o container agent está rodando.";
-        return "Ainda não há agente. Crie o nó em Novo Nó: o hub mostra o comando de instalação, já com a chave do nó, para rodar na sua máquina com Docker. Abaixo, um exemplo. O tour espera e continua quando o agente conectar.";
+        if (s.platform && !s.platform_agents) return "O agente é quem entra no jogo por você. O da plataforma não precisa instalar: ele sobe quando a conta é cadastrada"
+          + (s.platform_free ? ", sem custo durante o teste. " : ". ")
+          + (s.prices ? (s.platform_free ? "Depois, custa " : "Custa ") + s.platform_agent_price + " por mês para até 4 contas GameForge, e os proxies " + s.platform_proxy_price + " por conta. " : "")
+          + "Quem prefere rodar no próprio computador usa Meu agente.";
+        if (s.platform && s.platform_agents) return "O agente da plataforma está subindo para a sua conta. Leva alguns minutos, e o guia continua quando ele conectar.";
+        if (s.nodes) return "O nó existe, mas o agente não fala com o hub há mais de 3 minutos. Sem ele os jobs ficam parados na fila: confira se o programa está aberto no computador, ou o container no servidor.";
+        return "Ainda não há agente. Crie o nó: a página seguinte traz o programa para Windows e o comando para Docker. O guia continua quando o agente conectar.";
       },
       example: function (s) {
         if (s.nodes) return null;
         // N-207: a customer of the platform sees the platform's node as it will look
-        var html = s.platform ? EXAMPLE_NODES.replace("ikabot-agent", "Agente da plataforma").replace(
-          '<span class="text-muted text-xs">Nenhum</span>', '<span class="font-mono text-xs text-muted">proxy exclusivo</span>') : EXAMPLE_NODES;
+        var html = s.platform ? EXAMPLE_NODES.replace("Meu computador", "Agente da plataforma").replace(
+          '<span class="text-muted text-xs">Nenhum</span>', '<span class="font-mono text-xs text-muted">só da sua conta</span>') : EXAMPLE_NODES;
         return { into: '[data-tour="nodes"] > *', html: html };
       },
       cta: function (s) {
-        if (s.online) return null;
-        if (s.platform && !s.platform_agents) return { label: "Cadastrar a conta", href: "/accounts/create/" };
-        return s.platform ? null : { label: "Novo Nó", href: "/accounts/nodes/create/" };
+        return s.online || s.platform ? null : { label: "Novo Nó", href: "/accounts/nodes/create/" };
       },
-      tone: function (s) { return s.online ? "" : "warn"; },
+      tone: function (s) { return s.online || (s.platform && !s.platform_agents) ? "" : "warn"; },
       // a customer of the platform goes on to the account first; the agent is created with it
       waits: function (s) { return !s.online && !(s.platform && !s.platform_agents); }, until: function (s) { return s.online > 0; },
       waitText: "Esperando o agente conectar", readyText: "O agente conectou",
@@ -83,26 +81,26 @@
     { page: /^\/accounts\/create\/$/, go: "/accounts/create/", target: '[data-tour="account-who"]', icon: "bi-hdd-network",
       chapter: "2 · A conta", title: "Quem joga por ela",
       text: function (s) {
-        if (s.platform && !s.online) return "Escolha o agente da plataforma (nada para instalar) ou o seu. Ao cadastrar no nó da plataforma, agente e proxies são ativados conforme o teste ou serviço contratado. "
-          + "Os adicionais são por lobby, separados do plano por personagens. Confira os valores em Preços antes de escolher.";
-        return s.nodes ? "Escolha o nó que vai jogar por esta conta. Cada conta fica sempre no mesmo nó."
+        if (s.platform && !s.online) return "Escolha Agente da plataforma para não instalar nada: agente e proxy ligam junto com a conta"
+          + (s.platform_free ? ", sem custo durante o teste" : "") + ". Meu agente é para rodar no seu computador ou servidor.";
+        return s.nodes ? "Escolha o nó que vai jogar por esta conta. Um agente pode cuidar de mais de uma."
           : "A lista está vazia porque ainda não há nó. Volte aqui depois que o agente conectar.";
       },
-      sample: "ikabot-agent (o agente desta máquina)" },
+      sample: function (s) { return s.platform && !s.online ? "Agente da plataforma" : "Meu computador · online"; } },
     { page: /^\/accounts\/create\/$/, target: "#id_label", wrap: ".form-group", icon: "bi-tag",
-      chapter: "2 · A conta", title: "Nome", text: "Um nome só seu para reconhecer a conta no hub.", sample: "Principal" },
+      chapter: "2 · A conta", title: "Nome", text: "Um nome só seu, para reconhecer a conta no IkaHub. Não aparece no jogo.", sample: "Principal" },
     { page: /^\/accounts\/create\/$/, target: "#id_email", wrap: ".form-group", icon: "bi-envelope",
       chapter: "2 · A conta", title: "E-mail e senha",
-      text: "Os mesmos do login do GameForge (o do Ikariam). A senha é guardada criptografada.", sample: "voce@exemplo.com · ••••••••" },
+      text: "Os mesmos do login no GameForge, onde você joga o Ikariam. A senha é guardada criptografada.", sample: "voce@exemplo.com · ••••••••" },
     { page: /^\/accounts\/create\/$/, target: '[data-tour="gf-help"]', wrap: ".form-group", icon: "bi-cookie",
       chapter: "2 · A conta", title: "Token do lobby (recomendado)",
-      text: "Com o token, o agente usa a sessão que você já abriu no lobby, sem novo login com a senha, e os mundos chegam ao salvar. Três passos: lobby aberto, F12 → Console, colar o comando — o token já fica copiado.",
-      sample: "Copiar → F12 → Console → colar → Enter → colar no campo" },
+      text: "Com o token, o agente usa a sessão que você já abriu no lobby, sem novo login com a senha. Abra o lobby, aperte F12, vá em Console e cole o comando: o token já fica copiado.",
+      sample: "Copiar comando → F12 → Console → colar → Enter → colar aqui" },
     { page: /^\/accounts\/create\/$/, target: '[data-tour="form-submit"]', icon: "bi-check-lg",
-      chapter: "2 · A conta", title: "Criar Conta",
+      chapter: "2 · A conta", title: "Criar conta",
       text: function (s) {
-        return s.accounts ? "Clique aqui quando for cadastrar uma conta. Para seguir o tour, vamos usar a conta que você já tem."
-          : "Preencha e clique em Criar Conta. O tour continua na lista de contas.";
+        return s.accounts ? "Clique aqui quando for cadastrar outra conta. O guia segue com a que você já tem."
+          : "Preencha e clique em Criar conta. O login no lobby começa assim que o agente estiver conectado.";
       },
       waits: function (s) { return !s.accounts; }, until: function (s) { return s.accounts > 0; },
       waitText: "Esperando a conta ser salva", readyText: "Conta salva" },
@@ -110,43 +108,46 @@
     { page: /^\/accounts\/$/, go: "/accounts/", target: '[data-tour="account-row"]', icon: "bi-person-badge",
       skip: function (s) { return !s.accounts; },
       chapter: "3 · Os mundos", title: "Sua conta",
-      text: "Cada conta do GameForge aparece aqui. Abra a conta para buscar os mundos em que ela joga." },
+      text: "Cada conta do GameForge fica aqui. Abra para acompanhar o primeiro acesso e ver os mundos em que ela joga." },
     { page: ACCOUNT_PAGE, go: function (s) { return s.first_account ? "/accounts/" + s.first_account + "/" : "/accounts/"; },
       target: '[data-tour="worlds"]', icon: "bi-people", skip: function (s) { return !s.first_account; },
-      chapter: "3 · Os mundos", title: "Subcontas",
+      chapter: "3 · Os mundos", title: "Contas de Jogo",
       text: function (s) {
-        return s.worlds ? "Cada linha é um mundo (" + plural(s.worlds, "subconta ativa", "subcontas ativas") + " no hub). Pause as que o Ikabot não deve tocar."
-          : "Cada mundo em que a conta joga vira uma subconta aqui; abaixo, um exemplo. Quem traz os mundos é o Discover, no próximo passo.";
+        return s.worlds ? "Cada linha é um mundo (" + plural(s.worlds, "ativo", "ativos") + "). Desative os que o IkaHub não deve jogar."
+          : "Cada mundo em que a conta joga aparece aqui, como no exemplo. Eles chegam sozinhos com o login no lobby.";
       },
       example: function (s) { return s.worlds ? null : { into: '[data-tour="worlds"] .text-center', html: EXAMPLE_WORLDS }; } },
     { page: ACCOUNT_PAGE, go: function (s) { return s.first_account ? "/accounts/" + s.first_account + "/" : "/accounts/"; },
       target: '[data-tour="discover"]', icon: "bi-search", skip: function (s) { return !s.first_account; },
-      chapter: "3 · Os mundos", title: "Discover Characters",
+      chapter: "3 · Os mundos", title: "Buscar personagens",
       text: function (s) {
-        return s.worlds ? "Entra no lobby do GameForge e traz cada mundo da conta. Vira um job: leva alguns segundos e precisa do agente online."
-          : "Clique aqui para trazer os mundos da conta (com o token, ele já rodou ao salvar). É um job: leva alguns segundos e precisa do agente online. O tour continua quando eles chegarem.";
+        return s.worlds ? "Começou a jogar em outro mundo? Clique aqui e ele entra na lista."
+          : "A primeira busca já foi pedida, e o quadro no alto da página mostra cada etapa. O guia continua quando os mundos chegarem.";
       },
       waits: function (s) { return !s.worlds; }, until: function (s) { return s.worlds > 0; },
       waitText: "Esperando os mundos chegarem", readyText: "Os mundos chegaram" },
 
     { target: '[data-tour="novo-job"]', icon: "bi-plus-lg",
       chapter: "4 · O primeiro job", title: "Novo Job",
-      text: "Tudo o que o Ikabot faz no jogo é um job. O primeiro é Verificar Status: ele lê cidades, recursos e edifícios.",
-      sample: "Novo Job → Jogador (s1-br) → Verificar Status → Enviar" },
+      text: "Tudo o que o IkaHub faz no jogo é um job. O primeiro, Verificar Status, já foi pedido: ele lê cidades, recursos e edifícios. Os próximos você cria aqui.",
+      sample: "Novo Job → Jogador (s1-br) → Plano de Construção → Criar Job" },
     { page: /^\/jobs\/$/, go: "/jobs/", target: '[data-tour="jobs"]', icon: "bi-list-task",
       chapter: "4 · O primeiro job", title: "Fila de Jobs",
-      text: "Acompanhe cada job: na fila, executando, concluído ou com erro, com o log de cada passo. Os recorrentes voltam sozinhos no próximo ciclo.",
+      text: "Acompanhe cada job: na fila, em execução, concluído ou com erro, com o registro de cada etapa. Os recorrentes voltam sozinhos no próximo ciclo.",
       example: pageExample("jobs", '[data-tour="jobs"] > *') },
     { page: /^\/game\/$/, go: "/game/", target: '[data-tour="game"]', icon: "bi-joystick",
       chapter: "4 · O primeiro job", title: "Painel do Jogo",
-      text: "Depois do Verificar Status, cada subconta aparece aqui com as cidades, os recursos, o militar e as construções.",
+      text: "Terminada a primeira leitura, cada mundo aparece aqui com as cidades, os recursos, as tropas e as construções.",
       example: pageExample("game", '[data-tour="game"] > .card') },
     { page: /^\/game\/actions\/$/, go: "/game/actions/", target: '[data-tour="actions"]', icon: "bi-controller",
       chapter: "Daqui em diante", title: "Ações do Jogo",
-      text: "Construir, transportar, pesquisar, vender e o resto: escolha a ação e a subconta. Os presets comuns também aparecem aqui, prontos para usar." },
+      text: "Construir, transportar, pesquisar, vender e o resto: escolha a ação e depois a conta." },
 
     { icon: "bi-flag", title: "Tudo pronto", final: true,
-      text: "Se algo não andar, Configurações → Saúde do sistema mostra o que falta. O tour pode ser revisto por lá." },
+      text: function (s) {
+        return s.customer ? "Se algo não andar, fale com a gente em Suporte, no menu. O guia pode ser revisto em Minha conta."
+          : "Se algo não andar, Configurações → Saúde do sistema mostra o que falta. O guia pode ser revisto por lá.";
+      } },
   ];
 
   var GAP = 14;          // between the lit part and the card
@@ -366,7 +367,7 @@
   function fill(step) {
     card.className = "iktour-card is-hidden" + (resolve(step.tone) === "warn" ? " warn" : "");
     card.querySelector(".iktour-icon i").className = "bi " + (step.icon || "bi-signpost-split");
-    card.querySelector(".iktour-chapter").textContent = step.chapter || "Ikabot";
+    card.querySelector(".iktour-chapter").textContent = step.chapter || "IkaHub";
     card.querySelector(".iktour-count").textContent = (index + 1) + "/" + STEPS.length;
     card.querySelector(".iktour-title").textContent = step.title;
     card.querySelector(".iktour-text").textContent = resolve(step.text);
@@ -535,7 +536,7 @@
       (ready ? '<button type="button" class="iktour-btn primary" data-act="go">Continuar <i class="bi bi-arrow-right"></i></button>'
              : '<button type="button" class="iktour-btn ghost" data-act="skip" title="Seguir sem esperar">Pular <i class="bi bi-skip-forward"></i></button>') +
       '<button type="button" class="iktour-close" data-act="stop" aria-label="Encerrar o tour"><i class="bi bi-x-lg"></i></button>';
-    chip.querySelector("small").textContent = "Tour · " + (gate.chapter || "Ikabot");
+    chip.querySelector("small").textContent = "Tour · " + (gate.chapter || "IkaHub");
     chip.querySelector("b").textContent = ready ? gate.readyText : gate.waitText;
     chip.querySelector('[data-act="stop"]').addEventListener("click", finish);
     if (ready) chip.querySelector('[data-act="go"]').addEventListener("click", function () { continueTo(saved.i); });

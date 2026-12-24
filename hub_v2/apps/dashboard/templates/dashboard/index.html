@@ -106,6 +106,7 @@
   .dash-chip small { color: var(--ik-muted); font-size: .7rem; }
 </style>
 
+{% if start %}{% include "accounts/partials/first_login_style.html" %}{% endif %}
 {% include "dashboard/partials/live.html" %}
 
 {% endblock %}

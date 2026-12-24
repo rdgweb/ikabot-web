@@ -7,6 +7,8 @@ CATEGORIES = {
     "suporte": {"label": "Suporte", "icon": "bi-headset", "color": "#8a6bb5", "soft": "rgba(138,107,181,.14)"},
     "servico": {"label": "Serviço", "icon": "bi-broadcast", "color": "#c9862b", "soft": "rgba(201,134,43,.15)"},
     "plano": {"label": "Plano", "icon": "bi-credit-card", "color": "#a8782a", "soft": "rgba(201,156,78,.18)"},
+    # only for whoever runs the platform (N-260)
+    "administracao": {"label": "Administração", "icon": "bi-buildings", "color": "#7a5a34", "soft": "rgba(122,90,52,.14)", "admin": True},
     "seguranca": {"label": "Segurança", "icon": "bi-shield-lock", "color": "#b5523b", "soft": "rgba(181,82,59,.13)"},
 }
 
@@ -60,6 +62,14 @@ KINDS = {
                        "bell": True, "email": True, "locked": True, "telegram": ""},
     "account_moved": {"category": "seguranca", "label": "Conta confirmada em outro cadastro", "icon": "bi-arrow-left-right", "tone": "warn",
                       "bell": True, "email": True, "locked": True, "telegram": ""},
+    "admin_customer": {"category": "administracao", "label": "Organizações e testes", "icon": "bi-buildings",
+                       "bell": True, "email": False, "telegram": ""},
+    "admin_agent": {"category": "administracao", "label": "Agentes da plataforma", "icon": "bi-pc-display",
+                    "bell": True, "email": False, "telegram": ""},
+    "admin_payment": {"category": "administracao", "label": "Pagamentos e assinaturas", "icon": "bi-cash-coin",
+                      "bell": True, "email": True, "telegram": ""},
+    "admin_machine": {"category": "administracao", "label": "Máquinas e espaço", "icon": "bi-hdd-rack", "tone": "warn",
+                      "bell": True, "email": True, "telegram": ""},
     # only the platform's administrators get it; kept out of everyone's preferences
     "duplicate_account": {"category": "seguranca", "label": "Conta em dois cadastros", "icon": "bi-people", "tone": "warn",
                             "hidden": True, "bell": True, "email": False, "telegram": ""},
@@ -99,6 +109,11 @@ def kind_of_event(event_key: str) -> str:
 
 def spec(kind: str) -> dict:
     return KINDS.get(kind) or KINDS[GAME_EVENT_FALLBACK]
+
+
+def categories(user) -> dict:
+    """The categories this person has: the administration's only for whoever runs the platform."""
+    return {key: meta for key, meta in CATEGORIES.items() if not meta.get("admin") or getattr(user, "is_superuser", False)}
 
 
 def wants(preference_data: dict | None, kind: str, channel: str) -> bool:

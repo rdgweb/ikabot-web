@@ -11,8 +11,8 @@
       <p>IkaHub is an automation service and dashboard for accounts of the game Ikariam{% if legal.name %}, provided by <b>{{ legal.name }}</b>{% if legal.document %} ({{ legal.document }}){% endif %}{% endif %}.
       {% if legal.email %}Contact: <a href="mailto:{{ legal.email }}">{{ legal.email }}</a>.{% endif %}</p>
 
-      <h2>2. Closed beta</h2>
-      <p>IkaHub is in beta, by invitation. Features may change, become unavailable or be discontinued at any time.
+      <h2>2. Beta</h2>
+      <p>IkaHub is in beta{% if not open_signup %}, by invitation{% endif %}. Features may change, become unavailable or be discontinued at any time.
       By creating your account you accept these terms; we record the accepted version, the date, the IP and the browser.</p>
 
       <h2>3. Not affiliated with Gameforge</h2>
@@ -25,13 +25,19 @@
       <h2>5. Your account and credentials</h2>
       <ul>
         <li>You only add game accounts that are yours or that you are authorized to use.</li>
-        <li>The GameForge password is stored encrypted and only handed to your agent, over HTTPS, with that agent's key.</li>
+        <li>The GameForge password is stored encrypted and only handed to the agent that runs that account (yours or, if you choose it, the platform's), over HTTPS, with that agent's key.</li>
         <li>You keep your IkaHub access safe: a strong password, no shared logins. Tell us if you suspect unauthorized access.</li>
       </ul>
 
       <h2>6. Agents and proxies</h2>
-      <p>The agent runs on a machine of yours. You are responsible for that machine, its network and the proxies you add — including your contract with the proxy provider.
-      Platform agents and proxies, when available, will have their own conditions published on this page.</p>
+      <p><b>Your agent:</b> runs on a machine of yours. You are responsible for that machine, its network and the proxies you add — including your contract with the proxy provider.</p>
+      <p><b>Platform agent and proxies:</b> add-ons subject to availability. The agent is charged per agent and serves up to 4 GameForge accounts of yours; proxies are charged per account.</p>
+      <ul>
+        <li>The platform agent runs on our servers and needs proxies, yours or the platform's.</li>
+        <li>The trial and courtesies have a limit of accounts using these services, shown in your organization. An agent only serves accounts of the same organization, and each account always leaves through its own proxies.</li>
+        <li>You may reserve an agent before adding the account. The reservation lasts 24 hours, is not charged and ends by itself.</li>
+        <li>When you switch it off, leave or stop paying, the agent is removed and the proxies go back to the platform. Proxy addresses may change because of failures or maintenance.</li>
+      </ul>
 
       <h2>7. Acceptable use</h2>
       <ul>
@@ -46,13 +52,14 @@
         <li>After that the plan is monthly, by tier of active sub-accounts, at the prices on the <a href="{{ links.pricing }}">pricing page</a>. Payment goes through Asaas (Pix, card or boleto, in Brazilian reais) and renews every month until you cancel.</li>
         <li>Going up a tier: we charge the prorated difference for the days left in the period already paid, and the new tier applies once it is paid (differences under R$ 5.00 are not charged). Going down: it applies from the next due date; if more sub-accounts are active than the new tier covers that day, the most recent are paused. The hub does not turn on more sub-accounts than the tier covers.</li>
         <li>If a payment is late we let you know; 3 days after the due date the agents stop receiving jobs, nothing is deleted. After 30 days the organization becomes read-only. Once paid, everything comes back.</li>
-        <li>Add-ons (platform proxies and agent, per GameForge account): they apply from when they are switched on, and the first monthly charge after switching on always includes the add-on, even if it is switched off before. Once charged, switching off applies at the end of the period already paid.</li>
+        <li>The first charge already includes the add-ons chosen when subscribing. Each payment has a receipt in the system, which is not a tax invoice.</li>
+        <li>Switching an add-on on during a subscription: the agent charges the days left in the period before it starts (under R$ 5.00 there is no such charge); the proxies start at once. The next monthly charge always includes the add-on, even if it is switched off before. Once charged, switching off applies at the end of the period already paid.</li>
         <li>Price changes are announced at least 30 days in advance and apply from the following charge.</li>
         <li>Cancellation and refunds follow the <a href="{{ links.refund }}">cancellation and refund policy</a>.</li>
       </ul>
 
       <h2>9. Suspension and termination</h2>
-      <p>You may leave whenever you want. We may suspend or close accounts that break these terms, put the service or other customers at risk, or when the law requires it.</p>
+      <p>You may leave whenever you want, in <b>Account &gt; Privacy</b>. The deletion is scheduled for a few days ahead, shown on the screen, and can be cancelled until then. The only owner of an organization first asks support to delete it. We may suspend or close accounts that break these terms, put the service or other customers at risk, or when the law requires it.</p>
 
       <h2>10. No warranty and limitation of liability</h2>
       <p>The service is provided as is, with no warranty of availability, of in-game results or of compatibility with changes made by Gameforge.

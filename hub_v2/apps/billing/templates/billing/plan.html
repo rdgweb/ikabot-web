@@ -7,136 +7,168 @@
 {% endblock %}
 
 {% block content %}
-{# N-124/N-126: plano da organização, faixas por subcontas ativas, pagamento pelo Asaas #}
+{% comment %}N-124/N-239: contratar, acompanhar e mudar o plano da organização; o pagamento é na página do Asaas.{% endcomment %}
 {% include "orgs/_org_head.html" %}
 <style>
-  .pl-tiers { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-  .pl-tier { position: relative; display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: 1.05rem .8rem .9rem; border-radius: .75rem;
-             border: 1px solid var(--ik-line); background: var(--ik-paper); cursor: pointer; transition: box-shadow .15s, border-color .15s; }
-  .pl-tier:hover { box-shadow: 0 2px 10px rgba(0, 0, 0, .09); }
-  .pl-tier input { position: absolute; opacity: 0; pointer-events: none; }
-  .pl-tier .n { font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ik-muted); }
-  .pl-tier .p { font-size: 1.3rem; font-weight: 700; color: var(--ik-ink); white-space: nowrap; }
-  .pl-tier .p small { font-size: .74rem; color: var(--ik-muted); font-weight: 600; }
-  .pl-tier.off { opacity: .4; cursor: not-allowed; }
-  .pl-tier:has(input:checked) { border-color: var(--l-c99c4e, #c99c4e); box-shadow: 0 0 0 3px rgba(201, 156, 78, .25); }
-  .pl-tag { position: absolute; top: -.6rem; left: 50%; transform: translateX(-50%); font-size: .64rem; font-weight: 700; padding: .12rem .55rem; border-radius: 999px; white-space: nowrap; }
-  .pl-tag.cur { background: var(--b-2d7a2d, #2d7a2d); color: #fff; }
-  .pl-tag.sug { background: var(--b-c99c4e, #c99c4e); color: #fff; }
-  .pl-msg { display: flex; gap: .6rem; align-items: flex-start; padding: .7rem .9rem; border-radius: .65rem; margin-bottom: 1rem; font-size: .85rem; color: var(--ik-ink); }
-  .pl-msg.error { border: 1px solid var(--l-b3402f-450, rgba(179, 64, 47, .45)); border-left: 4px solid var(--l-b3402f, #b3402f); background: var(--b-b3402f-70, rgba(179, 64, 47, .07)); }
-  .pl-msg.success, .pl-msg.info { border: 1px solid var(--l-2d7a2d-350, rgba(45, 122, 45, .35)); border-left: 4px solid var(--l-2d7a2d, #2d7a2d); background: var(--b-2d7a2d-70, rgba(45, 122, 45, .07)); }
+  .pl-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1.1rem; align-items: start; }
+  .pl-main { display: grid; gap: 1.1rem; min-width: 0; }
+  .pl-sizes { display: grid; gap: .7rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pl-size { position: relative; display: flex; flex-direction: column; gap: .15rem; padding: .95rem 1rem; border-radius: 14px; border: 1.5px solid var(--ik-line); cursor: pointer; min-width: 0;
+             transition: border-color .15s, background .15s; }
+  .pl-size:hover { border-color: var(--l-c99c4e-600, rgba(201,156,78,.6)); }
+  .pl-size input[type=radio] { position: absolute; opacity: 0; pointer-events: none; }
+  .pl-size:has(input[type=radio]:checked) { border-color: var(--l-c99c4e, #c99c4e); background: var(--b-c99c4e-80, rgba(201,156,78,.08)); }
+  .pl-size:has(input[type=radio]:focus-visible) { outline: 2px solid var(--ik-sea); outline-offset: 2px; }
+  .pl-size b { font-size: 1.6rem; line-height: 1.1; color: var(--ik-ink); }
+  .pl-size small { font-size: .74rem; color: var(--ik-muted); }
+  .pl-size em { font-style: normal; font-size: .9rem; font-weight: 700; color: var(--ik-ink); margin-top: .35rem; }
+  .pl-size .org-chip { align-self: flex-start; margin-top: .35rem; }
+  .pl-size .mark { position: absolute; top: .8rem; right: .8rem; margin: 0; }
+  .pl-size.off { opacity: .42; cursor: not-allowed; }
+  .pl-step { display: inline-flex; align-items: center; gap: .45rem; }
+  .pl-step button { width: 26px; height: 26px; border-radius: 8px; border: 1px solid var(--ik-line); background: var(--ik-paper); color: var(--ik-ink); font-weight: 700; line-height: 1; cursor: pointer; }
+  .pl-lobby { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; padding: .8rem 0; border-top: 1px solid var(--ik-line); }
+  .pl-lobby:first-of-type { border-top: 0; padding-top: 0; }
+  .pl-lobby > b { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; font-size: .92rem; color: var(--ik-ink); }
+  .pl-seg { display: inline-flex; border: 1px solid var(--ik-line); border-radius: 999px; padding: 3px; }
+  .pl-seg label { position: relative; display: inline-flex; align-items: center; gap: .4rem; padding: .34rem .85rem; border-radius: 999px; font-size: .8rem; font-weight: 600; color: var(--ik-muted); cursor: pointer; white-space: nowrap; }
+  .pl-seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .pl-seg label:has(input:checked) { background: var(--b-c99c4e-200, rgba(201,156,78,.2)); color: var(--t-7a5618, #7a5618); }
+  .pl-seg label:has(input:focus-visible) { outline: 2px solid var(--ik-sea); }
+  .pl-seg label:has(input:disabled) { opacity: .45; cursor: not-allowed; }
+  .pl-seg small, .pl-check small { font-weight: 500; opacity: .85; white-space: nowrap; }
+  .pl-check { display: inline-flex; align-items: center; gap: .6rem; font-size: .8rem; font-weight: 600; color: var(--ik-muted); cursor: pointer; }
+  .pl-sum { position: sticky; top: 1rem; background: linear-gradient(160deg, var(--b-c99c4e-160, rgba(201,156,78,.16)), var(--b-c99c4e-40, rgba(201,156,78,.04)) 55%), var(--ik-paper); border-color: var(--l-c99c4e-450, rgba(201,156,78,.45)); }
+  .pl-line { display: flex; justify-content: space-between; gap: 1rem; padding: .42rem 0; font-size: .86rem; color: var(--ik-ink); }
+  .pl-line span:last-child { white-space: nowrap; font-weight: 600; }
+  .pl-total { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; margin: .5rem 0 .9rem; padding-top: .8rem; border-top: 1px solid var(--l-c99c4e-450, rgba(201,156,78,.45)); color: var(--ik-ink); }
+  .pl-total b { font-size: 1.75rem; line-height: 1; white-space: nowrap; }
+  .pl-total b small { font-size: .8rem; font-weight: 600; color: var(--ik-muted); }
+  .pl-sum .btn { width: 100%; justify-content: center; }
+  .pl-trust { list-style: none; margin: .95rem 0 0; padding: 0; display: grid; gap: .4rem; font-size: .78rem; color: var(--ik-muted); }
+  .pl-trust i { color: var(--t-b4863a, #b4863a); margin-right: .35rem; }
+  .pl-now { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1.2rem 2rem; align-items: center; }
+  .pl-now h2 { margin: .5rem 0 .15rem; font-size: 1.7rem; font-weight: 700; color: var(--ik-ink); line-height: 1.15; }
+  .pl-now p { margin: 0; font-size: .86rem; color: var(--ik-muted); }
+  .pl-acts { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1rem; }
+  .pl-msg { display: flex; gap: .5rem .7rem; align-items: center; flex-wrap: wrap; padding: .75rem 1rem; border-radius: 12px; margin-bottom: 1rem; font-size: .85rem; color: var(--ik-ink); border: 1px solid var(--l-2d7a2d-350, rgba(45, 122, 45, .35)); background: var(--b-2d7a2d-70, rgba(45, 122, 45, .07)); }
+  .pl-msg.error { border-color: var(--l-b3402f-450, rgba(179, 64, 47, .45)); background: var(--b-b3402f-70, rgba(179, 64, 47, .07)); }
+  .pl-msg.wait { border-color: var(--l-c99c4e-450, rgba(201,156,78,.45)); background: var(--b-c99c4e-80, rgba(201,156,78,.08)); }
+  .pl-msg > span { flex: 1 1 14rem; min-width: 0; }
+  .pl-change > summary { list-style: none; cursor: pointer; }
+  .pl-change > summary::-webkit-details-marker { display: none; }
+  @media (max-width: 1020px) { .pl-grid { grid-template-columns: minmax(0, 1fr); } .pl-sum { position: static; } }
+  @media (max-width: 560px) { .pl-sizes { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pl-now { grid-template-columns: minmax(0, 1fr); } .pl-size { padding: .8rem; } .pl-size .mark { position: static; } .pl-seg { width: 100%; } .pl-seg label { flex: 1; justify-content: center; padding: .4rem .3rem; } .pl-check { width: 100%; justify-content: space-between; } }
+  @media (max-width: 380px) { .pl-seg { border-radius: 14px; } .pl-seg label { flex-wrap: wrap; align-content: center; gap: 0 .35rem; border-radius: 11px; } .pl-seg label i { display: none; } .pl-seg small { flex-basis: 100%; text-align: center; } }
 </style>
 
-{% for message in messages %}
-<div class="pl-msg {{ message.tags }}"><i class="bi {% if message.tags == 'error' %}bi-exclamation-triangle{% else %}bi-check2-circle{% endif %}"></i> {{ message }}</div>
-{% endfor %}
-{% if returned %}
-<div class="pl-msg info"><i class="bi bi-hourglass-split"></i> De volta do pagamento: o plano muda assim que o Asaas confirmar — no cartão é na hora; no boleto/Pix, quando for pago.</div>
+{% for message in messages %}<div class="pl-msg {{ message.tags }}"><i class="bi {% if message.tags == 'error' %}bi-exclamation-triangle{% else %}bi-check2-circle{% endif %}"></i><span>{{ message }}</span></div>{% endfor %}
+{% if returned and not subscribed %}<div class="pl-msg wait"><i class="bi bi-hourglass-split"></i><span>Esperando a confirmação do pagamento</span></div>{% endif %}
+{% if sandbox and configured %}<div class="pl-msg wait"><i class="bi bi-cone-striped"></i><span>Pagamento em modo de teste</span></div>{% endif %}
+{% if state.code == 'paused' or state.code == 'read_only' %}<div class="pl-msg error"><i class="bi bi-pause-circle"></i><span>{{ state.label }}</span></div>{% endif %}
+{% if account.refund_asked_at and not subscribed %}
+<div class="pl-msg wait"><i class="bi bi-arrow-counterclockwise"></i><span>{% if refund_done %}Devolução concluída{% else %}Devolução pedida em {{ account.refund_asked_at|date:"d/m" }} · a caminho de quem pagou{% endif %}</span>
+  {% if account.refund_url and can_change and not refund_done %}<a class="btn btn-primary btn-sm" href="{{ account.refund_url }}" hx-boost="false" target="_blank" rel="noopener">Informar conta bancária</a>{% endif %}</div>
 {% endif %}
-
-<div class="org-cards">
-  <div class="org-card">
-    <span class="org-icon {% if state.code == 'exempt' or state.code == 'active' %}ok{% elif state.code == 'trial' or state.code == 'overdue' %}warn{% else %}bad{% endif %}">
-      <i class="bi {% if state.code == 'exempt' or state.code == 'active' %}bi-check2-circle{% elif state.code == 'trial' %}bi-hourglass-split{% elif state.code == 'overdue' %}bi-exclamation-triangle{% else %}bi-pause-circle{% endif %}"></i></span>
-    <span style="min-width: 0;"><span class="org-card-label">Situação</span><span class="org-card-value" style="display: block;">{{ state.label }}</span>
-      <span class="org-card-note">{% if state.code == 'exempt' %}sem cobrança{% elif state.ends_at %}{% if state.code == 'trial' %}até{% elif state.code == 'active' %}{% if account.status == 'canceled' %}vale até{% else %}renova em{% endif %}{% else %}venceu em{% endif %} {{ state.ends_at|date:"d/m/Y" }}{% endif %}</span></span>
-  </div>
-  <a class="org-card" href="/organizacao/subcontas/">
-    <span class="org-icon gold"><i class="bi bi-toggles"></i></span>
-    <span style="flex: 1; min-width: 0;"><span class="org-card-label">Subcontas ativas</span>
-      <span class="org-card-value" style="display: block;">{{ active }}{% if state.limit %} <small style="font-size: .8rem; color: var(--ik-muted);">de {{ state.limit }}</small>{% endif %}</span>
-      {% if state.limit %}<span class="org-meter{% if active >= state.limit %} full{% endif %}" style="display: block;"><i style="width: {% widthratio active state.limit 100 %}%;"></i></span>{% endif %}</span>
-  </a>
-  {% if price and account.status != 'trial' and account.status != 'exempt' %}
-  <div class="org-card">
-    <span class="org-icon"><i class="bi bi-cash-coin"></i></span>
-    <span><span class="org-card-label">Mensal</span><span class="org-card-value" style="display: block;">{{ monthly|default:price }}</span>
-      {% if has_addons %}<span class="org-card-note">faixa {{ price }} + {{ agent_addons }} agente(s) + {{ addons }} pacote(s) de proxies por lobby</span>{% endif %}</span>
-  </div>
-  {% endif %}
-  {% if sandbox and configured %}
-  <div class="org-card"><span class="org-icon warn"><i class="bi bi-cone-striped"></i></span>
-    <span><span class="org-card-label">Pagamento</span><span class="org-card-value" style="display: block; font-size: .95rem;">Modo de teste</span></span></div>
-  {% endif %}
-</div>
-
 {% if account.upgrade_payment_id %}
-<div class="pl-msg info" style="align-items: center; flex-wrap: wrap;">
-  <i class="bi bi-hourglass-split"></i>
-  <span style="flex: 1; min-width: 220px;">Subida para até <b>{{ account.upgrade_limit }} subcontas</b> esperando o pagamento da diferença ({{ upgrade_value }}). A faixa muda assim que ele for confirmado.</span>
-  {% if can_change %}
-  <a class="btn btn-primary btn-sm" href="{{ account.upgrade_url }}" hx-boost="false" target="_blank" rel="noopener"><i class="bi bi-credit-card"></i> Pagar</a>
-  <form method="post" hx-boost="false">{% csrf_token %}<input type="hidden" name="action" value="keep"><button class="btn btn-secondary btn-sm" type="submit">Desistir</button></form>
-  {% endif %}
-</div>
+<div class="pl-msg wait"><i class="bi bi-hourglass-split"></i>
+  <span>Até <b>{{ account.upgrade_limit }} subcontas</b> · esperando o pagamento da diferença ({{ upgrade_value }})</span>
+  {% if can_change %}<a class="btn btn-primary btn-sm" href="{{ account.upgrade_url }}" hx-boost="false" target="_blank" rel="noopener"><i class="bi bi-credit-card"></i> Pagar</a>
+  <form method="post" hx-boost="false">{% csrf_token %}<input type="hidden" name="action" value="keep"><button class="btn btn-secondary btn-sm" type="submit">Desistir</button></form>{% endif %}</div>
 {% elif account.pending_limit %}
-<div class="pl-msg info" style="align-items: center; flex-wrap: wrap;">
-  <i class="bi bi-calendar-event"></i>
-  <span style="flex: 1; min-width: 220px;">No vencimento de <b>{{ account.paid_until|date:"d/m" }}</b> a faixa passa para até <b>{{ account.pending_limit }} subcontas</b>. Se houver mais ativas, as mais recentes são pausadas.</span>
-  {% if can_change %}
-  <form method="post" hx-boost="false">{% csrf_token %}<input type="hidden" name="action" value="keep"><button class="btn btn-secondary btn-sm" type="submit">Manter a atual</button></form>
-  {% endif %}
-</div>
+<div class="pl-msg wait"><i class="bi bi-calendar-event"></i>
+  <span>Em <b>{{ account.paid_until|date:"d/m" }}</b> passa para até <b>{{ account.pending_limit }} subcontas</b></span>
+  {% if can_change %}<form method="post" hx-boost="false">{% csrf_token %}<input type="hidden" name="action" value="keep"><button class="btn btn-secondary btn-sm" type="submit">Manter a atual</button></form>{% endif %}</div>
 {% endif %}
 
-{% if state.code != 'exempt' %}
-<div class="org-panel">
-  {% if not configured %}
-  <p class="text-sm text-muted" style="margin: 0;">A cobrança ainda não está disponível nesta plataforma.</p>
-  {% elif not can_change %}
-  <p class="text-sm text-muted" style="margin: 0;">Só o dono da organização escolhe e paga o plano.</p>
-  {% else %}
-  <div class="pl-msg info" style="display: block;">
-    <b>Confira o custo completo antes de contratar</b>
-    <p>O plano considera personagens ativos (subcontas). Os adicionais consideram cada login GameForge (lobby), mesmo que reúna vários personagens.</p>
-    <p>{{ agent_addons }} agente(s) da plataforma × {{ agent_unit_price }} + {{ addons }} pacote(s) de {{ proxy_package_size }} proxies × {{ proxy_unit_price }} = <b>{{ addon_total }}/mês em adicionais</b>.</p>
-    <p>Os totais abaixo somam esses adicionais à faixa escolhida. Agente e proxies próprios não geram adicional no IkaHub; máquina e serviços externos são de sua responsabilidade.</p>
-    {% if not subscribed %}<p><b>Nesta contratação inicial, o checkout cobra a faixa do plano.</b> O total mensal com os adicionais ativos é mostrado separadamente para as renovações. Ativações posteriores podem ter cobrança proporcional, informada antes de confirmar.</p>{% endif %}
-    <a href="/pt/precos/#estimate" hx-boost="false">Entenda as unidades e simule outro cenário</a>
+{% if state.code == 'exempt' %}
+<section class="org-panel"><h3 style="margin: 0;"><i class="bi bi-patch-check"></i> {{ state.label }} · sem cobrança</h3></section>
+{% else %}
+
+{% if subscribed or state.code == 'active' or state.code == 'overdue' %}
+<section class="org-panel" style="margin-bottom: 1.1rem;">
+  <div class="pl-now">
+    <div>
+      <span class="org-chip {% if state.code == 'overdue' %}bad{% elif account.status == 'canceled' %}gold{% else %}ok{% endif %}">{{ state.label }}</span>
+      <h2>Até {{ account.limit }} subcontas</h2>
+      <p>{% if monthly %}<b style="color: var(--ik-ink);">{{ monthly }}/mês</b> · {% endif %}{% if state.code == 'overdue' %}venceu em{% elif account.status == 'canceled' %}vale até{% else %}próxima cobrança em{% endif %} {{ state.ends_at|date:"d/m/Y" }}</p>
+      {% if can_change %}<div class="pl-acts">
+        <a class="btn btn-secondary btn-sm" href="/organizacao/proxies/"><i class="bi bi-hdd-network"></i> Proxies e agente</a>
+        {% if subscribed %}<form method="post" hx-boost="false" onsubmit="return confirm('Cancelar a assinatura? O plano vale até {{ account.paid_until|date:'d/m/Y' }}.');">{% csrf_token %}<input type="hidden" name="action" value="cancel"><button class="btn btn-secondary btn-sm" type="submit">Cancelar assinatura</button></form>{% endif %}
+      </div>{% endif %}
+    </div>
+    <div>
+      <div class="pl-line"><span>Subcontas ativas</span><span>{{ active }} de {{ account.limit }}</span></div>
+      <div class="org-meter{% if active >= account.limit %} full{% endif %}" style="margin: 0 0 .5rem;"><i style="width: {% widthratio active account.limit 100 %}%;"></i></div>
+      <div class="pl-line"><span>Plano</span><span>{{ price }}</span></div>
+      {% if agent_addons %}<div class="pl-line"><span>{{ agents }} agente{{ agents|pluralize }} da plataforma</span><span>{{ agent_total }}</span></div>{% endif %}
+      {% if addons %}<div class="pl-line"><span>{{ addons }} com proxies da plataforma</span><span>{{ proxy_total }}</span></div>{% endif %}
+    </div>
   </div>
-  <h3><i class="bi bi-layers"></i> {% if account.subscription_id and account.status == 'active' %}Trocar de faixa{% else %}Escolha a faixa{% endif %}</h3>
-  <form method="post" hx-boost="false">
-    {% csrf_token %}
-    <div class="pl-tiers">
-      {% for o in options %}
-      <label class="pl-tier{% if not o.fits %} off{% endif %}">
-        <input type="radio" name="limit" value="{{ o.limit }}" {% if not o.fits %}disabled{% endif %} {% if o.current or o.suggested and not account.subscription_id %}checked{% endif %}>
-        {% if o.current %}<span class="pl-tag cur">atual</span>{% elif o.suggested %}<span class="pl-tag sug">indicada</span>{% endif %}
-        <span class="n">até {{ o.limit }} subcontas</span>
-        <span class="p">{{ o.total }}<small>/mês</small></span>
-        <span class="text-sm text-muted">plano {{ o.price }}{% if has_addons %} + adicionais {{ addon_total }}{% endif %}</span>
-        {% if o.now %}<span class="org-chip gold" style="margin-top: .25rem;">+{{ o.now }} agora</span>
-        {% elif o.later %}<span class="org-chip off" style="margin-top: .25rem;">no vencimento</span>{% endif %}
-      </label>
-      {% endfor %}
-    </div>
-    {% if more %}
-    <div class="org-form" style="margin-top: .8rem; align-items: center;">
-      <span class="text-sm text-muted">Mais de 100:</span>
-      <select name="limit_more" class="form-input" style="width: auto;" onchange="if (this.value) { this.form.querySelectorAll('input[name=limit]').forEach(i => i.checked = false); this.name = 'limit'; }">
-        <option value="">escolher</option>
-        {% for o in more %}<option value="{{ o.limit }}">até {{ o.limit }} — total {{ o.total }}/mês (plano {{ o.price }})</option>{% endfor %}
-      </select>
-    </div>
-    {% endif %}
-    <div class="org-form" style="margin-top: 1rem; align-items: center;">
-      {% if account.subscription_id and account.status == 'active' %}
-      <button class="btn btn-primary" type="submit"><i class="bi bi-arrow-repeat"></i> Trocar de faixa</button>
-      <span class="org-chip off"><i class="bi bi-info-circle"></i> subir: paga a diferença dos dias que faltam · descer: no vencimento</span>
-      {% else %}
-      <button class="btn btn-primary" type="submit"><i class="bi bi-credit-card"></i> Assinar</button>
-      <span class="org-chip off"><i class="bi bi-shield-lock"></i> cartão, boleto ou Pix · página do Asaas</span>
-      {% endif %}
-    </div>
-  </form>
-  {% if account.subscription_id and account.status == 'active' %}
-  <form method="post" style="margin-top: 1rem; padding-top: .9rem; border-top: 1px solid var(--ik-line);" onsubmit="return confirm('Cancelar a assinatura? O plano vale até o fim do período pago e depois os jobs pausam.');">
-    {% csrf_token %}<input type="hidden" name="action" value="cancel">
-    <button class="btn btn-secondary btn-sm" type="submit"><i class="bi bi-x-circle"></i> Cancelar assinatura</button>
-  </form>
-  {% endif %}
-  {% endif %}
-</div>
+</section>
 {% endif %}
+
+{% if withdrawal and can_change %}
+<div class="pl-msg wait"><i class="bi bi-arrow-counterclockwise"></i><span>Até <b>{{ withdrawal.until|date:"d/m H:i" }}</b> você pode desistir e receber <b>{{ withdrawal.text }}</b> de volta</span>
+  <form method="post" hx-boost="false" onsubmit="return confirm('Desistir da assinatura? Ela termina agora e {{ withdrawal.text }} voltam para quem pagou.');">{% csrf_token %}<input type="hidden" name="action" value="withdraw"><button class="btn btn-secondary btn-sm" type="submit">Desistir e receber de volta</button></form></div>
+{% endif %}
+
+{% if not configured %}
+<section class="org-panel"><p class="text-sm text-muted" style="margin: 0;">A cobrança ainda não está disponível nesta plataforma.</p></section>
+{% elif not can_change %}
+<section class="org-panel"><p class="text-sm text-muted" style="margin: 0;">{% if not subscribed %}{{ state.label }}{% if state.ends_at %} até {{ state.ends_at|date:"d/m/Y" }}{% endif %} · {% endif %}Só o dono da organização escolhe e paga o plano.</p></section>
+{% elif subscribed %}
+<details class="org-panel pl-change" style="margin-bottom: 1.1rem;" {% if account.limit < active %}open{% endif %}>
+  <summary><h3 style="margin: 0;"><i class="bi bi-layers"></i> Mudar o plano <i class="bi bi-chevron-down" style="margin-left: auto; font-size: .85rem;"></i></h3></summary>
+  <form method="post" hx-boost="false" style="margin-top: 1rem;">{% csrf_token %}
+    {% include "billing/_sizes.html" %}
+    <button class="btn btn-primary" type="submit" style="margin-top: 1rem;">Mudar</button>
+  </form>
+</details>
+{% else %}
+<form method="post" hx-boost="false" class="pl-grid" style="margin-bottom: 1.1rem;"
+      x-data="{ size: {{ chosen }}, big: {{ big.value }}, table: { {% for o in options %}{{ o.limit }}: {{ o.value }}, {% endfor %} }, run: {}, px: {},
+        brl(v) { return 'R$ ' + v.toFixed(2).replace('.', ',') },
+        count(o) { return Object.values(o).filter(Boolean).length },
+        get base() { return this.table[this.size] || this.big * {{ big.each }} },
+        get agents() { return Math.ceil(this.count(this.run) / {{ per_agent }}) },
+        get total() { return this.base + this.agents * {{ agent_price }} + this.count(this.px) * {{ proxy_price }} } }">
+  {% csrf_token %}
+  <div class="pl-main">
+    <section class="org-panel">
+      <h3><i class="bi bi-people"></i> Quantas subcontas? <span class="org-chip off" style="margin-left: auto;">{{ active }} ativa{{ active|pluralize }}</span></h3>
+      {% include "billing/_sizes.html" %}
+    </section>
+    <section class="org-panel">
+      <h3><i class="bi bi-hdd-network"></i> Onde cada conta roda? <span class="org-chip gold" style="margin-left: auto;"><i class="bi bi-cloud"></i> {{ agent_unit_price }} · até {{ per_agent }} contas</span></h3>
+      {% for row in lobbies %}{% with pk=row.account.pk|stringformat:"s" %}
+      <div class="pl-lobby" x-init="run['{{ pk }}'] = {{ row.agent|yesno:'true,false' }}; px['{{ pk }}'] = {{ row.proxies|yesno:'true,false' }}">
+        <b>{{ row.account.label }}</b>
+        <span class="pl-seg">
+          <label><input type="radio" name="run_{{ pk }}" value="own" {% if not row.agent %}checked{% endif %} @change="run['{{ pk }}'] = false"><i class="bi bi-pc-display"></i> Meu computador</label>
+          <label><input type="radio" name="run_{{ pk }}" value="platform" {% if row.agent %}checked{% endif %} {% if not row.agent and full %}disabled{% endif %} @change="run['{{ pk }}'] = true{% if not row.own_proxies %}; px['{{ pk }}'] = true{% endif %}"><i class="bi bi-cloud"></i> Plataforma</label>
+        </span>
+        <label class="pl-check"><span>Proxies <small>+{{ proxy_unit_price }}</small></span><input type="checkbox" role="switch" class="org-switch" name="proxies_{{ pk }}" {% if row.proxies %}checked{% endif %} :checked="px['{{ pk }}']" {% if not row.own_proxies %}@click="if (run['{{ pk }}']) $event.preventDefault()"{% endif %} @change="px['{{ pk }}'] = $event.target.checked"></label>
+      </div>
+      {% endwith %}{% empty %}<p class="text-sm text-muted" style="margin: 0;">Nenhuma conta ainda.</p>{% endfor %}
+    </section>
+  </div>
+  <aside class="org-panel pl-sum">
+    <h3><i class="bi bi-receipt"></i> Seu plano</h3>
+    <div class="pl-line"><span>Até <span x-text="size === 'more' ? big : size">{{ chosen }}</span> subcontas</span><span x-text="brl(base)"></span></div>
+    <div class="pl-line" x-show="count(run)" x-cloak><span><span x-text="agents"></span> agente<span x-show="agents > 1">s</span> da plataforma</span><span x-text="brl(agents * {{ agent_price }})"></span></div>
+    <div class="pl-line" x-show="count(px)" x-cloak><span><span x-text="count(px)"></span> com proxies</span><span x-text="brl(count(px) * {{ proxy_price }})"></span></div>
+    <div class="pl-total"><span>Total</span><b><span x-text="brl(total)">{% for o in options %}{% if o.chosen %}{{ o.total }}{% endif %}{% endfor %}</span><small>/mês</small></b></div>
+    <button class="btn btn-primary" type="submit"><i class="bi bi-lock"></i> Ir para o pagamento</button>
+    <ul class="pl-trust">
+      <li><i class="bi bi-credit-card"></i>Cartão, Pix ou boleto</li>
+      <li><i class="bi bi-arrow-counterclockwise"></i>{{ withdraw_days }} dias para desistir e receber tudo de volta</li>
+      <li><i class="bi bi-x-circle"></i>Cancele quando quiser</li>
+      {% if state.code == 'trial' %}<li><i class="bi bi-hourglass-split"></i>{{ state.label }} até {{ state.ends_at|date:"d/m" }}</li>{% endif %}
+    </ul>
+  </aside>
+</form>
+{% endif %}
+{% endif %}
+{% if charges and can_change %}<section class="org-panel"><h3><i class="bi bi-receipt"></i> Pagamentos</h3>{% include "billing/_charges.html" with receipts=True %}</section>{% endif %}
 {% endblock %}

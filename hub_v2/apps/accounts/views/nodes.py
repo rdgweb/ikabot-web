@@ -19,7 +19,7 @@ from django.views.generic import CreateView, DeleteView, DetailView, ListView, U
 from core.mixins.views import FilterSortListView
 from apps.settings_app.utils import get_setting
 from ..services.agent_versions import classify_agent_version
-from .. import node_drain
+from .. import node_drain, windows_agent
 from ..models import AgentUpdateRequest, DockerHost, Node
 from ..filters import NodeFilter
 from ..forms import DockerHostForm, NodeCreateForm, NodeEditForm
@@ -112,21 +112,38 @@ class PlatformNodeCreateView(LoginRequiredMixin, View):
         if not platform_agent.can_request(request.user, organization):
             raise Http404()
         offer = platform_agent.offer(organization)
-        if not offer["offered"]:
+        if not offer["offered"] and not request.POST.get("cancel"):
             raise Http404()
         wants_json = "application/json" in request.headers.get("Accept", "")
-        if offer["reason"]:
+        if offer["reason"] and not request.POST.get("cancel"):
             if wants_json:
                 return JsonResponse({"error": offer["reason"]}, status=400)
             messages.error(request, offer["reason"])
             return redirect("accounts:node-list")
-        node = platform_agent.waiting_node(organization)
+        from django.utils import timezone
+
+        from apps.accounts import platform_reserve
         from apps.audit.services import record
 
+        if request.POST.get("cancel"):
+            held = platform_reserve.live(organization=organization)
+            if held is not None:
+                platform_reserve.end(held, "canceled")
+                record("node.platform_released", target=held.node, target_label=held.node.name)
+                messages.success(request, "Reserva cancelada.")
+            return redirect("accounts:node-list")
+        try:
+            held = platform_reserve.reserve(organization, request.user)      # N-226: a slot and a proxy wait with the node
+        except ValueError as exc:
+            if wants_json:
+                return JsonResponse({"error": str(exc)}, status=400)
+            messages.error(request, str(exc))
+            return redirect("accounts:node-list")
+        node, until = held.node, f"{timezone.localtime(held.expires_at):%d/%m às %H:%M}"
         record("node.platform_created", target=node, target_label=node.name)
         if wants_json:      # N-318: the account form picks the node without reloading (what was typed stays)
-            return JsonResponse({"node": str(node.pk), "name": node.name})
-        messages.success(request, f"Nó \"{node.name}\" pronto: cadastre a conta GameForge nele e o agente sobe sozinho.")
+            return JsonResponse({"node": str(node.pk), "name": node.name, "until": until})
+        messages.success(request, f"Agente e proxy reservados até {until}: cadastre a conta GameForge neste nó.")
         return redirect(f"{reverse_lazy('accounts:account-create')}?node={node.pk}")
 
 
@@ -142,9 +159,11 @@ class NodeListView(FilterSortListView):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx["ip_conflicts"] = _get_ip_conflicts()
-        from apps.accounts import platform_agent
+        from apps.accounts import platform_agent, platform_reserve
 
         ctx["platform_offer"] = platform_agent.offer_for(self.request.user, getattr(self.request, "organization", None))
+        organization = getattr(self.request, "organization", None)
+        ctx["platform_held"] = platform_reserve.live(organization=organization) if organization is not None else None
         expected_agent_version = getattr(settings, "EXPECTED_AGENT_VERSION", "").strip()
         for node in ctx["object_list"]:
             node.agent_version_state = classify_agent_version(
@@ -197,6 +216,9 @@ class NodeDetailView(LoginRequiredMixin, DetailView):
             ctx["ip_conflict_nodes"] = list(conflict_nodes)
         else:
             ctx["ip_conflict_nodes"] = []
+
+        if windows_agent.is_windows(node):
+            ctx["windows"] = {**windows_agent.status_of(node), "can_change": _may_manage(self.request, node)}
 
         # Fila Celery/Redis deste no (tasks presas no broker)
         try:
@@ -406,7 +428,10 @@ class NodeDeployView(PlatformNodeGuard, LoginRequiredMixin, DetailView):
                    or f"{request.scheme}://{request.get_host()}").rstrip("/")
         image = get_setting("agent_deploy_image", "").strip() or "blackoneal/ikabot-web-agent:latest"
         linux, windows = install_commands(hub_url=hub_url, node=node, token=new_token or "<CHAVE-DO-NO>", image=image)
+        program = windows_agent.release()
         return render(request, "accounts/node_install.html", {
+            "program": program, "link_code": windows_agent.link_code(hub_url, node, new_token) if new_token else "",
+            "tab": "windows" if program.version else "linux",
             "node": node, "new_token": new_token, "linux_command": linux, "windows_command": windows,
             "can_change": _may_manage(request, node),
         })
@@ -423,7 +448,7 @@ class NodeDeployView(PlatformNodeGuard, LoginRequiredMixin, DetailView):
         hub_url = get_setting("agent_deploy_hub_url", "").strip() or default_hub_url
         redis_url = get_setting("agent_deploy_redis_url", "").strip() or getattr(settings, "REDIS_URL", "") or "redis://redis:6379/0"
         agent_image = get_setting("agent_deploy_image", "").strip() or "blackoneal/ikabot-web-agent:latest"
-        supervisor_image = get_setting("supervisor_deploy_image", "").strip() or "blackoneal/ikabot-web-supervisor:v0.5.0"
+        supervisor_image = get_setting("supervisor_deploy_image", "").strip() or "blackoneal/ikabot-web-supervisor:v0.6.0"
         ctx["hub_url"] = hub_url
         ctx["redis_url"] = redis_url
         ctx["agent_image"] = agent_image
@@ -499,6 +524,8 @@ class NodeCancelUpdateView(PlatformNodeGuard, LoginRequiredMixin, View):
             messages.success(request, f"Atualização de {node.name} cancelada; o nó voltou a pegar jobs.")
         else:
             messages.info(request, "Não havia atualização na fila para este nó.")
+        if windows_agent.is_windows(node):
+            return redirect("accounts:node-detail", pk=node.pk)
         return redirect("notes:changelog")
 
 
@@ -509,6 +536,15 @@ class NodeRequestUpdateView(PlatformNodeGuard, LoginRequiredMixin, View):
         from apps.notes.services import get_registry_release
 
         node = get_object_or_404(Node, pk=pk, active=True)
+        if windows_agent.is_windows(node):
+            if not _may_manage(request, node):
+                raise Http404()
+            refused = windows_agent.request_update(node, request.user)
+            if refused:
+                messages.error(request, refused)
+            else:
+                messages.success(request, f"Atualização de {node.name} pedida: o programa aplica assim que terminar o que está fazendo.")
+            return redirect("accounts:node-detail", pk=node.pk)
         release = get_registry_release("agent", force=True)
         if release.error or not release.version:
             messages.error(request, release.error or "Não foi possível determinar a versão publicada.")

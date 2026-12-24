@@ -12,10 +12,10 @@ class CostEstimateForm(forms.Form):
     def __init__(self, *args, lang='pt', **kwargs):
         super().__init__(*args, **kwargs)
         self.lang = lang
-        labels = (('Personagens ativos (subcontas)', 'Contas GameForge (lobbies)',
-                   'Lobbies com agente da plataforma', 'Lobbies com pacote de proxies da plataforma') if lang == 'pt' else
-                  ('Active characters (sub-accounts)', 'GameForge accounts (lobbies)',
-                   'Lobbies with a platform agent', 'Lobbies with a platform proxy package'))
+        labels = (('Subcontas ativas', 'Contas GameForge',
+                   'Contas rodando na nossa plataforma', 'Contas com proxies da plataforma') if lang == 'pt' else
+                  ('Active sub-accounts', 'GameForge accounts',
+                   'Accounts running on our platform', 'Accounts with platform proxies'))
         for field, label in zip(self.fields.values(), labels):
             field.label = label
             field.error_messages.update(({
@@ -32,5 +32,5 @@ class CostEstimateForm(forms.Form):
         if lobbies is not None:
             for name in ('platform_agents', 'platform_proxies'):
                 if data.get(name, 0) > lobbies:
-                    self.add_error(name, 'A quantidade não pode exceder os lobbies.' if self.lang == 'pt' else 'Count cannot exceed lobbies.')
+                    self.add_error(name, 'Não pode passar do número de contas.' if self.lang == 'pt' else 'It cannot exceed the number of accounts.')
         return data

@@ -236,9 +236,10 @@ def link_hostile_players(moves: dict, server_id: str) -> None:
 
     from django.urls import reverse
 
-    from apps.worldintel.models import WorldDump, WorldDumpCity
+    from apps.worldintel.models import WorldDumpCity
+    from apps.worldintel.services.shared_map import in_use
 
-    dump = WorldDump.objects.filter(game_account__server_id=server_id).order_by("-captured_at").first()
+    dump = in_use(server_id)
     if not dump:
         return
     names = {row["origin"]["player"] for row in rows}
@@ -365,9 +366,10 @@ def decorate(moves: dict, own_cities: dict[str, tuple[str, int, int]], server_id
                    if place["city_id"] and place["city_id"] not in own_cities}
     coords = {city_id: (x, y) for city_id, (_name, x, y) in own_cities.items() if x or y}
     if foreign_ids and server_id:
-        from apps.worldintel.models import WorldDump, WorldDumpCity
+        from apps.worldintel.models import WorldDumpCity
+        from apps.worldintel.services.shared_map import in_use
 
-        dump = WorldDump.objects.filter(game_account__server_id=server_id).order_by("-captured_at").first()
+        dump = in_use(server_id)
         if dump:
             for city_id, x, y in (WorldDumpCity.objects.filter(dump=dump, game_city_id__in=foreign_ids)
                                   .values_list("game_city_id", "island__x", "island__y")):

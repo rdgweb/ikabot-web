@@ -15,3 +15,5 @@ if os.environ.get("TEST_MARIADB") == "1":
         "PASSWORD": "retention-ci-only", "HOST": "127.0.0.1", "PORT": "3306",
         "OPTIONS": {"charset": "utf8mb4"},
     }}
+
+WINDOWS_AGENT_RELEASES = False     # N-228: the tests do not ask GitHub

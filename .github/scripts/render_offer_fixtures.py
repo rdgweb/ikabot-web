@@ -12,7 +12,10 @@ from django.core.management import call_command
 from django.test import Client, override_settings
 from unittest.mock import patch
 from apps.billing.tests import customer
-from apps.billing.services import set_billing_open
+from apps.accounts.models import Account, Node
+from apps.billing.models import BillingAccount
+from apps.settings_app.utils import set_setting
+from apps.billing.services import account_for, set_billing_open
 
 call_command('migrate', verbosity=0)
 pages = {}
@@ -31,10 +34,15 @@ with override_settings(SITE_URL='http://offer.test', UMAMI_URL='', UMAMI_WEBSITE
     pages['english'] = client.get('/en/pricing/', cases['six']).content.decode()
     pages['signup'] = client.get('/pt/cadastro/').content.decode()
     set_billing_open(True)
-    user, _ = customer('offer-browser')
+    set_setting('tour_enabled', '0')
+    user, organization = customer('offer-browser')
     client.force_login(user)
-    with patch('apps.billing.asaas.configured', return_value=True), \
-         patch('apps.accounts.platform_agent.accounts_with_agent', return_value=6), \
-         patch('apps.billing.views._addons', return_value=6):
+    node = Node.objects.create(name='n', organization=organization)
+    rows = [Account._base_manager.create(node=node, label=f'Conta {number}', email=f'c{number}@example.com', password_enc='x',
+                                         organization=organization) for number in range(6)]
+    account_for(organization)
+    BillingAccount.objects.filter(organization=organization).update(
+        link_limit=10, link_choice={str(row.pk): {'agent': True, 'proxies': True} for row in rows})
+    with patch('apps.billing.asaas.configured', return_value=True):
         pages['checkout'] = client.get('/organizacao/plano/').content.decode()
 print(json.dumps(pages))

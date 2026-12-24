@@ -82,6 +82,7 @@ class SupervisorUpdateNextView(APIView):
                 AgentUpdateRequest._base_manager.select_for_update()
                 .select_related("node")
                 .filter(node__docker_host=host, node__active=True, status="queued")
+                .exclude(node__agent_image="windows-exe")          # N-228: that one updates itself
                 .order_by("created_at")[:10]
             )
             update = next(

@@ -164,7 +164,7 @@ class CenterView(LoginRequiredMixin, View):
         page = Paginator(qs, 15).get_page(request.GET.get("page"))
         base = services.visible(request.user, _org(request)).filter(archived_at__isnull=True, read_at__isnull=True)
         counts = dict(base.values_list("category").annotate(n=Count("pk")))
-        categories = [{"key": key, **meta, "unread": counts.get(key, 0)} for key, meta in catalog.CATEGORIES.items()]
+        categories = [{"key": key, **meta, "unread": counts.get(key, 0)} for key, meta in catalog.categories(request.user).items()]
         return render(request, self.template_name, {
             "rows": _decorate(page.object_list), "page": page, "state": state, "category": category, "query": query,
             "categories": categories, "unread_total": sum(counts.values()),
@@ -179,7 +179,7 @@ class PreferencesView(LoginRequiredMixin, View):
         data = pref.data if pref else {}
         telegram = _telegram_config(_org(request))
         groups = []
-        for key, meta in catalog.CATEGORIES.items():
+        for key, meta in catalog.categories(request.user).items():
             rows = []
             for kind, item in catalog.KINDS.items():
                 if item["category"] != key or item.get("hidden"):
@@ -199,7 +199,7 @@ class PreferencesView(LoginRequiredMixin, View):
     def post(self, request):
         data = {}
         for kind, item in catalog.KINDS.items():
-            if item.get("locked") or item.get("hidden"):
+            if item.get("locked") or item.get("hidden") or item["category"] not in catalog.categories(request.user):
                 continue
             data[kind] = {"bell": request.POST.get(f"{kind}:bell") == "on", "email": request.POST.get(f"{kind}:email") == "on"}
         NotificationPreference.objects.update_or_create(user=request.user, defaults={"data": data})

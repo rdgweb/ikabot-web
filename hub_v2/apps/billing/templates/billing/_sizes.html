@@ -1,0 +1,17 @@
+{% comment %}N-239: the sizes of the plan; above the table, chosen in steps.{% endcomment %}
+<div class="pl-sizes">
+  {% for o in options %}
+  <label class="pl-size{% if not o.fits %} off{% endif %}">
+    <input type="radio" name="limit" value="{{ o.limit }}" {% if not o.fits %}disabled{% endif %} {% if o.chosen %}checked{% endif %} {% if not subscribed %}@change="size = {{ o.limit }}"{% endif %}>
+    <b>{{ o.limit }}</b><small>subcontas</small><em>{{ o.price }}</em>
+    {% if o.current %}<span class="org-chip ok mark">atual</span>{% elif o.suggested %}<span class="org-chip gold mark">indicado</span>{% endif %}
+    {% if o.now %}<span class="org-chip gold">+{{ o.now }} agora</span>{% elif o.later %}<span class="org-chip off">no vencimento</span>{% endif %}
+  </label>
+  {% endfor %}
+  <label class="pl-size" {% if subscribed %}x-data="{ big: {{ big.value }} }"{% endif %}>
+    <input type="radio" name="limit" value="{{ big.value }}" x-effect="$el.value = big" {% if big.chosen %}checked{% endif %} x-ref="big" @change="{% if not subscribed %}size = 'more'{% endif %}">
+    <b x-text="big">{{ big.value }}</b><small>subcontas</small><em x-text="'R$ ' + (big * {{ big.each }}).toFixed(2).replace('.', ',')"></em>
+    {% if big.current %}<span class="org-chip ok mark">atual</span>{% endif %}
+    <span class="pl-step" style="margin-top: .35rem;"><button type="button" aria-label="Menos" @click.prevent="big = Math.max({{ big.first }}, big - {{ big.step }}); $nextTick(() => $refs.big.click())">−</button><button type="button" aria-label="Mais" @click.prevent="big = Math.min({{ big.last }}, big + {{ big.step }}); $nextTick(() => $refs.big.click())">+</button></span>
+  </label>
+</div>

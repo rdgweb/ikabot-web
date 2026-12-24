@@ -108,3 +108,9 @@ def sync_game_accounts_on_discover_complete(sender, instance, created, **kwargs)
         "Synced %d game accounts from discover job %s",
         count, instance.pk,
     )
+    try:
+        from apps.accounts.services.first_read import after_discovery
+
+        after_discovery(instance)                  # N-425: the first reading of the worlds that just arrived
+    except Exception:  # noqa: BLE001 - the worlds are here either way
+        logger.exception("Could not ask for the first reading after discover job %s", instance.pk)

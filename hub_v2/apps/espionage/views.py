@@ -99,6 +99,48 @@ class SpyReportBulkDeleteView(LoginRequiredMixin, View):
         return redirect("espionage:list")
 
 
+class SharingView(LoginRequiredMixin, View):
+    """N-423: take part in the shared readings, or stop. The owner of the organization decides."""
+
+    def _panel(self, request):
+        from django.shortcuts import render
+        from apps.accounts.models import GameAccount
+        from .services.sharing import summary
+
+        servers = set(GameAccount.objects.filter(enabled_game_accounts()).values_list("server_id", flat=True))
+        return render(request, "espionage/partials/sharing.html", {
+            **summary(request.organization, servers), "may_change": self._may_change(request)})
+
+    @staticmethod
+    def _may_change(request) -> bool:
+        from apps.orgs.models import Membership
+        from apps.orgs.views import membership_of
+
+        return request.organization is not None and (
+            request.user.is_superuser or getattr(membership_of(request), "role", "") == Membership.OWNER)
+
+    def get(self, request):
+        return self._panel(request)
+
+    def post(self, request):
+        from apps.audit.services import record
+        from apps.orgs.services import preferences_of
+        from apps.worldintel.views import targets_changed
+        from .services.sharing import is_blocked, news
+
+        if not self._may_change(request) or is_blocked(request.organization):
+            return HttpResponse(status=403)
+        choice = preferences_of(request.organization)
+        news(request.organization)                       # whoever received from this one works the page out again
+        choice.share_readings = request.POST.get("on") == "1"
+        choice.save(update_fields=["share_readings", "updated_at"])
+        news(request.organization)
+        targets_changed(request.organization)
+        record("espionage.sharing", target=request.organization,
+               target_label=f"{request.organization.name} · {'ligado' if choice.share_readings else 'desligado'}")
+        return self._panel(request)
+
+
 class SpyPresenceView(LoginRequiredMixin, View):
     """N-377: who is spying whom right now (panel on top of the espionage page)."""
 

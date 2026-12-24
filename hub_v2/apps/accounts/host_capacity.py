@@ -19,6 +19,7 @@ class ComponentSerializer(serializers.Serializer):
     memory_bytes = serializers.IntegerField(min_value=0, max_value=2**63 - 1, allow_null=True)
     cpu_percent = serializers.FloatField(min_value=0, max_value=6553600, allow_null=True)
     writable_bytes = serializers.IntegerField(min_value=0, max_value=2**63 - 1, allow_null=True, required=False)
+    volume_bytes = serializers.IntegerField(min_value=0, max_value=2**63 - 1, allow_null=True, required=False)   # N-260
 
 
 class HeadroomSerializer(serializers.Serializer):
@@ -34,7 +35,7 @@ class HeadroomSerializer(serializers.Serializer):
 
 
 def enabled(host):
-    return host.capacity_enabled or str(host.pk) == str(settings.PLATFORM_AGENT_HOST_ID)
+    return host.capacity_enabled or host.platform_limit is not None or str(host.pk) == str(settings.PLATFORM_AGENT_HOST_ID)
 
 
 def sample_interval(now):
@@ -54,6 +55,9 @@ def record_sample(host, payload, now):
         rows = components.validated_data
         if len({row["component"] for row in rows}) == len(rows):
             usage = {"components": rows, "containers": sum(row["containers"] for row in rows)}
+            shared = payload.get("shared_volume_bytes")
+            if type(shared) is int and 0 <= shared < 2**63:
+                usage["shared_volume_bytes"] = shared
             headroom = HeadroomSerializer(data=payload.get("headroom"))
             if headroom.is_valid():
                 readings = headroom.validated_data

@@ -52,5 +52,25 @@ def gold_income(base: dict | None) -> dict:
     }
 
 
+# state -> (icon, text color class, what it means)
+FLOW = {
+    "up": ("bi-graph-up-arrow", "text-green-600", "Ouro aumentando"),
+    "down": ("bi-graph-down-arrow", "text-red-500", "Ouro diminuindo"),
+    "stable": ("bi-dash-lg", "text-muted", "Ouro estável"),
+    "missing": ("bi-question-circle", "text-muted", "Renda ainda não lida"),
+}
+
+
+def gold_flow(base: dict | None) -> dict:
+    """N-305: where the gold is going, from the net income per hour alone — never from the stored total. The arrow, the
+    color and the words come from the same number; a snapshot without the income is "missing", not zero."""
+    base = base if isinstance(base, dict) else {}
+    net = gold_income(base)["net"]
+    known = base.get("income") not in (None, "")
+    state = "missing" if not known else "up" if net > 0 else "down" if net < 0 else "stable"
+    icon, color, label = FLOW[state]
+    return {"state": state, "net": net, "icon": icon, "color": color, "label": label}
+
+
 def net_gold_income(base: dict | None) -> int:
     return gold_income(base)["net"]
