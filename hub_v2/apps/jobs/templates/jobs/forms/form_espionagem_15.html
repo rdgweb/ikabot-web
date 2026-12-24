@@ -71,18 +71,7 @@
       {% if spy_target_cities %}
       {{ spy_target_cities|json_script:"spy-target-cities-data" }}
       <div class="card !p-4"
-           x-data="{
-             targetCities: JSON.parse(document.getElementById('spy-target-cities-data')?.textContent || '[]'),
-             init() {
-               if (this.targetCities.length && !this.$root.__x?.$data.targetCityId) {
-                 const first = this.targetCities[0];
-                 this.$root.__x.$data.targetCityId = String(first.game_city_id);
-                 this.$root.__x.$data.targetIslandId = String(first.island_id);
-                 this.$root.__x.$data.targetCityName = first.name;
-               }
-             }
-           }"
-           x-init="init()">
+           x-data="{ targetCities: JSON.parse(document.getElementById('spy-target-cities-data')?.textContent || '[]') }">
         <div class="flex items-center justify-between mb-2">
           <label class="form-label text-xs">
             <i class="bi bi-crosshair" style="color: var(--ik-bad);"></i>

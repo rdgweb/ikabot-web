@@ -24,6 +24,9 @@
   {% for tile in tiles %}
   {% if tile.anchor %}
   <a class="cbt-tile {{ tile.tone }}" href="{{ tile.anchor }}"><b>{{ tile.value }}</b><span>{{ tile.label }}</span></a>
+  {% elif tile.loot %}
+  <div class="cbt-tile loot"><div><b>{{ tile.value }}</b><span>{{ tile.label }}</span></div>
+    <ul>{% for item in tile.loot %}<li title="{{ item.label }}"><img src="{% static item.icon %}" alt="{{ item.label }}">{{ item.amount }}</li>{% endfor %}</ul></div>
   {% elif tile.state is None %}
   <div class="cbt-tile"><b>{{ tile.value }}</b><span>{{ tile.label }}</span></div>
   {% else %}
@@ -153,6 +156,9 @@
         </div>
       </div>
     </div>
+    {% if item.loot_by %}
+    <ul class="cbt-loot">{% for part in item.loot_by %}<li title="{{ part.label }}"><img src="{% static part.icon %}" alt="{{ part.label }}">{{ part.amount }}</li>{% endfor %}</ul>
+    {% endif %}
     <div class="cbt-foot">
       <span><i class="bi bi-clock"></i> {{ item.when|date:"d/m H:i" }}</span>
       <span><i class="bi bi-arrow-repeat"></i> {{ item.report.total_rounds }} round{{ item.report.total_rounds|pluralize }}</span>

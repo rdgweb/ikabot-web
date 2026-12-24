@@ -42,6 +42,18 @@ def _number(value) -> str:
     return f"{int(value or 0):,}".replace(",", ".")
 
 
+def loot_by_resource(loots) -> list:
+    """N-420: what one or more combats brought, by resource, in the game's order (only what there was)."""
+    found = dict.fromkeys(RESOURCE_LABELS, 0)
+    for loot in loots:
+        for key, amount in (loot.items() if isinstance(loot, dict) else ()):
+            key = "glass" if key == "crystal" else key
+            if key in found:
+                found[key] += int(amount or 0)
+    return [{"key": key, "label": RESOURCE_LABELS[key], "amount": _number(amount), "icon": f"game/resources/icon_{key}.png"}
+            for key, amount in found.items() if amount > 0]
+
+
 def _losses(losses) -> list:
     """The units a side lost, the biggest loss first, as tiles for the card."""
     rows = sorted(((int(amount or 0), int(unit)) for unit, amount in (losses or {}).items() if str(unit).isdigit() and int(amount or 0) > 0), reverse=True)
@@ -69,6 +81,7 @@ def card(report) -> dict:
         "attacker_lost": _number(sum(int(amount or 0) for amount in (report.attacker_losses or {}).values())),
         "defender_lost": _number(sum(int(amount or 0) for amount in (report.defender_losses or {}).values())),
         "loot": _number(report.total_loot) if report.total_loot else "",
+        "loot_by": loot_by_resource([report.loot_json]) if report.total_loot else [],
         "naval": report.combat_type == "naval",
     }
 
@@ -91,6 +104,7 @@ class CombatListView(LoginRequiredMixin, TemplateView):
             total=Count("id"), live=Count("id", filter=Q(finished=False)), won=Count("id", filter=Q(finished=True, result="victory")),
             lost=Count("id", filter=Q(finished=True, result="defeat")), loot=Sum("total_loot"),
         )
+        loot_by = loot_by_resource(reports.filter(total_loot__gt=0).order_by().values_list("loot_json", flat=True))
         if state == "live":
             reports = reports.filter(finished=False)
         elif state in STATES:
@@ -110,7 +124,7 @@ class CombatListView(LoginRequiredMixin, TemplateView):
                 {"label": "Em andamento", "value": _number(totals["live"]), "state": "live", "tone": "live"},
                 {"label": "Vitórias", "value": _number(totals["won"]), "state": "victory", "tone": "win"},
                 {"label": "Derrotas", "value": _number(totals["lost"]), "state": "defeat", "tone": "loss"},
-                {"label": "Saque", "value": _number(totals["loot"]), "state": None, "tone": ""},
+                {"label": "Saque", "value": _number(totals["loot"]), "state": None, "tone": "", "loot": loot_by},
             ],
             "geometry": GEOMETRY,
             "simulator": _simulator_chip(),

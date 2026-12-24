@@ -2,8 +2,10 @@
     {% include "worldintel/partials/queue_panel.html" %}
     {% url 'worldintel:target-ignore' as ignore_url %}
     <div class="flex items-center flex-wrap gap-2 text-xs text-muted">
-      {% if targets %}<span><b class="text-ink">{{ page_obj.paginator.count }}</b> alvo{{ page_obj.paginator.count|pluralize }}</span>
-      {% if not only_ignored %}<button type="button" class="link-sea" data-tg-select-all style="font-size:12px;"><i class="bi bi-check2-square"></i> Selecionar todos da página</button>{% endif %}{% endif %}
+      <div class="tt" role="group" aria-label="Situação dos alvos">
+        {% for t in tabs %}<button type="button" data-tg-tab="{{ t.key }}" class="{% if t.key == tab %}on{% elif not t.count %}none{% endif %}" aria-pressed="{% if t.key == tab %}true{% else %}false{% endif %}"><i class="bi {{ t.icon }}"></i> {{ t.label }} <b>{{ t.count }}</b></button>{% endfor %}
+      </div>
+      {% if targets %}{% if tab == "open" %}<button type="button" class="link-sea" data-tg-select-all style="font-size:12px;"><i class="bi bi-check2-square"></i> Selecionar todos da página</button>{% endif %}{% endif %}
       <span class="ml-auto"></span>
       {% if ignore_rules %}
       <details class="tg-more text-xs">
@@ -33,22 +35,22 @@
     <input type="hidden" name="back" value="{{ back }}" form="tgBulk" data-tg-back>
     <div class="tg-grid">
       {% for t in targets %}
-      <div class="tg-card {% if t.ignored %}is-ignored {% endif %}{% if t.multi %}multi{% endif %}">
+      <div class="tg-card {% if t.ignored %}is-ignored {% endif %}{% if t.expired %}is-old {% endif %}{% if t.multi %}multi{% endif %}">
         <div class="flex items-start justify-between gap-2">
-          {% if not t.ignore_reasons and not t.multi and t.state != 'raiding' and t.island_id %}
+          {% if not t.ignore_reasons and not t.multi and t.state != 'raiding' and not t.expired and t.island_id %}
           <input type="checkbox" class="tg-sel" data-city="{{ t.city_id }}" data-name="{{ t.name|default:t.city_id }}" name="target" value="{{ t.city_id }}:{{ t.island_id }}:{{ t.owner_id }}" form="tgBulk" aria-label="Selecionar {{ t.name }}">
           {% endif %}
           <div class="min-w-0" style="flex:1;">
             <div class="text-sm font-bold text-ink truncate">{{ t.name|default:"—" }} <span class="font-mono text-xs text-muted"><span class="ik-pv">[{{ t.coords }}]</span></span></div>
             <a href="{% url 'worldintel:player-detail' %}?owner_id={{ t.owner_id }}&owner_name={{ t.owner|urlencode }}&dump={{ selected_dump.pk }}" class="text-[11px] link-sea">{{ t.owner }}</a>{% if t.ally %} <span class="text-[11px] text-muted">[{{ t.ally }}]</span>{% endif %}
           </div>
-          {% if t.ignored %}<span class="tg-chip gold"><i class="bi bi-eye-slash"></i> Ignorado</span>
+          {% if t.queue_position %}<span class="tg-chip"><i class="bi bi-list-ol"></i> Na fila · {{ t.queue_position }}º</span>
+          {% elif t.state == 'raiding' %}<span class="tg-chip sea"><i class="bi bi-arrow-right-circle"></i> Saqueando</span>
+          {% elif t.ignored %}<span class="tg-chip gold"><i class="bi bi-eye-slash"></i> Ignorado</span>
           {% elif t.multi %}<span class="tg-chip bad"><i class="bi bi-people-fill"></i> multi</span>
-          {% elif t.queue_position %}<span class="tg-chip sea"><i class="bi bi-list-ol"></i> Na fila · {{ t.queue_position }}º</span>
-          {% elif t.state == 'raiding' %}<span class="tg-chip sea"><i class="bi bi-arrow-right-circle"></i> saqueando</span>
           {% elif t.state == 'raided' %}<span class="tg-chip sea" {% if t.raided_by %}title="saque enviado por {{ t.raided_by }} depois da leitura do estoque"{% endif %}><i class="bi bi-check2-circle"></i> {% if t.raided_by %}enviado{% else %}saqueado{% endif %} {{ t.raided_at|date:"d/m H:i" }}</span>
           {% elif t.state == 'alerted' %}<span class="tg-chip gold"><i class="bi bi-bell-fill"></i> alertado</span>
-          {% else %}<span class="tg-chip good">novo</span>{% endif %}
+          {% elif not t.expired %}<span class="tg-chip good">novo</span>{% endif %}
           {% if not t.ignored %}
           <details class="tg-more" name="tg-more">
             <summary aria-label="Mais ações de {{ t.name }}" title="Ignorar"><i class="bi bi-three-dots-vertical"></i></summary>
@@ -63,7 +65,7 @@
         <div>
           <div class="flex items-baseline justify-between mb-1">
             <span class="text-xl text-ink" style="font-weight:800;">{{ t.total|intcomma }}</span>
-            <span class="text-[10px] text-muted">Válido até {{ t.expires_at|date:"d/m H:i" }}</span>
+            {% if t.expired %}<span class="tg-chip gold" title="A leitura do estoque venceu {{ t.expires_at|date:'d/m H:i' }}"><i class="bi bi-hourglass-bottom"></i> Venceu {{ t.expires_at|date:"d/m H:i" }}</span>{% else %}<span class="text-[10px] text-muted">Válido até {{ t.expires_at|date:"d/m H:i" }}</span>{% endif %}
           </div>
           <a class="link-sea text-[11px] flex items-center gap-1 mb-2" href="{% url 'espionage:list' %}?report={{ t.report_pk }}" title="Abrir relatório de recursos">
             <i class="bi bi-binoculars"></i> Espiado por {{ t.scout|default:"Origem desconhecida" }} · {{ t.read_at|date:"d/m H:i" }} <i class="bi bi-arrow-up-right"></i>
@@ -81,7 +83,10 @@
         <div class="tg-res">
           {% for r in t.resources %}<div><img src="{{ r.icon }}" alt="{{ r.label }}"><b>{{ r.amount|intcomma }}</b>{% if r.looted %}<small title="Saqueado">−{{ r.looted|intcomma }}</small>{% endif %}</div>{% endfor %}
         </div>
-        {% if t.trip_human %}
+        {% if t.state == 'raiding' and t.raiding_by %}
+        <div class="flex items-center gap-2 text-[11px] min-w-0"><i class="bi bi-person-fill" style="color: var(--ik-sea);"></i>
+          <span class="font-semibold text-ink truncate">{{ t.raiding_by }}</span></div>
+        {% elif t.trip_human %}
         <div class="flex items-center gap-2 text-[11px] min-w-0">
           <i class="bi bi-clock" style="color: var(--ik-sea);"></i>
           <span class="font-semibold text-ink" data-trip>~{{ t.trip_human }}</span>
@@ -104,7 +109,7 @@
           {% if t.defense_changes %}<span class="tg-chip sea" title="Baixas posteriores à espionagem. Pode haver reposição."><i class="bi bi-shield-check"></i> após combate · {{ t.defense_changes }}</span>{% endif %}
           {% if t.wall %}<span class="tg-chip" title="estimada pelo nível da cidade"><i class="bi bi-bricks"></i> muralha ~{{ t.wall }}</span>{% endif %}
         </div>
-        {% if not t.ignore_reasons and not t.multi and t.state != 'raiding' and t.island_id %}
+        {% if not t.ignore_reasons and not t.multi and t.state != 'raiding' and not t.expired and t.island_id %}
         <form hx-boost="false" method="post" action="{% url 'worldintel:target-raid' %}" class="mt-auto">
           {% csrf_token %}
           <input type="hidden" name="city_id" value="{{ t.city_id }}">
@@ -115,6 +120,14 @@
           <input type="hidden" name="back" value="{{ back }}">
           <button type="button" class="tg-individual btn btn-primary btn-sm w-full"><i class="bi bi-gem"></i> Roubar</button>
         </form>
+        {% endif %}
+
+        {% if t.expired and t.state != 'raiding' and not t.ignored and not t.multi and t.accounts %}
+        {% with near=t.accounts.0 %}
+        <button type="button" class="btn btn-secondary btn-sm w-full mt-auto" hx-push-url="false" hx-target="#job-modal-body" hx-swap="innerHTML"
+                hx-get="{% url 'jobs:job-form' %}?action=15&ga={{ near.ga_id }}&input_mission_id=5,6&input_target_city_id={{ t.city_id }}&input_island_id={{ t.island_id }}&input_target_city_name={{ t.name|urlencode }}&input_target_owner_id={{ t.owner_id }}&input_target_owner={{ t.owner|urlencode }}"
+                onclick="this.dispatchEvent(new CustomEvent('open-modal-jobcreate', {bubbles: true}));"><i class="bi bi-binoculars"></i> Espionar de novo</button>
+        {% endwith %}
         {% endif %}
 
         {% if t.ignored %}
@@ -136,7 +149,10 @@
     {% else %}
     <div class="card text-center py-10">
       <i class="bi bi-gem text-3xl text-muted block mb-3"></i>
-      <p class="text-sm text-muted">{% if only_ignored %}Nenhum alvo ignorado com esses filtros.{% else %}Nenhum alvo com esses filtros.{% endif %}</p>
+      <p class="text-sm text-muted">{% if tab == "ignored" %}Nenhum alvo ignorado com esses filtros.{% elif tab == "raiding" %}Nenhum saque em andamento.{% elif tab == "expired" %}Nenhuma leitura vencida.{% else %}Nenhum alvo com esses filtros.{% endif %}</p>
+      {% if who_chips %}<div class="flex flex-wrap justify-center gap-2 mt-3">
+        {% for t in tabs %}{% if t.count and t.key != tab %}<button type="button" class="btn btn-secondary btn-sm" data-tg-tab="{{ t.key }}"><i class="bi {{ t.icon }}"></i> {{ t.label }} <b>{{ t.count }}</b></button>{% endif %}{% endfor %}
+      </div>{% endif %}
     </div>
     {% endif %}
 

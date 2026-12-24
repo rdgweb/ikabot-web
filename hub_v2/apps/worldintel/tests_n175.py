@@ -99,7 +99,7 @@ class PlayerMarkTests(TestCase):
         found = target_who_options(targets, "mar")
         self.assertEqual(found["tags"], [("MAR", 1)])
         self.assertEqual([p[1] for p in found["players"]], ["Mary Jane", "Maria"])     # 2 targets first
-        self.assertEqual(target_who_options(targets, ""), {"tags": [], "players": []})
+        self.assertEqual(target_who_options(targets, ""), {"tags": [], "players": [], "cities": []})
         self.assertTrue(target_matches(targets[0], ["tag:got"]))
         self.assertTrue(target_matches(targets[1], ["tag:GoT", "player:8"]))
         self.assertFalse(target_matches(targets[2], ["tag:GoT", "player:8"]))

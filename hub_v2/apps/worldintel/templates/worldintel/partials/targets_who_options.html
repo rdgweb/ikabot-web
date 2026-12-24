@@ -1,5 +1,6 @@
 {% if q %}<div class="tg-who-menu" role="listbox">
-{% for tag, n in options.tags %}<button type="button" role="option" data-who="tag:{{ tag }}" data-label="[{{ tag }}]"><i class="bi bi-shield"></i><b>[{{ tag }}]</b><small>{{ n }} alvo{{ n|pluralize }}</small></button>{% endfor %}
-{% for id, name, tag, n in options.players %}<button type="button" role="option" data-who="player:{{ id }}" data-label="{{ name }}"><i class="bi bi-person"></i><b>{{ name }}</b>{% if tag %} <span>[{{ tag }}]</span>{% endif %}<small>{{ n }} alvo{{ n|pluralize }}</small></button>{% endfor %}
-{% if not options.tags and not options.players %}<p>Nenhum jogador ou aliança com alvos.</p>{% endif %}
+{% if options.cities %}<h6>Cidades</h6>{% for t in options.cities %}<button type="button" role="option" data-who="city:{{ t.city_id }}" data-tab="{{ t.tab }}" data-label="{{ t.name|default:t.city_id }}"><i class="bi bi-geo-alt"></i><b>{{ t.name|default:t.city_id }}</b> <span>[{{ t.coords }}] {{ t.owner }}</span>{% if t.tab == "raiding" %}<small>em saque</small>{% elif t.tab == "expired" %}<small>vencido</small>{% elif t.tab == "ignored" %}<small>ignorado</small>{% endif %}</button>{% endfor %}{% endif %}
+{% if options.players %}<h6>Jogadores</h6>{% endif %}{% for id, name, tag, n in options.players %}<button type="button" role="option" data-who="player:{{ id }}" data-label="{{ name }}"><i class="bi bi-person"></i><b>{{ name }}</b>{% if tag %} <span>[{{ tag }}]</span>{% endif %}<small>{{ n }} alvo{{ n|pluralize }}</small></button>{% endfor %}
+{% if options.tags %}<h6>Alianças</h6>{% endif %}{% for tag, n in options.tags %}<button type="button" role="option" data-who="tag:{{ tag }}" data-label="[{{ tag }}]"><i class="bi bi-shield"></i><b>[{{ tag }}]</b><small>{{ n }} alvo{{ n|pluralize }}</small></button>{% endfor %}
+{% if not options.tags and not options.players and not options.cities %}<p>Nenhum alvo encontrado.</p>{% endif %}
 </div>{% endif %}

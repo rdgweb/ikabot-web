@@ -167,17 +167,46 @@
   .tg-rank > div.self { border-color: var(--ik-sea); box-shadow: 0 0 0 1px var(--ik-sea) inset; }
   .tg-rank > div.picked { border-color: var(--l-c99c4e-700, rgba(201,156,78,.7)); background: var(--b-c99c4e-80, rgba(201,156,78,.08)); }
   .tg-rank > div.multi { opacity: .55; text-decoration: line-through; }
-  /* search by player or alliance (same look as the map's "leave out") */
-  .tg-who { position: relative; flex: 0 1 300px; min-width: 200px; }
-  .tg-who-box { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 6px; min-height: 38px; cursor: text; }
-  .tg-who-box input { flex: 1; min-width: 90px; border: 0; outline: 0; background: transparent; font-size: 13px; padding: 2px; }
-  .tg-who-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 8px; border-radius: 999px; background: var(--b-2f5f8a-78, #2f5f8a14); border: 1px solid var(--l-4f86b9-333, #4f86b955); color: var(--t-2f5f8a, #2f5f8a); font-size: 12px; font-weight: 600; white-space: nowrap; }
-  .tg-who-chip button { border: 0; background: none; color: inherit; font-size: 14px; line-height: 1; padding: 0 3px; cursor: pointer; }
+  /* N-420: the filters in one line, the search first */
+  .tf { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; border: 1px solid var(--ik-line); border-radius: 16px; background: var(--ik-paper); box-shadow: 0 1px 3px #5b432012; }
+  .tf-pick, .tf-flag, .tg-who-box { display: flex; align-items: center; gap: 7px; min-height: 42px; border: 1px solid var(--ik-line); border-radius: 11px; background: var(--ik-sand-light); font-size: 13px; color: var(--ik-ink); transition: border-color .15s, box-shadow .15s; }
+  .tf-pick:hover, .tf-flag:hover, .tg-who-box:hover { border-color: var(--ik-sea); }
+  .tf-pick:focus-within, .tf-flag:focus-within, .tg-who-box:focus-within { border-color: var(--ik-sea); box-shadow: 0 0 0 3px var(--b-3999cd-150, #3999cd26); }
+  .tf i { color: var(--ik-muted); font-size: 14px; }
+  .tf-pick { position: relative; padding: 0 0 0 12px; }
+  .tf-pick select { appearance: none; border: 0; outline: 0; background: none; height: 40px; padding: 0 30px 0 0; font-weight: 600; color: inherit; cursor: pointer; }
+  .tf-pick select option { background: var(--ik-paper); color: var(--ik-ink); }
+  .tf-pick::after { content: "\F282"; font-family: "bootstrap-icons"; font-size: 11px; position: absolute; right: 11px; color: var(--ik-muted); pointer-events: none; }
+  .tf-flag { padding: 0 14px; font-weight: 600; color: var(--ik-muted); cursor: pointer; user-select: none; }
+  .tf-flag input { position: absolute; opacity: 0; pointer-events: none; }
+  .tf .on, .tf-flag:has(:checked) { background: var(--b-4f86b9-100, rgba(79,134,185,.10)); border-color: var(--ik-sea); color: var(--ik-sea-dark); }
+  .tf .on i, .tf-flag:has(:checked) i { color: var(--ik-sea); }
+  .tg-who { position: relative; flex: 1 1 320px; min-width: 220px; }
+  .tg-who-box { flex-wrap: wrap; padding: 4px 12px; cursor: text; }
+  .tg-who-box input { flex: 1; min-width: 120px; border: 0; outline: 0; background: transparent; font-size: 14px; padding: 2px 0; color: var(--ik-ink); }
+  .tg-who-box input::-webkit-search-cancel-button { display: none; }
+  #tgWhoChips { display: contents; }
+  .tg-who-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 5px 3px 10px; border-radius: 999px; background: var(--on-sea, var(--ik-sea)); color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .tg-who-chip button { border: 0; background: none; color: inherit; font-size: 15px; line-height: 1; padding: 0 4px; cursor: pointer; opacity: .8; }
+  .tg-who-chip button:hover { opacity: 1; }
+  /* N-420: where each target is */
+  .tt { display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; border: 1px solid var(--ik-line); background: var(--ik-sand-light); max-width: 100%; overflow-x: auto; }
+  .tt button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 9px; font-size: 13px; font-weight: 600; color: var(--ik-muted); white-space: nowrap; }
+  .tt button:hover { color: var(--ik-ink); }
+  .tt button b { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--ik-paper); border: 1px solid var(--ik-line); color: var(--ik-ink); }
+  .tt button.on { background: var(--ik-paper); color: var(--ik-sea-dark); box-shadow: 0 1px 3px #0002; }
+  .tt button.on b { background: var(--on-sea, var(--ik-sea)); border-color: transparent; color: #fff; }
+  .tt button.none { opacity: .55; }
+  .tg-card.is-old .tg-bar, .tg-card.is-old .tg-res { opacity: .6; }
+  @media (max-width: 640px) { .tg-who { flex-basis: 100%; } .tf-pick, .tf-flag { flex: 1 1 40%; justify-content: center; } .tf-pick { justify-content: flex-start; } .tf-pick select { flex: 1; min-width: 0; }
+    .tt { display: grid; grid-template-columns: 1fr 1fr; width: 100%; } .tt button { justify-content: center; } }
   .tg-who-menu { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); background: var(--ik-paper, #fffdf7); border: 1px solid var(--ik-line); border-radius: 10px; box-shadow: 0 8px 24px #0002; max-height: 300px; overflow: auto; padding: 4px; }
   .tg-who-menu button { display: flex; align-items: center; gap: 7px; width: 100%; text-align: left; border: 0; background: none; padding: 7px 8px; border-radius: 7px; font-size: 13px; cursor: pointer; }
   .tg-who-menu button:hover, .tg-who-menu button:focus { background: var(--b-c99c4e-122, #c99c4e1f); outline: 0; }
   .tg-who-menu button span, .tg-who-menu button small { color: var(--ik-muted); font-size: 12px; }
-  .tg-who-menu button small { margin-left: auto; }
+  .tg-who-menu button small { margin-left: auto; white-space: nowrap; }
+  .tg-who-menu h6 { margin: 6px 8px 2px; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ik-muted); }
+  .tg-who-menu button > i { color: var(--ik-sea); }
   .tg-who-menu p { margin: 0; padding: 8px; color: var(--ik-muted); font-size: 13px; }
   /* N-382: the bar to raid the selected targets */
   .tg-card:has(.tg-sel) { cursor:pointer; transition:box-shadow .16s,border-color .16s; }
@@ -213,55 +242,39 @@
   </div>
 
   {% if view == 'raid' %}
-  <form method="get" id="tgFilters" class="card !p-3 flex flex-wrap items-end gap-3"
+  <form method="get" id="tgFilters" class="tf"
         hx-get="{% url 'worldintel:targets' %}" hx-trigger="change" hx-target="#tg-list" hx-swap="innerHTML" hx-push-url="true">
     <input type="hidden" name="view" value="raid">
+    <input type="hidden" name="tab" value="{{ tab }}">
     <input type="hidden" name="res" value="{{ res }}">
     <input type="hidden" name="dir" value="{% if reverse %}rev{% endif %}">
-    <div class="flex-shrink-0">
-      <label class="block text-[10px] font-semibold uppercase tracking-wider text-muted mb-1">Estoque</label>
-      <select name="min" class="filter-select" style="width:auto; min-width:140px;">
+    <div class="tg-who" id="tgWho">
+      <div class="tg-who-box" onclick="this.querySelector('input[type=search]').focus()">
+        <i class="bi bi-search"></i>
+        <span id="tgWhoChips">{% for chip in who_chips %}<span class="tg-who-chip">{{ chip.label }}<input type="hidden" name="who" value="{{ chip.value }}"><button type="button" aria-label="Tirar {{ chip.label }}" data-who-remove>×</button></span>{% endfor %}</span>
+        <input id="tgWhoQ" name="q" type="search" autocomplete="off" placeholder="{% if who_chips %}Mais um…{% else %}Cidade, jogador ou aliança{% endif %}" aria-label="Buscar alvos por cidade, jogador ou aliança"
+               onchange="event.stopPropagation()"
+               hx-get="{% url 'worldintel:targets' %}" hx-include="closest form" hx-trigger="input changed delay:250ms" hx-target="#tgWhoList" hx-swap="innerHTML" hx-push-url="false" hx-sync="this:replace">
+      </div>
+      <div id="tgWhoList"></div>
+    </div>
+    <label class="tf-pick" title="Estoque"><i class="bi bi-gem"></i>
+      <select name="min" aria-label="Estoque">
         <option value="100000" {% if min_total == 100000 %}selected{% endif %}>≥ 100 mil</option>
         <option value="200000" {% if min_total == 200000 %}selected{% endif %}>≥ 200 mil</option>
         <option value="300000" {% if min_total == 300000 %}selected{% endif %}>≥ 300 mil</option>
         <option value="500000" {% if min_total == 500000 %}selected{% endif %}>≥ 500 mil</option>
         <option value="1000000" {% if min_total == 1000000 %}selected{% endif %}>≥ 1 milhão</option>
       </select>
-    </div>
-    <div class="flex-shrink-0">
-      <label class="block text-[10px] font-semibold uppercase tracking-wider text-muted mb-1">Viagem</label>
-      <select name="tmax" class="filter-select" style="width:auto; min-width:150px;">
+    </label>
+    <label class="tf-pick{% if tmax %} on{% endif %}" title="Viagem"><i class="bi bi-clock"></i>
+      <select name="tmax" aria-label="Viagem" onchange="this.parentElement.classList.toggle('on', !!this.value)">
         <option value="">Qualquer distância</option>
         {% for h in trip_options %}<option value="{{ h }}" {% if tmax == h %}selected{% endif %}>até {{ h }} h</option>{% endfor %}
       </select>
-    </div>
-    <div class="tg-who" id="tgWho">
-      <label class="block text-[10px] font-semibold uppercase tracking-wider text-muted mb-1">Jogador ou aliança</label>
-      <div class="form-input tg-who-box" onclick="this.querySelector('input').focus()">
-        <span id="tgWhoChips">{% for chip in who_chips %}<span class="tg-who-chip">{{ chip.label }}<input type="hidden" name="who" value="{{ chip.value }}"><button type="button" aria-label="Tirar {{ chip.label }}" data-who-remove>×</button></span>{% endfor %}</span>
-        <input id="tgWhoQ" name="q" type="search" autocomplete="off" placeholder="{% if who_chips %}Mais um…{% else %}Todos{% endif %}" aria-label="Buscar alvos por jogador ou aliança"
-               onchange="event.stopPropagation()"
-               hx-get="{% url 'worldintel:targets' %}" hx-include="closest form" hx-trigger="input changed delay:250ms" hx-target="#tgWhoList" hx-swap="innerHTML" hx-push-url="false" hx-sync="this:replace">
-      </div>
-      <div id="tgWhoList"></div>
-    </div>
-    <div class="flex flex-wrap items-center gap-2" style="margin-left:auto; padding-bottom:6px;">
-      <label class="tg-chip {% if undefended %}good{% endif %}" style="cursor:pointer; padding:4px 12px; font-size:11px;">
-        <input type="checkbox" name="undefended" value="1" {% if undefended %}checked{% endif %} style="display:none;"
-               onchange="this.parentElement.classList.toggle('good', this.checked)">
-        <i class="bi bi-shield-slash"></i> Sem defesa
-      </label>
-      <label class="tg-chip {% if only_ignored %}good{% endif %}" style="cursor:pointer; padding:4px 12px; font-size:11px;">
-        <input type="checkbox" name="ignored" value="1" {% if only_ignored %}checked{% endif %} style="display:none;"
-               onchange="this.parentElement.classList.toggle('good', this.checked)">
-        <i class="bi bi-eye-slash"></i> Ignorados
-      </label>
-      <label class="tg-chip {% if hide_raided %}good{% endif %}" style="cursor:pointer; padding:4px 12px; font-size:11px;">
-        <input type="checkbox" name="hide_raided" value="1" {% if hide_raided %}checked{% endif %} style="display:none;"
-               onchange="this.parentElement.classList.toggle('good', this.checked)">
-        <i class="bi bi-check2-circle"></i> Sem roubados
-      </label>
-    </div>
+    </label>
+    <label class="tf-flag"><input type="checkbox" name="undefended" value="1" {% if undefended %}checked{% endif %}><i class="bi bi-shield-slash"></i> Sem defesa</label>
+    <label class="tf-flag"><input type="checkbox" name="hide_raided" value="1" {% if hide_raided %}checked{% endif %}><i class="bi bi-check2-circle"></i> Sem roubados</label>
   </form>
   <script>
     (function () {
@@ -270,7 +283,7 @@
       box.dataset.ready = '1';
       const form = box.closest('form'), chips = document.getElementById('tgWhoChips'),
             q = document.getElementById('tgWhoQ'), list = document.getElementById('tgWhoList');
-      const reload = () => { q.placeholder = chips.children.length ? 'Mais um…' : 'Todos'; htmx.trigger(form, 'change'); };
+      const reload = () => { q.placeholder = chips.children.length ? 'Mais um…' : 'Cidade, jogador ou aliança'; htmx.trigger(form, 'change'); };
       list.addEventListener('click', (e) => {
         const b = e.target.closest('button[data-who]');
         if (!b) return;
@@ -285,6 +298,7 @@
           chip.append(hidden, x);
           chips.append(chip);
         }
+        if (b.dataset.tab) form.elements.tab.value = b.dataset.tab;
         q.value = ''; list.innerHTML = '';
         reload();
       });
@@ -411,6 +425,8 @@
           [...grid.children].sort((a, b) => { const x = rank(a), y = rank(b); return x === y ? a.dataset.n - b.dataset.n : x - y; }).forEach(d => grid.append(d));
         };
         list.addEventListener('click', e => {
+          const place = e.target.closest('[data-tg-tab]');
+          if (place) return refilter('tab', place.dataset.tgTab);
           if (e.target.closest('[data-tg-dir]')) refilter('dir', filters.elements.dir.value ? '' : 'rev');
           const by = e.target.closest('.rq-sort button');
           if (by) { localStorage.setItem('raid-queues-sort', by.value); sortQueues(); }

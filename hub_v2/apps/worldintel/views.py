@@ -788,7 +788,7 @@ class WorldTargetsView(WorldIntelBaseView):
 
     def render_to_response(self, context, **kwargs):
         if self.request.headers.get("HX-Target") == "tgWhoList":
-            context = {**context, "options": getattr(self, "_who_options", {"tags": [], "players": []}),
+            context = {**context, "options": getattr(self, "_who_options", {"tags": [], "players": [], "cities": []}),
                        "q": self.request.GET.get("q", "").strip()}
         return super().render_to_response(context, **kwargs)
 
@@ -823,32 +823,39 @@ class WorldTargetsView(WorldIntelBaseView):
                 tmax = int(self.request.GET.get("tmax") or 0)
             except ValueError:
                 tmax = 0
-            only_ignored = self.request.GET.get("ignored") == "1"
+            from .services.targets import TABS, tab_of
+            tab = self.request.GET.get("tab") or ("ignored" if self.request.GET.get("ignored") == "1" else "open")
+            tab = tab if tab in [key for key, _label, _icon in TABS] else "open"
+            only_ignored = tab == "ignored"
             from .services.raid_queue import queue_jobs, queue_panel, queue_totals
             ctx["raid_queues"] = queue_panel(queue_jobs(organization, server_id).order_by("-created_at"))
             ctx["raid_totals"] = queue_totals(ctx["raid_queues"])
             hide_raided = self.request.GET.get("hide_raided") == "1"
             # N-382: a raid sent from here renews the list (the version goes up), so it shows as raided at once
             version = cache.get(_targets_version_key(organization)) or 0
-            key = (f"targets_raid417c:{getattr(organization, 'pk', '-')}:{version}:{server_id}:{min_total}::"
+            key = (f"targets_raid420:{getattr(organization, 'pk', '-')}:{version}:{server_id}:{min_total}::"
                    f"{int(undefended)}")
             found = cache.get(key)
             if found is None:
-                found = raid_targets(organization, server_id, min_total=min_total, only_undefended=undefended)
+                found = raid_targets(organization, server_id, min_total=min_total, only_undefended=undefended, tabs=True)
                 cache.set(key, found, 5 * 60)
-            targets = [t for t in found["targets"]
-                       if (not tmax or (t["trip"] and t["trip"] <= tmax * 3600))
-                       and t["ignored"] == only_ignored
-                       and not (hide_raided and t["state"] in ("raided", "raiding"))]
-            # search by player or alliance (chips): only their targets
+            # N-420: what is being raided stays under "Em saque" whatever the filters; the search looks in every tab
+            targets = [t for t in found["targets"] if tab_of(t) == "raiding" or (
+                       (not tmax or (t["trip"] and t["trip"] <= tmax * 3600)) and not (hide_raided and t["state"] == "raided"))]
+            # search by city, player or alliance (chips): only their targets
             from .services.targets import target_matches, target_who_options
-            who = [w for w in self.request.GET.getlist("who") if w.partition(":")[0] in ("tag", "player")][:10]
+            who = [w for w in self.request.GET.getlist("who") if w.partition(":")[0] in ("tag", "player", "city")][:10]
             if self.request.headers.get("HX-Target") == "tgWhoList":
-                self._who_options = target_who_options(targets, self.request.GET.get("q", ""))
+                self._who_options = target_who_options([{**t, "tab": tab_of(t)} for t in targets], self.request.GET.get("q", ""))
             owners = {str(t.get("owner_id") or t.get("owner") or ""): t.get("owner") for t in found["targets"]}
-            ctx["who_chips"] = [{"value": w, "label": f"[{w[4:]}]" if w.startswith("tag:") else (owners.get(w[7:]) or w[7:])}
+            towns = {t["city_id"]: t["name"] for t in found["targets"]}
+            ctx["who_chips"] = [{"value": w, "kind": w.partition(":")[0], "label": f"[{w[4:]}]" if w.startswith("tag:") else
+                                 (towns.get(w[5:]) or w[5:]) if w.startswith("city:") else (owners.get(w[7:]) or w[7:])}
                                 for w in who]
-            targets = sort_targets([t for t in targets if target_matches(t, who)], resource, reverse)
+            targets = [t for t in targets if target_matches(t, who)]
+            placed = [tab_of(t) for t in targets]
+            ctx["tabs"] = [{"key": key, "label": label, "icon": icon, "count": placed.count(key)} for key, label, icon in TABS]
+            targets = sort_targets([t for t, place in zip(targets, placed) if place == tab], resource, reverse)
             query = self.request.GET.copy()
             query.pop("page", None)
             query.pop("q", None)
@@ -860,7 +867,7 @@ class WorldTargetsView(WorldIntelBaseView):
                 kind__in=(PlayerMark.KIND_IGNORE_PLAYER, PlayerMark.KIND_IGNORE_TAG, PlayerMark.KIND_IGNORE_CITY))
             ctx.update({"targets": list(page_obj.object_list), "page_obj": page_obj, "qs": query.urlencode(),
                         "min_total": min_total, "res": resource, "sorts": SORTS, "reverse": reverse, "undefended": undefended, "tmax": tmax,
-                        "only_ignored": only_ignored, "hide_raided": hide_raided, "back": back.urlencode(),
+                        "tab": tab, "only_ignored": only_ignored, "hide_raided": hide_raided, "back": back.urlencode(),
                         "trip_options": (1, 2, 3, 4, 6, 8, 12, 24)})
         elif view == "pirate":
             ctx["piracy"] = piracy_overview(organization, server_id)

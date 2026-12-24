@@ -10,6 +10,9 @@ RESOURCES = (("wood", "Madeira", "game/resources/icon_wood.png"), ("wine", "Vinh
              ("sulfur", "Enxofre", "game/resources/icon_sulfur.png"))
 RAID = 1008
 PIRACY = 17
+EXPIRED_DAYS = 7                    # N-420: how long a city whose reading ran out stays in "Vencidos", to be spied again
+TABS = (("open", "Disponíveis", "bi-gem"), ("raiding", "Em saque", "bi-arrow-right-circle"),
+        ("expired", "Vencidos", "bi-hourglass-bottom"), ("ignored", "Ignorados", "bi-eye-slash"))
 
 
 def _success_q():
@@ -86,14 +89,41 @@ def _accounts_by_trip(own, target) -> list[dict]:
     return sorted(rows, key=lambda r: r["trip"])
 
 
+def tab_of(target: dict) -> str:
+    """N-420: where a target is shown. A city being raided, or in a queue, is always under "Em saque"."""
+    if target["state"] == "raiding":
+        return "raiding"
+    return "ignored" if target["ignored"] else "expired" if target["expired"] else "open"
+
+
+def _raids_under_way(jobs) -> tuple[dict, dict]:
+    """({city: [characters raiding it or with it in a queue]}, {city: place in the queue}) of the raids still active."""
+    from apps.jobs.services.raid_ships import _inputs
+
+    raiding, waiting = {}, {}
+    for raw, name in jobs.filter(status__in=("queued", "scheduled", "running")).values_list("inputs_json", "game_account__name"):
+        data = _inputs(raw)
+        if data.get("_queue_successor"):
+            continue
+        raiding.setdefault(str(data.get("target_city_id") or ""), []).append(name or "")
+        for position, item in enumerate(data.get("raid_queue") or [], int(data.get("raid_position") or 1) + 1):
+            raiding.setdefault(str(item["city"]), []).append(name or "")
+            waiting[str(item["city"])] = position
+    raiding.pop("", None)
+    return raiding, waiting
+
+
 def raid_targets(organization, server_id: str, *, min_total: int, order: str = "", only_undefended: bool = False,
-                 city_ids=None, expired: bool = False) -> dict:
+                 city_ids=None, expired: bool = False, tabs: bool = False) -> dict:
     """The cities with a valid stock reading at or above `min_total` (what our raids since then left, N-417), with their defense, the troops' trip from our
     nearest city, and alert and raid state; richest first (or by one resource, or nearest). Possible multi accounts
     come marked and last. `expired` also takes readings past their validity (a queue already confirmed).
+    `tabs` (N-420, the page) also takes what is being raided, whatever its reading, stock and defense, and the readings
+    that ran out in the last EXPIRED_DAYS.
     Everything is read in a few queries: the page shows hundreds of targets."""
-    import math
+    from datetime import timedelta
 
+    from django.db.models import Q
     from django.templatetags.static import static
 
     from apps.espionage.api.views import _guess_wall_level_from_city_level
@@ -110,7 +140,11 @@ def raid_targets(organization, server_id: str, *, min_total: int, order: str = "
     latest = {}
     reports = SpyReport.objects.filter(shown_records(), mission_id=5, game_account__server_id=server_id,
                                        game_account__account__organization=organization)
-    if not expired:
+    jobs = Job.objects.filter(action_code=RAID, game_account__server_id=server_id, account__organization=organization)
+    raiding, waiting = _raids_under_way(jobs)
+    if tabs:
+        reports = reports.filter(Q(expires_at__gt=now - timedelta(days=EXPIRED_DAYS)) | Q(target_city_id__in=list(raiding)))
+    elif not expired:
         reports = reports.filter(expires_at__gt=now)
     if city_ids is not None:
         reports = reports.filter(target_city_id__in=city_ids)
@@ -122,7 +156,7 @@ def raid_targets(organization, server_id: str, *, min_total: int, order: str = "
     loot = looted_since(organization, server_id, latest)
     left = {cid: remaining(r.data_json, loot.get(cid)) for cid, r in latest.items()}
     rows = [(cid, r, sum(left[cid].values()), left[cid]) for cid, r in latest.items()]
-    rows = [row for row in rows if row[2] >= min_total]
+    rows = [row for row in rows if row[2] >= min_total or (tabs and row[0] in raiding)]
     ids = [row[0] for row in rows]
 
     from apps.espionage.services.garrison import adjusted_garrisons, latest_garrisons
@@ -134,8 +168,7 @@ def raid_targets(organization, server_id: str, *, min_total: int, order: str = "
     # Job creation alone does not mean that the agent sent an army.
     from apps.jobs.models import JobLog
 
-    jobs = Job.objects.filter(action_code=RAID, game_account__server_id=server_id, account__organization=organization)
-    raiding, raided, waiting = set(), {}, {}
+    raided = {}
 
     def target_of(raw):
         try:
@@ -145,16 +178,6 @@ def raid_targets(organization, server_id: str, *, min_total: int, order: str = "
         return str(data.get("target_city_id") or "") if isinstance(data, dict) else ""
 
     if ids:
-        active = jobs.filter(status__in=("queued", "scheduled", "running"))
-        from apps.jobs.services.raid_ships import _inputs
-        for raw in active.values_list("inputs_json", flat=True):
-            data = _inputs(raw)
-            if data.get("_queue_successor"):
-                continue
-            raiding.add(target_of(raw))
-            for position, item in enumerate(data.get("raid_queue") or [], int(data.get("raid_position") or 1) + 1):
-                raiding.add(str(item["city"]))
-                waiting[str(item["city"])] = position
         since = min(latest[cid].created_at for cid in ids)
         sent_logs = JobLog.objects.filter(job__in=jobs, created_at__gte=since,
                                           message__startswith="[Raid] Exército enviado.").order_by("created_at")
@@ -187,7 +210,7 @@ def raid_targets(organization, server_id: str, *, min_total: int, order: str = "
         defense, changes = garrison.get(city_id, ({}, ""))
         troops, ships, units = _defense(defense)
         # A city whose garrison was never spied is unknown, not undefended.
-        if only_undefended and (troops or ships or city_id not in spied):
+        if only_undefended and (troops or ships or city_id not in spied) and not (tabs and city_id in raiding):
             continue
         accounts = _accounts_by_trip(own, (report.target_x, report.target_y)) if own and None not in (report.target_x, report.target_y) else []
         trip = accounts[0]["trip"] if accounts else 0
@@ -231,7 +254,8 @@ def raid_targets(organization, server_id: str, *, min_total: int, order: str = "
             "wall": _guess_wall_level_from_city_level(level) if level else None,
             "trip": trip, "trip_human": travel.human(trip) if trip else "", "origin": origin, "accounts": accounts,
             "report_pk": str(report.pk), "scout": report.game_account.name,
-            "queue_position": waiting.get(city_id),
+            "queue_position": waiting.get(city_id), "raiding_by": ", ".join(dict.fromkeys(filter(None, raiding.get(city_id, [])))),
+            "expired": bool(report.expires_at and report.expires_at <= now),
             "ignored": ignored, "ignore_reasons": reasons, "state": state, "multi": is_marked(report.target_owner_id, report.target_owner, multi),
             "raided_at": last_raid[0] if raided_after else None, "raided_by": last_raid[1] if raided_after else "",
         })
@@ -306,13 +330,17 @@ def piracy_overview(organization, server_id: str) -> dict:
 
 
 def target_who_options(targets: list[dict], text: str, limit: int = 8) -> dict:
-    """Players and alliances among the raid targets whose name or tag holds the text (the Alvos search)."""
+    """Cities, players and alliances among the raid targets whose name, coordinates or tag hold the text (the Alvos search)."""
     text = (text or "").strip()[:40].casefold()
     if not text:
-        return {"tags": [], "players": []}
+        return {"tags": [], "players": [], "cities": []}
     tags: dict[str, int] = {}
     players: dict[str, list] = {}
+    cities = []
     for t in targets:
+        name = str(t.get("name") or "")
+        if t.get("city_id") and (text in name.casefold() or text.strip("[]") == t.get("coords")):
+            cities.append(t)
         ally = str(t.get("ally") or "")
         if ally and text in ally.casefold():
             tags[ally] = tags.get(ally, 0) + 1
@@ -321,11 +349,12 @@ def target_who_options(targets: list[dict], text: str, limit: int = 8) -> dict:
             key = str(t.get("owner_id") or owner)
             players.setdefault(key, [key, owner, ally, 0])[3] += 1
     return {"tags": sorted(tags.items(), key=lambda x: (-x[1], x[0].casefold()))[:limit],
-            "players": [tuple(p) for p in sorted(players.values(), key=lambda p: (-p[3], p[1].casefold()))[:limit]]}
+            "players": [tuple(p) for p in sorted(players.values(), key=lambda p: (-p[3], p[1].casefold()))[:limit]],
+            "cities": sorted(cities, key=lambda t: (not t["name"].casefold().startswith(text), t["name"].casefold()))[:limit]}
 
 
 def target_matches(target: dict, who: list[str]) -> bool:
-    """`who` = ["tag:ABC", "player:123"]: the target belongs to one of them (empty = all)."""
+    """`who` = ["tag:ABC", "player:123", "city:88"]: the target is one of them or belongs to one (empty = all)."""
     if not who:
         return True
     ally = str(target.get("ally") or "").casefold()
@@ -335,5 +364,7 @@ def target_matches(target: dict, who: list[str]) -> bool:
         if kind == "tag" and value and value.casefold() == ally:
             return True
         if kind == "player" and value and value == owner:
+            return True
+        if kind == "city" and value and value == str(target.get("city_id") or ""):
             return True
     return False
