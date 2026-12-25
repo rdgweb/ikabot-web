@@ -143,14 +143,17 @@ class PlatformAgentLifecycleTests(TestCase):
 
 
 class PlatformAgentConcurrencyTests(TransactionTestCase):
-    @skipUnlessDBFeature('has_select_for_update')
-    def test_two_lobbies_cannot_reserve_the_last_slot(self):
-        org = Organization.objects.create(name='Concurrent', slug='concurrent')
-        machine = DockerHost._base_manager.create(name='host', organization=org, last_seen_at=timezone.now())
-        own = Node._base_manager.create(name='own', organization=org, transport='https')
-        accounts = [Account._base_manager.create(node=own, organization=org, label=str(i), email=f'{i}@example.com',
-                                                  password_enc='x', platform_proxies=True) for i in range(2)]
-        barrier = Barrier(2)
+    def accounts(self, *organizations):
+        found = []
+        for i, org in enumerate(organizations):
+            own = Node._base_manager.create(name=f'own{i}', organization=org, transport='https')
+            found.append(Account._base_manager.create(node=own, organization=org, label=str(i), email=f'{i}@example.com',
+                                                      password_enc='x', platform_proxies=True))
+        self.machine = DockerHost._base_manager.create(name='host', organization=organizations[0], last_seen_at=timezone.now())
+        return found
+
+    def outcomes(self, accounts, *, together):
+        barrier = Barrier(2 if together else 1)
 
         def reserve(pk):
             close_old_connections()
@@ -167,9 +170,35 @@ class PlatformAgentConcurrencyTests(TransactionTestCase):
             finally:
                 close_old_connections()
 
-        with override_settings(PLATFORM_AGENT_HOST_ID=str(machine.pk), PLATFORM_AGENT_LIMIT=1):
-            with ThreadPoolExecutor(max_workers=2) as pool:
-                outcomes = list(pool.map(reserve, [a.pk for a in accounts]))
-            self.assertCountEqual(outcomes, ['created', 'full'])
+        with override_settings(PLATFORM_AGENT_HOST_ID=str(self.machine.pk), PLATFORM_AGENT_LIMIT=1):
+            if together:
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    found = list(pool.map(reserve, [a.pk for a in accounts]))
+            else:
+                found = [reserve(a.pk) for a in accounts]
             self.assertEqual(platform_agent.running_count(), 1)
             self.assertEqual(AgentProvisionRequest._base_manager.filter(action='create').count(), 1)
+        return found
+
+    def two_organizations(self):
+        return self.accounts(*(Organization.objects.create(name=f'Concurrent {i}', slug=f'concurrent-{i}') for i in range(2)))
+
+    def one_organization(self):
+        org = Organization.objects.create(name='Concurrent', slug='concurrent')
+        return self.accounts(org, org)
+
+    @skipUnlessDBFeature('has_select_for_update')
+    def test_two_organizations_cannot_reserve_the_last_slot(self):
+        self.assertCountEqual(self.outcomes(self.two_organizations(), together=True), ['created', 'full'])
+
+    @skipUnlessDBFeature('has_select_for_update')
+    def test_two_accounts_of_one_organization_share_the_last_slot(self):
+        accounts = self.one_organization()
+        self.assertEqual(self.outcomes(accounts, together=True), ['created', 'created'])          # N-301: the same agent
+        self.assertEqual(len({Account._base_manager.get(pk=a.pk).node_id for a in accounts}), 1)
+
+    def test_the_last_slot_one_after_the_other(self):
+        self.assertEqual(self.outcomes(self.two_organizations(), together=False), ['created', 'full'])
+
+    def test_one_organization_shares_it_one_after_the_other(self):
+        self.assertEqual(self.outcomes(self.one_organization(), together=False), ['created', 'created'])
