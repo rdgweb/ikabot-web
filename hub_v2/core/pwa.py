@@ -7,6 +7,7 @@ import json
 
 from django.conf import settings
 from django.http import HttpResponse
+from django.shortcuts import redirect
 from django.templatetags.static import static
 from django.views.decorators.cache import cache_control
 from django.views.decorators.http import require_GET
@@ -55,6 +56,8 @@ self.addEventListener("fetch", (event) => {
 
 @require_GET
 def service_worker(request):
+    if request.headers.get("Sec-Fetch-Mode") == "navigate":      # N-426: a person who ends up here goes to the hub
+        return redirect("/")
     body = SERVICE_WORKER % {"version": settings.VERSION, "offline": static("pwa/offline.html")}
     response = HttpResponse(body, content_type="application/javascript; charset=utf-8")
     response["Cache-Control"] = "no-cache"

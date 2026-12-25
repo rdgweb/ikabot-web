@@ -10,7 +10,7 @@ from django.views import View
 from . import services
 
 PATH = "/termos/aceitar/"
-FREE = (PATH, "/login", "/logout", "/static/", "/media/", "/api/", "/pt/", "/en/", "/termos/", "/conta/dados/", "/stats/", "/ws/")
+FREE = (PATH, "/sw.js", "/manifest.webmanifest", "/health/", "/login", "/logout", "/static/", "/media/", "/api/", "/pt/", "/en/", "/termos/", "/conta/dados/", "/stats/", "/ws/")
 SEEN = "terms_accepted"
 
 # What each version changed, shown with the new acceptance. Newest first.
@@ -29,6 +29,21 @@ def pending(user) -> bool:
     return bool(versions) and services.TERMS_VERSION not in versions
 
 
+def is_page(request) -> bool:
+    """N-426: a page the person opened, not something the browser fetches by itself (the app's file, an image, a poll)."""
+    if request.method != "GET":
+        return False
+    mode = request.headers.get("Sec-Fetch-Mode")
+    return mode == "navigate" if mode else "text/html" in request.headers.get("Accept", "")
+
+
+def next_page(request) -> str:
+    target = request.session.pop("terms_next", "/")
+    if not url_has_allowed_host_and_scheme(target, allowed_hosts=None) or target.startswith(FREE):
+        return "/"
+    return target
+
+
 class TermsMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response
@@ -43,7 +58,8 @@ class TermsMiddleware:
             return self.get_response(request)
         if request.headers.get("HX-Request") == "true":
             return HttpResponse(status=204, headers={"HX-Redirect": PATH})
-        request.session["terms_next"] = request.get_full_path() if request.method == "GET" else "/"
+        if is_page(request):
+            request.session["terms_next"] = request.get_full_path()
         return redirect(PATH)
 
 
@@ -65,5 +81,4 @@ class AcceptTermsView(LoginRequiredMixin, View):
             record("terms.accepted", user=request.user, details={"termos": services.TERMS_VERSION})
             messages.success(request, "Termos aceitos.")
         request.session[SEEN] = services.TERMS_VERSION
-        target = request.session.pop("terms_next", "/")
-        return redirect(target if url_has_allowed_host_and_scheme(target, allowed_hosts=None) else "/")
+        return redirect(next_page(request))
