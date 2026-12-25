@@ -59,6 +59,7 @@ TRANSPORT_RECHECK_SECONDS = 30 * 60
 PUBLIC_MARKET_MIN_ORDER = 5_000
 UNCONFIRMED_MAX_WAIT_SECONDS = 6 * 60 * 60  # N-220: longest pause after the game ignores a build
 FINISH_BUFFER_SECONDS = 2 * 60
+MEANWHILE_TRIES = 3              # N-427: steps opened per city and cycle looking for one that fits a wait
 # N-309: a plan holds, in each city, the next two levels it will build — the same two it brings resources for
 RESERVATION_WINDOW_LEVELS = 2
 # N-317: a shipment counts for a level when it arrives before the level can start; a level short of something can
@@ -590,8 +591,27 @@ def _extract_ajax_html(response_text: str) -> str:
     return ""
 
 
+def _upgrade_cost_block(html: str) -> str:
+    """N-427: only the list "Necessário para o nível X" of the building's sidebar. The same screen lists other costs
+    (training a spy in the Hideout, improving a unit in the Workshop, the alliance in the Embassy)."""
+    start = (html or "").find('id="buildingUpgrade"')
+    match = re.compile(r'<ul class="resources\b[^"]*"[^>]*>(.*?)</ul>', re.IGNORECASE | re.DOTALL).search(html, start) if start >= 0 else None
+    return match.group(1) if match else ""
+
+
+def _parse_live_sidebar_seconds(html: str) -> int | None:
+    """How long the game says the next level takes (None = not shown, or in a form not known)."""
+    match = re.search(r'<li class="time[^"]*"[^>]*>(.*?)(?:<div|</li>)', _upgrade_cost_block(html) + "</li>", re.IGNORECASE | re.DOTALL)
+    text = re.sub(r'<span class="accesshint">.*?</span>|<[^>]+>', " ", match.group(1), flags=re.DOTALL) if match else ""
+    parts = re.findall(r"(\d+)\s*([dhms])(?![a-z])", text, re.IGNORECASE)
+    if not parts or re.sub(r"\d+\s*[dhms](?![a-z])", "", text, flags=re.IGNORECASE).strip():
+        return None
+    return sum(int(n) * {"d": 86400, "h": 3600, "m": 60, "s": 1}[unit.lower()] for n, unit in parts)
+
+
 def _parse_live_sidebar_costs(html: str) -> dict[str, int]:
     costs = {key: 0 for key in RESOURCE_KEYS}
+    html = _upgrade_cost_block(html)
     if not html:
         return costs
     for match in re.finditer(r'<li class="([^"]+)"[^>]*>(.*?)</li>', html, re.IGNORECASE | re.DOTALL):
@@ -659,6 +679,10 @@ def _new_build_position(city: dict[str, Any] | None, pending: dict[str, Any]) ->
             if not allowed_types or not slot_type or slot_type in allowed_types:
                 return preferred
     return _find_empty_position(city, allowed_types=allowed_types or None)
+
+
+def _shortest(*waits: int | None) -> int | None:
+    return min((wait for wait in waits if wait), default=None)
 
 
 def _parse_live_sidebar_button_state(html: str) -> dict[str, Any]:
@@ -1254,6 +1278,8 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
             cost_overrides=reservation_cost_overrides,
         )
         city_skip_reasons: dict[str, str] = {}
+        meanwhile_tried: set[int] = set()        # N-427: steps already tried this cycle while another one waits
+        meanwhile_count: dict[str, int] = {}
         self._last_missing_skip_reason = None
 
         def _queue_pending_candidate(pending_step: dict[str, Any]) -> None:
@@ -1286,6 +1312,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
             stock = _city_stock(city)
             missing = {key: max(0, costs[key] - stock.get(key, 0)) for key in RESOURCE_KEYS}
             if any(amount > 0 for amount in missing.values()):
+                self._last_arrival_seconds = None
                 (
                     reschedule_seconds,
                     transport_spawned,
@@ -1327,15 +1354,36 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                                 f"({skip_reason or 'sem_eta'}); encerrando novas promocoes neste ciclo"
                             ),
                         )
+                        _queue_meanwhile(pending_step, city, costs, stock, None)
                         return
                     city_skip_reasons[city_key] = str(skip_reason or "sem_eta")
                     _promote_next_pending_candidate(
                         pending_step,
                         [*ignored_step_indices, _to_int(pending_step.get("index"), 0)],
                     )
+                else:
+                    _queue_meanwhile(pending_step, city, costs, stock, self._last_arrival_seconds or reschedule_seconds)
                 return
 
             ready_steps.append((pending_step, city, level_row))
+
+        def _queue_meanwhile(main: dict[str, Any], city: dict[str, Any], main_costs: dict[str, int],
+                             stock: dict[str, int], arrival: int | None) -> None:
+            """N-427: while `main` waits for a resource the city builds another step, as long as it ends before the
+            resource arrives (`arrival` None = nobody knows when) and leaves in stock everything `main` costs."""
+            step = self._pick_meanwhile_step(
+                cities, plan_steps, main, str(inputs.get("queue_strategy") or "fifo"),
+                [*(inputs.get("skipped_step_indices") or []), *(inputs.get("blocked_step_indices") or []), *meanwhile_tried,
+                 *[key.split(":")[-1] for key, state in dict(inputs.get("unconfirmed_steps") or {}).items()
+                   if isinstance(state, dict) and _to_float(state.get("until"), 0.0) > time.time()]],
+                main_costs, stock, arrival)
+            city_key = str(main["city_id"] or "")
+            if step is None or meanwhile_count.get(city_key, 0) >= MEANWHILE_TRIES:
+                return
+            meanwhile_count[city_key] = meanwhile_count.get(city_key, 0) + 1
+            meanwhile_tried.add(_to_int(step.get("index"), 0))
+            step["_meanwhile"] = {"main": main, "main_costs": dict(main_costs), "arrival": arrival}
+            ready_steps.append((step, city, self._find_level_row(step, step["next_level"])))
 
         def _promote_next_pending_candidate(pending_step: dict[str, Any], ignored_indices: list[int]) -> None:
             promoted = self._pick_pending_step_for_city(
@@ -1659,7 +1707,22 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                     )
                     live_stock = live_debug["live_stock"]
                     live_costs = live_debug["live_costs"]
-                    if live_costs is not None:
+                    if live_costs is None and current_level > 0:
+                        self.log(jid, "warn", f"[{_city_name(city)}] {pending['building_name']} Lv {next_level}: o jogo nao "
+                                              "mostrou o custo da obra; usando o custo do plano")
+                    meanwhile = pending.get("_meanwhile")
+                    if meanwhile:
+                        refusal = self._meanwhile_refusal(
+                            meanwhile, live_costs or estimated_costs, live_stock,
+                            live_debug.get("live_seconds") or _to_int(level_row.get("adjusted_seconds"), 0) or 10 ** 9)
+                        if refusal:
+                            logger.debug("[%s] %s nao cabe na espera: %s", _city_name(city), pending["building_name"], refusal)
+                            _queue_meanwhile(meanwhile["main"], city, meanwhile["main_costs"], live_stock, meanwhile["arrival"])
+                            continue
+                        self.log(jid, "info", f"[{_city_name(city)}] Enquanto {meanwhile['main']['building_name']} "
+                                              f"Lv {meanwhile['main']['next_level']} espera recurso, fazendo "
+                                              f"{pending['building_name']} Lv {next_level}")
+                    if live_costs is not None and not meanwhile:
                         reservation_cost_overrides[(str(pending["city_id"]), _to_int(pending.get("index"), 0))] = dict(live_costs)
                         live_reserved_by_city = self._build_live_construction_reservations(
                             cities=cities,
@@ -1674,6 +1737,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                                 "info",
                                 f"Custo real do jogo bloqueia {pending['building_name']} | {live_debug['debug_line']}",
                             )
+                            self._last_arrival_seconds = None
                             (
                                 reschedule_seconds,
                                 transport_spawned,
@@ -1718,12 +1782,15 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                                             f"({skip_reason or 'sem_eta'}); encerrando novas promocoes neste ciclo"
                                         ),
                                     )
+                                    _queue_meanwhile(pending, city, live_costs, live_stock, None)
                                     continue
                                 city_skip_reasons[city_key] = str(skip_reason or "sem_eta")
                                 _promote_next_pending_candidate(
                                     pending,
                                     [*_skipped_step_indices, *_blocked_step_indices, _to_int(pending.get("index"), 0)],
                                 )
+                            else:
+                                _queue_meanwhile(pending, city, live_costs, live_stock, self._last_arrival_seconds or reschedule_seconds)
                             continue
 
                     if current_level <= 0:
@@ -2428,6 +2495,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
         if not html:
             return None
         costs = _parse_live_sidebar_costs(html)
+        self._live_step_seconds = _parse_live_sidebar_seconds(html)
         return costs if any(costs.values()) else None
 
     def _get_live_build_costs(
@@ -2525,6 +2593,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
     ) -> dict[str, Any]:
         city_id = _to_int(pending.get("city_id"), 0)
         live_stock = _live_city_stock_from_game(client, city_id) or _city_stock(city)
+        self._live_step_seconds = None
         live_costs = self._get_live_step_costs(
             client=client,
             city_id=city_id,
@@ -2552,6 +2621,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
             "live_costs": live_costs,
             "live_stock": live_stock,
             "live_missing": live_missing,
+            "live_seconds": self._live_step_seconds,
             "button_state": button_state,
             "feedback": feedback,
             "debug_line": self._format_step_debug(
@@ -2693,6 +2763,47 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                 key=lambda step: cls._pending_step_score(city, step, strategy, cities),
             )
         return city_candidates[0]
+
+    @classmethod
+    def _pick_meanwhile_step(cls, cities, plan_steps, main, queue_strategy, ignored, main_costs, stock, arrival):
+        """N-427: the best step of the city that fits while `main` waits. A step the user put first holds the city."""
+        if _to_int(main.get("priority_order"), 0) > 0:
+            return None
+        city = _find_city(cities, main["city_id"])
+        skip = {_to_int(index, 0) for index in ignored} | {_to_int(main.get("index"), 0)}
+        fits = []
+        for step in plan_steps:
+            if str(step.get("city_id") or "") != str(main["city_id"]) or _to_int(step.get("index"), 0) in skip:
+                continue
+            level, position, _entry = cls._resolve_step_state(city, step)
+            if position is not None and position == cls._resolve_step_state(city, main)[1]:
+                continue                                       # another stage of the same building
+            if level >= _to_int(step.get("target_level"), 0) > 0:
+                continue
+            if level <= 0 and _to_int(main.get("current_level"), 0) <= 0:
+                continue                                       # it could take the free spot the main one needs
+            pending = {**step, "current_level": level, "next_level": max(1, level + 1)}
+            row = cls._find_level_row(pending, pending["next_level"])
+            if row is None or cls._meanwhile_refusal({"main_costs": main_costs, "arrival": arrival},
+                                                     cls._normalize_costs(row.get("costs") or {}), stock,
+                                                     _to_int(row.get("adjusted_seconds"), 0)):
+                continue
+            fits.append(pending)
+        strategy = str(queue_strategy or "fifo").strip().lower()
+        by_index = lambda step: _to_int(step.get("index"), 0)
+        order = (lambda step: cls._pending_step_score(city, step, strategy, cities)) if strategy in ("eta_first", "smart") else by_index
+        return min(fits, key=order, default=None)
+
+    @staticmethod
+    def _meanwhile_refusal(meanwhile: dict[str, Any], costs: dict[str, int], stock: dict[str, int], seconds: int) -> str:
+        """Why a step cannot go while the main one waits ("" = it can)."""
+        for key in RESOURCE_KEYS:
+            left = max(0, int(stock.get(key, 0) or 0) - int(meanwhile["main_costs"].get(key, 0) or 0))
+            if int(costs.get(key, 0) or 0) > left:
+                return f"{key} guardado"
+        if meanwhile["arrival"] is not None and seconds + FINISH_BUFFER_SECONDS > meanwhile["arrival"]:
+            return "termina depois do recurso chegar"
+        return ""
 
     @classmethod
     def _pending_step_score(
@@ -2962,6 +3073,8 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                     ),
                 )
                 self._last_missing_skip_reason = None
+                self._last_arrival_seconds = _shortest(wait_seconds, self._estimate_donor_wait_seconds(
+                    cities=cities, target_city_id=target_city_id, needed=missing))
                 return TRANSPORT_RECHECK_SECONDS, False, {"resource_wait_reason": "donor_small_surplus"}, False
 
             donor_wait = self._estimate_donor_wait_seconds(
@@ -3086,12 +3199,14 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                         ),
                     )
                     self._last_missing_skip_reason = None
+                    self._last_arrival_seconds = _shortest(wait_seconds, donor_wait)
                     return pending_recheck, False, {
                         "resource_wait_reason": "donor_eta",
                         "market_intervention_request_id": intervention.get("request_id"),
                         "market_intervention_status": intervention.get("status"),
                     }, False
                 self._last_missing_skip_reason = None
+                self._last_arrival_seconds = _shortest(wait_seconds, donor_wait)
                 return max(MIN_RECHECK_SECONDS, donor_wait + FINISH_BUFFER_SECONDS), False, {
                     "resource_wait_reason": "donor_eta",
                 }, False
@@ -3122,6 +3237,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                     ),
                 )
                 self._last_missing_skip_reason = None
+                self._last_arrival_seconds = wait_seconds
                 return pending_recheck, False, {
                     "resource_wait_reason": "local_eta",
                     "market_intervention_request_id": intervention.get("request_id"),
