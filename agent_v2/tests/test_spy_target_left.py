@@ -80,6 +80,11 @@ class TargetLeftTests(unittest.TestCase):
     def test_a_city_with_another_owner_is_not_spied(self):
         result, runner = run({"island_id": "1090", "cities": [{**TARGET, "owner_id": "9"}]})
         self.assertEqual(result.data["aborted"], "target_owner_changed")
+
+    def test_a_player_on_vacation_is_not_spied(self):                                 # N-428
+        result, runner = run({"island_id": "1090", "cities": [{**TARGET, "state": "vacation"}]})
+        self.assertEqual((result.success, result.data["aborted"]), (True, "target_vacation"))
+        self.assertFalse(result.reschedule_seconds or went_on(runner))
         self.assertFalse(went_on(runner))
 
     def test_a_city_still_there_is_spied(self):

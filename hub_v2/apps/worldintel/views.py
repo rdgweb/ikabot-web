@@ -847,7 +847,7 @@ class WorldTargetsView(WorldIntelBaseView):
             hide_raided = self.request.GET.get("hide_raided") == "1"
             # N-382: a raid sent from here renews the list (the version goes up), so it shows as raided at once
             version = cache.get(_targets_version_key(organization)) or 0
-            key = (f"targets_raid420:{getattr(organization, 'pk', '-')}:{version}:{server_id}:{min_total}::"
+            key = (f"targets_raid428:{getattr(organization, 'pk', '-')}:{version}:{server_id}:{min_total}::"
                    f"{int(undefended)}")
             found = cache.get(key)
             if found is None:
@@ -969,6 +969,9 @@ class WorldTargetRaidView(WorldIntelBaseView):
             if (not target or target["multi"] or target["ignore_reasons"] or target["state"] == "raiding"
                     or str(target["island_id"]) != island or str(target["owner_id"] or "") != owner_id):
                 failed.append(f"Alvo {city} indisponível ou já em saque.")
+                continue
+            if target["vacation"]:
+                failed.append(f"{target['name'] or city} — {target['owner']} está de férias.")
                 continue
             # An explicit selection on this card replaces the shared origins for this target only.
             picks = {}

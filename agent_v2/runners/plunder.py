@@ -46,7 +46,7 @@ from typing import Any, NamedTuple
 
 from core.runner_registry import register_runner
 from runners.base import BaseRunner, RunnerResult
-from services.target_presence import says_city_not_found, target_left
+from services.target_presence import says_city_not_found, says_on_vacation, target_left
 from services.combat import (
     format_battle_summary,
     loot_capacity,
@@ -89,6 +89,8 @@ TRANSSHIP_MIN = 2000               # a route smaller than this is not worth a tr
 TRANSSHIP_MAX_ROUTES = 5
 TRANSSHIP_FREIGHTER_MIN = 30000    # from this load a free freighter carries it
 NOT_FOUND_TRIES       = 3
+REFUSED_TRIES         = 3
+NO_ACTION_POINTS_WAIT = 15 * 60
 ERROR_RESCHEDULE      = 5  * 60
 
 
@@ -322,7 +324,7 @@ class RaidCityRunner(BaseRunner):
                                 reschedule_inputs=inputs if policy else None)
         left = self._read_target(jid, ga_id, client, inputs)
         if left:
-            return self._target_lost(jid, inputs, left)
+            return self._target_lost(jid, ga_id, inputs, left)
         last_origin = source_city_id
         if policy:
             try:
@@ -485,6 +487,8 @@ class RaidCityRunner(BaseRunner):
                     if self.is_ip_sharing_refusal(exc):
                         wait = self.interaction_refused(jid, ga_id, str(exc), city_id=target_city_id)
                         return RunnerResult(success=True, reschedule_seconds=wait, reschedule_inputs={**inputs})
+                    if says_on_vacation(str(exc)):
+                        return self._target_lost(jid, ga_id, inputs, "target_vacation")
                     self.log(jid, "warn",
                              f"[Raid] Blockade falhou: {exc}. Prosseguindo sem bloqueio.")
 
@@ -524,6 +528,10 @@ class RaidCityRunner(BaseRunner):
                 return self._wait_for_ships(jid, ga_id, inputs, source_city_id)
             if says_city_not_found(str(exc)):
                 return self._target_not_found(jid, ga_id, client, inputs)
+            if says_on_vacation(text):
+                return self._target_lost(jid, ga_id, inputs, "target_vacation")
+            if str(exc).startswith("Game error:") and "não têm espaço suficiente" not in text:
+                return self._refused(jid, ga_id, inputs, str(exc))
             self.log(jid, "error", f"[Raid] Plunder falhou: {exc}")
             if trips_done > 0 and "barcos de comércio não têm espaço suficiente" in str(exc).lower():
                 self.log(
@@ -586,6 +594,7 @@ class RaidCityRunner(BaseRunner):
                 "_travel_seconds":  travel_seconds,
                 "_transporters_sent": transporters,
                 "_storage_waits":   0,
+                "_refused":         0,
                 "_source_city_id":  source_city_id,
                 "units":            {str(k): v for k, v in units.items()},
             },
@@ -872,7 +881,8 @@ class RaidCityRunner(BaseRunner):
 
     def _read_target(self, jid, ga_id, client, inputs):
         """N-422, as spying does (N-404): read the island before every departure, keep the map with it, and tell whether
-        the city left it or changed owner. "" when it is there, or when the island could not be read."""
+        the city left it, changed owner or its player is on vacation. "" when it can be raided, or when the island
+        could not be read."""
         city, island_id = str(inputs["target_city_id"]), str(inputs["island_id"])
         chosen = inputs.get("raid_target") or {}
         owner = str(inputs.get("target_owner_id") or (chosen.get("owner") if str(chosen.get("city")) == city else "") or "")
@@ -885,18 +895,64 @@ class RaidCityRunner(BaseRunner):
             self.log(jid, "warn", f"[Raid] Não foi possível conferir a ilha do alvo ({type(exc).__name__}).")
         return target_left(island, island_id, city, owner)
 
-    def _target_lost(self, jid, inputs, left):
-        gone = left == "target_gone"
-        self.log(jid, "info", "[Raid] " + ("A cidade não existe mais na ilha." if gone else "A cidade mudou de dono.") + " Saque encerrado.")
-        if inputs.get("_blockade_origin") and not gone:
+    def _target_lost(self, jid, ga_id, inputs, left):
+        why = {"target_gone": "A cidade não existe mais na ilha.", "target_owner_changed": "A cidade mudou de dono.",
+               "target_vacation": "O jogador está de férias."}[left]
+        self.log(jid, "info", f"[Raid] {why} Saque encerrado.")
+        if left == "target_vacation":
+            self._mark_vacation(jid, ga_id, inputs)
+            self._raid_ended(jid, ga_id, inputs, "Alvo de férias", why)
+        return self._leave_target(jid, inputs, fleet=left != "target_gone")
+
+    def _leave_target(self, jid, inputs, *, fleet=True):
+        """Nothing more goes to this city: the fleet holding its port comes back, then the queue goes on."""
+        if inputs.get("_blockade_origin") and fleet:
             return RunnerResult(success=True, reschedule_seconds=60, reschedule_inputs={**inputs, "_phase": "recall_fleet"})
         return self._next_target(jid, inputs)
+
+    def _mark_vacation(self, jid, ga_id, inputs):
+        """The whole player is on vacation: every city of theirs leaves the targets until an island shows them back."""
+        owner = str(inputs.get("target_owner_id") or (inputs.get("raid_target") or {}).get("owner") or "")
+        who = {"owner_id": owner} if owner else {"game_city_id": str(inputs["target_city_id"])}
+        try:
+            self.hub.update_city_state(**who, state="vacation", game_account_id=ga_id, reason="Raid: player on vacation")
+        except Exception as exc:  # noqa: BLE001 - the raid ends anyway
+            self.log(jid, "warn", f"[Raid] Não foi possível marcar as férias no mapa ({type(exc).__name__}).")
+
+    def _raid_ended(self, jid, ga_id, inputs, title, why):
+        """One notice when the raid ends before its time without being a failure of the job."""
+        name = str((inputs.get("raid_target") or {}).get("name") or inputs.get("target_city_name") or "")
+        trips = _parse_int(inputs.get("_trips_done"), 0)
+        body = f"{why} Roubo encerrado" + (f" depois de {trips} viage{'m' if trips == 1 else 'ns'}." if trips else ", nenhuma tropa saiu.")
+        if inputs.get("raid_queue"):
+            body += " A fila segue para o próximo alvo."
+        try:
+            self.hub.send_notification(event="raid_ended", game_account_id=ga_id, title=f"{title}: {name}" if name else title, body=body)
+        except Exception as exc:  # noqa: BLE001 - the log keeps it
+            self.log(jid, "warn", f"[Raid] Aviso não enviado ({type(exc).__name__}).")
+
+    def _refused(self, jid, ga_id, inputs, reason):
+        """N-428: the game refused the departure. No action points left is a wait; anything else is tried a few times
+        and ends the raid with the reason, instead of being repeated every 5 minutes for good."""
+        reason = reason.removeprefix("Game error:").strip()
+        if "pontos de ação" in reason.casefold():
+            self.log(jid, "warn", f"[Raid] {reason}. Nova tentativa em 15 min.")
+            return RunnerResult(success=True, reschedule_seconds=NO_ACTION_POINTS_WAIT, reschedule_inputs={**inputs})
+        tries = _parse_int(inputs.get("_refused")) + 1
+        if tries < REFUSED_TRIES:
+            self.log(jid, "warn", f"[Raid] O jogo recusou o envio ({tries}/{REFUSED_TRIES}): {reason}. Nova tentativa em 5 min.")
+            return RunnerResult(success=True, reschedule_seconds=ERROR_RESCHEDULE, reschedule_inputs={**inputs, "_refused": tries})
+        self.log(jid, "error", f"[Raid] O jogo recusou o envio {tries} vezes: {reason}. Saque encerrado.")
+        if not inputs.get("_blockade_origin") and not inputs.get("raid_queue"):
+            return RunnerResult(success=False, data={"error": "refused"})
+        self._raid_ended(jid, ga_id, inputs, "Roubo recusado pelo jogo", f"{reason}.")
+        return self._leave_target(jid, inputs)
 
     def _target_not_found(self, jid, ga_id, client, inputs):
         """The game does not find the city although the island was not read, or still showed it."""
         left = self._read_target(jid, ga_id, client, inputs)
         if left:
-            return self._target_lost(jid, inputs, left)
+            return self._target_lost(jid, ga_id, inputs, left)
         tries = _parse_int(inputs.get("_not_found")) + 1
         if tries < NOT_FOUND_TRIES:
             self.log(jid, "warn", f"[Raid] O jogo não encontrou a cidade-alvo ({tries}/{NOT_FOUND_TRIES}). Nova tentativa em 5 min.")

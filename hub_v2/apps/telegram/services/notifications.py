@@ -264,7 +264,8 @@ def _resolve_destination(bot, game_account, event_key: str) -> tuple[str, str]:
     """
     from apps.telegram.models import TelegramAccountConfig
 
-    toggle_field = f"notify_{event_key}"
+    # N-428: a raid that ended early replaces the failure it used to be, so it follows the same choice
+    toggle_field = "notify_job_failed" if event_key == "raid_ended" else f"notify_{event_key}"
 
     if game_account:
         # Try per-subconta config

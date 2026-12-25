@@ -10,6 +10,7 @@ from core.auth.backends import AgentTokenAuthentication
 from core.auth.permissions import IsAgent
 
 from ..models import WorldDump, WorldDumpCity, WorldDumpIsland, WorldDumpPlayer
+from ..services.vacation import spread
 from .serializers import WorldDumpCreateSerializer, WorldDumpAppendSerializer
 
 
@@ -755,6 +756,7 @@ class WorldDumpReplaceIslandsView(APIView):
 
         if islands_payload:
             _replace_islands_in_dump(dump, islands_payload)
+            spread(dump, islands_payload)
 
         return Response(
             {
@@ -811,6 +813,7 @@ class RefreshIslandView(APIView):
             if not dump:
                 return Response({"error": "no complete dump for this server."}, status=status.HTTP_404_NOT_FOUND)
             cities_added, players_added = _replace_islands_in_dump(dump, [island])
+            spread(dump, [island])
             WorldDumpIsland.objects.filter(dump=dump, island_id=island["island_id"]).update(
                 refreshed_at=timezone.now()
             )

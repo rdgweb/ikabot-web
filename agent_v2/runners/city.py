@@ -3000,6 +3000,9 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                     if why:
                         self.log(jid, "info", f"{pending['city_name']}: {why}; pedindo agora")
                     if incoming_wait:
+                        # N-428: what arrives now may not be everything the work waits for
+                        self._last_arrival_seconds = self._uncovered_wait(cities, city, {
+                            key: amount - self._extra_arriving.get(key, 0) for key, amount in missing.items()})
                         self.log(
                             jid,
                             "info",
@@ -3057,6 +3060,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                     ),
                 )
                 self._last_missing_skip_reason = None
+                self._last_arrival_seconds = self._uncovered_wait(cities, city, missing)
                 return TRANSPORT_RECHECK_SECONDS, False, {
                     "resource_wait_reason": "partial_support_pending",
                 }, False
@@ -3073,8 +3077,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                     ),
                 )
                 self._last_missing_skip_reason = None
-                self._last_arrival_seconds = _shortest(wait_seconds, self._estimate_donor_wait_seconds(
-                    cities=cities, target_city_id=target_city_id, needed=missing))
+                self._last_arrival_seconds = self._uncovered_wait(cities, city, missing)
                 return TRANSPORT_RECHECK_SECONDS, False, {"resource_wait_reason": "donor_small_surplus"}, False
 
             donor_wait = self._estimate_donor_wait_seconds(
@@ -3699,6 +3702,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
         plan_soon = self._support_arriving_by(city_id, horizon, support_by_city)
         soon = [(wait, cargo) for wait, cargo in arrivals if wait <= horizon]
         soon_total = {key: sum(cargo.get(key, 0) for _w, cargo in soon) for key in RESOURCE_KEYS}
+        self._extra_arriving = {key: max(0, soon_total[key] - plan_soon[SNAPSHOT_RESOURCE_TO_INPUT[key]]) for key in RESOURCE_KEYS}
         waits = []
         for wait, cargo in soon:
             for key in RESOURCE_KEYS:
@@ -4086,6 +4090,13 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                 best_score = score
                 best_city = city
         return best_city if best_score > 0 else None
+
+    @classmethod
+    def _uncovered_wait(cls, cities, city, missing: dict[str, int]) -> int | None:
+        """N-428: when the resources nothing on its way brings will be there, made in the city or in another one
+        (None = nothing is left uncovered, or nobody makes it)."""
+        return _shortest(cls._estimate_local_wait_seconds(city, missing), cls._estimate_donor_wait_seconds(
+            cities=cities, target_city_id=str(city.get("id") or ""), needed=missing))
 
     @staticmethod
     def _estimate_local_wait_seconds(city: dict[str, Any], missing: dict[str, int]) -> int | None:

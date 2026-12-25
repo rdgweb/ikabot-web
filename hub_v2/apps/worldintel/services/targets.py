@@ -9,9 +9,10 @@ RESOURCES = (("wood", "Madeira", "game/resources/icon_wood.png"), ("wine", "Vinh
              ("marble", "Mármore", "game/resources/icon_marble.png"), ("crystal", "Cristal", "game/resources/icon_glass.png"),
              ("sulfur", "Enxofre", "game/resources/icon_sulfur.png"))
 RAID = 1008
+VACATION = "vacation"
 PIRACY = 17
 TABS = (("open", "Disponíveis", "bi-gem"), ("raiding", "Em saque", "bi-arrow-right-circle"),
-        ("expired", "Vencidos", "bi-hourglass-bottom"), ("ignored", "Ignorados", "bi-eye-slash"))
+        ("vacation", "De férias", "bi-sunglasses"), ("expired", "Vencidos", "bi-hourglass-bottom"), ("ignored", "Ignorados", "bi-eye-slash"))
 
 
 def _success_q():
@@ -109,7 +110,9 @@ def tab_of(target: dict) -> str:
     """N-420: where a target is shown. A city being raided, or in a queue, is always under "Em saque"."""
     if target["state"] == "raiding":
         return "raiding"
-    return "ignored" if target["ignored"] else "expired" if target["expired"] else "open"
+    if target["ignored"]:
+        return "ignored"
+    return "vacation" if target.get("vacation") else "expired" if target["expired"] else "open"
 
 
 def _raids_under_way(jobs) -> tuple[dict, dict]:
@@ -176,9 +179,10 @@ def raid_targets(organization, server_id: str, *, min_total: int, order: str = "
     from apps.espionage.services.garrison import adjusted_garrisons, latest_garrisons
     spied = latest_garrisons(organization, server_id, ids)
     garrison = adjusted_garrisons(organization, server_id, spied)
-    dump_city = {cid: (island, level, ally) for cid, island, level, ally in WorldDumpCity.objects.filter(
+    dump_city = {cid: (island, level, ally, state, read_at or taken_at) for cid, island, level, ally, state, read_at, taken_at in WorldDumpCity.objects.filter(
         rows_of(organization), game_city_id__in=ids, dump__game_account__server_id=server_id).order_by("dump__captured_at")
-        .values_list("game_city_id", "island__island_id", "level", "ally_tag")}
+        .values_list("game_city_id", "island__island_id", "level", "ally_tag", "state", "island__refreshed_at",
+                     "dump__captured_at")}
     gone = _gone_cities(organization, server_id, dump_city, latest)
     # Job creation alone does not mean that the agent sent an army.
     from apps.jobs.models import JobLog
@@ -233,7 +237,7 @@ def raid_targets(organization, server_id: str, *, min_total: int, order: str = "
         accounts = _accounts_by_trip(own, (report.target_x, report.target_y)) if own and None not in (report.target_x, report.target_y) else []
         trip = accounts[0]["trip"] if accounts else 0
         origin = f"{accounts[0]['city']} ({accounts[0]['account']})" if accounts else ""
-        island, level, ally = dump_city.get(city_id, ("", 0, ""))
+        island, level, ally, seen_state, seen_at = dump_city.get(city_id, ("", 0, "", "", None))
         sent = alerts.get(city_id)
         reasons = []
         player = ignored_ids.get(str(report.target_owner_id)) or ignored_names.get(report.target_owner.strip().casefold())
@@ -274,6 +278,7 @@ def raid_targets(organization, server_id: str, *, min_total: int, order: str = "
             "report_pk": "" if shared else str(report.pk), "scout": "" if shared else report.game_account.name, "shared": shared,
             "queue_position": waiting.get(city_id), "raiding_by": ", ".join(dict.fromkeys(filter(None, raiding.get(city_id, [])))),
             "expired": bool(report.expires_at and report.expires_at <= now),
+            "vacation": seen_state == VACATION, "seen_at": seen_at,
             "ignored": ignored, "ignore_reasons": reasons, "state": state, "multi": is_marked(report.target_owner_id, report.target_owner, multi),
             "raided_at": last_raid[0] if raided_after else None, "raided_by": last_raid[1] if raided_after else "",
         })

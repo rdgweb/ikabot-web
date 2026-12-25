@@ -187,7 +187,8 @@ class SpyRunner(BaseRunner):
             if left:
                 self.log(jid, "info",
                     f"Alvo {target_owner}/{target_city_name}: "
-                    + ("a cidade não existe mais na ilha." if left == "target_gone" else "a cidade mudou de dono.")
+                    + {"target_gone": "a cidade não existe mais na ilha.", "target_owner_changed": "a cidade mudou de dono.",
+                       "target_vacation": "o jogador está de férias."}[left]
                     + " Espionagem encerrada.")
                 result_data = {"aborted": left, "missions_done": missions_done, "missions_failed": [],
                                "target_city_id": target_city_id, "source_city_id": city_id}

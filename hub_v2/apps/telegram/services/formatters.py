@@ -66,6 +66,7 @@ def format_message(event_key: str, game_account=None, **kwargs) -> str:
         "combat_report": (_e(kwargs.get("headline")) or "Relatório de combate", "⚔️"),
         "proxy_change": ("Proxies: verificacao automatica", "\U0001f501"),
         "barbarian_farm": (_e(kwargs.get("title")) or "Bárbaros: reforço", "\u2694\ufe0f"),
+        "raid_ended": (_e(kwargs.get("title")) or "Roubo encerrado", "\U0001f3f3\ufe0f"),
     }
     title, icon = title_map.get(event_key, (action_name, "\U0001f514"))
     if event_key == "combat_report":

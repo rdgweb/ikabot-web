@@ -778,15 +778,18 @@ class ScanRaidAlertsView(APIView):
         alerted = 0
         skipped = 0
         refresh_needed: list[dict] = []
-        # N-175, N-412: no rich target alert for a possible multi account or a friend
+        # N-175, N-412: no rich target alert for a possible multi account or a friend; N-428: nor for who is on vacation
         from apps.worldintel.services.marks import is_marked, off_limits
 
+        from apps.worldintel.services.vacation import on_vacation
+
         skip = off_limits(ga.account.organization, ga.server_id)
+        away = on_vacation(ga.account.organization, ga.server_id, complete_cities)
 
         for cid, missions in complete_cities.items():
             checked += 1
             report_res = missions[5]   # mission 5 — recursos
-            if is_marked(report_res.target_owner_id, report_res.target_owner, skip):
+            if cid in away or is_marked(report_res.target_owner_id, report_res.target_owner, skip):
                 skipped += 1
                 continue
             report_grn = missions[6]   # mission 6 — guarnição militar

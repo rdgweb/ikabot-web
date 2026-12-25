@@ -54,7 +54,7 @@ class TabTests(TestCase):
         return [t["name"] for t in page.context["targets"]], {t["key"]: t["count"] for t in page.context["tabs"]}
 
     def test_a_reading_that_ran_out_goes_to_its_own_tab(self):
-        self.assertEqual(self.shown(), (["Aberta"], {"open": 1, "raiding": 0, "expired": 3, "ignored": 0}))
+        self.assertEqual(self.shown(), (["Aberta"], {"open": 1, "raiding": 0, "vacation": 0, "expired": 3, "ignored": 0}))
         names, _ = self.shown(tab="expired")
         self.assertEqual(sorted(names), ["Antiga", "Cujubim", "Vilhena Up"])       # N-421: the one of 8 days ago too
         page = self.page(tab="expired")
@@ -72,7 +72,7 @@ class TabTests(TestCase):
         self.assertContains(page, "Na fila · 2º")
         self.assertContains(page, "Ícaro")
         self.assertNotContains(page, "Espionar de novo")
-        self.assertEqual(self.shown()[1], {"open": 1, "raiding": 3, "expired": 1, "ignored": 0})
+        self.assertEqual(self.shown()[1], {"open": 1, "raiding": 3, "vacation": 0, "expired": 1, "ignored": 0})
 
     def test_only_the_page_takes_the_expired_ones(self):
         self.raid("3")

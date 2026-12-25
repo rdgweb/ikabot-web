@@ -205,7 +205,7 @@
   .tt button.none { opacity: .55; }
   .tg-card.is-old .tg-bar, .tg-card.is-old .tg-res { opacity: .6; }
   @media (max-width: 640px) { .tg-who { flex-basis: 100%; } .tf-pick, .tf-flag { flex: 1 1 40%; justify-content: center; } .tf-pick { justify-content: flex-start; } .tf-pick select { flex: 1; min-width: 0; }
-    .tt { display: grid; grid-template-columns: 1fr 1fr; width: 100%; } .tt button { justify-content: center; } }
+    .tt { display: grid; grid-template-columns: 1fr 1fr; width: 100%; } .tt button { justify-content: center; } .tt button:last-child:nth-child(odd) { grid-column: 1 / -1; } }
   .tg-who-menu { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); background: var(--ik-paper, #fffdf7); border: 1px solid var(--ik-line); border-radius: 10px; box-shadow: 0 8px 24px #0002; max-height: 300px; overflow: auto; padding: 4px; }
   .tg-who-menu button { display: flex; align-items: center; gap: 7px; width: 100%; text-align: left; border: 0; background: none; padding: 7px 8px; border-radius: 7px; font-size: 13px; cursor: pointer; }
   .tg-who-menu button:hover, .tg-who-menu button:focus { background: var(--b-c99c4e-122, #c99c4e1f); outline: 0; }

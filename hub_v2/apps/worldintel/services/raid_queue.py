@@ -327,6 +327,8 @@ def _drop_reason(ga, item):
         return "jogador marcado como multi conta"
     if target["ignore_reasons"]:
         return "alvo ignorado"
+    if target["vacation"]:
+        return "o jogador está de férias"
     if not any(a["ga_id"] == str(ga.pk) and any(c["city_id"] == item["source"] for c in a["cities"])
                for a in target["accounts"]):
         return "a cidade de origem não está mais disponível"
