@@ -30,6 +30,13 @@
     {% for group in groups %}
     <div data-raid-group="{{ group.grouper }}">
       <input type="hidden" name="target" value="{{ group.grouper }}:{{ group.list.0.target.island_id }}:{{ group.list.0.target.owner_id|default:'' }}">
+    {% with t=group.list.0.target %}
+    {% if t.expired %}
+      <input type="hidden" name="expired_{{ t.city_id }}" value="{{ t.review_stamp }}">
+      <div class="rr-line text-xs"><span class="tg-chip gold"><i class="bi bi-hourglass-bottom"></i> Estoque vencido</span>
+        <span>Leitura de {{ t.read_at|date:"d/m/Y H:i" }} · As quantidades podem ter mudado.</span></div>
+    {% endif %}
+    {% endwith %}
     {% for row in group.list %}
     <section>
       <div class="rr-line rr-tools"><b>{% if sequential %}{{ row.position }}º · {% endif %}{{ row.target.name }}</b>

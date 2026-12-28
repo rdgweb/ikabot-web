@@ -955,7 +955,9 @@ class WorldTargetRaidView(WorldIntelBaseView):
             defaults[ga_id] = city or request.POST.get(f"src_{ga_id}", "")
 
         # Re-read the selected reports rather than trusting cached cards or submitted origins.
-        current = raid_targets(organization, server_id, min_total=0, city_ids=list(requested))
+        # Only the explicit expired tab can opt into reviewing historical stock.
+        expired_tab = back.get("tab") == "expired"
+        current = raid_targets(organization, server_id, min_total=0, city_ids=list(requested), expired=expired_tab)
         targets = {t["city_id"]: t for t in current["targets"]}
         from .services.raid_review import RaidReview
         mode = request.POST.get("raid_mode", "parallel")
@@ -973,6 +975,15 @@ class WorldTargetRaidView(WorldIntelBaseView):
             if target["vacation"]:
                 failed.append(f"{target['name'] or city} — {target['owner']} está de férias.")
                 continue
+            if target.get("expired"):
+                # Bind the confirmation to the actual reading shown in the review, including shared readings.
+                target["review_stamp"] = target["read_at"].isoformat() + "/" + target["expires_at"].isoformat()
+                if not self.preview and (
+                    not expired_tab or "target" not in request.POST
+                    or request.POST.get(f"expired_{city}") != target["review_stamp"]
+                ):
+                    failed.append(f"Alvo {city} com leitura vencida. Revise o saque novamente.")
+                    continue
             # An explicit selection on this card replaces the shared origins for this target only.
             picks = {}
             for value in request.POST.getlist(f"origin_{city}"):

@@ -262,6 +262,60 @@ class RaidSelectionTests(TestCase):
         self.assertEqual(Workflow.objects.get(pk=wf.pk).status, "cancelled")
         self.assertTrue(JobLog.objects.filter(job=job, message__contains="B saiu da fila: alvo ignorado").exists())
 
+    def test_expired_raid_requires_review_of_exact_stock_and_keeps_filters(self):
+        from html.parser import HTMLParser
+
+        class Stamps(HTMLParser):
+            def handle_starttag(self, tag, attrs):
+                fields = dict(attrs)
+                if tag == "input" and fields.get("name", "").startswith("expired_"):
+                    stamps[fields["name"]] = fields["value"]
+
+        self.login_admin()
+        expiry = timezone.now() - timedelta(days=2)
+        reports = SpyReport.objects.filter(game_account=self.ga, mission_id=5)
+        reports.update(expires_at=expiry)
+        self.assertEqual(self.rows(), [])
+        data = dict(back="view=raid&tab=expired&who=player:42&min=200000",
+                    target=["99:32:42", "88:32:42"], pick=self.pick+":44")
+        response = self.client.post(reverse("worldintel:raid-review"), {"server_id": "s78-br", **data})
+        self.assertContains(response, "Estoque vencido", count=2)
+        stamps = {}
+        Stamps().feed(response.content.decode())
+        self.assertEqual(set(stamps), {"expired_88", "expired_99"})
+        self.assertFalse(Job.objects.filter(action_code=1008).exists())
+        self.submit(**data)
+        self.submit(**data, **stamps, bulk_confirmed="")
+        self.submit(**{**data, "back": "tab=open"}, **stamps)
+        self.assertFalse(Job.objects.filter(action_code=1008).exists())
+        response = self.submit(**data, **stamps)
+        self.assertURLEqual(response.url, reverse("worldintel:targets")+"?"+data["back"])
+        self.assertEqual(Job.objects.filter(action_code=1008).count(), 2)
+        self.assertEqual(reports.filter(expires_at=expiry).count(), 2)
+
+    def test_expired_individual_and_queue_must_go_through_review(self):
+        self.login_admin()
+        self.node.agent_version = "0.16.7"
+        self.node.save()
+        reports = SpyReport.objects.filter(game_account=self.ga, mission_id=5)
+        reports.update(expires_at=timezone.now() - timedelta(hours=1))
+        data = dict(server_id="s78-br", back="tab=expired", pick=self.pick+":44")
+        single = dict(city_id="99", island_id="32", owner_id="42")
+        url = reverse("worldintel:raid-review")
+        review = self.client.post(url, {**data, **single})
+        self.assertContains(review, "Estoque vencido", count=1)
+        self.client.post(reverse("worldintel:target-raid"), {**data, **single})
+        queue = dict(**data, raid_mode="queue", target=["99:32:42", "88:32:42"])
+        review = self.client.post(url, queue)
+        self.assertContains(review, "Estoque vencido", count=2)
+        stamps = {"expired_"+row["target"]["city_id"]:row["target"]["review_stamp"] for row in review.context["rows"]}
+        self.assertFalse(Job.objects.filter(action_code=1008).exists())
+        queue.update(stamps, bulk_confirmed="1")
+        self.client.post(reverse("worldintel:target-raid"), {**queue, "expired_99": "stale"})
+        self.assertFalse(Job.objects.filter(action_code=1008).exists())
+        self.client.post(reverse("worldintel:target-raid"), queue)
+        self.assertEqual(Job.objects.filter(action_code=1008).count(), 1)
+
     def test_queue_preview_does_not_dispatch_or_allow_old_agent(self):
         self.submit(raid_mode="queue", pick=self.pick+":44")
         self.assertFalse(Job.objects.filter(action_code=1008).exists())

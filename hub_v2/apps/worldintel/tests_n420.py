@@ -60,8 +60,10 @@ class TabTests(TestCase):
         page = self.page(tab="expired")
         self.assertContains(page, "Espionar de novo", count=3)
         self.assertContains(page, "input_target_city_id=2")
-        self.assertNotContains(page, 'class="tg-sel"')                              # an old reading is not raided from here
-        self.assertNotContains(page, "tg-individual")
+        self.assertContains(page, 'class="tg-sel"', count=3)
+        self.assertContains(page, "tg-individual", count=3)
+        self.assertContains(page, "data-tg-select-all")
+        self.assertContains(page, "pode ter mudado")
 
     def test_what_is_raided_or_queued_never_leaves_the_page(self):
         self.raid("3", "4", "5")                                                     # expired, long expired, nothing left
