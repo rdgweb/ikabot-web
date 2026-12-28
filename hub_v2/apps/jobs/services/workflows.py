@@ -308,6 +308,8 @@ def reconcile_workflow_for_job(job: Job) -> None:
 
     with transaction.atomic():
         workflow = Workflow.objects.select_for_update().get(pk=job.workflow_id)
+        if workflow.archived_at:
+            return
         if job.workflow_run_id:
             run_jobs = Job.objects.filter(workflow_run_id=job.workflow_run_id)
             run_status = _derive_run_status_from_jobs(run_jobs)
@@ -531,12 +533,12 @@ def create_job_with_workflow(
         if workflow is None and use_group:
             workflow = Workflow.objects.filter(
                 game_account=game_account,
-                workflow_type=wtype,
+                workflow_type=wtype, archived_at=None,
             ).first()
         if workflow is None and use_group_no_parent:
             workflow = Workflow.objects.filter(
                 game_account=game_account,
-                workflow_type=wtype,
+                workflow_type=wtype, archived_at=None,
             ).order_by("-updated_at").first()
         if workflow is None and source_job is not None:
             workflow = source_job.workflow
@@ -560,12 +562,19 @@ def create_job_with_workflow(
                 root_job_id=None,
             )
 
+        if source_job is not None and trigger_type.startswith("agent_") and Job.objects.filter(pk=source_job.pk, status="cancelled").exists():
+            raise ValueError("A execução de origem foi cancelada.")
+        if Workflow.objects.select_for_update().get(pk=workflow.pk).archived_at:
+            raise ValueError("Workflow arquivado.")
+        if source_job is not None and source_job.workflow_id and source_job.workflow_id != workflow.pk:
+            if Workflow.objects.select_for_update().get(pk=source_job.workflow_id).archived_at:
+                raise ValueError("Workflow de origem arquivado.")
         if start_new_run is None:
             start_new_run = source_job is None
 
         workflow_run = explicit_run
         if workflow_run is None:
-            if source_job is not None and source_job.workflow_run_id and not start_new_run:
+            if source_job is not None and source_job.workflow_run_id and not start_new_run and not source_job.workflow_run.archived_at:
                 workflow_run = source_job.workflow_run
             else:
                 workflow_run = create_workflow_run(

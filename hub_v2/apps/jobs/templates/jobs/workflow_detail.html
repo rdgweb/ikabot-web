@@ -60,6 +60,7 @@
 </form>
 {% endif %}
 <form hx-post="{% url 'jobs:workflow-archive' workflow.pk %}"
+      {% if not workflow.archived_at %}hx-confirm="Arquivar e cancelar as execuções e a fila associada? Restaurar o histórico não retoma a execução."{% endif %}
       hx-swap="none" hx-push-url="false">
   {% csrf_token %}
   <button type="submit" class="btn btn-secondary btn-sm" title="{% if workflow.archived_at %}Restaurar{% else %}Arquivar{% endif %}">

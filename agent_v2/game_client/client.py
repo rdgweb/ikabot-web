@@ -1312,7 +1312,9 @@ class GameClient(IslandActions):
         # once=True: a request that changes the game and must never be sent twice (N-351 alliance actions).
         once = bool(kwargs.pop("once", False))
         max_attempts = 1 if donation or once else MAX_RETRIES
+        from core.cancellation import check_cancelled
         for attempt in range(max_attempts):
+            check_cancelled()
             try:
                 resp = self.session.request(method, url, **kwargs)
                 self._last_request_time = time.time()

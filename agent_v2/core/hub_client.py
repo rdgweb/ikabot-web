@@ -601,6 +601,7 @@ class HubClient:
         source_cities: list[str] | None = None,
         pass_since: str = "",
         covered_owners: list[str] | None = None,
+        deferred_targets: list[str] | None = None,
         prioritize: bool = False,
         rich_threshold: int = 0,
     ) -> dict:
@@ -640,6 +641,8 @@ class HubClient:
         # N-163: the campaign's pass, the players it already covered, value first
         if pass_since:
             params["pass_since"] = pass_since
+        if deferred_targets:
+            params["deferred_targets"] = ",".join(deferred_targets)
         if covered_owners:
             params["covered_owners"] = ",".join(covered_owners)
         if prioritize:

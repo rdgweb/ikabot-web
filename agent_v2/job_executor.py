@@ -41,23 +41,28 @@ def _is_terminal_conflict(exc: requests.HTTPError) -> bool:
     return exc.response is not None and exc.response.status_code in (403, 404, 409)
 
 
+from core.cancellation import current_stop, check_cancelled, JobCancelled
+
+
 class JobHeartbeatThread(threading.Thread):
     def __init__(self, hub: HubClient, *, job_id: str, interval_seconds: int = 45):
         super().__init__(daemon=True)
         self.hub = hub
         self.job_id = job_id
         self.interval_seconds = max(10, int(interval_seconds))
-        self._stop = threading.Event()
+        self.cancelled = threading.Event()
+        self._stop_event = threading.Event()
 
     def stop(self) -> None:
-        self._stop.set()
+        self._stop_event.set()
 
     def run(self) -> None:
-        while not self._stop.wait(self.interval_seconds):
+        while not self._stop_event.wait(self.interval_seconds):
             try:
                 self.hub.report_status(self.job_id, status="running", agent=settings.agent_name)
             except requests.HTTPError as exc:
                 if _is_terminal_conflict(exc):
+                    self.cancelled.set()
                     return
             except Exception:
                 logger.debug("Heartbeat update failed for job %s", self.job_id, exc_info=True)
@@ -90,7 +95,16 @@ def execute_job_payload(job: dict, sessions: SessionManager, proxy_url: str = ""
 
             runner_cls = get_runner(action_code)
             runner = runner_cls(hub=hub, sessions=sessions, proxy_url=proxy_url)
-            result = runner.execute(job)
+            token = current_stop.set(heartbeat.cancelled)
+            try:
+                result = runner.execute(job)
+                check_cancelled()
+            except JobCancelled:
+                heartbeat.stop()
+                logger.info("Job %s encerrado pelo Hub", job_id)
+                return
+            finally:
+                current_stop.reset(token)
             runner_completed = True
             heartbeat.stop()
 

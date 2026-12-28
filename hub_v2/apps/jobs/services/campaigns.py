@@ -45,6 +45,8 @@ def revive_campaign(root_job_id, *, inbox: list | None = None):
     created = woken = None
     with transaction.atomic():
         root = Job.objects.select_for_update().get(pk=root_job_id)
+        if root.workflow_id and (root.workflow.archived_at or root.workflow.status == "cancelled"):
+            return None
         root_id = str(root.pk)
         progress = _as_dict(root.progress_json)
         current_id = str(progress.get("current_runner_id") or "").strip()

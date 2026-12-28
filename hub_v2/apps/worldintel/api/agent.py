@@ -497,6 +497,10 @@ class WorldSpyTargetsView(APIView):
             cities_qs = cities_qs.annotate(min_dist_sq=dist_expr).order_by("min_dist_sq")
 
         # Truncate generoso pra absorver filtros subsequentes (occupied/skip_if_valid)
+        deferred = {int(v) for v in str(params.get("deferred_targets") or "").split(",")
+                    if v.isdecimal() and len(v) <= 15}
+        if deferred:
+            cities_qs = cities_qs.exclude(game_city_id__in=deferred)
         cities = list(cities_qs) if prioritize else list(cities_qs[:limit * 5])
 
         # ── Lock global: excluir targets com job ac=15 ativo ─────────────────

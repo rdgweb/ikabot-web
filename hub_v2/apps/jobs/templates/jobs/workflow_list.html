@@ -275,7 +275,7 @@ x-data="{
     window.dispatchEvent(new CustomEvent('confirm', {
       detail: {
         title: 'Arquivar workflows',
-        message: 'Arquivar ' + count + ' workflow(s)? Poderá restaurar depois.',
+        message: 'Arquivar ' + count + ' workflow(s) e cancelar suas execuções e filas? Restaurar o histórico não retoma as tarefas.',
         style: 'primary',
         confirmLabel: 'Arquivar',
         onConfirm: () => self._doArchive()

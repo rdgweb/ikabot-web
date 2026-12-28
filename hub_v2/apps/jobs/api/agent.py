@@ -182,7 +182,11 @@ class JobStatusView(APIView):
             job.lease_expires_at = None
             update_fields.extend(["finished_at", "lease_expires_at"])
 
-        job.save(update_fields=update_fields)
+        with transaction.atomic():
+            locked = Job.objects.select_for_update().get(pk=job.pk)
+            if locked.status in _TERMINAL_STATUSES:
+                return Response({"error": "Execução encerrada."}, status=status.HTTP_409_CONFLICT)
+            job.save(update_fields=update_fields)
 
         logger.info(
             "Job %s status updated to '%s' (exit_code=%s)",
@@ -608,9 +612,11 @@ class RetimeRootFollowupJobView(APIView):
         if candidate is None:
             return Response({"ok": False, "updated": False, "reason": "followup_not_found"}, status=status.HTTP_200_OK)
 
-        candidate.status = "scheduled"
         candidate.scheduled_for = now + timedelta(seconds=delay_seconds)
-        candidate.save(update_fields=["status", "scheduled_for", "updated_at"])
+        if not Job.objects.filter(pk=candidate.pk, status__in=("queued", "scheduled")).update(
+            status="scheduled", scheduled_for=candidate.scheduled_for, updated_at=now
+        ):
+            return Response({"ok": False, "updated": False, "reason": "followup_not_found"})
         JobLog.objects.create(
             job=candidate,
             level="info",
@@ -638,11 +644,15 @@ class SpawnJobView(APIView):
         responses={201: JobSpawnResponseSerializer},
     )
     def post(self, request, job_id):
+        with transaction.atomic():
+            return self._spawn(request, job_id)
+
+    def _spawn(self, request, job_id):
         serializer = JobSpawnSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         try:
-            parent_job = Job.objects.get(pk=job_id)
+            parent_job = Job.objects.select_for_update().get(pk=job_id)
         except Job.DoesNotExist:
             return Response({"error": "Job not found."}, status=status.HTTP_404_NOT_FOUND)
 

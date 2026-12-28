@@ -184,6 +184,11 @@ class AgentHeartbeatView(APIView):
             except Exception:
                 logger.warning("Could not start proxy maintenance from heartbeat", exc_info=True)
             try:
+                from apps.jobs.services.archive import schedule_cleanup
+                schedule_cleanup(request._request.agent_node.organization)
+            except Exception:
+                logger.warning("Could not schedule workflow history cleanup", exc_info=True)
+            try:
                 # N-196: a started database retention whose process is gone (deploy, worker recycled) goes on
                 from apps.settings_app.retention import resume_stalled
 

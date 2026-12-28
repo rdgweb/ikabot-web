@@ -140,6 +140,8 @@ class WorldSpyRunner(BaseRunner):
             dict(claimed_targets_raw) if isinstance(claimed_targets_raw, dict) else {}
         )
 
+        # Failed sources are scoped to one target and one pass, never to the whole player.
+        rejected = dict(inputs.get("__rejected_sources") or {})
         # ── Inbox: notificações de filhos acumuladas ──────────────────────────
         progress: dict = job.get("progress") or {}
         inbox: list = progress.get("inbox") or []
@@ -155,6 +157,11 @@ class WorldSpyRunner(BaseRunner):
                 mfail = entry.get("missions_failed", [])
                 if ctgt and ctgt in claimed_targets:
                     claimed_targets.pop(ctgt, None)
+                if entry.get("blocked_source") and ctgt and csrc:
+                    rejected[ctgt] = sorted(set(rejected.get(ctgt, [])) | {str(csrc)})
+                    if set(entry.get("missions_failed") or []) & PLAYER_SCOPE_MISSIONS:
+                        spied_player_ids.discard(_owner_scope_key(
+                            str(entry.get("target_owner_id") or ""), str(entry.get("target_owner") or "")))
                 if entry.get("interaction_blocked"):
                     blocked_owner = str(entry.get("owner_id") or "")
                     if blocked_owner and owner_holders.get(blocked_owner) == str(entry.get("game_account_id") or ""):
@@ -230,8 +237,11 @@ class WorldSpyRunner(BaseRunner):
 
         # ── Consulta hub ──────────────────────────────────────────────────────
         all_source_city_ids = [e["city_game_id"] for e in city_entries]
+        deferred = {target for target, sources in rejected.items()
+                    if set(all_source_city_ids).issubset(sources)}
         try:
             result = self.hub.get_spy_targets(
+                deferred_targets=sorted(deferred),
                 only_inactive=only_inactive,
                 x_min=x_min,
                 x_max=x_max,
@@ -255,6 +265,7 @@ class WorldSpyRunner(BaseRunner):
             return RunnerResult(success=False, reschedule_seconds=ERROR_RESCHEDULE)
 
         targets: list[dict]    = result.get("targets") or []
+        targets = [t for t in targets if str(t.get("game_city_id")) not in deferred]
         dump_id                = result.get("dump_id") or "?"
         busy_sources: set[str] = set(result.get("busy_source_cities") or [])
         source_coords: dict    = result.get("source_coords") or {}
@@ -309,6 +320,7 @@ class WorldSpyRunner(BaseRunner):
                     "__spied_player_ids": [],
                     "__claimed_targets": {},
                     "__owner_holders": {},
+                    "__rejected_sources": {},
                 },
             )
 
@@ -375,6 +387,7 @@ class WorldSpyRunner(BaseRunner):
                         "__spied_player_ids": sorted(projected_spied_player_ids),
                         "__claimed_targets": projected_claimed_targets,
                         "__owner_holders": owner_holders,
+                        "__rejected_sources": rejected,
                     },
                 )
                 next_jid = resp_next.get("new_job_id", "")
@@ -395,6 +408,7 @@ class WorldSpyRunner(BaseRunner):
                     "__spied_player_ids": sorted(spied_player_ids),
                     "__claimed_targets": claimed_targets,
                     "__owner_holders": owner_holders,
+                    "__rejected_sources": rejected,
                 },
             )
         self.log(jid, "info",
@@ -457,11 +471,15 @@ class WorldSpyRunner(BaseRunner):
             # N-377: who takes this player -- whoever already has it, otherwise a free character the rule allows
             holder_key = owner_id or owner_name.casefold()
             holder = owner_holders.get(holder_key) if holder_key else None
-            if holder:
-                choices = [e for e in remaining_free if e["ga_pk"] == holder]
-            else:
-                choices = [e for e in remaining_free
-                           if allowed.get(e["ga_pk"], {}).get(owner_id, True)]
+            failed = set(rejected.get(target_city_id, []))
+            # Wait for a busy house of the same character before considering a different character.
+            exhausted = holder and failed and not any(
+                e["ga_pk"] == holder and e["city_game_id"] not in failed for e in city_entries)
+            if exhausted and not any(t.get("target_owner") == owner_name for t in claimed_targets.values()):
+                holder = None
+            choices = [e for e in remaining_free if e["city_game_id"] not in failed
+                       and (not holder or e["ga_pk"] == holder)
+                       and allowed.get(e["ga_pk"], {}).get(owner_id, not exhausted)]
             if not choices:
                 skipped += 1
                 if holder_key and holder_key not in waiting_logged:
@@ -568,6 +586,7 @@ class WorldSpyRunner(BaseRunner):
                         "__spied_player_ids": sorted(spied_player_ids),
                         "__claimed_targets": claimed_targets,
                         "__owner_holders": owner_holders,
+                        "__rejected_sources": rejected,
                     },
                 )
             except Exception as exc:

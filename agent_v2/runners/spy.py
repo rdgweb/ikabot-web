@@ -18,8 +18,7 @@ Princípios de design:
   - Decay obrigatório: após qualquer infiltração ou missão interna, espera o riskAfter
     decair antes de agir de novo.
   - Recuperação de perdas: se espiões são capturados numa missão interna, volta a acumular.
-  - Escape de deadlock: após MAX_NO_PROGRESS ciclos sem progresso, relaxa o risco
-    progressivamente e eventualmente executa o que tem ou encerra.
+  - Sem progresso: libera o alvo para outra origem, mantendo o risco máximo configurado.
 """
 
 from __future__ import annotations
@@ -51,6 +50,26 @@ RISK_DECAY_RATE  = 1.2       # pontos de risco que decaem por minuto (observado)
 
 
 @register_runner(15)
+def _safe_team(params, mission, count, risk):
+    """Prefer the usual team, but only within the configured risk and real capacity."""
+    team = find_best_score_combo(params, mission, count)
+    if team and team["agent_risk"] <= risk and team.get("decoy_risk", 0) <= risk + 25:
+        return team
+    return find_minimum_agents_decoys(params, mission, risk, risk + 25, 5.0, count)
+
+
+def _capacity_plan(params, missions, capacity, desired, risk):
+    # Test feasibility after temporary residual risk has decayed, never above the actual capacity.
+    if capacity <= 0 or not missions or not params.get("missionData"):
+        return desired
+    rested = {**params, "remainingRisk": 0}
+    teams = [_safe_team(rested, mid, capacity, risk) for mid in missions]
+    if not all(teams):
+        return None
+    minimum = max(team["agents"] + team.get("decoys", 0) for team in teams)
+    return max(minimum, min(desired, capacity))
+
+
 class SpyRunner(BaseRunner):
     """State machine de espionagem inteligente."""
 
@@ -112,6 +131,9 @@ class SpyRunner(BaseRunner):
         missions_pending = recovery.get("missions_pending", list(intel_missions))
         missions_done    = recovery.get("missions_done", [])
         mission_retries  = recovery.get("mission_retries", {})
+        blocked_source = recovery.get("blocked_source")
+        stall_count = int(recovery.get("stall_count") or 0)
+        last_state = recovery.get("last_state")
         no_progress      = int(recovery.get("no_progress_cycles") or 0)
         last_stationed   = int(recovery.get("last_stationed") or 0)
         r_sent_total     = int(recovery.get("sent_total") or 0)
@@ -125,6 +147,9 @@ class SpyRunner(BaseRunner):
 
         def _rec(**kw) -> dict:
             base = {
+                "blocked_source": blocked_source,
+                "stall_count": stall_count,
+                "last_state": last_state,
                 "sent_total":              r_sent_total,
                 "arrival_at":              r_arrival_at,
                 "mission_retries":         mission_retries,
@@ -143,11 +168,6 @@ class SpyRunner(BaseRunner):
             if risk <= 0:
                 return 3 * 60
             return max(5 * 60, int(risk / RISK_DECAY_RATE * 60) + 60)
-
-        def _effective_max_risk() -> float:
-            """max_risk com relaxamento progressivo após no_progress ciclos."""
-            relaxation = max(0, no_progress - 3) * 5.0  # +5% a cada ciclo após 3
-            return min(max_risk + 20.0, max_risk + relaxation)
 
         # ── Credentials + client ──────────────────────────────────────────────
         creds = self.resolve_credentials(aid, inputs, game_account_id=ga_id)
@@ -430,7 +450,7 @@ class SpyRunner(BaseRunner):
 
             # ══ FASE: infiltrating_only ═══════════════════════════════════════
             if phase == "infiltrating_only":
-                eff_risk = _effective_max_risk()
+                eff_risk = max_risk
                 opt = find_minimum_agents_decoys(live_params, 1, eff_risk, eff_risk + 25, 30.0, available)
                 if opt:
                     agents, decoys = opt["agents"], opt.get("decoys", 0)
@@ -473,18 +493,41 @@ class SpyRunner(BaseRunner):
 
             # ══ FASE: accumulating ════════════════════════════════════════════
             if phase == "accumulating":
-                eff_risk = _effective_max_risk()
+                eff_risk = max_risk
 
                 # Calcula agentes necessários usando risco projetado
                 needed = self._total_needed_projected(
                     missions_pending, live_params, stationed, available,
-                    max(capacity, 20), eff_risk)
+                    capacity or 20, eff_risk)
+                desired = needed
+                needed = _capacity_plan(live_params, missions_pending, capacity, desired, max_risk)
+                state_key = [capacity, total, available, stationed, in_transit, missions_pending, needed]
+                if (needed is not None and stationed < needed and not in_transit
+                        and r_arrival_at <= time.time() and not available and not slots_free):
+                    stall_count = stall_count + 1 if last_state == state_key else 1
+                else:
+                    stall_count = 0
+                last_state = state_key
+                if needed is None or stall_count >= MAX_NO_PROGRESS or no_progress >= MAX_NO_PROGRESS:
+                    blocked_source = {"capacity": capacity, "desired": desired, "checks": max(stall_count, no_progress),
+                               "reason": "capacity" if needed is None else "stalled"}
+                    self.log(jid, "warn", f"Origem {city_id} suspensa para {target_city_name}. "
+                             f"Capacidade {capacity}, equipe projetada {desired}, risco máximo {max_risk:g}%, "
+                             f"verificações sem progresso {max(stall_count, no_progress)}.")
+                    if in_transit and recall_after:
+                        self.save_game_client(ga_id, client)
+                        return RunnerResult(success=True, reschedule_seconds=self._arrival_wait(tgroups, ARRIVAL_WAIT),
+                            reschedule_inputs={**inputs, "__recovery": _rec(phase="recalling",
+                                missions_done=missions_done, missions_pending=missions_pending)})
+                    phase = "recalling" if recall_after and stationed else "done"
+
+            if phase == "accumulating":
 
                 # Calcular e persistir riscos por missão (para exibição no hub)
                 if live_params and missions_pending:
                     new_mission_risks = {}
                     for mid in missions_pending:
-                        opt = find_best_score_combo(live_params, mid, max(capacity, 20))
+                        opt = _safe_team(live_params, mid, capacity or 20, max_risk)
                         if opt:
                             new_mission_risks[str(mid)] = {
                                 "agents":     opt["agents"],
@@ -598,15 +641,7 @@ class SpyRunner(BaseRunner):
                             f"free_spies={live_params.get('targetFreeSpies',0)} "
                             f"[ciclo_sem_progresso={new_no_progress}/{MAX_NO_PROGRESS}]")
 
-                        if new_no_progress >= MAX_NO_PROGRESS:
-                            return self._handle_deadlock(
-                                jid, ga_id, client, inputs, live_params,
-                                stationed, available, eff_risk,
-                                missions_pending, missions_done,
-                                capacity, city_id, tgroups, recall_after,
-                                _rec, _risk_wait)
-
-                        wait = self._backoff_wait(new_no_progress)
+                        wait = 5 if new_no_progress >= MAX_NO_PROGRESS else self._backoff_wait(new_no_progress)
                         self.save_game_client(ga_id, client)
                         return RunnerResult(success=True, reschedule_seconds=wait,
                             reschedule_inputs={**inputs, "__recovery": _rec(
@@ -764,7 +799,7 @@ class SpyRunner(BaseRunner):
                 else:
                     current_mission = missions_pending[0]
                     mname = MISSION_DATA.get(current_mission, {}).get("name", f"Missão {current_mission}")
-                    eff_risk = _effective_max_risk()
+                    eff_risk = max_risk
 
                     # Aguardar remaining_risk se estiver alto demais
                     if current_risk > 3:
@@ -782,14 +817,12 @@ class SpyRunner(BaseRunner):
                                     missions_done=missions_done,
                                     last_stationed=stationed)})
 
-                    # Scoring: escolhe o combo com melhor custo-benefício entre os estacionados.
-                    # Sem thresholds rígidos — pura otimização de score.
-                    opt = find_best_score_combo(live_params, current_mission, stationed)
+                    opt = _safe_team(live_params, current_mission, stationed, max_risk)
 
                     if not opt:
                         # Impossível com stationed — verificar se acumulando mais resolve
-                        opt_cap = find_best_score_combo(
-                            live_params, current_mission, max(available, capacity, 20))
+                        opt_cap = _safe_team({**live_params, "remainingRisk": 0},
+                                              current_mission, capacity or 20, max_risk)
                         if opt_cap:
                             need_ag = opt_cap["agents"]
                             need_dec = opt_cap.get("decoys", 0)
@@ -1026,6 +1059,14 @@ class SpyRunner(BaseRunner):
             # ══ FASE: done ══════════════════════════════════════════════════
             if phase == "done":
                 missions_failed = [m for m in intel_missions if m not in missions_done]
+                if blocked_source:
+                    result_data = dict(blocked_source=blocked_source, source_city_id=city_id,
+                                       target_city_id=target_city_id, target_owner_id=target_owner_id,
+                                       target_owner=target_owner, game_account_id=ga_id,
+                                       missions_done=missions_done, missions_failed=missions_failed)
+                    self.save_game_client(ga_id, client)
+                    self._notify_parent(jid, inputs, success=False, data=result_data)
+                    return RunnerResult(success=True, data=result_data)
                 self.log(jid, "info",
                     f"Espionagem concluída! "
                     f"✓ {[MISSION_DATA.get(m,{}).get('name',m) for m in missions_done]} | "
@@ -1224,67 +1265,6 @@ class SpyRunner(BaseRunner):
         else:
             return 30 * 60
 
-    def _handle_deadlock(
-        self,
-        jid, ga_id, client, inputs, live_params,
-        stationed, available, eff_risk,
-        missions_pending, missions_done,
-        capacity, city_id, tgroups, recall_after,
-        _rec, _risk_wait,
-    ) -> RunnerResult:
-        """Lógica de escape quando MAX_NO_PROGRESS é atingido."""
-        self.log(jid, "warn",
-            f"🔒 DEADLOCK: {MAX_NO_PROGRESS} ciclos sem progresso. "
-            f"stationed={stationed} available={available} eff_risk={eff_risk:.0f}%")
-
-        # Opção 1: se tem espiões estacionados, tenta executar com risco relaxado
-        if stationed > 0 and missions_pending:
-            relaxed_risk = min(eff_risk + 15, 75.0)
-            self.log(jid, "warn",
-                f"Tentando executar com risco relaxado ({relaxed_risk:.0f}%) usando {stationed} estacionados.")
-            self.save_game_client(ga_id, client)
-            return RunnerResult(success=True, reschedule_seconds=60,
-                reschedule_inputs={**inputs, "__recovery": _rec(
-                    phase="executing",
-                    missions_pending=missions_pending,
-                    missions_done=missions_done,
-                    no_progress_cycles=0)})
-
-        # Opção 2: sem espiões estacionados e impossível infiltrar → recall + abort
-        self.log(jid, "error",
-            f"Espionagem abortada: impossível acumular espiões suficientes após {MAX_NO_PROGRESS} ciclos. "
-            f"Missões puladas: {[MISSION_DATA.get(m,{}).get('name',m) for m in missions_pending]}")
-
-        # N-168: pausa a cidade na campanha por 7 dias (não está de férias: só não deu para juntar espiões)
-        target_city_id = str(inputs.get("target_city_id") or "").strip()
-        if target_city_id:
-            try:
-                self.hub.update_city_state(
-                    game_city_id=target_city_id,
-                    state="spy_paused",
-                    game_account_id=ga_id,
-                    reason=f"Spy deadlock após {MAX_NO_PROGRESS} ciclos",
-                )
-                self.log(jid, "warn",
-                    f"[Spy] Cidade {target_city_id} pausada por 7 dias na espionagem mundial.")
-            except Exception as _ue:
-                self.log(jid, "warn", f"[Spy] Falha ao atualizar estado no dump: {_ue}")
-
-        if recall_after and stationed > 0:
-            self.save_game_client(ga_id, client)
-            return RunnerResult(success=False, reschedule_seconds=60,
-                reschedule_inputs={**inputs, "__recovery": _rec(
-                    phase="recalling",
-                    missions_pending=[],
-                    missions_done=missions_done)})
-
-        self._notify_telegram(jid, ga_id,
-            inputs.get("target_owner",""), inputs.get("target_city_name",""),
-            missions_done, missions_pending)
-        self.save_game_client(ga_id, client)
-        return RunnerResult(success=False, data={"error": "deadlock", "missions_done": missions_done})
-
-    # ═══════════════════════════════════════════════════════════════════════
     # Helpers — Safehouse e navegação
     # ═══════════════════════════════════════════════════════════════════════
 
@@ -1335,7 +1315,7 @@ class SpyRunner(BaseRunner):
                     if to_train <= 0:
                         self.log(jid, "warn",
                             f"Infiltração impossível com {available} (mín={try_total}) e safehouse cheia.")
-                        return None  # deadlock real — deixar _handle_deadlock resolver
+                        return None  # deadlock real — a próxima verificação aplica o limite de tentativas
                     ok, msg = client.train_spies(city_id, count=to_train, position=safehouse_position)
                     if ok:
                         wait = secs_per * to_train + 60

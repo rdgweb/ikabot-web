@@ -3486,11 +3486,6 @@ class WorkflowListView(FilterSortListView):
         workflows = list(context.get("page_obj").object_list if context.get("page_obj") else context.get("object_list", []))
         workflow_ids = [workflow.pk for workflow in workflows]
 
-        # Auto-prune old runs for workflows on this page before building the display maps.
-        # This ensures the limit is enforced without requiring the user to open each workflow.
-        if workflow_ids:
-            self._prune_runs_for_workflows(workflow_ids)
-
         run_map = {}
         if workflow_ids:
             for run in (
@@ -3672,53 +3667,6 @@ class WorkflowListView(FilterSortListView):
                 sub["total"] = max(sub["total"], sub["shown"])
                 sub["statuses"] = cls._status_summary(sub["rows"])
         return groups
-
-    @staticmethod
-    def _prune_runs_for_workflows(workflow_ids: list) -> None:
-        """Archive excess WorkflowRuns for each workflow on the current page.
-
-        Reads the ``workflow_max_runs_per_workflow`` setting and, for each
-        workflow that exceeds the limit, archives the oldest runs in bulk.
-        This keeps the active run count bounded without requiring the user
-        to open each workflow individually.
-        """
-        from apps.settings_app.utils import get_int_setting as _get_int
-        max_runs = _get_int("workflow_max_runs_per_workflow", 150)
-
-        # Count active runs per workflow in a single query
-        from django.db.models import Count as _Count
-        counts = {
-            row["workflow_id"]: row["cnt"]
-            for row in WorkflowRun.objects
-            .filter(workflow_id__in=workflow_ids, archived_at__isnull=True)
-            .values("workflow_id")
-            .annotate(cnt=_Count("id"))
-        }
-
-        now = timezone.now()
-        for wf_id, total in counts.items():
-            if total <= max_runs:
-                continue
-            excess = total - max_runs
-            old_run_ids = list(
-                WorkflowRun.objects
-                .filter(workflow_id=wf_id, archived_at__isnull=True)
-                .order_by("sequence")
-                .values_list("pk", flat=True)[:excess]
-            )
-            if not old_run_ids:
-                continue
-            # Cancel any still-queued/scheduled jobs in these runs
-            Job.objects.filter(
-                workflow_run_id__in=old_run_ids,
-                status__in=("scheduled", "queued"),
-            ).update(status="cancelled", finished_at=now)
-            # Archive all jobs in these runs (makes them invisible without deleting history)
-            Job.objects.filter(
-                workflow_run_id__in=old_run_ids,
-                archived_at__isnull=True,
-            ).update(archived_at=now)
-            WorkflowRun.objects.filter(pk__in=old_run_ids).update(archived_at=now)
 
     @staticmethod
     def _purge_legacy_jobs() -> int:
@@ -3935,30 +3883,6 @@ class WorkflowDetailView(LoginRequiredMixin, DetailView):
 class WorkflowRunsPartialView(LoginRequiredMixin, View):
     def get(self, request, pk):
         workflow = get_object_or_404(Workflow, pk=pk)
-
-        # Auto-archive old runs if workflow exceeds the configured limit
-        from apps.settings_app.utils import get_int_setting as _get_int
-        max_runs = _get_int("workflow_max_runs_per_workflow", 150)
-        total_runs = WorkflowRun.objects.filter(workflow=workflow, archived_at__isnull=True).count()
-        if total_runs > max_runs:
-            excess = total_runs - max_runs
-            old_run_ids = list(
-                WorkflowRun.objects.filter(workflow=workflow, archived_at__isnull=True)
-                .order_by("sequence")
-                .values_list("pk", flat=True)[:excess]
-            )
-            # Cancel any active jobs in these runs before archiving — agent must not execute them
-            now_ts = timezone.now()
-            Job.objects.filter(
-                workflow_run_id__in=old_run_ids,
-                status__in=("scheduled", "queued"),
-            ).update(status="cancelled", finished_at=now_ts)
-            # Archive all jobs in these runs (invisible without deleting history)
-            Job.objects.filter(
-                workflow_run_id__in=old_run_ids,
-                archived_at__isnull=True,
-            ).update(archived_at=now_ts)
-            WorkflowRun.objects.filter(pk__in=old_run_ids).update(archived_at=now_ts)
 
         page = max(1, int(request.GET.get("page", 1) or 1))
         per_page = 20
@@ -4195,11 +4119,12 @@ class WorkflowArchiveView(LoginRequiredMixin, View):
         now = timezone.now()
         if workflow.archived_at:
             workflow.archived_at = None
-            msg = "Workflow restaurado."
+            workflow.save(update_fields=["archived_at", "updated_at"])
+            msg = "Histórico restaurado."
         else:
-            workflow.archived_at = now
-            msg = "Workflow arquivado."
-        workflow.save(update_fields=["archived_at", "updated_at"])
+            from ..services.archive import manual_archive
+            manual_archive(Workflow.objects.filter(pk=pk))
+            msg = "Workflow arquivado. Execuções pendentes e em andamento canceladas."
         resp = HttpResponse(status=200)
         resp["HX-Trigger"] = json.dumps({"toast": {"type": "success", "message": msg}})
         resp["HX-Refresh"] = "true"
@@ -4221,8 +4146,8 @@ class WorkflowAutoArchiveView(LoginRequiredMixin, View):
         ).filter(
             models.Q(last_event_at__lt=cutoff) | models.Q(last_event_at__isnull=True, updated_at__lt=cutoff)
         )
-        count = qs.count()
-        qs.update(archived_at=timezone.now())
+        from ..services.archive import inactive
+        count = inactive(qs).update(archived_at=timezone.now())
         resp = HttpResponse(status=200)
         resp["HX-Trigger"] = json.dumps({"toast": {"type": "success", "message": f"{count} workflow(s) arquivado(s)."}})
         resp["HX-Refresh"] = "true"
@@ -4254,7 +4179,8 @@ class WorkflowBulkArchiveView(LoginRequiredMixin, View):
             qs = _filtered_workflow_queryset_from_querystring(request.POST.get("querystring", "")).filter(archived_at__isnull=True)
         else:
             qs = Workflow.objects.filter(pk__in=pks, archived_at__isnull=True)
-        count = qs.update(archived_at=now)
+        from ..services.archive import manual_archive
+        count = manual_archive(qs)
         resp = HttpResponse(status=200)
         resp["HX-Trigger"] = json.dumps({"toast": {"type": "success", "message": f"{count} workflow(s) arquivado(s)."}})
         resp["HX-Refresh"] = "true"
