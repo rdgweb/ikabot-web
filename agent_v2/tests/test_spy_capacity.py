@@ -8,6 +8,11 @@ from tests.test_spy_target_left import FakeHub, FakeClient, TARGET
 
 
 class CapacityTests(unittest.TestCase):
+    def test_dispatch_constructs_spy_runner(self):
+        from core.runner_registry import get_runner
+        runner = get_runner(15)(hub=Mock(), sessions=Mock(), proxy_url="")
+        self.assertIsInstance(runner, SpyRunner)
+
     def test_smaller_team_only_when_safe(self):
         params = {"remainingRisk": 80, "missionData": {"5": {}}}
         with patch("runners.spy.find_best_score_combo", return_value={"agents": 3, "agent_risk": 70}), patch(

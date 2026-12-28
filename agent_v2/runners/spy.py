@@ -49,7 +49,6 @@ RISK_AFTER_M1    = 5.0       # riskAfter de missão 1 (infiltração)
 RISK_DECAY_RATE  = 1.2       # pontos de risco que decaem por minuto (observado)
 
 
-@register_runner(15)
 def _safe_team(params, mission, count, risk):
     """Prefer the usual team, but only within the configured risk and real capacity."""
     team = find_best_score_combo(params, mission, count)
@@ -70,6 +69,7 @@ def _capacity_plan(params, missions, capacity, desired, risk):
     return max(minimum, min(desired, capacity))
 
 
+@register_runner(15)
 class SpyRunner(BaseRunner):
     """State machine de espionagem inteligente."""
 
