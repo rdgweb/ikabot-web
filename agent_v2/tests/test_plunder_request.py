@@ -34,6 +34,13 @@ class _FakeClient:
 
 
 class PlunderRequestTests(unittest.TestCase):
+    def test_route_hold_prevents_the_post(self):
+        client = _FakeClient()
+        result = PlunderLandAction(client).execute(37457, 45240, 1909, {303: 30}, 40,
+                                                    check_route=lambda route, duration: duration)
+        self.assertEqual(result["naval_hold"], 12360)
+        self.assertEqual([method for method, *_ in client.calls], ["GET", "GET"])
+
     def test_source_city_headers_and_fresh_token(self):
         client = _FakeClient()
         result = PlunderLandAction(client).execute(from_city_id=37457, to_city_id=45240, island_id=1909,

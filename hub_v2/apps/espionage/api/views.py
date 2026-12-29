@@ -128,6 +128,7 @@ def _parse_enemy_intel(target_city_id: str, target_owner_id: str, server_id: str
     enemy_fleet: dict[int, int] = {}
     enemy_upgrades: dict[int, dict] = {}  # {unit_id: {offensive, defensive}}
     needs_blockade = False
+    unknown_ship = False
     city_level = 1
 
     # Mission 6 (Guarnição militar)
@@ -150,6 +151,8 @@ def _parse_enemy_intel(target_city_id: str, target_owner_id: str, server_id: str
                     uid = _NAME_TO_ID.get(name)
                     if uid:
                         enemy_fleet[uid] = enemy_fleet.get(uid, 0) + cnt
+                    else:
+                        unknown_ship = True
                 else:
                     uid = _NAME_TO_ID.get(name)
                     if uid:
@@ -209,6 +212,7 @@ def _parse_enemy_intel(target_city_id: str, target_owner_id: str, server_id: str
         "enemy_fleet": enemy_fleet,
         "enemy_upgrades": enemy_upgrades,
         "needs_blockade": needs_blockade,
+        "fleet_identified": bool(enemy_fleet) and not unknown_ship,
         "city_level": city_level,
         "wall_level": wall_level,
         "wall_known": wall_known,

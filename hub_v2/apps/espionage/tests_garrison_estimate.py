@@ -56,6 +56,15 @@ class EstimateTests(TestCase):
         only = raid_targets(self.org, self.ga.server_id, min_total=1, only_undefended=True)["targets"]
         self.assertEqual(only, [])
 
+    def test_only_fully_identified_fleet_can_be_used_for_synchronization(self):
+        self.data["troops_data"][1]["units"] = [{"name": "Lancha Rápida", "count": 1},
+                                               {"name": "Porta-balões", "count": 1}]
+        self.report.save(update_fields=["data_json"])
+        self.assertEqual(self.plan()["observed_fleet"], {"218": 1, "219": 1})
+        self.data["troops_data"][1]["units"].append({"name": "Desconhecido", "count": 1})
+        self.report.save(update_fields=["data_json"])
+        self.assertNotIn("observed_fleet", self.plan())
+
     def test_mary_jane_naval_result_keeps_land_defenders(self):
         self.assertTrue(self.plan()["needs_blockade"])
         self.battle()

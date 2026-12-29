@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from html import unescape
 import logging
 import re
 from typing import Any
@@ -770,7 +771,11 @@ class PlunderLandAction(BaseAction):
             # Reading a temple can change city, form token and ETA. Reopen the form once
             # with the source city restored. No troops have been sent yet.
             return self.execute(from_city_id, to_city_id, island_id, units, transporters,
-                                restore_source=True, check_ships=check_ships)
+                                restore_source=True, check_ships=check_ships, check_route=kwargs.get("check_route"))
+        if kwargs.get("check_route"):
+            hold = kwargs["check_route"](form["function"], travel_seconds)
+            if hold is not None:
+                return {"ok": False, "naval_hold": hold}
         if check_ships:
             transporters = count
         payload: dict[str, Any] = {
@@ -1297,38 +1302,55 @@ class FetchCombatReportsAction(BaseAction):
     """
 
     def execute(self, city_id: int, limit: int = 10, **kwargs) -> list[dict]:
-        resp = self.client._request(
-            "GET",
-            self.client._server_url,
-            params={
-                "view": "militaryAdvisorCombatList",
-                "activeTab": "tab_militaryAdvisorCombatList",
-                "backgroundView": "city",
-                "currentCityId": int(city_id),
-                "actionRequest": self.client._action_request,
-                "ajax": "1",
-            },
-            timeout=30,
-        )
-        try:
-            data = resp.json()
-        except Exception:
-            return []
+        params = {
+            "view": "militaryAdvisorCombatList", "activeTab": "tab_militaryAdvisorCombatList",
+            "backgroundView": "city", "currentCityId": int(city_id), "ajax": "1",
+        }
+        reports = {}
+        pages = set()
+        for _ in range(5):
+            resp = self.client._request("GET", self.client._server_url,
+                                        params={**params, "actionRequest": self.client._action_request}, timeout=30)
+            try:
+                data = resp.json()
+            except ValueError as exc:
+                raise ActionError("Lista de combates sem resposta JSON válida.") from exc
+            _absorb_action_request(self.client, data)
+            blocks = []
+            def collect(node):
+                if isinstance(node, str) and "<" in node:
+                    blocks.append(unescape(node))
+                elif isinstance(node, (list, dict)):
+                    for child in node.values() if isinstance(node, dict) else node:
+                        collect(child)
 
-        if data and isinstance(data[0], list) and len(data[0]) > 1:
-            gd = data[0][1]
-            if isinstance(gd, dict) and "actionRequest" in gd:
-                self.client._action_request = gd["actionRequest"]
+            for entry in data if isinstance(data, list) else []:
+                if isinstance(entry, list) and len(entry) > 1 and entry[0] in ("changeHTML", "changeView", "updateTemplateData"):
+                    collect(entry[1])
+            html = "\n".join(blocks)
+            rows = self._rows(html)
+            if not rows:
+                if re.search(r"(?:relatórios de combate|combat reports)\s*\(0\)|não (?:há|tem) (?:nenhum )?relatórios? de combate|no combat reports", html, re.I):
+                    break
+                raise ActionError("Lista de combates não reconhecida. Nenhuma linha lida e lista vazia não confirmada.")
+            reports.update((r["combat_id"], r) for r in rows)
+            if len(reports) >= limit:
+                break
+            # Only follow page numbers explicitly linked by the game, never arbitrary URLs.
+            links = re.findall(r'view=militaryAdvisorCombatList[^"\'<>\s]*?&((?:combat)?page(?:number)?)=(\d+)', html, re.I)
+            if not pages and any(num == "2" for _, num in links):
+                pages.add("1")
+            next_page = next(((key, num) for key, num in sorted(links, key=lambda x: int(x[1]))
+                              if num not in pages and int(num) > int(params.get(key, 0))), None)
+            if not next_page:
+                break
+            key, num = next_page
+            pages.add(num)
+            params[key] = num
+        return list(reports.values())[:limit]
 
-        html = ""
-        for entry in data:
-            if isinstance(entry, list) and entry[0] in ("changeHTML", "changeView"):
-                items = entry[1] if isinstance(entry[1], list) else [entry[1]]
-                for item in items:
-                    if isinstance(item, str) and "combatList" in item:
-                        html = item
-                        break
-
+    @staticmethod
+    def _rows(html):
         reports = []
         # Each row with a combatId link is a combat report: green = victory, red = defeat,
         # and (N-109) any other colour is a combat with no outcome yet
@@ -1338,7 +1360,7 @@ class FetchCombatReportsAction(BaseAction):
             row_html = row_m.group(0)
 
             # combatId
-            cid_m = re.search(r"combatId=(\d+)", row_html)
+            cid_m = re.search(r"(?:\bcombatId=|\bdetailedCombatId=|data-combat-id=[\x22\x27]?)(\d+)", row_html, re.I)
             if not cid_m:
                 continue
             combat_id = int(cid_m.group(1))
@@ -1352,7 +1374,7 @@ class FetchCombatReportsAction(BaseAction):
             rounds = int(rounds_m.group(1)) if rounds_m else 0
 
             # city_name
-            city_m = re.search(r'href="\?view=island&cityId=(\d+)"[^>]*>([^<]+)<', row_html)
+            city_m = re.search(r'href=[^>]*?view=island[^>]*?&cityId=(\d+)\b[^>]*>([^<]+)<', row_html)
             city_name = city_m.group(2).strip() if city_m else ""
             city_id_target = int(city_m.group(1)) if city_m else 0
 
@@ -1372,8 +1394,6 @@ class FetchCombatReportsAction(BaseAction):
                 "owner_name":     owner_name,
             })
 
-            if len(reports) >= limit:
-                break
 
         return reports
 

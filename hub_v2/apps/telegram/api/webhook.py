@@ -181,6 +181,8 @@ def _prepare_raid(
         inputs["target_owner_id"] = str(owner)          # N-422: the raid stops when the city is no longer this player's
     if garrison_report:
         inputs["garrison_report"] = garrison_report
+        if enemy_intel.get("fleet_identified"):
+            inputs["observed_fleet"] = {str(k): v for k, v in enemy_fleet.items()}
     if enemy_units:
         inputs["enemy_units"] = enemy_units
     if source_city_id:

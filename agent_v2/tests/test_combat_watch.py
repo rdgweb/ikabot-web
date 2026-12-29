@@ -77,8 +77,8 @@ class CombatWatchTests(unittest.TestCase):
         result = self._watch(client, hub, None)
         self.assertEqual([report["combat_id"] for _account, report in hub.saved], [20, 19, 18, 17, 16])
         self.assertEqual(hub.saved[1][1]["detailed_html"].count("ROUND SEPARATOR"), 21)          # its 22 rounds
-        self.assertEqual(result["state"]["seen"]["15"], {"rounds": 1, "open": False})            # past the five: noted, told if it moves
-        self.assertEqual(result["state"]["seen"]["14"], {"rounds": 1, "open": False})
+        self.assertEqual(result["state"]["seen"]["15"], {"rounds": 1, "open": False, "history": True})            # past the five: noted, told if it moves
+        self.assertEqual(result["state"]["seen"]["14"], {"rounds": 1, "open": False, "history": True})
 
     def test_a_combat_still_going_on_when_imported_keeps_being_followed_and_told(self):
         client, hub = Client([listed(9, 2, result="")], {9: 2}), Hub(finished=False)

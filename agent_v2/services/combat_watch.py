@@ -125,7 +125,7 @@ def watch_combats(
     city_id: int | str,
     state: dict | None,
     log: Callable[[str, str], None] | None = None,
-    limit: int = 20,
+    limit: int = 100,
     now: float | None = None,
 ) -> dict:
     """Returns {"state": new state, "delivered": reports sent to the hub, "open": combats still going on,
@@ -135,23 +135,29 @@ def watch_combats(
     state = dict(state or {})
     seen = {str(key): dict(value) for key, value in (state.get("seen") or {}).items() if isinstance(value, dict)}
     reports = client.fetch_combat_reports(int(city_id), limit=limit) or []
+    say("debug", f"Coleta militar: {len(reports)} relatórios lidos, {len(seen)} IDs em memória.")
     # once per account, what the list already has goes to the hub as history: kept, not told
     importing = not state.get("imported")
     imported = 0
     delivered = 0
     still_open = 0
 
+    newest_known = max((int(key) for key in seen if key.isdigit()), default=0)
     for rep in reports:
         combat_id = str(rep.get("combat_id") or "")
         if not combat_id:
             continue
         listed = _to_int(rep.get("rounds"), 0)
         known = seen.get(combat_id)
-        silent = importing and not (known and known.get("sent"))
+        # Retry incomplete imports and bring older pages silently, in batches.
+        historical = known and known.get("history") and listed <= known["rounds"]
+        silent = bool((importing and not (known and known.get("sent"))) or historical)
+        if not known and not importing and combat_id.isdigit() and int(combat_id) < newest_known:
+            silent = True
         if silent:
             # only a few of the newest: each one is brought whole, however many rounds it had
             if imported >= IMPORT_LIMIT:
-                seen.setdefault(combat_id, {"rounds": listed, "open": False})
+                seen.setdefault(combat_id, {"rounds": listed, "open": False, "history": True})
                 continue
             imported += 1
         elif known and not known.get("open") and listed <= _to_int(known.get("rounds"), 0):
@@ -161,14 +167,18 @@ def watch_combats(
         try:
             detail = client.fetch_combat_detailed_report(int(city_id), int(combat_id), known_upto=upto) or {}
         except Exception as exc:
-            say("warn", f"Combate {combat_id}: o relatório detalhado falhou ({exc}); fica para a próxima verificação.")
+            say("warn", f"Combate {combat_id}: falha nos rounds ({type(exc).__name__}). Nova tentativa na próxima leitura.")
+            if silent:
+                seen[combat_id] = {"rounds": listed, "open": False, "history": True}
             if known and known.get("open"):
                 still_open += 1
             continue
         new_rounds = [item for item in (detail.get("rounds") or []) if _to_int(item.get("round"), 0) > upto]
-        if not new_rounds:
+        # Some finished reports (notably an uncontested retreat) only have a summary.
+        summary_only = not new_rounds and not upto and rep.get("result") in ("victory", "defeat")
+        if not new_rounds and not summary_only:
             if silent:
-                seen.setdefault(combat_id, {"rounds": listed, "open": False})
+                seen[combat_id] = {"rounds": listed, "open": False, "history": True}
             elif known is None:
                 # listed, but the game shows no field of it yet
                 seen[combat_id] = {"rounds": 0, "open": True}
@@ -182,7 +192,12 @@ def watch_combats(
         try:
             summary = client.fetch_combat_report_detail(int(city_id), int(combat_id)) or {}
         except Exception as exc:
-            say("warn", f"Combate {combat_id}: o resumo falhou ({exc}); os rounds seguem sem ele.")
+            say("warn", f"Combate {combat_id}: o resumo falhou ({type(exc).__name__}). Os rounds seguem sem ele.")
+        if summary_only and not (summary.get("html") and summary.get("date")):
+            if silent:
+                seen[combat_id] = {"rounds": listed, "open": False, "history": True}
+            say("warn", f"Combate {combat_id}: sem resumo datado e sem rounds. Nova leitura necessária.")
+            continue
         payload = {
             "combat_id": int(combat_id),
             "result": rep.get("result") or "",
@@ -192,6 +207,9 @@ def watch_combats(
             "detailed_html": "\n<!-- ROUND SEPARATOR -->\n".join(str(item.get("html") or "") for item in new_rounds),
             "append_rounds": True,
         }
+        if summary_only:
+            payload.pop("detailed_html")
+            payload["total_rounds"] = listed or 1
         if summary.get("html"):
             payload["summary_html"] = summary["html"]
             payload["combat_date"] = summary.get("date") or ""
@@ -200,18 +218,18 @@ def watch_combats(
         try:
             response = hub.save_combat_report(game_account_id, payload) or {}
         except Exception as exc:
-            say("warn", f"Combate {combat_id}: o hub não guardou o relatório ({exc}); será entregue de novo.")
+            say("warn", f"Combate {combat_id}: o Hub não guardou o relatório ({type(exc).__name__}). Nova tentativa na próxima leitura.")
             if silent:
-                seen.setdefault(combat_id, {"rounds": listed, "open": False})
+                seen[combat_id] = {"rounds": listed, "open": False, "history": True}
             elif known and known.get("open"):
                 still_open += 1
             continue
         finished = bool(response.get("finished", True))
-        top = max(_to_int(item.get("round"), 0) for item in new_rounds)
+        top = max((_to_int(item.get("round"), 0) for item in new_rounds), default=0)
         seen[combat_id] = {"rounds": max(upto, top, listed if finished else 0), "open": not finished, "sent": True}
         if not finished:
             # the last round carries its time: the next one is fought 15 minutes later
-            newest = max(new_rounds, key=lambda item: _to_int(item.get("round"), 0))
+            newest = max(new_rounds, key=lambda item: _to_int(item.get("round"), 0), default={})
             fought_at = round_epoch(str(newest.get("html") or ""), now)
             if fought_at:
                 seen[combat_id]["next_round_at"] = fought_at + ROUND_SECONDS

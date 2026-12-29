@@ -46,6 +46,7 @@ from typing import Any, NamedTuple
 
 from core.runner_registry import register_runner
 from runners.base import BaseRunner, RunnerResult
+from services import raid_naval as sea
 from services.target_presence import says_city_not_found, says_on_vacation, target_left
 from services.combat import (
     format_battle_summary,
@@ -198,6 +199,20 @@ class RaidCityRunner(BaseRunner):
                 and inputs.get("_shipped_trip") != inputs["_trips_done"]):
             return self._phase_wait_movements(jid, ga_id, aid, {**inputs, "_phase": "wait_movements",
                                                                 "_return_pending": True}, rules)
+        if phase == "wait_blockade":
+            if not inputs.get("_naval_sent") and inputs.get("_blockade_origin"):
+                # Old jobs can already have an independent manual attack in flight.
+                try:
+                    source = inputs["_blockade_origin"]
+                    advisor = self._get_client(jid, ga_id, aid, inputs).fetch_military_advisor(int(source))
+                    if any(m.get("is_own") and (m.get("troops") or m.get("army_amount"))
+                           and target_city_id in {str((m.get(k) or {}).get("cityId")) for k in ("origin", "target")}
+                           for m in advisor["movement_details"]):
+                        return self._naval_stop(jid, "Já há tropas em movimento para esta cidade.")
+                except Exception:
+                    return self._naval_stop(jid, "Não foi possível conferir movimentos da espera anterior.")
+            phase = "send"
+            inputs = {**inputs, "_phase": phase}
         if inputs.get("raid_position") and phase == "send":
             if inputs.get("raid_paused"):
                 return RunnerResult(success=True, reschedule_seconds=120, reschedule_inputs=inputs)
@@ -212,8 +227,6 @@ class RaidCityRunner(BaseRunner):
             return self._phase_check_battle(jid, ga_id, aid, inputs, rules)
         elif phase == "wait_movements":
             return self._phase_wait_movements(jid, ga_id, aid, inputs, rules)
-        elif phase == "wait_blockade":
-            return self._phase_wait_blockade(jid, ga_id, aid, inputs)
         elif phase == "recall_fleet":
             return self._phase_recall_fleet(jid, ga_id, aid, inputs)
         else:
@@ -413,86 +426,113 @@ class RaidCityRunner(BaseRunner):
                 return RunnerResult(success=False, data={"error": f"interaction_{blocked['code']}"})
             return RunnerResult(success=True, reschedule_seconds=blocked["wait_seconds"], reschedule_inputs={**inputs})
 
-        # Blockade PRIMEIRO (se configurado) — sempre na primeira viagem.
-        # Não depende de enemy_fleet — se needs_blockade=True, vai bloquear.
-        needs_blockade = bool(inputs.get("needs_blockade", False))
-        if needs_blockade and not inputs.get("_blockade_origin") and trips_done == 0:
+        # Re-evaluate after a policy selected another city, including on later trips.
+        land = sea.same_island(snap, source_city_id, island_id)
+        if land and inputs.get("needs_blockade"):
+            self.log(jid, "info", "[Raid] Mesma ilha. Saque terrestre direto, sem bloqueio naval.")
+        window = None
+        if inputs.get("needs_blockade") and not land:
+            inputs = {**inputs, "_source_city_id": source_city_id}
+            if not any(str(c.get("id")) == source_city_id and str(c.get("island_id") or "") not in ("", "0")
+                       for c in snap.get("cities") or []):
+                return self._naval_stop(jid, "Ilha de origem não confirmada.")
+            decision = self._naval_gate(jid, client, inputs)
+            if isinstance(decision, RunnerResult):
+                return decision
+            inputs, window = decision
+        # A confirmed temporary opening never means that the fleet was destroyed.
+        if inputs.get("needs_blockade") and not land and window is None:
             blockade_fleet = _parse_units(inputs.get("blockade_fleet_units") or {})
             if not blockade_fleet:
                 blockade_fleet = self._auto_select_fleet(jid, snap, source_city_id)
-            if blockade_fleet:
+            if not blockade_fleet:
+                return self._naval_stop(jid, "Sem frota disponível para o bloqueio.")
+            try:
+                # 1. Pegar ETA da frota ANTES de enviar (do HTML do form de blockade)
+                fleet_travel_secs = 0
+                bv = {}
                 try:
-                    # 1. Pegar ETA da frota ANTES de enviar (do HTML do form de blockade)
-                    fleet_travel_secs = 0
-                    bv = {}
-                    try:
-                        bv = client.fetch_blockade_view(
-                            from_city_id=int(source_city_id),
-                            to_city_id=int(target_city_id),
-                            island_id=int(island_id),
-                        )
-                        fleet_travel_secs = bv.get("travel_seconds", 0)
-                        if fleet_travel_secs:
-                            self.log(jid, "info",
-                                     f"[Raid] ETA frota (do form): {fleet_travel_secs//60}min {fleet_travel_secs%60}s")
-                    except Exception as exc:
-                        self.log(jid, "warn", f"[Raid] Falha ao ler ETA blockade: {exc}")
-
-                    fleet_ready = fleet_travel_secs or "sendFleetOnBlockade" in ((bv or {}).get("html") or "")
-                    if fleet_ready and miracles.get("fleet_miracles"):
-                        from .miracle_speed import before_attack
-                        if before_attack(self, client, snap, jid, aid, ga_id, miracles["fleet_miracles"], fleet=True):
-                            try:
-                                refreshed = client.fetch_blockade_view(
-                                    from_city_id=int(source_city_id), to_city_id=int(target_city_id), island_id=int(island_id))
-                                if not refreshed.get("html"):
-                                    raise ValueError("Formulário de bloqueio ausente")
-                                fleet_travel_secs = refreshed.get("travel_seconds") or fleet_travel_secs
-                            except Exception:
-                                self.log(jid, "warn", "[Raid] Sem confirmação da origem após o templo. Aguardando.")
-                                return RunnerResult(success=True, reschedule_seconds=300, reschedule_inputs=inputs)
-                    # 2. Enviar blockade (fetch_blockade_view já navega para a cidade)
-                    client.blockade_fleet(
+                    bv = client.fetch_blockade_view(
                         from_city_id=int(source_city_id),
                         to_city_id=int(target_city_id),
                         island_id=int(island_id),
-                        fleet_units=blockade_fleet,
                     )
-                    self.interaction_sent(jid, ga_id, "attack", city_id=target_city_id)
-                    # 20/12: the form's number is the transport ships' time, not the warships' (Manitoba: the form
-                    # said 11h13, the fleet arrived in 5h36 and the port was checked 5 h late). The arrival the
-                    # military advisor shows for the fleet just sent is the real one.
-                    real = self._blockade_arrival_secs(client, source_city_id, target_city_id)
-                    if real:
-                        if fleet_travel_secs and abs(real - fleet_travel_secs) > 60:
-                            self.log(jid, "info", f"[Raid] Chegada real da frota: {real//60}min {real%60}s "
-                                                  f"(o formulário dizia {fleet_travel_secs//60}min).")
-                        fleet_travel_secs = real
-                    fleet_wait = (fleet_travel_secs + 120) if fleet_travel_secs > 30 else (5 * 60)
-                    self.log(jid, "info",
-                             f"[Raid] ⚓ Blockade enviado: {blockade_fleet}. "
-                             f"Verificando porto em {fleet_wait//60}min.")
-                    return RunnerResult(
-                        success=True,
-                        reschedule_seconds=fleet_wait,
-                        reschedule_inputs={
-                            **inputs,
-                            "_phase": "wait_blockade",
-                            "_blockade_origin": source_city_id,
-                            "_source_city_id": source_city_id,
-                            "units": {str(k): v for k, v in units.items()},
-                        },
-                    )
+                    fleet_travel_secs = bv.get("travel_seconds", 0)
+                    if fleet_travel_secs:
+                        self.log(jid, "info",
+                                 f"[Raid] ETA frota (do form): {fleet_travel_secs//60}min {fleet_travel_secs%60}s")
                 except Exception as exc:
-                    if self.is_ip_sharing_refusal(exc):
-                        wait = self.interaction_refused(jid, ga_id, str(exc), city_id=target_city_id)
-                        return RunnerResult(success=True, reschedule_seconds=wait, reschedule_inputs={**inputs})
-                    if says_on_vacation(str(exc)):
-                        return self._target_lost(jid, ga_id, inputs, "target_vacation")
-                    self.log(jid, "warn",
-                             f"[Raid] Blockade falhou: {exc}. Prosseguindo sem bloqueio.")
+                    self.log(jid, "warn", f"[Raid] Falha ao ler ETA blockade: {exc}")
 
-        if policy and policy["replenish"] != "off":
+                fleet_ready = fleet_travel_secs or "sendFleetOnBlockade" in ((bv or {}).get("html") or "")
+                if fleet_ready and miracles.get("fleet_miracles"):
+                    from .miracle_speed import before_attack
+                    if before_attack(self, client, snap, jid, aid, ga_id, miracles["fleet_miracles"], fleet=True):
+                        try:
+                            refreshed = client.fetch_blockade_view(
+                                from_city_id=int(source_city_id), to_city_id=int(target_city_id), island_id=int(island_id))
+                            if not refreshed.get("html"):
+                                raise ValueError("Formulário de bloqueio ausente")
+                            fleet_travel_secs = refreshed.get("travel_seconds") or fleet_travel_secs
+                        except Exception:
+                            self.log(jid, "warn", "[Raid] Sem confirmação da origem após o templo. Aguardando.")
+                            return RunnerResult(success=True, reschedule_seconds=300, reschedule_inputs=inputs)
+                # 2. Enviar blockade (fetch_blockade_view já navega para a cidade)
+                sent = int(time.time())
+                client.blockade_fleet(
+                    from_city_id=int(source_city_id),
+                    to_city_id=int(target_city_id),
+                    island_id=int(island_id),
+                    fleet_units=blockade_fleet,
+                )
+                self.interaction_sent(jid, ga_id, "attack", city_id=target_city_id)
+                # 20/12: the form's number is the transport ships' time, not the warships' (Manitoba: the form
+                # said 11h13, the fleet arrived in 5h36 and the port was checked 5 h late). The arrival the
+                # military advisor shows for the fleet just sent is the real one.
+                real = self._blockade_arrival_secs(client, source_city_id, target_city_id)
+                if real:
+                    if fleet_travel_secs and abs(real - fleet_travel_secs) > 60:
+                        self.log(jid, "info", f"[Raid] Chegada real da frota: {real//60}min {real%60}s "
+                                              f"(o formulário dizia {fleet_travel_secs//60}min).")
+                    fleet_travel_secs = real
+                fleet_wait = (fleet_travel_secs + 120) if fleet_travel_secs > 30 else (5 * 60)
+                naval_eta = int(time.time()) + real if real else sent + fleet_travel_secs
+                if sea.can_coordinate(inputs):
+                    # Re-read both forms on wake-up. Never authorize early dispatch on this estimate alone.
+                    try:
+                        trip = int(client.fetch_plunder_view(int(source_city_id), int(target_city_id),
+                                                             int(island_id)).get("travel_seconds") or 0)
+                    except Exception:
+                        trip = 0
+                    fleet_wait = max(15, real + sea.LEAD - trip) if real and trip else 30
+                    if real and trip:
+                        self.log(jid, "info", f"[Raid] Frota em {real // 60} min, tropas em {trip // 60} min. "
+                                 f"Revalidar saída em {fleet_wait // 60} min para chegar 10 min após a frota.")
+                self.log(jid, "info",
+                         f"[Raid] ⚓ Blockade enviado: {blockade_fleet}. "
+                         f"Verificando porto em {fleet_wait//60}min.")
+                return RunnerResult(
+                    success=True,
+                    reschedule_seconds=fleet_wait,
+                    reschedule_inputs={
+                        **inputs,
+                        "_phase": "wait_blockade",
+                        "_blockade_origin": source_city_id,
+                        "_naval_sent": sent, "_naval_eta": naval_eta, "_naval_seen": bool(real), "_naval_checks": 0, "_naval_read": False,
+                        "_source_city_id": source_city_id,
+                        "units": {str(k): v for k, v in units.items()},
+                    },
+                )
+            except Exception as exc:
+                if self.is_ip_sharing_refusal(exc):
+                    wait = self.interaction_refused(jid, ga_id, str(exc), city_id=target_city_id)
+                    return RunnerResult(success=True, reschedule_seconds=wait, reschedule_inputs={**inputs})
+                if says_on_vacation(str(exc)):
+                    return self._target_lost(jid, ga_id, inputs, "target_vacation")
+                return self._naval_stop(jid, f"Falha ao confirmar envio da frota ({type(exc).__name__}).")
+
+        if window in ("expected", "scatter") or (policy and policy["replenish"] != "off"):
+            inputs = {**inputs, "_timing_only": not (policy and policy["replenish"] != "off")}
             # A stale report against this same town must never generate a second order.
             try:
                 previous = client.fetch_combat_reports(int(source_city_id), limit=10)
@@ -503,6 +543,28 @@ class RaidCityRunner(BaseRunner):
             inputs["_report_attempts"] = 0
         # Enviar plunder
         options = {"check_ships": check_ships}
+        if inputs.get("needs_blockade"):
+            def check_route(function, duration):
+                if function == "sendArmyPlunderLand":
+                    return None
+                if land or function != "sendArmyPlunderSea" or window is None:
+                    return self._naval_stop(jid, "Rota divergente da ilha de origem.")
+                if window == "clear":
+                    return None
+                confirmed = window == "scatter"
+                now = int(time.time())
+                start = inputs["_scatter_at"] if confirmed else inputs["_naval_eta"]
+                delay = sea.dispatch_delay(now, duration, start, confirmed=confirmed)
+                if delay is None:
+                    if not duration or not confirmed:
+                        return self._naval_stop(jid, "Chegada fora da janela segura ou duração não confirmada.")
+                    return self._renew_naval(jid, inputs, now)
+                if delay:
+                    return self._naval_wait(jid, inputs, delay, "Sincronizando chegada da tropa com a frota.")
+                self.log(jid, "info", "[Raid] Chegada dentro da dispersão confirmada." if confirmed else
+                         "[Raid] Envio antecipado. Frota a caminho, dispersão prevista e ainda não confirmada.")
+                return None
+            options["check_route"] = check_route
         ready_at = []
         if miracles.get("troop_miracles"):
             from .miracle_speed import before_attack
@@ -517,6 +579,8 @@ class RaidCityRunner(BaseRunner):
                 units=units,
                 transporters=transporters,
             )
+            if plunder_result.get("naval_hold") is not None:
+                return plunder_result["naval_hold"]
             if plunder_result.get("waiting_ships"):
                 return self._wait_for_ships(jid, ga_id, {**inputs, "_ships_retry": retry}, source_city_id)
         except Exception as exc:
@@ -588,6 +652,7 @@ class RaidCityRunner(BaseRunner):
             reschedule_inputs={
                 **inputs,
                 "_phase":           "check_battle",
+                "_land_route":      land,
                 "_poseidon_eta":    eta if prepare else 0,
                 "_loot_origin":     source_city_id,
                 "_trips_done":      trips_done,
@@ -634,39 +699,77 @@ class RaidCityRunner(BaseRunner):
     # PHASE: wait_blockade — aguardar porto ser ocupado antes de enviar plunder
     # ══════════════════════════════════════════════════════════════════════════
 
-    def _phase_wait_blockade(self, jid: str, ga_id: str, aid: str, inputs: dict) -> RunnerResult:
-        source_city_id = str(inputs.get("_source_city_id") or inputs.get("source_city_id") or "").strip()
+    def _naval_stop(self, jid, reason):
+        self.log(jid, "error", f"[Raid] {reason} Saque interrompido para revisão.")
+        return RunnerResult(success=False, data={"error": "naval_unconfirmed", "reason": reason})
 
+    def _naval_wait(self, jid, inputs, delay, reason, *, count=False):
+        checks = int(inputs.get("_naval_checks") or 0) + int(count)
+        if checks >= sea.MAX_CHECKS:
+            return self._naval_stop(jid, reason)
+        self.log(jid, "info", f"[Raid] {reason} Nova leitura em {delay}s.")
+        return RunnerResult(success=True, reschedule_seconds=max(1, int(delay)),
+                            reschedule_inputs={**inputs, "_phase": "wait_blockade", "_naval_checks": checks})
+
+    def _renew_naval(self, jid, inputs, now):
+        # The defenders are still away: sending a fleet now could find an empty port.
+        trip = int(inputs.get("_trips_done", 0))
+        if inputs.get("_renew_for_trip") == trip:
+            return self._naval_stop(jid, "Não foi possível sincronizar esta viagem após renovar a dispersão.")
+        inputs = {**inputs, "_renew_for_trip": trip}
+        delay = max(1, inputs["_scatter_at"] + sea.SCATTER + 30 - now)
+        return self._naval_wait(jid, inputs, delay, "A próxima chegada ultrapassa a margem de 10 min. Renovar a dispersão.")
+
+    def _naval_gate(self, jid, client, inputs):
+        """Return updated state and the clearance to check against the final form, or a terminal/wait result."""
+        now = int(time.time())
+        source = inputs.get("_blockade_origin") or inputs["_source_city_id"]
+        target = inputs["target_city_id"]
+        if inputs.get("_scatter_at"):
+            if now < inputs["_scatter_at"] + sea.SCATTER:
+                return inputs, "scatter"
+            inputs = {**inputs, "_scatter_at": 0, "_blockade_origin": "", "_naval_checks": 0}
+        if inputs.get("_fleet_destroyed"):
+            return inputs, "clear"
         try:
-            client = self._get_client(jid, ga_id, aid, inputs)
-            advisor = client.fetch_military_advisor(int(source_city_id))
+            advisor = client.fetch_military_advisor(int(source))
+            if any(m.get("is_own") and (m.get("army_amount") or m.get("troops"))
+                   and str((m.get("target") or {}).get("cityId")) == str(target)
+                   and not m.get("is_returning") for m in advisor.get("movement_details") or []):
+                return self._naval_stop(jid, "Já há tropas próprias a caminho do alvo.")
+            if sea.occupied(advisor, target):
+                return {**inputs, "_naval_checks": 0}, "clear"
+            eta = sea.fleet_eta(advisor, source, target, now)
+            if not inputs.get("_blockade_origin"):
+                if eta:
+                    return self._naval_wait(jid, inputs, eta - now + 30, "Outra frota própria já segue ao alvo.", count=True)
+                return inputs, None
+            if eta:
+                inputs = {**inputs, "_naval_eta": eta, "_naval_seen": True}
+                if sea.can_coordinate(inputs) and inputs.get("_naval_sent"):
+                    return inputs, "expected"
+                return self._naval_wait(jid, inputs, eta - now + 30, "Frota a caminho do alvo.")
+            if inputs.get("_naval_eta", 0) > now + 60 and not inputs.get("_naval_seen"):
+                delay = min(900, inputs["_naval_eta"] - now + 30)
+                return self._naval_wait(jid, inputs, delay, "Aguardando confirmação do trajeto naval.")
+            result = sea.naval_result(client, inputs, now)
         except Exception as exc:
-            self.log(jid, "warn", f"[Raid] Falha ao verificar advisor (wait_blockade): {exc}")
-            # Prosseguir mesmo sem confirmar — melhor tentar do que travar
-            return RunnerResult(
-                success=True,
-                reschedule_seconds=60,
-                reschedule_inputs={**inputs, "_phase": "send"},
-            )
-
-        port_occupied = advisor.get("port_occupied", False)
-        self.log(jid, "info", f"[Raid] wait_blockade: porto_ocupado={port_occupied}")
-
-        if port_occupied:
-            self.log(jid, "info", "[Raid] Porto ocupado ✓ Enviando plunder terrestre.")
-            return RunnerResult(
-                success=True,
-                reschedule_seconds=30,
-                reschedule_inputs={**inputs, "_phase": "send"},
-            )
-
-        # Frota ainda viajando — verificar de novo em 5min
-        self.log(jid, "info", "[Raid] Porto ainda não ocupado. Aguardando 5min.")
-        return RunnerResult(
-            success=True,
-            reschedule_seconds=5 * 60,
-            reschedule_inputs=inputs,
-        )
+            return self._naval_wait(jid, inputs, 120, f"Falha na leitura naval ({type(exc).__name__}).", count=True)
+        if not result:
+            return self._naval_wait(jid, inputs, 120, "Sem confirmação naval para este porto.", count=True)
+        status, fought = result
+        if status == "ongoing":
+            return self._naval_wait(jid, inputs, BATTLE_CYCLE_SECONDS, "Combate naval em andamento.", count=True)
+        if status == "defeat":
+            return self._naval_stop(jid, "Derrota naval confirmada.")
+        cleared = {**inputs, "_blockade_origin": "", "_naval_checks": 0}
+        if status == "destroyed":
+            self.log(jid, "info", "[Raid] Baixas confirmam a destruição da frota conhecida.")
+            return {**cleared, "_fleet_destroyed": True}, "clear"
+        self.log(jid, "info", "[Raid] Dispersão confirmada pelo relatório. Janela de 4h com margem de 10 min.")
+        if now >= fought + sea.SCATTER:
+            return {**cleared, "_scatter_confirmed": True}, None
+        return {**cleared, "_scatter_at": fought, "_scatter_confirmed": True}, "scatter"
 
     # ══════════════════════════════════════════════════════════════════════════
     # PHASE: check_battle — polling do Military Advisor após chegada
@@ -726,6 +829,21 @@ class RaidCityRunner(BaseRunner):
             self.log(jid, "warn", f"[Raid] Falha ao buscar advisor: {exc}. Retry em 5min.")
             return RunnerResult(success=True, reschedule_seconds=ERROR_RESCHEDULE, reschedule_inputs=inputs)
 
+        # An anticipated dispatch is not proof of a naval victory. Collect the result
+        # without ever replaying the land order if the report cannot be read.
+        if (inputs.get("_naval_sent") and inputs.get("_blockade_origin")
+                and not inputs.get("_naval_read") and not inputs.get("_land_route")):
+            try:
+                result = sea.naval_result(client, inputs, int(time.time()))
+                if result and result[0] == "scatter":
+                    inputs = {**inputs, "_scatter_at": result[1], "_scatter_confirmed": True,
+                              "_blockade_origin": "", "_naval_read": True}
+                    self.log(jid, "info", "[Raid] Dispersão confirmada na chegada. Margem de 10 min reservada.")
+                elif result and result[0] == "defeat":
+                    inputs = {**inputs, "_naval_lost": True}
+                    self.log(jid, "warn", "[Raid] Derrota naval. Não haverá novo envio.")
+            except Exception as exc:
+                self.log(jid, "warn", f"[Raid] Sem leitura naval ({type(exc).__name__}). Conferindo a tropa.")
         has_battle = advisor.get("has_active_battle", False)
         eta_ts     = advisor.get("eta_timestamp")
 
@@ -772,7 +890,7 @@ class RaidCityRunner(BaseRunner):
             if str(report.get("combat_id")) in inputs["_previous_reports"]:
                 self.log(jid, "warn", "[Raid] Relatório de outra viagem. Nenhuma reposição solicitada.")
                 report = None
-            elif report.get("combat_id"):
+            elif report.get("combat_id") and not inputs.get("_timing_only"):
                 try:
                     returning = self._find_returning_plunder_seconds(
                         movements=advisor, source_city_id=source_city_id, target_city_id=target_city_id,
@@ -865,16 +983,16 @@ class RaidCityRunner(BaseRunner):
 
         if report:
             done = trips_done + 1
-            again = multi_trip and ships_full and done < _parse_int(inputs.get("max_trips"), 10)
+            again = multi_trip and not inputs.get("_naval_lost") and ships_full and done < _parse_int(inputs.get("max_trips"), 10)
             pending = {**inputs, "_phase": "wait_movements", "_trips_done": done,
                        "_return_pending": True, "_return_event": "", "_return_eta": 0,
                        "_loading_checks": 0, "_return_combat": report.get("combat_id"),
                        "_finish_target": not again, "_recall_after": bool(
-                           inputs.get("needs_blockade") and advisor.get("port_occupied"))}
+                           inputs.get("_blockade_origin") and sea.occupied(advisor, target_city_id))}
             return self._return_step(jid, ga_id, pending, advisor, first=True, client=client, aid=aid, rules=rules)
 
         # An unrelated ETA cannot authorize the next trip without a combat report.
-        if inputs.get("needs_blockade") and advisor.get("port_occupied"):
+        if inputs.get("_blockade_origin") and sea.occupied(advisor, target_city_id):
             return RunnerResult(success=True, reschedule_seconds=60,
                                 reschedule_inputs={**inputs, "_phase": "recall_fleet", "_missing_report": True})
         return RunnerResult(success=False, data={"error": "missing_combat_report"})
@@ -1449,10 +1567,12 @@ class RaidCityRunner(BaseRunner):
                 combat_id = r["combat_id"]
                 try:
                     detail = client.fetch_combat_report_detail(int(source_city_id), combat_id)
+                    if not detail or sea.naval(detail):
+                        continue  # a naval victory must never count as a plunder
                     detail["rounds"] = r.get("rounds", 0)
                 except Exception as exc:
                     self.log(jid, "warn", f"[Raid] Falha ao buscar detalhe {combat_id}: {exc}")
-                    return {"combat_id": combat_id, "army_lost": r.get("result") == "defeat"}
+                    return None  # unknown report type must not count as a land victory
 
                 # Buscar relatório detalhado round por round
                 detailed: dict = {}
@@ -1732,19 +1852,13 @@ class RaidCityRunner(BaseRunner):
                                                "_source_city_id": source_city_id})
 
     def _blockade_arrival_secs(self, client, source_city_id, target_city_id) -> int:
-        """Seconds until the blockade fleet just sent reaches the target, from the military advisor (0 if unknown)."""
         try:
             advisor = client.fetch_military_advisor(int(source_city_id))
-        except Exception as exc:  # noqa: BLE001 - the form's number is used instead
-            if self.is_network_error(exc):
-                raise
+            now = int(time.time())
+            return max(0, sea.fleet_eta(advisor, source_city_id, target_city_id, now) - now)
+        except Exception:
+            # Never repeat a successful dispatch when only the subsequent read failed.
             return 0
-        now = int(time.time())
-        times = [int(m.get("event_time") or 0) for m in (advisor.get("movement_details") or [])
-                 if isinstance(m, dict) and m.get("is_own", True) and not m.get("is_returning")
-                 and str((m.get("target") or {}).get("cityId") or "") == str(target_city_id)]
-        times = [t for t in times if t > now]
-        return (max(times) - now) if times else 0
 
     def _auto_select_fleet(self, jid: str, snap: dict, city_id: str) -> dict[int, int]:
         """Auto-select all available combat fleet at source city for blockade."""

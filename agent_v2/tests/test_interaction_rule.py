@@ -187,7 +187,7 @@ class BlockadeArrivalTests(unittest.TestCase):
 
     def test_the_fleet_just_sent_gives_the_wait(self):
         secs = self.arrival(lambda now: [
-            {"is_own": True, "target": {"cityId": 23968}, "event_time": now + 20160},          # 5h36
+            {"is_own": True, "mission": "blockade", "origin": {"cityId": 98022}, "target": {"cityId": 23968}, "event_time": now + 20160},          # 5h36
             {"is_own": True, "target": {"cityId": 23967}, "event_time": now + 12000},          # another target
             {"is_own": True, "is_returning": True, "target": {"cityId": 23968}, "event_time": now + 90000}])
         self.assertTrue(20150 <= secs <= 20160)
