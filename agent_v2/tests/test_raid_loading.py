@@ -65,6 +65,20 @@ class LoadingTests(unittest.TestCase):
         self.client.plunder_land.assert_not_called()
         self.client.activate_miracle.assert_called_once()
 
+    def test_full_threshold_uses_departure_capacity_not_departure_percent(self):
+        self.job["inputs"].update(_merchant_capacity=520, _transporters_sent=100)
+        self.report.update(total_loot=46800, loot={"wood":46800})
+        state = self.step().reschedule_inputs
+        self.assertTrue(state["_raid_load"]["full"])
+        self.assertFalse(state["_finish_target"])
+
+    def test_partial_with_upgraded_merchants_ends_after_return(self):
+        self.job["inputs"].update(_merchant_capacity=520, _transporters_sent=100)
+        self.report.update(total_loot=46799, loot={"wood":46799})
+        state = self.step().reschedule_inputs
+        self.assertFalse(state["_raid_load"]["full"])
+        self.assertTrue(state["_finish_target"])
+
     def test_ready_before_loading_ends_and_rules_can_change(self):
         self.client.get_temple_miracle_state.return_value = dict(
             self.state, activate_state="disabled", cooldown_text="Tempo restante de regeneração: 12m")

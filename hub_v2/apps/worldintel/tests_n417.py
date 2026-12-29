@@ -69,6 +69,10 @@ class RemainingStockTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         return response.json()
 
+    def test_newer_garrison_does_not_refresh_stock_timestamp(self):
+        self.spy(6, {"troops": {"303": 30}}, self.ago(1))
+        self.assertEqual(self.intel()["resources_at"], self.ago(10).timestamp())
+
     def test_without_raids_the_card_shows_the_reading(self):
         target = self.target()
         self.assertEqual((target["total"], target["spied"], target["looted"], target["raids"]), (501_000, 501_000, 0, 0))

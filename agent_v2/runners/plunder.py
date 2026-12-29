@@ -50,11 +50,8 @@ from services import raid_naval as sea
 from services.target_presence import says_city_not_found, says_on_vacation, target_left
 from services.combat import (
     format_battle_summary,
-    loot_capacity,
     pick_minimum_siege,
     recommend_army,
-    transporters_needed,
-    trips_needed,
 )
 
 logger = logging.getLogger(__name__)
@@ -318,9 +315,30 @@ class RaidCityRunner(BaseRunner):
         snap  = self._get_snapshot(jid, ga_id)
         units = _parse_units(inputs.get("units") or {})
 
-        # Verificar recursos restantes (viagens 2+)
-        if trips_done > 0 and min_res_cont > 0:
+        # N-435: a full load supersedes the old stock estimate for this city only.
+        from services.resource_transport import account_ship_capacity
+        ship_capacity = account_ship_capacity(snap.get("base_snapshot"))[0]
+        previous = inputs.get("_raid_load") or {}
+        repeat_full = trips_done > 0 and previous.get("city") == target_city_id and previous.get("full")
+        if trips_done and not previous and inputs.get("_last_loot") and inputs.get("_transporters_sent"):
+            # Jobs already returning when the agent is upgraded have no per-trip snapshot.
+            amount = sum(int(v or 0) for v in inputs["_last_loot"].values())
+            repeat_full = amount * 10 >= int(inputs["_transporters_sent"]) * ship_capacity * 9
+            previous = {"amount": amount}
+        intel = None
+        if trips_done and (repeat_full or min_res_cont > 0):
             intel = self._check_remaining_resources(jid, ga_id, target_city_id)
+            if (repeat_full and previous.get("at") and intel and intel["resources"]
+                    and intel["resources_at"] > previous["at"]):
+                repeat_full = False
+                if self._left(intel, 0) == 0:
+                    self.log(jid, "info", "[Raid] Espionagem posterior ao saque indica saldo zerado. Encerrando.")
+                    return self._next_target(jid, inputs)
+                # Without a consolidated balance, all previous trips predate this reading.
+                if intel["remaining"] is None:
+                    intel["remaining"] = intel["resources"]
+                self.log(jid, "info", "[Raid] Nova espionagem de recursos após o saque. Recalculando pelo saldo.")
+        if trips_done > 0 and min_res_cont > 0 and not repeat_full:
             left = self._left(intel, _parse_int(inputs.get("_looted_total"), 0)) if intel and intel.get("total") else None
             if left is not None and left < min_res_cont:
                 self.log(jid, "info",
@@ -394,13 +412,29 @@ class RaidCityRunner(BaseRunner):
         if not plan:
             return self._wait_for_ships(jid, ga_id, inputs, source_city_id)
         share = plan.share
-        transporters = share if requested > 0 else self._size_transporters(
-            jid, ga_id, target_city_id, units, share, _parse_int(inputs.get("_looted_total"), 0))
-        minimum = max(plan.troops, min(transporters, (plan.departure * share + 99) // 100))
+        if repeat_full:
+            self.log(jid, "info", f"[Raid] Carga anterior cheia ({previous['amount']:,}). Cota integral de {share} mercantes.")
+        elif requested > 0:
+            self.log(jid, "info", f"[Raid] Limite manual de {requested} mercantes. Cota disponível de {share}.")
+        elif intel is None:
+            intel = self._check_remaining_resources(jid, ga_id, target_city_id)
+
+        def size(capacity):
+            if repeat_full or requested > 0 or not intel:
+                return share
+            return self._size_transporters(jid, ga_id, target_city_id, units, share,
+                                           _parse_int(inputs.get("_looted_total"), 0),
+                                           intel=intel, capacity=capacity)
+
+        transporters = size(ship_capacity)
         retry = None
 
-        def check_ships(free):
-            nonlocal retry
+        def check_ships(free, capacity=None):
+            nonlocal retry, ship_capacity, transporters
+            if capacity and capacity > 0 and capacity != ship_capacity:
+                ship_capacity = capacity
+                transporters = size(ship_capacity)
+            minimum = max(plan.troops, min(transporters, (plan.departure * share + 99) // 100))
             if type(free) is not int or free < 0:
                 self.log(jid, "warn", "[Raid] Não foi possível confirmar os mercantes livres na tela. Aguardando.")
                 return 0
@@ -408,14 +442,14 @@ class RaidCityRunner(BaseRunner):
             retry = {"source": str(jid), "free": free, "minimum": minimum, "held": plan.protected - plan.reserve}
             take = min(available, transporters)
             self.log(jid, "info", f"[Raid] Tela do jogo: {free} livres, {free - available} protegidos, "
-                                  f"{available} utilizáveis. Cota {share}, mínimo {minimum} ({plan.departure}%). "
+                                  f"{available} utilizáveis. Reserva {plan.reserve}, cota {share}, mínimo {minimum} ({plan.departure}%). "
                                   + (f"Envio de {take}." if take >= minimum else "Aguardando mercantes."))
             return take if take >= minimum else 0
 
 
         if transporters > 0:
             waiting = self._storage_gate(jid, ga_id, client, snap, source_city_id, target_city_id, transporters, inputs,
-                                         outgoing=None)
+                                         outgoing=None, full_load=bool(repeat_full))
             if waiting is not None:
                 return waiting
 
@@ -577,7 +611,7 @@ class RaidCityRunner(BaseRunner):
                 to_city_id=int(target_city_id),
                 island_id=int(island_id),
                 units=units,
-                transporters=transporters,
+                transporters=share,
             )
             if plunder_result.get("naval_hold") is not None:
                 return plunder_result["naval_hold"]
@@ -619,7 +653,7 @@ class RaidCityRunner(BaseRunner):
         sent_ships = int((plunder_result or {}).get("transporters") or transporters)
         transporters = sent_ships
         self.log(jid, "info", f"[Raid] Viagem {trips_done+1}/{max_trips} | alvo={target_city_id} | "
-                              f"tropas={dict(units)} | transportadores={sent_ships} ({loot_capacity(sent_ships):,} cap)")
+                              f"tropas={dict(units)} | transportadores={sent_ships} × {ship_capacity} ({sent_ships * ship_capacity:,} cap)")
         # N-343: the panel's free ships drop now, as a transport's do (the next full reading brings them back)
         if sent_ships > 0:
             try:
@@ -658,6 +692,7 @@ class RaidCityRunner(BaseRunner):
                 "_trips_done":      trips_done,
                 "_travel_seconds":  travel_seconds,
                 "_transporters_sent": transporters,
+                "_merchant_capacity": ship_capacity,
                 "_storage_waits":   0,
                 "_refused":         0,
                 "_source_city_id":  source_city_id,
@@ -972,8 +1007,16 @@ class RaidCityRunner(BaseRunner):
             if not sent:
                 snap = self._get_snapshot(jid, ga_id)
                 sent = self._get_transporters(snap, source_city_id, client=client, jid=jid)
-            capacity = loot_capacity(sent or 1)
-            ships_full = total_loot >= capacity * 0.9 if capacity > 0 else False
+            per_ship = _parse_int(inputs.get("_merchant_capacity"), 0)
+            if per_ship <= 0:
+                from services.resource_transport import account_ship_capacity
+                per_ship = account_ship_capacity(self._get_snapshot(jid, ga_id).get("base_snapshot"))[0]
+            capacity = sent * per_ship
+            ships_full = capacity > 0 and int(total_loot or 0) * 10 >= capacity * 9
+            inputs["_raid_load"] = {"city": target_city_id, "amount": int(total_loot or 0),
+                                    "full": ships_full, "at": time.time()}
+            self.log(jid, "info", f"[Raid] Carga {total_loot:,}/{capacity:,}. "
+                                  + ("Cheia (≥90%)." if ships_full else "Parcial (<90%). Encerrando após a volta."))
         else:
             if attempts < 3:
                 self.log(jid, "info", "[Raid] Aguardando o relatório da batalha.")
@@ -1618,16 +1661,17 @@ class RaidCityRunner(BaseRunner):
         return None
 
     def _size_transporters(self, jid: str, ga_id: str, target_city_id: str, units: dict, free: int,
-                           looted: int) -> int:
+                           looted: int, *, intel=None, capacity=500) -> int:
         """The merchant ships for this trip: what the spied stock still there needs, or what the troops take,
         whichever is more, up to the free ones. Without a spy reading, all the free ones (as before)."""
-        intel = self._check_remaining_resources(jid, ga_id, target_city_id)
+        if intel is None:
+            intel = self._check_remaining_resources(jid, ga_id, target_city_id)
         if not intel or not intel.get("total"):
             return free
         from game_client.actions.barbarians import calculate_transporters
 
         expected = self._left(intel, looted)
-        needed = max(transporters_needed(expected), calculate_transporters(units) if units else 1)
+        needed = max(math.ceil(expected / capacity), calculate_transporters(units) if units else 1)
         if needed >= free:
             return free
         self.log(jid, "info", f"[Raid] Mercantes: {needed} da cota de {free} (saque esperado {expected:,}).")
@@ -1652,7 +1696,8 @@ class RaidCityRunner(BaseRunner):
                 return None
             resources = intel.get("resources") or {}
             total = sum(int(v) for v in resources.values() if v)
-            return {"total": total, "resources": resources, "remaining": intel.get("remaining")}
+            return {"total": total, "resources": resources, "remaining": intel.get("remaining"),
+                    "resources_at": float(intel.get("resources_at") or 0)}
         except Exception as exc:
             self.log(jid, "warn", f"[Raid] Falha ao verificar recursos restantes: {exc}")
             return None
@@ -1814,7 +1859,8 @@ class RaidCityRunner(BaseRunner):
             self.log(jid, "info", f"[Raid] Baldeação do saque: {sum(sent.values()):,} para {len(biggest)} cidade(s) ({how}).")
         return sent
 
-    def _storage_gate(self, jid, ga_id, client, snap, source_city_id, target_city_id, transporters, inputs, outgoing=None):
+    def _storage_gate(self, jid, ga_id, client, snap, source_city_id, target_city_id, transporters, inputs,
+                      outgoing=None, full_load=False):
         """N-378: before a trip, does its loot fit in the source city? The loot is expected as the last trip's
         (or the spied stock), up to what the ships carry; what is being shipped on already counts as gone. When a
         resource would pass 90% of the warehouse the trip waits for room, checking every 30 min; after 4 h it goes
@@ -1825,9 +1871,12 @@ class RaidCityRunner(BaseRunner):
             shape = _loot_by_resource(intel.get("remaining") or intel.get("resources") or {})
         if not shape:
             return None
-        cap = loot_capacity(transporters)
+        from services.resource_transport import account_ship_capacity
+        cap = transporters * account_ship_capacity(snap.get("base_snapshot"))[0]
         total = sum(shape.values())
-        scale = min(1.0, cap / total) if total else 0
+        scale = cap / total if total else 0
+        if not full_load:
+            scale = min(1.0, scale)
         expected = {k: int(v * scale) for k, v in shape.items()}
         current, limits = self._city_storage(client, snap, source_city_id)
         for k, v in (outgoing or {}).items():

@@ -36,17 +36,25 @@ class RemainingStockTests(unittest.TestCase):
         intel = runner._check_remaining_resources("j", "ga", "1")
         self.assertEqual(runner._left(intel, 80_000), 90_000)
 
-    def _next_trip(self, remaining):
+    def _next_trip(self, remaining, **extra):
         raid = RaidCityRunner(Mock(), Mock())
         raid.log = Mock()
         raid._get_snapshot = Mock(return_value={"cities": [{"id": 4}]})
         raid._get_available_units = Mock(return_value={303: 100})
         raid._get_client = Mock(side_effect=RuntimeError("the trip goes on"))
-        raid.hub.get_latest_spy_intel.return_value = {"resources": {"wood": 500_000}, "remaining": {"wood": remaining}}
+        raid.hub.get_latest_spy_intel.return_value = {"resources": {"wood": 500_000}, "remaining": {"wood": remaining},
+                                                     "resources_at": 100}
         result = raid._phase_send("j", "g", "a", {"target_city_id": "17", "source_city_id": "4", "island_id": "22",
                                                   "units": {"303": 30}, "_trips_done": 3, "max_trips": 50,
-                                                  "min_resources_to_continue": 5000})
+                                                  "min_resources_to_continue": 5000, **extra})
         return raid, result
+
+    def test_newer_empty_reading_stops_even_without_a_floor(self):
+        raid, result = self._next_trip(0, min_resources_to_continue=0,
+                                       _raid_load=dict(city="17", full=True, at=99, amount=81000))
+        raid._get_client.assert_not_called()
+        self.assertTrue(result.success)
+        self.assertFalse(result.reschedule_seconds)
 
     def test_the_raid_ends_when_little_is_left(self):
         raid, result = self._next_trip(4_000)

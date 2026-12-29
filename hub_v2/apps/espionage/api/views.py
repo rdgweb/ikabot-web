@@ -1189,6 +1189,7 @@ class SpyIntelView(APIView):
             pass
         last_updated = None
 
+        resources_at = None  # A more recent garrison report must not refresh old stock.
         # Consolidate from most recent reports per mission
         seen_missions: set[int | None] = set()
         for report in qs[:20]:
@@ -1208,6 +1209,7 @@ class SpyIntelView(APIView):
             parsed_res = _parse_resources_from_data(data)
             if parsed_res and not resources:
                 resources = parsed_res
+                resources_at = report.created_at.timestamp()
                 if ga:
                     from apps.espionage.services.loot import looted_since, remaining
                     left = remaining(data, looted_since(ga.account.organization, server_id,
@@ -1230,6 +1232,7 @@ class SpyIntelView(APIView):
             "fleet":        fleet,
             "wall_level":   wall_level,
             "last_updated": last_updated.isoformat() if last_updated else None,
+            "resources_at": resources_at,
             **({"remaining": left} if left else {}),
         })
 

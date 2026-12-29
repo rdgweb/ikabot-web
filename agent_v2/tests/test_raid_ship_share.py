@@ -64,20 +64,21 @@ class ShipShareTests(unittest.TestCase):
         self.assertEqual(r._ship_plan("j", _snap(), {308:40, 305:24})[:3], (101, 124, 21))
         self.assertIsNone(r._ship_plan("j", _snap(), {308:40, 305:24}, requested=8))
 
-    def run_trip(self, free, stock=300000, cached=8, after_temple=None, **policy):
+    def run_trip(self, free, stock=300000, cached=8, after_temple=None, *, state=None,
+                 capacity=500, resources_at=None, **policy):
         from unittest.mock import Mock, patch
         from tests.test_plunder_request import _FakeClient, _FORM, PlunderLandAction
         client = _FakeClient()
         def screen(n):
             return [["changeView", ["plunder", _FORM + (
-                f"<script>new missionController({n}, 500, 600, 1)</script>" if n is not None else "")]]]
+                f"<script>new missionController({n}, {capacity}, 600, 1)</script>" if n is not None else "")]]]
         client._replies[1] = screen(free)
         if after_temple is not None:
             client._replies[2:2] = [client._replies[0], screen(after_temple)]
         client.plunder_land = PlunderLandAction(client).execute
         hub = _Hub(total=225, share=202, reserve=23)
         hub.extra.update(policy)
-        hub.get_latest_spy_intel = lambda **kw: {"resources":{"wood":stock}}
+        hub.get_latest_spy_intel = lambda **kw: {"resources":{"wood":stock}, "resources_at":resources_at}
         hub.patch_snapshot_ships = Mock()
         r = _runner(hub)
         snap = _snap(225)
@@ -89,16 +90,42 @@ class ShipShareTests(unittest.TestCase):
         r._get_client = Mock(return_value=client)
         inputs = dict(target_city_id="23966", source_city_id="98022", island_id="2435",
                       units={"308":40, "305":24}, _trips_done=2, raid_position=1)
+        inputs.update(state or {})
         with patch("services.resource_transport.change_current_city"), patch(
                 "runners.miracle_speed.before_attack", return_value=after_temple is not None) as miracle:
             result = r._phase_send("job", "ga", "a", inputs, miracles={"troop_miracles":["Templo de Poseidon"]})
-        if not r.interaction_sent.called:
+        if r.interaction_sent.called:
+            self.assertEqual(result.reschedule_inputs["_merchant_capacity"], capacity)
+        else:
             hub.patch_snapshot_ships.assert_not_called()
             self.assertEqual(result.reschedule_inputs["_phase"], "send")
             self.assertEqual(result.reschedule_inputs["_trips_done"], 2)
             if after_temple is None:
                 miracle.assert_not_called()
         return [data["transporter"] for _, data, _ in client.calls if "transporter" in data]
+
+    def test_botswana_full_trip_overrides_obsolete_balance_and_floor(self):
+        state = dict(_raid_load=dict(city="23966", full=True, amount=18180, at=100),
+                     min_resources_to_continue=5000, _looted_total=300000)
+        policy = dict(total=202, share=168, reserve=34, departure_percent=80, state=state)
+        self.assertEqual(self.run_trip(162, **policy), [])  # 128 usable, minimum 135
+        self.assertEqual(self.run_trip(169, **policy), [135])
+        self.assertEqual(self.run_trip(202, **policy), [168])
+        self.assertEqual(self.run_trip(202, after_temple=162, **policy), [])
+
+    def test_full_load_respects_manual_limit_other_raids_and_new_intel(self):
+        state = dict(_raid_load=dict(city="23966", full=True, amount=18180, at=100))
+        self.assertEqual(self.run_trip(225, stock=17980, state=state, resources_at=99), [202])
+        self.assertEqual(self.run_trip(225, stock=17980, state=state, resources_at=101), [36])
+        self.assertEqual(self.run_trip(225, stock=17980, state=state, raids=2, held_by_others=101), [101])
+        self.assertEqual(self.run_trip(225, stock=17980, state=dict(state, transporters=70)), [70])
+        state["_raid_load"]["city"] = "other"
+        self.assertEqual(self.run_trip(225, stock=17980, state=state), [36])
+
+    def test_upgraded_form_and_old_jobs(self):
+        self.assertEqual(self.run_trip(225, stock=52000, capacity=520), [100])
+        old = dict(_last_loot={"crystal":18180}, _transporters_sent=36)
+        self.assertEqual(self.run_trip(225, stock=17980, state=old), [202])
 
     def test_current_form_overrides_stale_snapshot_and_rounds_up(self):
         for free in (None, 0, 8, 11, 204):
@@ -177,6 +204,13 @@ class StorageGateTests(unittest.TestCase):
 
     def test_room_for_the_loot_goes_now(self):
         self.assertIsNone(self.gate(_Hub(), _snap(wood=10000), {"_last_loot": {"wood": 60000}}))
+
+    def test_full_repeat_checks_storage_for_the_new_share_and_workshop_level(self):
+        snap = _snap(wood=79000)
+        snap["base_snapshot"]["unit_improvements"] = {"201": {"capacity": 1}}
+        waiting = _runner(_Hub())._storage_gate("j", "ga", _Client(), snap, "98022", "1", 200,
+                                                {"_last_loot": {"wood": 18180}}, full_load=True)
+        self.assertEqual(waiting.reschedule_inputs["_storage_waits"], 1)
 
     def test_near_full_waits_without_a_distribution(self):
         hub = _Hub()

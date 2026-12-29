@@ -672,7 +672,7 @@ class PlunderLandAction(BaseAction):
         # new missionController(freeTrans, transporterCapacity, transportJourneyTime, ...)
         # transportJourneyTime is the 3rd argument (index 2), in seconds.
         travel_seconds = 0
-        transporter_capacity = 500  # default
+        transporter_capacity = None  # let the caller fall back to the Workshop reading
         free_transporters = None
         mc_m = re.search(
             r"new missionController\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)",
@@ -760,7 +760,7 @@ class PlunderLandAction(BaseAction):
         free = view_data.get("free_transporters")
         check_ships = kwargs.get("check_ships")
         if check_ships:
-            count = check_ships(free)
+            count = check_ships(free, view_data.get("transporter_capacity"))
             if not count or free is None or not 0 < count <= min(free, transporters):
                 return {"ok": False, "waiting_ships": True}
         elif free is not None and int(transporters) > free:
