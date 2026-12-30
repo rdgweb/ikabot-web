@@ -233,7 +233,8 @@ class PagesTests(TestCase):
 
     def test_the_platform_page_shows_everything_masked_with_owners_and_history(self):
         html = self.client.get("/proxy/").content.decode()
-        self.assertIn(f"P{self.p1.pk} passou por 2 lobbies", html)
+        self.assertNotIn(f"P{self.p1.pk} passou por 2 lobbies", html)                # N-391: 50 days ago is history
+        self.assertIn(">2 lobbies</span>", html)
         self.assertIn("•••.•••.•••.28", html)
         self.assertNotIn("203.0.113.28", html)
         self.assertIn(f"P{self.theirs.pk}", html)                                    # a customer's own proxy

@@ -201,11 +201,45 @@ def backfill() -> dict:
 
 
 def open_alerts() -> int:
-    """Crossings that count (same world, no agreement) nobody marked as seen yet."""
+    """Recent crossings that count (same world, no agreement) nobody marked as seen yet."""
     from .models import ExitIPCrossing
 
-    rows = ExitIPCrossing.objects.filter(acknowledged_at=None).select_related("game_account_a", "game_account_b")
+    rows = ExitIPCrossing.objects.filter(acknowledged_at=None, last_at__gte=timezone.now() - RECENT).select_related("game_account_a", "game_account_b")
     return sum(1 for crossing in rows if same_world(crossing) and not has_agreement(crossing))
+
+
+# --- by where each lobby leaves now (N-391: Proxies and Partilha de IP read it from here) ---------------------------
+
+IN_USE = timedelta(days=1)          # "em uso" = a character of the lobby really left through it in this time
+RECENT = timedelta(days=7)          # detours shown on the lobby; and two owners on one address are a problem of today
+
+
+def exits_by_lobby(account_ids=None, now=None) -> dict:
+    """{account pk: {"now": {...} or None, "detours": [...]}}, from the addresses really measured, whatever is reserved.
+
+    "now": the last exit within a day. "detours": the other proxies the lobby left through in the last week (its own
+    failed and the agent's took over, or the hub changed it), each with when it was last seen."""
+    from .models import ExitIPRecord
+
+    now = now or timezone.now()
+    records = ExitIPRecord._base_manager.filter(last_seen__gte=now - RECENT)
+    if account_ids is not None:
+        records = records.filter(account_id__in=list(account_ids))
+    seen: dict = {}
+    for account_id, name, label, ip, first, last in records.order_by("last_seen").values_list(
+            "account_id", "game_account__name", "proxy_label", "ip", "first_seen", "last_seen"):
+        slot = seen.setdefault(account_id, {}).setdefault(ip, {"label": "", "raw_ip": ip, "names": set(), "since": first, "at": last})
+        slot["label"], slot["at"], slot["since"] = label or slot["label"] or "direto", last, min(first, slot["since"])
+        if last >= now - IN_USE:
+            slot["names"].add(name)
+    out = {}
+    for account_id, by_ip in seen.items():
+        rows = sorted(by_ip.values(), key=lambda s: s["at"], reverse=True)
+        current = rows[0] if rows[0]["at"] >= now - IN_USE else None
+        for row in rows:                     # it came back to the one in use: a detour; otherwise the one before it
+            row["back"] = bool(current) and row["since"] > current["since"]
+        out[account_id] = {"now": current, "detours": rows[1:] if current else rows}
+    return out
 
 
 # --- the page ----------------------------------------------------------------------------------------------------
@@ -259,7 +293,8 @@ def history_context(*, period="30", server="", lobby="", full=False, now=None) -
                            "risk": world and not agreed,
                            "color": colors.get(crossing.ip, "#7c3aed"),
                            "origins": sorted({r.get_origin_display() for r in records if r.ip == crossing.ip})})
-    alerts = [row for row in cross_rows if row["risk"] and not row["obj"].acknowledged_at]
+        cross_rows[-1]["recent"] = crossing.last_at >= now - RECENT
+    alerts = [row for row in cross_rows if row["risk"] and row["recent"] and not row["obj"].acknowledged_at]
 
     # the timeline: lobby -> game account -> its stretches on the time axis
     lobbies: dict = {}
@@ -271,7 +306,7 @@ def history_context(*, period="30", server="", lobby="", full=False, now=None) -
         left = max(0.0, (rec.first_seen - start).total_seconds() / span * 100)
         right = min(100.0, (rec.last_seen - start).total_seconds() / span * 100)
         row["segments"].append({
-            "left": round(left, 2), "width": round(max(right - left, 1.2), 2), "color": colors[rec.ip],
+            "left": round(min(left, 98.8), 2), "width": round(max(right - left, 1.2), 2), "color": colors[rec.ip],
             "label": rec.proxy_label or "direto", "manual": rec.origin == ExitIPRecord.MANUAL,
             "cross": (str(rec.game_account_id), rec.ip) in crossed_ips,
             "title": f"{rec.proxy_label or 'sem proxy da lista'} · {show(rec.ip)} · "
@@ -289,6 +324,11 @@ def history_context(*, period="30", server="", lobby="", full=False, now=None) -
     by_ga: dict = {}
     for rec in sorted((r for r in records if r.origin == ExitIPRecord.AUTOMATION), key=lambda r: r.first_seen):
         prev = by_ga.get(rec.game_account_id)
+        if prev and prev.ip != rec.ip and prev.last_seen > rec.last_seen:
+            # N-391: it came back to the same proxy: a detour, not a change
+            changes.append({"at": rec.first_seen, "kind": "detour", "ga": rec.game_account,
+                            "text": f"{prev.proxy_label or 'direto'} → {rec.proxy_label or 'direto'} → {prev.proxy_label or 'direto'}"})
+            continue
         if prev and prev.ip != rec.ip:
             changes.append({"at": rec.first_seen, "kind": "ip", "ga": rec.game_account,
                             "text": f"{prev.proxy_label or 'direto'} → {rec.proxy_label or 'direto'}"})
@@ -299,29 +339,23 @@ def history_context(*, period="30", server="", lobby="", full=False, now=None) -
     for row in cross_rows:
         if row["risk"]:
             changes.append({"at": row["obj"].first_at if not row["obj"].simultaneous else row["obj"].together_from,
-                            "kind": "cross", "ga": row["obj"].game_account_a,
+                            "kind": "cross" if row["recent"] else "past", "ga": row["obj"].game_account_a,
                             "text": f"{row['obj'].game_account_a.name} · {row['obj'].game_account_b.name} no mesmo IP"})
     changes.sort(key=lambda c: c["at"], reverse=True)
 
-    # where the accounts leave through now (their latest record of the automation in the last day)
-    current: dict = {}
-    for rec in records:
-        if rec.origin != ExitIPRecord.AUTOMATION or rec.last_seen < now - timedelta(days=1):
+    # by where each lobby leaves now, the same reading the Proxies page shows
+    lobby_exits = []
+    chosen = Account.objects.filter(pk=lobby) if lobby else Account.objects.all()
+    exits = exits_by_lobby([a.pk for a in chosen], now)
+    for account in chosen.order_by("label", "email"):
+        item = exits.get(account.pk) or {"now": None, "detours": []}
+        if not item["now"] and not item["detours"]:
             continue
-        latest = current.get(rec.game_account_id)
-        if latest is None or rec.last_seen > latest.last_seen:
-            current[rec.game_account_id] = rec
-    exits: dict = {}
-    for rec in current.values():
-        slot = exits.setdefault(rec.ip, {"ip": show(rec.ip), "label": rec.proxy_label or "direto", "color": colors[rec.ip],
-                                         "accounts": [], "lobbies": set()})
-        slot["accounts"].append(rec.game_account.name)
-        slot["lobbies"].add(str(rec.account.label or rec.account.email.split("@")[0]))
-    exits_now = sorted(exits.values(), key=lambda e: e["label"])
-    for slot in exits_now:
-        slot["accounts"].sort(key=str.lower)
-        slot["lobbies"] = sorted(slot["lobbies"])
-        slot["mixed"] = len(slot["lobbies"]) > 1
+        for slot in ([item["now"]] if item["now"] else []) + item["detours"]:
+            slot["ip"], slot["names"] = show(slot["raw_ip"]), sorted(slot["names"], key=str.lower)
+        lobby_exits.append({"account": account, **item})
+    leaving = [item for item in lobby_exits if item["now"]]
+    past = [row for row in cross_rows if row["risk"] and not row["recent"]]
 
     latest = max(records, key=lambda r: r.last_seen, default=None)
     axis = [{"left": round(i * 25, 2), "text": timezone.localtime(start + (now - start) * i / 4).strftime("%d/%m")}
@@ -333,10 +367,12 @@ def history_context(*, period="30", server="", lobby="", full=False, now=None) -
         "lobbies": Account.objects.order_by("label", "email"),
         "start": start, "now": now, "axis": axis,
         "crossings": cross_rows, "alerts": alerts,
-        "alert_count": len([r for r in cross_rows if r["risk"]]),
-        "timeline": timeline, "changes": changes[:30], "exits_now": exits_now,
-        "ips_now": len(exits_now), "accounts_now": len(current),
-        "changes_count": len([c for c in changes if c["kind"] != "cross"]),
+        "alert_count": len([r for r in cross_rows if r["risk"] and r["recent"]]), "past_count": len(past),
+        "timeline": timeline, "changes": changes[:30], "lobby_exits": lobby_exits,
+        "ips_now": len({item["now"]["raw_ip"] for item in leaving}), "lobbies_now": len(leaving),
+        "accounts_now": len({(item["account"].pk, name) for item in leaving for name in item["now"]["names"]}),
+        "changes_count": len([c for c in changes if c["kind"] in ("ip", "node")]),
+        "detours_count": len([c for c in changes if c["kind"] == "detour"]),
         "latest": latest,
         "records": [{"rec": r, "ip": show(r.ip), "color": colors[r.ip],
                      "cross": (str(r.game_account_id), r.ip) in crossed_ips}

@@ -50,7 +50,6 @@
   .px-world { font-size:11px; padding:2px 8px; border-radius:8px; background:var(--b-16a34a-120, rgba(22,163,74,.12)); color:var(--t-15803d, #15803d); }
   .px-world.off { background:var(--b-9ca3af-180, rgba(156,163,175,.18)); color:var(--t-4b5563, #4b5563); }
   .px-treaty { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:6px; padding:5px 0 1px; border-top:1px dashed var(--ik-line); font-size:12px; color:var(--t-2b2117, #2b2117); }
-  .px-alert.past { opacity:.85; border-color:var(--ik-line); background:var(--b-fffdf8, #fffdf8); }
   .px-foot { margin-top:6px; font-size:11px; color:var(--t-8a7b66, #8a7b66); }
   .px-grp { font-size:10px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--t-8a7b66, #8a7b66); margin:6px 0 3px; }
   .px-row { display:grid; grid-template-columns:10px minmax(0,1fr) auto auto; gap:8px; align-items:center; font-size:12px; padding:3px 0; }
@@ -176,16 +175,16 @@
 <div class="px-sum">
   <div class="px-stat" style="--c:var(--t-15803d, #15803d);"><i class="bi bi-box-seam"></i><div style="flex:1; min-width:0;"><p class="px-l">Livres</p><p class="px-v">{{ stock.free }}</p><p class="px-s">nunca usados · plataforma</p>
     <div class="px-bar"><span style="width:{{ stock.pct.free }}%;background:var(--b-15803d, #15803d)"></span><span style="width:{{ stock.pct.used }}%;background:var(--b-8b5e34, #8b5e34)"></span><span style="width:{{ stock.pct.reserve }}%;background:var(--b-c4b8a4, #c4b8a4)"></span><span style="width:{{ stock.pct.parked }}%;background:var(--b-9ca3af, #9ca3af)"></span></div></div></div>
-  <div class="px-stat" style="--c:var(--t-8b5e34, #8b5e34);"><i class="bi bi-person-badge"></i><div><p class="px-l">Em uso</p><p class="px-v">{{ stock.used }}</p><p class="px-s">{{ stock.lobbies }} lobb{{ stock.lobbies|pluralize:"y,ies" }}{% if stock.nodes %} · {{ stock.nodes }} de nó{% endif %}</p></div></div>
-  <div class="px-stat" style="--c:var(--t-8a7b66, #8a7b66);"><i class="bi bi-shield-check"></i><div><p class="px-l">Reserva</p><p class="px-v">{{ stock.reserve }}</p><p class="px-s">do lobby, sem tráfego agora</p></div></div>
+  <div class="px-stat" style="--c:var(--t-8b5e34, #8b5e34);"><i class="bi bi-person-badge"></i><div><p class="px-l">Em uso</p><p class="px-v">{{ stock.used }}</p><p class="px-s">{{ stock.lobbies }} lobb{{ stock.lobbies|pluralize:"y,ies" }}, 24 h</p></div></div>
+  <div class="px-stat" style="--c:var(--t-8a7b66, #8a7b66);"><i class="bi bi-shield-check"></i><div><p class="px-l">Reserva</p><p class="px-v">{{ stock.reserve }}</p><p class="px-s">{% if stock.nodes %}{{ stock.nodes }} de agente · {% endif %}sem saída em 24 h</p></div></div>
   <div class="px-stat" style="--c:var(--t-6b7280, #6b7280);"><i class="bi bi-pause-circle"></i><div><p class="px-l">Parados</p><p class="px-v">{{ stock.parked }}</p><p class="px-s">liberados, presos ao dono</p></div></div>
   <div class="px-stat" style="--c:var(--t-7c3aed, #7c3aed);"><i class="bi bi-arrow-left-right"></i><div><p class="px-l">Trocas do provedor</p><p class="px-v">{{ stock.rotated }}</p><p class="px-s">endereços trocados em 30 dias</p></div></div>
 </div>
 
 {% for alert in alerts %}
-<div class="px-alert {% if not alert.together %}past{% endif %}">
+<div class="px-alert">
   <span class="ic"><i class="bi bi-people-fill"></i></span>
-  <div style="min-width:0;"><p class="t1">{{ alert.title }} <span class="px-pill {% if alert.together %}bad{% else %}mute{% endif %}">{% if alert.together %}ao mesmo tempo{% else %}um depois do outro{% endif %}</span></p>
+  <div style="min-width:0;"><p class="t1">{{ alert.title }} <span class="px-pill bad">últimos 7 dias</span></p>
     <p class="m">{% for p in alert.people %}<span class="px-pill lobby">{{ p.label }}</span>{% if p.from %}<span>{{ p.from|date:"d/m" }}{% if p.now %} → agora{% else %} → {{ p.to|date:"d/m" }}{% endif %}</span>{% endif %}{% if not forloop.last %}<span>·</span>{% endif %}{% endfor %}
       {% if alert.keeps %}<span>· fica com <b>{{ alert.keeps }}</b>, não vai para outro</span>{% endif %}</p></div>
   <a class="btn btn-secondary btn-sm" href="{% url 'diplomacy:ip-history' %}"><i class="bi bi-clock-history"></i> Histórico de IP</a>
@@ -225,28 +224,23 @@
 
 {% if lobby_cards %}
 <div class="px-card">
-  <h3><i class="bi bi-diagram-3"></i> Por lobby <small>1 proxy em uso por lobby</small></h3>
+  <h3><i class="bi bi-diagram-3"></i> Por lobby <small>{{ lobby_cards|length }} lobb{{ lobby_cards|length|pluralize:"y,ies" }}{% if scope_orgs > 1 %} de {{ scope_orgs }} organizações{% endif %}</small></h3>
   <div class="px-slots">
     {% for card in lobby_cards %}
     <div class="px-slot">
       <div class="h"><span>{{ card.account.label }}{% if card.org %} <span class="px-pill org">{{ card.org }}</span>{% endif %}</span>
         <small>{% if card.node %}{{ card.node }}{% endif %}</small></div>
-      <div class="px-worlds">{% if card.stopped %}<span class="px-pill bad">lobby parado</span>{% endif %}
+      <div class="px-worlds">
         {% for w in card.people.worlds %}<span class="px-world {% if not w.on %}off{% endif %}" title="{{ w.on }} ativo{{ w.on|pluralize }}{% if w.off %}, {{ w.off }} inativo{{ w.off|pluralize }}{% endif %}{% if w.blocked %}, {{ w.blocked }} bloqueado{{ w.blocked|pluralize }}{% endif %}"><b>{{ w.server|world }}</b>{% if w.on %} {{ w.on }} ativo{{ w.on|pluralize }}{% endif %}{% if w.off %}{% if w.on %} ·{% endif %} {{ w.off }} inativo{{ w.off|pluralize }}{% endif %}{% if w.blocked %}{% if w.on or w.off %} ·{% endif %} {{ w.blocked }} bloqueado{{ w.blocked|pluralize }}{% endif %}</span>{% empty %}<span class="text-xs text-muted">sem personagens</span>{% endfor %}</div>
-      <div class="px-grp">Em uso</div>
-      {% for u in card.in_use %}
-      <div class="px-row use"><span class="d ok"></span>
-        <span><span class="px-lab">{{ u.label }}</span> <span class="px-ip">{{ u.address }}</span>{% for o in u.others %} <span class="px-pill {% if o.now %}bad{% else %}mute{% endif %}">{% if o.now %}também {{ o.label }}{% else %}{{ o.label }} até {{ o.at|date:"d/m" }}{% endif %}</span>{% endfor %}</span>
-        <span class="px-pill ok">{% if u.node %}nó {{ u.node }}{% elif u.latency %}{{ u.latency }} ms{% else %}ok{% endif %}</span></div>
-      {% empty %}
-      <div class="px-row use"><span class="d bad"></span><span style="color:var(--t-b91c1c, #b91c1c);">nenhum funcionando</span><span class="px-pill mute">pega um na próxima entrada</span></div>
-      {% endfor %}
+      {% include "proxy/partials/exit_lines.html" with exit=card.exit detours=card.detours stopped=card.stopped reserved=card.in_use.0 %}
+      {% for u in card.in_use %}{% for o in u.others %}{% if o.now %}<span class="px-pill bad">{{ u.label }} também {{ o.label }}</span> {% endif %}{% endfor %}{% endfor %}
+      {% if not card.exit and not card.in_use %}<div class="px-foot"><span style="color:var(--t-b91c1c, #b91c1c);">nenhum proxy funcionando</span></div>{% endif %}
       {% if card.treaties %}
       <a class="px-treaty" href="{% url 'diplomacy:ip-sharing' %}"><i class="bi bi-link-45deg"></i> <span>Partilha de IP</span>
         <b>{{ card.treaties.active }} de {{ card.treaties.total }}</b>{% if card.treaties.pending %} <span class="px-pill">{{ card.treaties.pending }} pedido{{ card.treaties.pending|pluralize }}</span>{% endif %}{% if card.treaties.missing %} <span class="px-pill warn">{{ card.treaties.missing }} faltando</span>{% endif %}{% if card.treaties.unknown %} <span class="px-pill mute">{{ card.treaties.unknown }} sem leitura</span>{% endif %}</a>
       {% endif %}
       {% if card.kept %}
-      <div class="px-grp">Reserva</div>
+      <div class="px-grp">Outros do lobby</div>
       {% for k in card.kept %}
       <div class="px-row"><span class="d {% if k.ok %}mute{% else %}bad{% endif %}"></span>
         <span><span class="px-lab">{{ k.label }}</span> <span class="px-ip">{{ k.address }}</span></span>
@@ -255,7 +249,7 @@
         {% if not k.queued or k.queued.wait != 'pedida' %}{% include "proxy/partials/replace_button.html" with pk=k.pk label=k.label owner=card.account.label small=1 %}{% endif %}</div>
       {% endfor %}
       {% endif %}
-      {% if card.left %}<div class="px-foot"><span style="color:var(--t-b91c1c, #b91c1c);">{% for l in card.left %}{{ l.label }} → hoje de {{ l.now }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></div>{% endif %}
+      {% if card.left and not card.detours %}<div class="px-foot"><span style="color:var(--t-b91c1c, #b91c1c);">{% for l in card.left %}{{ l.label }} → hoje de {{ l.now }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></div>{% endif %}
     </div>
     {% endfor %}
   </div>

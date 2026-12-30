@@ -65,7 +65,7 @@ class CinemaDigestTests(Base):
     def test_an_account_that_used_its_session_leaves_the_list(self):
         digests.record_cinema(self.alpha, available=True, reset_in_seconds=5 * 3600, city_name="Atenas")
         digests.record_cinema(self.beta, available=True, reset_in_seconds=5 * 3600, city_name="Tebas")
-        digests.record_cinema(self.beta, available=False, reset_in_seconds=4 * 3600, city_name="Tebas")     # watched it later
+        digests.record_cinema(self.beta, available=False, reset_in_seconds=5 * 3600, city_name="Tebas")     # watched it; the reset is the same moment
         self.assertEqual(DigestEntry.objects.count(), 2)
 
         _sent, send = self._flush(now=timezone.now() + timedelta(hours=4, minutes=1))

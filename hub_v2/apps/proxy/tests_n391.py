@@ -7,8 +7,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import Account, GameAccount, Node
-from apps.diplomacy import sharing
-from apps.diplomacy.models import ExitIPRecord, IPSharingSnapshot
+from apps.diplomacy import exit_ips, sharing
+from apps.diplomacy.models import ExitIPCrossing, ExitIPRecord, IPSharingSnapshot
 from apps.proxy import people
 from apps.proxy.board import board_context
 from apps.proxy.models import AccountProxyReservation, ProxyProfile
@@ -59,9 +59,55 @@ class LobbyScopeTest(TestCase):
 
     def test_use_and_reserve_are_counted_apart(self):
         stock = board_context()["stock"]
-        self.assertEqual(stock["used"] + stock["reserve"], 3)
+        self.assertEqual((stock["used"], stock["reserve"]), (0, 3))         # nobody has left yet
         tabs = {key: count for key, _label, count in board_context()["tabs"]}
         self.assertEqual((tabs["used"], tabs["reserve"]), (stock["used"], stock["reserve"]))
+
+    def seen(self, ga, proxy, first, last, ip=""):
+        now = timezone.now()
+        ExitIPRecord.objects.create(game_account=ga, account=ga.account, ip=ip or proxy.address, proxy_label=f"P{proxy.pk}",
+                                    first_seen=now - first, last_seen=now - last)
+
+    def test_in_use_is_where_the_lobby_really_left_on_both_pages(self):
+        hour, day = timedelta(hours=1), timedelta(days=1)
+        ga = GameAccount.objects.filter(account=self.lobby, server_id="s78-br").first()
+        agent = ProxyProfile.objects.create(address="198.51.100.9", port=8000, active=True, last_test_status=True,
+                                            assigned_node=self.lobby.node)
+        self.seen(ga, self.proxies[0], 2 * day, timedelta(minutes=3))       # the usual one, still in use
+        self.seen(ga, agent, 5 * hour, 5 * hour)                            # its proxy failed once: out by the agent's
+        board = board_context()
+        card = {c["account"].label: c for c in board["lobby_cards"]}
+        self.assertEqual(card["Lobby A"]["exit"]["label"], f"P{self.proxies[0].pk}")
+        self.assertEqual([d["label"] for d in card["Lobby A"]["detours"]], [f"P{agent.pk}"])
+        self.assertIsNone(card["Lobby B"]["exit"])                          # reserved, but nobody left through it
+        kinds = {r["proxy"].pk: r["kind"] for r in board["rows"]}
+        self.assertEqual([kinds[p.pk] for p in (*self.proxies, agent)], ["used", "reserve", "reserve", "reserve"])
+        history = exit_ips.history_context()
+        self.assertEqual((history["ips_now"], history["lobbies_now"]), (board["stock"]["used"], board["stock"]["lobbies"]))
+        lobby = next(i for i in history["lobby_exits"] if i["account"].pk == self.lobby.pk)
+        self.assertEqual((lobby["now"]["label"], [d["label"] for d in lobby["detours"]]),
+                         (f"P{self.proxies[0].pk}", [f"P{agent.pk}"]))
+        self.assertEqual([(c["kind"], c["text"]) for c in history["changes"]],
+                         [("detour", f"P{self.proxies[0].pk} → P{agent.pk} → P{self.proxies[0].pk}")])
+        self.assertEqual((history["changes_count"], history["detours_count"]), (0, 1))
+        for url in (reverse("proxy:list"), reverse("diplomacy:ip-history")):
+            html = self.client.get(url).content.decode()
+            self.assertIn("exl dt", html)
+            self.assertNotIn("198.51.100.1<", html)                         # the address stays masked
+
+    def test_an_old_crossing_is_history_and_not_an_alarm(self):
+        day = timedelta(days=1)
+        a = GameAccount.objects.filter(account=self.lobby, server_id="s78-br").first()
+        b = GameAccount.objects.create(account=self.idle, lobby_account_id=99, name="Outro", server_id="s78-br",
+                                       server_number=78, server_language="br")
+        crossing = ExitIPCrossing.objects.create(ip="198.51.100.40", game_account_a=a, game_account_b=b,
+                                                 first_at=timezone.now() - 40 * day, last_at=timezone.now() - 28 * day)
+        context = exit_ips.history_context(period="90")
+        self.assertEqual((context["alert_count"], context["past_count"], exit_ips.open_alerts()), (0, 1, 0))
+        crossing.last_at = timezone.now()
+        crossing.save()
+        context = exit_ips.history_context(period="90")
+        self.assertEqual((context["alert_count"], context["past_count"], exit_ips.open_alerts()), (1, 0, 1))
 
     def test_both_pages_show_the_scope(self):
         html = self.client.get(reverse("proxy:list") + "?world=s78-br&people=on").content.decode()
