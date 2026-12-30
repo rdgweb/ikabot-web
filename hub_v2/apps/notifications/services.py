@@ -74,6 +74,8 @@ def _keep(Notification, user, *, kind, category, title, body, url, organization,
                                             created_at__gte=when - GROUP_WINDOW).order_by("-created_at").first())
         if same is not None:
             same.count += 1
+            if kind == "island_monitor":
+                title, body, url = _join_islands(same, title, body, url)
             same.title, same.body, same.url, same.created_at = title, body, url or same.url, when
             same.save(update_fields=["count", "title", "body", "url", "created_at"])
             return same, False
@@ -84,6 +86,19 @@ def _keep(Notification, user, *, kind, category, title, body, url, organization,
                 tone=tone, source_key=source_key, group_key=group_key, created_at=when), True
     except IntegrityError:
         return None, False
+
+
+def _join_islands(same, title, body, url) -> tuple[str, str, str]:
+    """N-440: changes on several islands in one notice name all of them, and the map opens since the first."""
+    import re
+
+    islands = list(dict.fromkeys(re.findall(r"\[\d{1,3}:\d{1,3}\]", f"{title} {same.title} {same.body}")))
+    since = re.search(r"&since=\d+", same.url or "")
+    if since and "&since=" in url:
+        url = re.sub(r"&since=\d+", since[0], url)
+    if len(islands) > 1:
+        title, body = f"Mudança em {len(islands)} ilhas", " · ".join(islands)[:300]
+    return title, body, url
 
 
 def _email_later(user, title, body, url, notice, *, organization=None, kind="") -> None:
@@ -123,30 +138,46 @@ def from_game_event(event_key: str, *, game_account=None, account=None, title: s
     if job is not None and kind == "job_failed" and not title:
         title = f"Falhou: {action_name(job.action_code)}"
     title = (title or extra.get("subject") or catalog.spec(kind)["label"]).strip().splitlines()[0]
-    first = next((line.strip() for line in str(body or "").splitlines() if line.strip()), "")
+    lines = [line.strip() for line in str(body or "").splitlines() if line.strip()]
+    if kind == "island_monitor":           # N-440: what changed; the island is already in the title
+        lines = [" · ".join(str(extra.get("changes") or "").splitlines() or lines[1:] or lines)]
+    first = lines[0] if lines else ""
     city = str(extra.get("city_name") or "")
     detail = " · ".join(part for part in (who, city, first) if part)
-    url = _address(kind, job=job, title=title, extra=extra)
+    url = _address(kind, job=job, title=title, extra=extra, game_account=game_account)
     target = getattr(game_account, "pk", None) or getattr(account, "pk", None) or "-"
     group = "" if kind == "diplomacy_message" else f"{kind}:{target}:{getattr(job, 'action_code', '')}"
     return deliver(members(organization), kind=kind, title=title, body=detail, url=url, organization=organization,
                    group_key=group)
 
 
-def _address(kind: str, *, job=None, title: str = "", extra: dict | None = None) -> str:
+def _address(kind: str, *, job=None, title: str = "", extra: dict | None = None, game_account=None) -> str:
     """N-364: what a game notice opens -- the thing itself when it is known, else the page of its kind."""
-    import re
-
     extra = extra or {}
-    if kind == "island_monitor":
-        found = re.search(r"(\d{1,3})\s*:\s*(\d{1,3})", str(extra.get("coords") or title or ""))
+    if kind == "island_monitor" and game_account is not None:
+        from apps.worldintel.services.changes import map_url
+
+        found = map_url(extra.get("coords") or title, game_account.server_id, since=timezone.now())
         if found:
-            return f"/intel/islands/?q={found[1]}:{found[2]}"
+            return found
     if kind == "combat_report" and extra.get("report_id"):
         return f"/combat/{extra['report_id']}/"
     if job is not None:
         return f"/jobs/{job.pk}/"
     return catalog.destination(kind)     # checked again when opened: a page the person cannot see is skipped
+
+
+def current_address(notice) -> str:
+    """N-440: an island notice from before the map listed the changes opens it as the new ones do."""
+    if notice.kind != "island_monitor" or not notice.url.startswith("/intel/islands/?q="):
+        return notice.url
+    from apps.worldintel.models import IslandChange
+    from apps.worldintel.services.changes import coordinates, map_url
+
+    spot = coordinates(notice.url)
+    row = spot and IslandChange._base_manager.filter(game_account__account__organization_id=notice.organization_id,
+                                                     x=spot[0], y=spot[1]).order_by("-seen_at").first()
+    return map_url(notice.url, row.server_id, since=notice.created_at - GROUP_WINDOW) if row else notice.url
 
 
 def for_organization(organization, kind: str, title: str, body: str = "", url: str = "", source_key: str = "") -> int:

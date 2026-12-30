@@ -218,6 +218,7 @@ def island_nearest(game_account, coords) -> dict:
 
     from apps.accounts.models import GameAccount
     from apps.game.models import AccountSnapshot
+    from apps.jobs.services.eligibility import enabled_game_accounts
 
     out = {"nearest": "", "nearest_city": "", "nearest_player": "", "distance": "", "near_count": ""}
     found = re.search(r"(\d+)\s*:\s*(\d+)", str(coords or ""))
@@ -225,8 +226,11 @@ def island_nearest(game_account, coords) -> dict:
         return out
     x, y = int(found.group(1)), int(found.group(2))
     accounts = GameAccount._base_manager.filter(
-        account__organization_id=game_account.account.organization_id, server_id=game_account.server_id,
+        enabled_game_accounts(), account__organization_id=game_account.account.organization_id, server_id=game_account.server_id,
     )
+    from apps.espionage.services.travel import archive_level, human, journey_seconds
+    from apps.worldintel.services.changes import SHIP_SPEED
+
     best, near = None, 0
     for snap in AccountSnapshot._base_manager.filter(game_account__in=accounts).select_related("game_account"):
         for city in _snapshot_cities(snap.cities):
@@ -236,12 +240,14 @@ def island_nearest(game_account, coords) -> dict:
                 continue
             distance = math.hypot(cx - x, cy - y)
             near += distance <= NEAR
-            if best is None or distance < best[0]:
-                best = (distance, str(city.get("name") or "?"), snap.game_account.name or snap.game_account.server_id)
+            archive = archive_level(city)
+            if best is None or (distance, -archive) < (best[0], -best[3]):
+                best = (distance, str(city.get("name") or "?"), snap.game_account.name or snap.game_account.server_id, archive)
     if best is None:
         return out
-    distance, city, player = best
+    distance, city, player, archive = best
+    trip = human(journey_seconds(distance, SHIP_SPEED, archive))        # the distance alone read as hours (Rodrigo, 30/12)
     shown = "0" if distance == 0 else f"{distance:.1f}".replace(".", ",")
     out.update(nearest_city=city, nearest_player=player, distance=shown, near_count=str(near),
-               nearest=(f"📍 Na ilha de {city} ({player})" if distance == 0 else f"📍 Mais perto: {city} ({player}), a {shown}"))
+               nearest=(f"📍 Na ilha de {city} ({player})" if distance == 0 else f"📍 Mais perto: {city} ({player}) · {trip} de viagem"))
     return out

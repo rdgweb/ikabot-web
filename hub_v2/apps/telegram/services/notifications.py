@@ -69,7 +69,7 @@ def notify(
             from apps.notifications.services import from_game_event
 
             from_game_event(event_key, game_account=game_account, account=account, title=title, body=body, job=job,
-                            city_name=extra.get("city_name", ""))
+                            city_name=extra.get("city_name", ""), changes=extra.get("changes", ""))
         except Exception:  # noqa: BLE001
             logger.warning("Bell notice for %s failed", event_key, exc_info=True)
 
@@ -103,6 +103,8 @@ def notify(
         from .digests import island_nearest
 
         extra = {**island_nearest(game_account, extra.get("coords") or title), **extra}
+        if reply_markup is None:
+            reply_markup = _island_map_button(game_account, extra.get("coords") or title)
 
     if event_key == "combat_report":
         from .combat import combat_context, combat_picture
@@ -160,6 +162,18 @@ def notify(
         )
 
     return ok
+
+
+def _island_map_button(game_account, coords) -> dict | None:
+    """N-440: the notice opens the map on that island. Telegram refuses a message whose link is not a public https one."""
+    from django.conf import settings
+
+    from apps.worldintel.services.changes import map_url
+
+    site, url = getattr(settings, "SITE_URL", "") or "", map_url(coords, game_account.server_id)
+    if not url or not site.startswith("https://"):
+        return None
+    return {"inline_keyboard": [[{"text": "🗺️ Ver no mapa", "url": f"{site}{url}"}]]}
 
 
 def _picture_name(photo: bytes) -> str:

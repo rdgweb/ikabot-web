@@ -302,3 +302,12 @@ body:has(#pair.big){overflow:hidden}
 #atlas .camp-chart svg{width:100%;height:150px;display:block}
 #atlas .camp-chart .legend{gap:12px;margin-bottom:8px}
 #atlas .camp-chart rect.day{cursor:pointer}
+/* N-440: islands that changed */
+#atlas .news-list{display:grid;gap:7px;max-height:470px;overflow:auto;margin:9px 0}
+#atlas .news-row{display:grid;gap:3px;width:100%;text-align:left;padding:8px 10px;border:1px solid var(--ik-line);border-radius:11px;font-size:13px}
+#atlas .news-row.on{border-color:#d9702c;background:var(--b-fbf1da, #fbf1da)}
+#atlas .news-line{font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+#atlas .news-row small{font-size:11px;color:var(--mut)}
+#atlas .news-time{white-space:nowrap;color:var(--t-245679, #245679)}
+#atlas #newsCard .wm-seg button{padding:3px 9px;font-size:11px}
+#atlas #newsBtn[aria-pressed=true]{border-color:#d9702c;background:var(--b-fbf1da, #fbf1da)}

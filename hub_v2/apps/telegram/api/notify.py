@@ -152,6 +152,16 @@ class AgentNotifyView(APIView):
 
             metadata["changes"], metadata["changes_count"] = island_changes_text(metadata["changes"])
 
+        if data["event"] == "island_monitor" and game_account is not None:
+            # N-440: kept per island, so that the map lists every one of them and not only the last notice
+            from apps.worldintel.services import changes as island_changes
+
+            told = metadata.get("changes") or "\n".join(str(data.get("body") or "").splitlines()[1:])
+            try:
+                island_changes.record(game_account, metadata.get("coords") or data.get("title"), told)
+            except Exception:  # noqa: BLE001 - the notice goes out even when this cannot be kept
+                logger.warning("Island change not kept", exc_info=True)
+
         if data["event"] == "diplomacy_message":
             reply_command = TelegramIncomingCommand.command_for(
                 TelegramIncomingCommand.COMMAND_DIPLOMACY_REPLY

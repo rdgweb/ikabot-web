@@ -3,12 +3,12 @@
 {% block title %}Inteligência do Mundo{% endblock %}
 {% block breadcrumb_items %} / Inteligência / {% if active_tab == 'map' %}Mapa{% else %}Ilhas{% endif %}{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'worldintel/atlas.css' %}?v=41101">
+<link rel="stylesheet" href="{% static 'worldintel/atlas.css' %}?v=4700">
 <div id="atlas" data-tab="{{ active_tab }}" data-api="{% url 'worldintel:atlas' %}{{ map_query }}"
  data-stats="{% url 'worldintel:map-data' %}{{ map_query }}" data-island="{% url 'worldintel:map-island' %}{{ map_query }}"
  data-player="{% url 'worldintel:player-detail' %}{{ map_query }}" data-icons="{% static 'worldintel/' %}"
  data-resources="{% static 'game/resources/' %}" data-date="{{ selected_dump.captured_at|date:'d/m/Y H:i' }}"
- data-resource="{{ request.GET.resource }}">
+ data-resource="{{ request.GET.resource }}" data-at="{{ request.GET.changes }}" data-since="{{ request.GET.since }}">
 {% include "worldintel/partials/intel_head.html" %}
 <form method="get" class="barline scope" hx-boost="false">
  <label>Personagem<select name="ga" class="form-input w-full" onchange="this.form.dump.value='';this.form.submit()">
@@ -42,7 +42,7 @@
 <div class="barline heading"><h3 id="count" role="status">Carregando ilhas…</h3><small id="basis"></small><button class="inklink" onclick="this.closest('#atlas').actions.reload()" title="Atualizar ilhas"><i class="bi bi-arrow-clockwise"></i> Atualizar</button><div class="grow"></div><button class="inklink" id="swap" onclick="this.closest('#atlas').actions.swap()"></button></div>
 <div class="pair" id="pair"><div style="min-width:0">
 <div id="map" class="wm-main">
- <div class="barline maptop"><div class="wm-seg" id="layers"><button class="on" data-layer="res">Visão geral</button><button data-layer="free">Vagas</button><button data-layer="god">Milagres</button><button data-layer="spy">Espionagem</button></div><div class="grow"></div><button class="inklink" onclick="this.closest('#atlas').actions.toggle('options',this)"><i class="bi bi-layers"></i> Exibir</button></div>
+ <div class="barline maptop"><div class="wm-seg" id="layers"><button class="on" data-layer="res">Visão geral</button><button data-layer="free">Vagas</button><button data-layer="god">Milagres</button><button data-layer="spy">Espionagem</button></div><div class="grow"></div><button class="btn btn-secondary btn-sm" id="newsBtn" aria-pressed="false" onclick="this.closest('#atlas').actions.toggleNews()"><i class="bi bi-arrow-left-right"></i> Mudanças</button><button class="inklink" onclick="this.closest('#atlas').actions.toggle('options',this)"><i class="bi bi-layers"></i> Exibir</button></div>
  <section id="intel" hidden>
  <div class="barline">
   <label class="grow">
@@ -87,6 +87,7 @@
 <div id="empty" class="notice" hidden>Nenhuma ilha corresponde à busca. <button class="inklink" onclick="this.closest('#atlas').actions.clearFilters()">Limpar filtros</button></div>
 </div>
 <aside class="org-panel side" id="side" hidden>
+<div id="newsCard" class="camp-card" hidden></div>
 <div id="campaign" class="camp-card" hidden></div>
 <div id="detail"></div>
 <button class="btn btn-secondary btn-sm w-full" id="inspect" onclick="this.closest('#atlas').actions.inspectIsland()"><i class="bi bi-binoculars"></i> Cidades e espionagem</button>
@@ -102,7 +103,7 @@
 <input type="search" id="findIsland" class="form-input w-full" placeholder="Coordenada, ilha, cidade ou jogador" oninput="this.closest('#atlas').actions.searchPoint()" autocomplete="off"><div class="barline"><small class="grow" id="results"></small><button class="inklink" onclick="this.closest('#atlas').actions.useCurrent()">Usar ilha selecionada</button></div><div id="choices"></div></dialog>
 <dialog class="org-panel" id="profile" aria-labelledby="atlasTitle"><div class="barline heading"><span id="reportIcon"></span><h2 class="grow" id="atlasTitle"></h2><button aria-label="Fechar" onclick="this.closest('#atlas').actions.closeDialog(this)"><i class="bi bi-x-lg"></i></button></div><div id="atlasContent"></div></dialog>
 </div>
-<script src="{% static 'worldintel/atlas.js' %}?v=4640"></script>
-{% else %}<div class="org-panel p-4">Nenhum dump completo disponível. Escolha outra conta ou inicie um novo dump.</div></div>
+<script src="{% static 'worldintel/atlas.js' %}?v=4700"></script>
+{% else %}{% if island_changes %}<div class="org-panel p-4" id="newsCard"><div class="camp-card"><h3>Mudanças</h3><div class="news-list">{% for c in island_changes %}<div class="news-row"><span class="barline"><b class="grow">[{{ c.x }}:{{ c.y }}]</b>{% if c.near %}<b class="news-time"><i class="bi bi-clock"></i> {{ c.near.time }}</b>{% endif %}</span>{% for line in c.lines %}<span class="news-line">{{ line }}</span>{% endfor %}<small class="barline"><span class="grow">{% if c.near %}<i class="bi bi-house-fill"></i> {{ c.near.city }} [{{ c.near.x }}:{{ c.near.y }}] · {{ c.near.player }}{% endif %}</span><span>{{ c.at }}</span></small></div>{% endfor %}</div></div></div>{% endif %}<div class="org-panel p-4">Nenhum dump completo disponível. Escolha outra conta ou inicie um novo dump.</div></div>
 {% endif %}
 {% endblock %}

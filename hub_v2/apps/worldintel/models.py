@@ -197,3 +197,23 @@ class PlayerMark(UUIDTimestampModel):
 
     def __str__(self):
         return f"{self.get_kind_display()}: {self.owner_name}"
+
+
+class IslandChange(models.Model):
+    """N-440: what the island monitor (601) saw change on an island, as the notice told it."""
+
+    objects = OrgScopedManager()
+
+    game_account = models.ForeignKey("accounts.GameAccount", on_delete=models.CASCADE, related_name="island_changes")
+    server_id = models.CharField(max_length=32)
+    x = models.PositiveSmallIntegerField()
+    y = models.PositiveSmallIntegerField()
+    text = models.TextField()                   # one line per change
+    seen_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ["-seen_at"]
+        indexes = [models.Index(fields=["server_id", "seen_at"])]
+
+    def __str__(self):
+        return f"[{self.x}:{self.y}] {self.server_id}"

@@ -52,7 +52,7 @@ class IslandNearestTests(Base):
         out = digests.island_nearest(self.gamma, "[50:50]")
         self.assertEqual((out["nearest_city"], out["nearest_player"], out["distance"]), ("Argos", "Beta", "1,0"))
         self.assertEqual(out["near_count"], "2")              # Atenas and Argos; Tebas is far, the other world does not count
-        self.assertEqual(out["nearest"], "📍 Mais perto: Argos (Beta), a 1,0")
+        self.assertEqual(out["nearest"], "📍 Mais perto: Argos (Beta) · 20min de viagem")
         self.assertEqual(digests.island_nearest(self.gamma, "[51:50]")["nearest"], "📍 Na ilha de Argos (Beta)")
 
     def test_the_notice_carries_it_and_the_wonder_is_not_said_twice(self):
@@ -64,6 +64,6 @@ class IslandNearestTests(Base):
                    coords="[50:50]", island="Ilha [50:50] — Colosso", resource="Vinho", miracle="Colosso",
                    changes=digests.island_changes_text(changes)[0])
         text = send.call_args.args[1]
-        self.assertIn("📍 Mais perto: Argos (Beta), a 1,0", text)
+        self.assertIn("📍 Mais perto: Argos (Beta) · 20min de viagem", text)
         self.assertIn("Ilha [50:50] — Colosso · Vinho", text)
         self.assertNotIn("Vinho · Colosso", text)

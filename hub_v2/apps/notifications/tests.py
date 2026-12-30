@@ -181,7 +181,7 @@ class DestinationTests(Base):
         services.from_game_event("island_monitor", game_account=self.ga, title="Mudança na ilha [84:92]", body="x")
         services.from_game_event("combat_report", game_account=self.ga, title="Combate — final", report_id="abc")
         urls = dict(Notification.objects.filter(user=self.user).values_list("kind", "url"))
-        self.assertEqual(urls["island_monitor"], "/intel/islands/?q=84:92")
+        self.assertRegex(urls["island_monitor"], rf"^/intel/map/\?changes=84:92&world={self.ga.server_id}&since=\d+$")
         self.assertEqual(urls["combat_report"], "/combat/abc/")
 
     def test_a_kind_without_address_goes_to_its_page(self):

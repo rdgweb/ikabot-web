@@ -532,6 +532,11 @@ class WorldMapView(WorldIntelBaseView):
         selected = self._selected_game_account()
         if selected:
             qs = qs.filter(game_account=selected)
+        world = str(self.request.GET.get("world") or "")[:32]
+        if world and not selected:            # N-440: a change names its world, not a character
+            found = newest(self.request.organization, world,
+                           qs.filter(game_account__server_id=world).order_by("-captured_at").first())
+            return found if found and found.status == "complete" else None
         return self._or_shared(qs.order_by("-captured_at").first(), selected)
 
     def get_template_names(self):
@@ -547,6 +552,10 @@ class WorldMapView(WorldIntelBaseView):
         if ctx["selected_game_account"]:
             query["ga"] = str(ctx["selected_game_account"].pk)
         ctx["map_query"] = "?" + urlencode(query)
+        if dump is None and self.request.GET.get("changes") and self.request.GET.get("world"):
+            from .services import changes
+
+            ctx["island_changes"] = changes.recent(self.request.organization, self.request.GET["world"][:32], 7 * changes.DAY)
         return ctx
 
 
@@ -570,6 +579,12 @@ class AtlasDataView(WorldMapView):
             if len(ids) > 40 or not all(re.fullmatch(r"[0-9]{1,18}", pk) for pk in ids):
                 return JsonResponse({"error": "Seleção inválida"}, status=400)
             payload = {"cities": atlas.city_rows(dump, ids)}
+        elif "changes" in request.GET:
+            from apps.worldintel.services import changes
+
+            hours = request.GET["changes"][:4]
+            world = dump.game_account.server_id if dump.game_account_id else ""
+            payload = {"changes": changes.recent(request.organization, world, int(hours) if hours.isdecimal() else changes.DAY)}
         elif "q" in request.GET:
             payload = {"matches": atlas.find(dump, request.GET["q"])}
         else:

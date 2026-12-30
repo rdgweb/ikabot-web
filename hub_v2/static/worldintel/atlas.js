@@ -125,6 +125,7 @@
         cy = chosen.y
       }
       if (layer === 'spy') await spyData();
+      if (newsOn) await loadNews();
       if (camp) {
         camp = null;
         if (campOn) {
@@ -134,6 +135,12 @@
         }
       }
       await search();
+      if (newsOn && !newsShown) {
+        newsShown = true;
+        const first = news.find(n => coord(n) === cfg.at) || news[0];
+        first ? pickNews(news.indexOf(first)) : newsCard();
+        if (news.length > 1) fitNews()          // all of them in sight, the one clicked with its route
+      }
     } catch (e) {
       error('Não foi possível atualizar o mapa. Recarregue a página para tentar novamente.')
     } finally {
@@ -562,7 +569,7 @@
     el('count').textContent = fmt(found.length) + ' de ' + fmt(islands.length) + ' ilhas';
     el('basis').textContent = 'Coleta de ' + cfg.date;
     el('empty').hidden = !!found.length;
-    el('side').hidden = !found.length && !travel;
+    el('side').hidden = !found.length && !travel && !newsOn;
     el('people').hidden = el('detail').hidden = el('inspect').hidden = !found.length;
     el('list').hidden = tab === 'map' || !found.length;
     updateTrip();
@@ -784,6 +791,98 @@
     el('from').textContent = coord(origin) + ' → ' + coord(i) + ' · ' + duration(seconds(i))
   }
 
+  /* N-440: every island that changed, with the trip from my nearest city */
+  let newsOn = !!cfg.at,
+    newsShown = false,
+    news = [],
+    newsHours = Math.max(24, cfg.since ? Math.ceil((Date.now() / 1000 - cfg.since) / 3600) : 0);
+  const newsAt = i => newsOn ? news.find(n => n.island === i) : null;
+  async function loadNews() {
+    const at = new Map(islands.map(i => [coord(i), i]));
+    news = (await api({
+      changes: newsHours
+    })).changes.map(n => ({
+      ...n,
+      island: at.get(coord(n)),
+      home: n.near && at.get(coord(n.near))
+    }));
+    newsCard()
+  }
+
+  function newsCard() {
+    const box = el('newsCard');
+    box.hidden = !newsOn;
+    el('newsBtn').setAttribute('aria-pressed', newsOn);
+    if (!newsOn) return;
+    box.innerHTML = '<div class="barline"><h3 class="grow">Mudanças <small>' + news.length + (news.length === 1 ? ' ilha' :
+        ' ilhas') + '</small></h3><div class="wm-seg">' + [
+        [24, '24 h'],
+        [168, '7 dias']
+      ].map(([h, t]) => '<button class="' + (h === 168 ? newsHours >= 168 : newsHours < 168 ? 'on' : '') + (h === 168 &&
+        newsHours >= 168 ? ' on' : '') + '" onclick="this.closest(&quot;#atlas&quot;).actions.newsPeriod(' + h + ')">' + t +
+      '</button>').join('') + '</div></div>' + (news.length ? '<div class="news-list">' + news.map((n, k) =>
+        '<button class="news-row' + (n.island && n.island === chosen ? ' on' : '') + '" onclick="this.closest(&quot;#atlas&quot;).actions.pickNews(' +
+        k + ')"><span class="barline"><b class="grow">[' + coord(n) + '] ' + (n.island?.name || '') + '</b>' + (n.near ?
+          '<b class="news-time"><i class="bi bi-clock"></i> ' + n.near.time + '</b>' : '') + '</span>' + n.lines.map(line =>
+          '<span class="news-line">' + escapeText(line) + '</span>').join('') + '<small class="barline"><span class="grow">' + (n
+          .near ? '<i class="bi bi-house-fill"></i> ' + escapeText(n.near.city) + ' [' + coord(n.near) + '] · ' + escapeText(n.near
+            .player) : '') + '</span><span>' + n.at + '</span></small></button>').join('') + '</div>' + (news.length > 1 ?
+        '<button class="btn btn-secondary btn-sm w-full" onclick="this.closest(&quot;#atlas&quot;).actions.fitNews()"><i class="bi bi-arrows-fullscreen"></i> Ver as ' +
+        news.length + ' no mapa</button>' : '') : '<div class="notice">Nenhuma mudança no período.</div>')
+  }
+
+  function pickNews(k) {
+    const n = news[k];
+    if (!n) return;
+    if (!n.island) return newsCard();
+    chosen = destination = n.island;
+    if (n.home && n.home !== n.island) {
+      origin = n.home;
+      el('archive').value = n.near.archive;
+      trip(true);
+      center()
+    } else {
+      origin = null;
+      trip(false);
+      center()
+    }
+    if (tab !== 'map') show('map');
+    newsCard();
+    if (innerWidth < 941 && newsShown) el('map').scrollIntoView({
+      behavior: 'smooth',
+      block: 'start'
+    })
+  }
+
+  function fitNews() {
+    const spots = news.flatMap(n => n.near ? [n, n.near] : [n]);
+    if (!spots.length) return;
+    if (tab !== 'map') show('map');
+    const xs = spots.map(s => s.x),
+      ys = spots.map(s => s.y),
+      base = unit / scale,
+      [x1, x2, y1, y2] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    cx = (x1 + x2) / 2;
+    cy = (y1 + y2) / 2;
+    scale = Math.max(.18, Math.min(1, (sea.clientWidth - 60) / (base * (x2 - x1 + 1.4)), (sea.clientHeight - 50) / (base * (y2 -
+      y1 + 1.4))));
+    draw()
+  }
+  async function toggleNews() {
+    newsOn = !newsOn;
+    if (newsOn) {
+      el('side').hidden = false;
+      await loadNews().catch(() => error('Não foi possível ler as mudanças.'));
+      fitNews()
+    } else newsCard();
+    apply(true)
+  }
+  async function newsPeriod(hours) {
+    newsHours = hours;
+    await loadNews().catch(() => error('Não foi possível ler as mudanças.'));
+    fitNews()
+  }
+
   function center() {
     if(!chosen)return;
     if (ready() && tab === 'map') {
@@ -824,6 +923,9 @@
           'coords') && (unit > 26 || a % 5 === 0) ? '<text x="12" y="' + (y(a) + 4) + '" ' + style + '>' +
         a + '</text>' : '')
     }
+    if (newsOn && on('route')) for (const n of news) if (n.near && !(ready() && n.island === destination && n.home === origin))
+      s += '<path d="M' + x(n.near.x) + ' ' + y(n.near.y) + ' L' + x(n.x) + ' ' + y(n.y) +
+        '" stroke="#ffe293" stroke-dasharray="2 5" stroke-width="1.8" opacity=".75"/>';
     if (ready() && on('route') && origin !== destination) {
       let d = 'M' + x(origin.x) + ' ' + y(origin.y) + ' L' + x(destination.x) + ' ' + y(destination.y);
       s += '<path d="' + d + '" stroke="#153752" stroke-width="5" opacity=".7"/><path d="' + d +
@@ -864,7 +966,8 @@
     for (let i of islands) {
       let a = x(i.x),
         b = y(i.y),
-        active = selectedSet.has(i) || i.own,  // my islands never fade out with a filter
+        told = newsAt(i),
+        active = selectedSet.has(i) || i.own || told,  // my islands never fade out with a filter
         sel = active && i === chosen,
         home = ready() && on('route') && (i === origin || i === destination),
         r = Math.min(1.45, iconUnit / 65) * (sel || home ? 1.12 : .98);
@@ -970,13 +1073,23 @@
         '" r="4" stroke="#effff4" fill="#22cb9a" stroke-width="1.4"/>';
       if (sel || home) {
         s += '<circle r="' + (22 * r) + '" fill="transparent"/>';
-        labels += '<g pointer-events="none" transform="translate(' + a + ' ' + (b - (unit > 88 ? 16 : unit *
+        if (!told) labels += '<g pointer-events="none" transform="translate(' + a + ' ' + (b - (unit > 88 ? 16 : unit *
             .33)) + ') scale(' + iconScale + ')"><rect x="-19" y="-8" rx="5" width="38" height="16" fill="' + (sel ? '#ffe393' :
             '#f6fbfb') +
           '"/><text font-size="10" font-weight="700" fill="#17374b" text-anchor="middle" y="3">' + coord(
           i) + '</text></g>'
       }
       s += '</g>'
+    }
+    if (newsOn) for (const n of news) {
+      const text = coord(n) + (n.near ? ' · ' + n.near.time : ''),
+        wide = text.length * 6.1 + 14,
+        up = Math.max(15, Math.min(unit * .5, 40));
+      labels += '<g pointer-events="none" transform="translate(' + x(n.x) + ' ' + y(n.y) + ')"><circle r="' + Math.max(7, unit *
+          .47) + '" fill="none" stroke="#ff9d5c" stroke-width="2.6"/><g transform="translate(0 ' + (-up) + ')"><rect x="' + (-wide /
+          2) + '" y="-9" width="' + wide + '" height="18" rx="7" fill="' + (n.island === chosen ? '#ffe393' : '#fff') +
+        '" stroke="#d9702c" stroke-width="1.4"/><text y="4" text-anchor="middle" font-size="11" font-weight="700" fill="#17374b">' +
+        text + '</text></g></g>'
     }
     if (campOn && camp && layer === 'spy') for (const [hx, hy, n] of camp.houses) {
       const r = Math.max(7, Math.min(12, unit * .2));
@@ -1028,6 +1141,7 @@
     let g = e.target.closest('[data-id]');
     const i = g && islands[+g.dataset.id];
     // the zoom and the view stay where they are: the click only selects
+    if (i && !skip && newsAt(i)) return pickNews(news.indexOf(newsAt(i)));
     if (i && !skip && (found.includes(i) || i.own)) choose(i.id)
   };
   sea.onkeydown = e => {
@@ -1139,7 +1253,11 @@
     },
     inspectIsland,
     toggleCampaign,
-    play
+    play,
+    pickNews,
+    fitNews,
+    toggleNews,
+    newsPeriod
   };
   if (cfg.resource) el('material').value = ({
     1: 1,

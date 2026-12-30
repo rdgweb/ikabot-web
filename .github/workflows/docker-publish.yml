@@ -146,7 +146,7 @@ jobs:
 
       - name: Test interactions between players (IP sharing rule)
         run: |
-          python hub_v2/manage.py test apps.diplomacy.tests_n377 apps.jobs.tests_n378 apps.accounts.tests_n436_piracy_rest apps.notifications.tests_n439_mail apps.proxy.tests_n391 apps.jobs.tests_n434 --settings=config.settings.test --noinput
+          python hub_v2/manage.py test apps.diplomacy.tests_n377 apps.jobs.tests_n378 apps.accounts.tests_n436_piracy_rest apps.notifications.tests_n439_mail apps.proxy.tests_n391 apps.jobs.tests_n434 apps.worldintel.tests_n440 --settings=config.settings.test --noinput
           cd agent_v2
           PYTHONPATH=. python -m unittest discover -s tests -p test_interaction_rule.py
           PYTHONPATH=. python -m unittest discover -s tests -p test_raid_ship_share.py

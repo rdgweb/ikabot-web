@@ -208,7 +208,7 @@ SAMPLE_CONTEXTS = {
         "ga_name": "Jogador", "server_id": "s1-br", "title": "Mudança na ilha [50:50]",
         "island": "Ilha [50:50] — Colosso", "coords": "[50:50]", "resource": "Vinho", "miracle": "Colosso",
         "changes": "➕ Fulano [ABC] colonizou Nova Polis\n🔄 Velha: Ciclano → Beltrano", "changes_count": 2,
-        "nearest": "📍 Mais perto: Atenas (Jogador), a 2,2", "nearest_city": "Atenas", "nearest_player": "Jogador",
+        "nearest": "📍 Mais perto: Atenas (Jogador) · 44min de viagem", "nearest_city": "Atenas", "nearest_player": "Jogador",
         "distance": "2,2", "near_count": "3",
     },
     "attack_alert": {

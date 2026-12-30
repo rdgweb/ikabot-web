@@ -85,7 +85,7 @@ class OpenView(LoginRequiredMixin, View):
             notice.read_at = timezone.now()
             notice.save(update_fields=["read_at"])
         # N-364: the thing it is about, else the page of its kind, else the notice itself in full -- never a dead end
-        for target in (notice.url, *catalog.destinations(notice.kind)):
+        for target in (services.current_address(notice), *catalog.destinations(notice.kind)):
             if target and url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()},
                                                           require_https=request.is_secure()) and _can_open(request, target):
                 return redirect(target)
