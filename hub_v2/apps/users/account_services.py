@@ -7,10 +7,10 @@ from datetime import timedelta
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.core.mail import send_mail
 from django.core.validators import validate_email
 from django.db import transaction
 from django.utils import timezone
+from apps.notifications.mail import send_mail
 from apps.settings_app.models import AppSetting
 from .models import EmailChallenge, UserProfile
 
@@ -150,7 +150,11 @@ def request_email_confirmation(request, target=None, password=None):
         profile.save(update_fields=["last_email_sent_at", "updated_at"])
     link = account_url(request, f"/conta/email/confirmar/{token}/")
     try:
-        delivered = send_mail("Confirme seu e-mail no IkaHub", f"Olá, {user.get_username()}.\n\nPara confirmar o endereço {target}, abra o link e confirme no IkaHub:\n{link}\n\nO link vale por 24 horas, só funciona uma vez e exige acesso à sua conta. Se não pediu isso, ignore esta mensagem.", None, [target])
+        delivered = send_mail("Confirme seu e-mail no IkaHub",
+            ("Falta um passo para trocar o e-mail da sua conta." if purpose == "change" else "Falta um passo para confirmar o e-mail da sua conta.")
+            + f"\n\n• Usuário: {user.get_username()}\n• E-mail: {target}\n\nConfirmar este e-mail:\n{link}\n\n"
+            "O link vale por 24 horas, só funciona uma vez e exige acesso à sua conta. Se não pediu isso, ignore esta mensagem.",
+            None, [target], user=user, label="Sua conta", title="Confirme seu e-mail", site=link.split("/conta/")[0])
         if delivered != 1:
             raise RuntimeError("email_not_delivered")
     except Exception as exc:
@@ -191,6 +195,18 @@ def confirm_email(request, token):
     return challenge.purpose
 
 
+def send_signup_mail(user, organization, link, lang="pt"):
+    """The confirmation of a new account, first time or sent again, in the language of the site it came from."""
+    from apps.notifications.mail import one_line
+    from apps.website import content
+
+    t = content.SIGNUP["pt" if str(lang or "pt").startswith("pt") else "en"]
+    team = one_line(organization)
+    body = t["mail_body"].format(name=user.get_username(), link=link, team=f"\n• {t['mail_team']}: {team}" if team else "")
+    return send_mail(t["mail_subject"], body, None, [user.email], name=user.get_username(), title=t["mail_title"],
+                     label=t["mail_label"], lang=lang, site=link.split("/conta/")[0])
+
+
 def resend_signup(request, email):
     """The same generic response for unknown, active, throttled and pending accounts."""
     from apps.orgs.services import signup_token
@@ -213,7 +229,7 @@ def resend_signup(request, email):
             profile.save(update_fields=["email_generation", "last_email_sent_at", "updated_at"])
             token = signup_token(user, profile.signup_organization or user.username, profile.signup_language)
         link = account_url(request, f"/conta/confirmar/{token}/")
-        result = send_mail("Confirme seu cadastro no IkaHub", f"Para confirmar o cadastro, abra:\n{link}\n\nO link vale por 48 horas. Se não pediu este cadastro, ignore a mensagem.", None, [user.email])
+        result = send_signup_mail(user, profile.signup_organization, link, profile.signup_language)
         from apps.audit.services import record
         record("user.email_requested" if result == 1 else "user.email_delivery_failed", user=user, target=user, details={"purpose": "signup"})
     except ValidationError:

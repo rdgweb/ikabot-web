@@ -1,12 +1,12 @@
 """Transactional outbox. Payment confirmation and settlement may describe the same charge."""
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
-from django.core.mail import send_mail
 from django.db import transaction
 from django.utils import timezone
 
+from apps.notifications.mail import send_mail
 from apps.orgs.models import Membership
 from apps.users.models import ServiceMail, TrialIdentity
 from apps.users.protection import fingerprint, public_ip
@@ -81,6 +81,14 @@ def queue(org_id, reference, subject, body):
                           body=body, due_at=timezone.now()))
 
 
+def _due(obj) -> str:
+    """"• Vencimento: 30/12/2026" when the provider says the day (it writes 2026-12-30)."""
+    try:
+        return f"• Vencimento: {date.fromisoformat(str(obj.get('dueDate'))[:10]):%d/%m/%Y}\n"
+    except ValueError:
+        return ""
+
+
 def payment(account, event, obj):
     customer = obj.get("customer")
     if customer and not claim("asaas", customer, account.organization_id):
@@ -90,16 +98,21 @@ def payment(account, event, obj):
     ref = obj.get("id")
     if not ref or obj.get("object") == "subscription":
         return
+    try:
+        amount = "R$ " + format(Decimal(str(obj["value"])), ".2f").replace(".", ",")
+    except (InvalidOperation, KeyError, ValueError):
+        amount = "disponível no painel"
     if event in ("PAYMENT_RECEIVED", "PAYMENT_CONFIRMED"):
-        try:
-            amount = "R$ " + format(Decimal(str(obj["value"])), ".2f").replace(".", ",")
-        except (InvalidOperation, KeyError, ValueError):
-            amount = "valor disponível no painel"
         queue(account.organization_id, "receipt:" + ref, "Recibo de pagamento",
-              f"Pagamento confirmado: {amount}. Veja o recibo em {settings.SITE_URL}/organizacao/plano/recibo/{ref}/")
+              f"Recebemos o seu pagamento. Obrigado!\n\n• Valor: {amount}\n"
+              f"• Data: {timezone.localtime():%d/%m/%Y}\n• Contas no plano: {account.limit}\n\n"
+              f"Ver o recibo:\n{settings.SITE_URL}/organizacao/plano/recibo/{ref}/")
     elif event in ("PAYMENT_OVERDUE", "PAYMENT_CREDIT_CARD_CAPTURE_REFUSED", "PAYMENT_REPROVED_BY_RISK_ANALYSIS"):
         queue(account.organization_id, "failure:" + ref, "Pagamento vencido" if event == "PAYMENT_OVERDUE" else "Falha no pagamento",
-              f"A cobrança {ref} exige atenção. Consulte o pagamento em Minha organização › Plano.")
+              ("O pagamento do seu plano venceu e ainda não foi confirmado." if event == "PAYMENT_OVERDUE"
+               else "O pagamento do seu plano não foi aprovado.")
+              + f"\n\n• Valor: {amount}\n{_due(obj)}• Contas no plano: {account.limit}\n\n"
+              f"Ver o pagamento:\n{settings.SITE_URL}/organizacao/plano/")
 
 
 def _how_to_go_on() -> str:
@@ -107,8 +120,21 @@ def _how_to_go_on() -> str:
     from .services import billing_open
 
     if billing_open():
-        return f"escolha o seu plano: {settings.SITE_URL}/organizacao/plano/"
-    return f"fale com a gente pelo suporte: {settings.SITE_URL}/suporte/"
+        return f"Escolher o plano:\n{settings.SITE_URL}/organizacao/plano/"
+    return f"Falar com o suporte:\n{settings.SITE_URL}/suporte/"
+
+
+def _kept(org_id) -> str:
+    """What this organization has in the hub, for the trial's messages."""
+    from apps.accounts.models import GameAccount
+    from apps.jobs.models import Job
+
+    characters = GameAccount._base_manager.filter(account__organization_id=org_id, active=True).count()
+    running = Job._base_manager.filter(account__organization_id=org_id, status__in=("queued", "scheduled", "running")).count()
+    lines = [f"• Personagens: {characters}"] if characters else []
+    if running:
+        lines.append(f"• Automações na fila: {running}")
+    return "\n".join(lines) + "\n\n" if lines else ""
 
 
 def trial_ended():
@@ -121,7 +147,7 @@ def trial_ended():
         queue(account.organization_id, "trial-ended:" + account.trial_ends_at.isoformat(), "Seu teste terminou",
               "Seu teste grátis terminou e as automações pararam.\n\n"
               "Suas contas, jobs e leituras continuam guardados, e nada foi cobrado.\n\n"
-              f"Para voltar a usar, {_how_to_go_on()}")
+              f"{_kept(account.organization_id)}{_how_to_go_on()}")
 
 
 def trial_notices():
@@ -130,11 +156,19 @@ def trial_notices():
     now = timezone.now()
     end = now + timedelta(days=policy()["trial_days"])
     for account in BillingAccount.objects.filter(status="trial", trial_ends_at__gt=now, trial_ends_at__lte=end):
-        date = timezone.localtime(account.trial_ends_at, timezone.get_default_timezone())
-        queue(account.organization_id, "trial:" + date.isoformat(), f"Seu teste termina em {date:%d/%m}",
-              f"Seu teste grátis termina em {date:%d/%m/%Y às %H:%M}. Depois disso as automações param; "
+        ends = timezone.localtime(account.trial_ends_at, timezone.get_default_timezone())
+        queue(account.organization_id, "trial:" + ends.isoformat(), f"Seu teste termina em {ends:%d/%m}",
+              f"Seu teste grátis termina em {ends:%d/%m/%Y às %H:%M}. Depois disso as automações param; "
               "nada é apagado e nada é cobrado.\n\n"
-              f"Para continuar, {_how_to_go_on()}")
+              f"{_kept(account.organization_id)}{_how_to_go_on()}")
+
+
+def _look(subject: str) -> dict:
+    if subject.startswith("Recibo"):
+        return {"label": "Pagamento confirmado", "tone": "win"}
+    if subject.startswith(("Pagamento", "Falha")):
+        return {"label": "Pagamento", "tone": "alert"}
+    return {"label": "Seu plano", "tone": "plan"}
 
 
 def deliver():
@@ -155,8 +189,8 @@ def deliver():
             item.delete()
             continue
         try:
-            sent = send_mail("IkaHub · " + item.subject, item.organization.name + "\n\n" + item.body,
-                             None, [owner.user.email])
+            sent = send_mail("IkaHub · " + item.subject, item.body, None, [owner.user.email], user=owner.user,
+                             organization=item.organization, title=item.subject, **_look(item.subject))
         except Exception:
             sent = False
         retry = None if sent or item.attempts >= 5 else now + timedelta(minutes=5 * item.attempts)

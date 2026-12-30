@@ -11,7 +11,7 @@ from django.db import transaction
 from django.db.models import Max, OuterRef, Subquery
 from django.utils import timezone
 
-from apps.accounts.models import GameAccount
+from apps.accounts.models import Account, GameAccount
 from apps.accounts.world_names import is_graveyard
 from apps.jobs.models import Job
 from apps.jobs.services.eligibility import disabled_reason
@@ -34,8 +34,10 @@ def version_at_least(node, minimum=(0, 2, 0)):
     return value >= minimum
 
 
-def accounts():
-    return GameAccount.objects.filter(active=True, blocked=False, account__active=True,
+def accounts(everyone=False):
+    """The characters that count for sharing today; `everyone` = of every organization (the platform's Proxies page)."""
+    manager = GameAccount._base_manager if everyone else GameAccount.objects
+    return manager.filter(active=True, blocked=False, account__active=True,
         account__node__active=True).select_related("account__node", "ip_sharing_snapshot").prefetch_related(
         "account__proxy_reservations__proxy_profile").order_by("server_id", "name", "pk")
 
@@ -203,9 +205,6 @@ def pairs(game_accounts):
         row["last_state"] = (proof[0][3]["state"] if proof[0][3] else "missing") if proof else ""
         row["last_label"] = {"active":"acordo ativo", "missing":"sem acordo", "incoming":"pedido recebido", "pending":"pedido enviado"}.get(row["last_state"], "")
         row["network_confirmed"] = "ip" in row["signals"]
-        row["evidence"] = ("IP de saída em comum confirmado" if "ip" in row["signals"]
-            else "Proxy em comum configurado (indício)" if "proxy" in row["signals"]
-            else "Mesmo agente (indício)" if "node" in row["signals"] else "Acordo consultado no jogo")
         row["known"] = any(p[3] for p in proof)
         row["suggestion"] = not row["known"] and not row["network_confirmed"]
         row["category"] = ("active" if row["state"]=="active" else "pending" if row["state"] in {"incoming","pending"}
@@ -213,6 +212,33 @@ def pairs(game_accounts):
         row["can_cancel"] = version_at_least(row["source"].account.node, (0, 3, 0))
         row["result"] = results.get(frozenset((str(a.pk), str(b.pk)))) if b.pk else None
     return sorted(found.values(), key=lambda r:(r["server_id"], r["a"].name.casefold(), r["b"].name.casefold()))
+
+
+SEEN_DAYS = 90
+
+
+def attach_clues(rows):
+    """N-391: why a pair is listed. The same address really seen (with the last day both had used it) apart from what is
+    only set up: the same proxy, the same agent."""
+    from .models import ExitIPRecord
+
+    wanted = {ga.pk for row in rows for ga in (row["a"], row["b"]) if ga.pk}
+    used = defaultdict(dict)
+    for ga_id, ip, last in ExitIPRecord.objects.filter(
+            game_account_id__in=wanted, last_seen__gte=timezone.now() - timedelta(days=SEEN_DAYS)
+            ).values_list("game_account_id", "ip", "last_seen"):
+        used[ga_id][ip] = max(last, used[ga_id].get(ip, last))
+    for row in rows:
+        a, b = used.get(row["a"].pk, {}), used.get(row["b"].pk, {})
+        seen = max((min(a[ip], b[ip]) for ip in a.keys() & b.keys()), default=None)
+        if seen or "ip" in row["signals"]:
+            row["clue"] = {"code": "ip", "label": "Mesmo IP visto", "at": seen or row["checked_at"]}
+        elif "proxy" in row["signals"]:
+            row["clue"] = {"code": "proxy", "label": "Mesmo proxy", "at": None}
+        elif "node" in row["signals"]:
+            row["clue"] = {"code": "node", "label": "Mesmo agente", "at": None}
+        else:
+            row["clue"] = None
 
 
 def queue(ga_id, mode, target_id=None, user=None, peer_id=None):
@@ -428,11 +454,23 @@ def panel_context(user, organization):
             reason, status = ("A última consulta não foi concluída." if job and job.status=="error" else "Aguardando uma consulta ao jogo."), "error" if job and job.status=="error" else "waiting"
         if status:
             waiting.append({"account":ga, "status":status, "reason":reason, "checked_at":snap.checked_at if snap else None})
+    attach_clues(rows + suggestions)
     counts = {key:sum(r["category"]==key for r in rows) for key in ("active","pending","attention")}
     worlds = defaultdict(lambda: {"count": 0, "busy": False})
     for row in closable(rows + suggestions):
         worlds[row["server_id"]]["count"] += 1
         worlds[row["server_id"]]["busy"] |= row["busy"]
+    from apps.proxy.people import characters
+
+    lobbies = set(Account.objects.values_list("pk", flat=True))
+    people = [data for account_id, data in characters().items() if account_id in lobbies]
+    outside = defaultdict(int)
+    for data in people:
+        for world in data["worlds"]:
+            outside[world["server"]] += world["blocked"] + world["off"]
+    scope = {"on": len(values), "worlds": sorted({ga.server_id for ga in values}),
+             "off": [(server, count) for server, count in sorted(outside.items(), key=lambda i: -i[1]) if count]}
+    scope["off_total"] = sum(count for _, count in scope["off"])
     closable_worlds = [{"server_id": server, **data} for server, data in sorted(worlds.items())]
     limited = any(item["status"] != "loading" for item in waiting)
     sync_label = ("Sincronização parcial" if any(fresh(observation(ga)) for ga in values) else "Aguardando sincronização") if limited else "Revisão semestral"
@@ -442,7 +480,7 @@ def panel_context(user, organization):
     ]}
     return {"sharing_accounts":values, "sharing_rows":rows, "sharing_suggestions":suggestions, "sharing_waiting":waiting,
         "sharing_graveyard":graveyard, "sharing_closable":closable_worlds,
-        "sharing_counts":counts, "sharing_busy":busy, "can_manage_sharing":allowed(user,"organization.diplomacy.manage",organization),
+        "sharing_scope":scope, "sharing_counts":counts, "sharing_busy":busy, "can_manage_sharing":allowed(user,"organization.diplomacy.manage",organization),
         "sharing_old_agents":any(w["status"]=="upgrade" for w in waiting), "sharing_metadata":metadata}
 
 

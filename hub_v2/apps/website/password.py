@@ -1,10 +1,23 @@
 """Forgot my password (N-125): Django's one-use links, sent by the owner's SMTP, in the public layout."""
 from django.conf import settings
 from django.contrib.auth import views as auth_views
+from django.contrib.auth.forms import PasswordResetForm
+from django.template import loader
 from django.urls import reverse_lazy
 
 
+class ResetForm(PasswordResetForm):
+    """N-439: the reset link in the look of every e-mail of the hub."""
+
+    def send_mail(self, subject_template_name, email_template_name, context, from_email, to_email, html_email_template_name=None):
+        from apps.notifications.mail import send_mail
+
+        send_mail(loader.render_to_string(subject_template_name, context), loader.render_to_string(email_template_name, context),
+                  from_email, [to_email], user=context["user"], title="Crie uma senha nova", label="Sua conta", site=context.get("base", ""))
+
+
 class ResetRequestView(auth_views.PasswordResetView):
+    form_class = ResetForm
     template_name = "registration/reset_request.html"
     email_template_name = "registration/reset_email.txt"
     subject_template_name = "registration/reset_subject.txt"

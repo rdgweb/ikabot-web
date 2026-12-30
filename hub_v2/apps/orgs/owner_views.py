@@ -1,4 +1,6 @@
 """Minha organização and Minha conta (N-126): what the owner manages, and what each person sets for themselves."""
+from datetime import timedelta
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -296,12 +298,16 @@ def _last_owner(member, new_role: str) -> bool:
 def _send_invite(request, organization, email: str, link: str) -> bool:
     if not settings.EMAIL_READY:
         return False
-    from django.core.mail import send_mail
+    from apps.notifications.mail import one_line, person_name, send_mail
 
-    body = (f"Olá!\n\n{request.user.get_username()} convidou você para a organização {organization.name} no IkaHub.\n\n"
-            f"Para entrar, abra o link abaixo (vale 7 dias e funciona uma vez):\n\n{link}\n\nIkaHub")
+    who, team = one_line(person_name(request.user)), one_line(organization.name)
+    body = (f"{who} convidou você para a organização {team} no IkaHub.\n\n"
+            f"• Organização: {team}\n• Convite de: {who}\n"
+            f"• Vale até: {timezone.localtime(timezone.now() + timedelta(days=7)):%d/%m/%Y}\n\n"
+            f"Entrar na organização:\n{link}\n\nO link funciona uma vez.")
     try:
-        send_mail(f"Convite para {organization.name} no IkaHub", body, None, [email])
+        send_mail(f"Convite para {team} no IkaHub", body, None, [email], title=f"{who} convidou você",
+                  label="Convite", organization=team, site=link.split("/convite/")[0])
         return True
     except Exception:  # noqa: BLE001 - the link is shown instead
         return False

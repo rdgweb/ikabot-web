@@ -40,13 +40,22 @@ class PiracyDetailTests(SimpleTestCase):
 
 class TravelTests(SimpleTestCase):
     def test_merchant_trip_matches_the_measured_transports(self):
-        self.assertEqual(travel.journey_seconds(1, 60), 600)
-        self.assertEqual(travel.journey_seconds(0, 60), 300)
+        self.assertEqual(travel.journey_seconds(1, 60), 1200)
+        self.assertEqual(travel.journey_seconds(0, 60), 600)
+
+    def test_n379_the_origins_archive_shortens_the_trip(self):
+        # (distance squared, archive level, seconds the game showed), 27-30/12/2026
+        for squared, level, real in ((2, 28, 1698), (8, 12, 3254), (10, 28, 3356), (13, 20, 3951), (17, 16, 4551), (18, 20, 4594),
+                                     (25, 17, 5458), (25, 28, 5167), (100, 24, 9494), (122, 24, 10381), (193, 28, 12407),
+                                     (200, 24, 13005), (229, 24, 13840), (377, 16, 19019), (338, 0, 22062)):
+            self.assertAlmostEqual(travel.journey_seconds(squared ** 0.5, 60, level) / real, 1, delta=0.014)
+        self.assertEqual(travel.archive_level({"buildings": [{"building": "port", "level": 30}, {"building": "marineChartArchive", "level": 21}]}), 21)
+        self.assertEqual(travel.archive_level({}), 0)
 
     def test_troops_go_at_their_slowest_unit(self):
         self.assertAlmostEqual(travel.troops_journey(16.97, [305, 303]), 20365, delta=5)   # the raid of 07/11
         self.assertEqual(travel.troops_journey(30, [303]), 24000)                          # hoplites (90)
         self.assertEqual(travel.troops_journey(30, [303, 309]), 72000)                     # a balloon (30)
-        self.assertEqual(travel.fleet_journey(30, [210, 215]), 36000)      # mortar ship (30)
+        self.assertEqual(travel.fleet_journey(30, [210, 215]), 72000)      # mortar ship (30), on the same base
         self.assertEqual(travel.human(36000), "10h")
         self.assertEqual(travel.human(5400), "1h30")

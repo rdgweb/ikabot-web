@@ -49,9 +49,36 @@ def _miracle_rules(job: Job) -> dict:
     rules = agent_rules(getattr(organization, "organization", None))
     if job.action_code == 1008:
         return {key: rules[key] for key in ("troop_miracles", "fleet_miracles")}
-    rules.pop("troop_miracles")
-    rules.pop("fleet_miracles")
+    raid_miracles = {*rules.pop("troop_miracles"), *rules.pop("fleet_miracles")}
+    if POSEIDON in raid_miracles and POSEIDON in rules["speed_miracles"] and _raid_needs_speed(job.game_account_id):
+        rules["speed_miracles"] = [name for name in rules["speed_miracles"] if name != POSEIDON]
     return rules
+
+
+POSEIDON = "Templo de Poseidon"
+LONG_RAID_SECONDS = 30 * 60
+
+
+def _raid_needs_speed(game_account_id) -> bool:
+    """N-434: a shipment does not spend Poseidon while the character has a raid that sails for long. The temple takes
+    from 5 h to a day to regenerate, and one crossing of the raid is worth more than a shipment. A raid next door (a few
+    minutes away) gains nothing with it, so the shipment keeps it."""
+    from .raid_ships import ACTIVE, _inputs
+
+    if not game_account_id:
+        return False
+    for raw in Job._base_manager.filter(game_account_id=game_account_id, action_code=1008, status__in=ACTIVE
+                                        ).values_list("inputs_json", flat=True):
+        raid = _inputs(raw)
+        if (raid.get("_phase") or "send") == "send" and (raid.get("raid_paused") or raid.get("raid_skip")):
+            continue
+        try:
+            trip = int(float(raid.get("_travel_seconds") or 0))
+        except (TypeError, ValueError):
+            trip = 0
+        if not trip or trip >= LONG_RAID_SECONDS:          # not sailed yet: it may be a long one
+            return True
+    return False
 
 
 def build_payload(job: Job) -> dict:

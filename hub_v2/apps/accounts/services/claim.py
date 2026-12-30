@@ -47,7 +47,7 @@ def state(account) -> dict:
 
 
 def send(account, user, base_url: str) -> tuple[bool, str]:
-    from django.core.mail import send_mail
+    from apps.notifications.mail import send_mail
 
     holder = held_by(account)
     email = owner_email(account, holder)
@@ -64,10 +64,12 @@ def send(account, user, base_url: str) -> tuple[bool, str]:
                                         requested_by=user if getattr(user, "pk", None) else None, expires_at=now + VALID_FOR)
     try:
         send_mail("Confirme a sua conta no IkaHub",
-                  "Olá!\n\nA sua conta do GameForge foi cadastrada de novo no IkaHub, e ela já estava em uso em outro cadastro.\n\n"
-                  f"Se foi você, confirme no link abaixo (vale 24 horas e funciona uma vez):\n\n{base_url}/confirmar-conta/{token}/\n\n"
-                  "Depois de confirmar, a conta passa a funcionar no cadastro novo e fica pausada no anterior.\n\n"
-                  "Se não foi você, não confirme e troque a senha do GameForge: alguém entrou na sua conta.\n\nIkaHub", None, [email])
+                  "Sua conta do GameForge foi cadastrada de novo no IkaHub, e ela já estava em uso em outro cadastro.\n\n"
+                  f"• Conta: {masked(email)}\n• Pedido em: {timezone.localtime(now):%d/%m/%Y às %H:%M}\n• Vale até: {timezone.localtime(now + VALID_FOR):%d/%m/%Y às %H:%M}\n\n"
+                  "Foi você? Confirme: a conta passa a funcionar no cadastro novo e fica pausada no anterior.\n\n"
+                  f"Confirmar minha conta:\n{base_url}/confirmar-conta/{token}/\n\n"
+                  "Não foi você? Não confirme e troque a senha do GameForge: alguém entrou na sua conta.",
+                  None, [email], label="Sua conta do jogo", title="Esta conta é sua?", site=base_url)
     except Exception:  # noqa: BLE001
         claim.delete()
         logger.warning("Claim e-mail of account %s failed", account.pk, exc_info=True)

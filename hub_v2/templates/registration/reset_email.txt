@@ -1,9 +1,9 @@
-Olá, {{ user.get_username }}!
+{% autoescape off %}Recebemos um pedido para criar uma senha nova na sua conta do IkaHub.
 
-Recebemos um pedido para criar uma senha nova na sua conta do IkaHub. Abra o link abaixo (vale 2 horas e funciona uma vez):
+• Usuário: {{ user.get_username }}
+• O link vale: 2 horas, uma vez
 
+Criar senha nova:
 {{ base }}{% url 'password-reset-confirm' uidb64=uid token=token %}
 
-Se não foi você, ignore este e-mail: a senha atual continua valendo.
-
-IkaHub
+Se não foi você, ignore este e-mail: a senha atual continua valendo.{% endautoescape %}

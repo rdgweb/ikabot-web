@@ -254,10 +254,10 @@ class SignupView(View):
     def post(self, request, lang):
         from django.contrib.auth import get_user_model
         from django.contrib.auth.password_validation import validate_password
-        from django.core.mail import send_mail
 
         from apps.audit.services import client_ip, record
         from apps.orgs.services import register, signup_token
+        from apps.users.account_services import send_signup_mail
 
         if lang not in C.LANGS:
             raise Http404()
@@ -310,7 +310,7 @@ class SignupView(View):
             return render(request, "website/signup.html", _context(request, lang, "signup", t=t, errors=[t["error_email_used"]], form=form), status=400)
         link = f"{site_url(request)}/conta/confirmar/{signup_token(user, form['organization'], lang)}/"
         try:
-            send_mail(t["mail_subject"], t["mail_body"].format(name=user.get_username(), link=link), None, [user.email])
+            send_signup_mail(user, form["organization"], link, lang)
         except Exception:  # noqa: BLE001 - the person can sign up again; the half account is removed
             logger.exception("Sign-up e-mail could not be sent")
             user.delete()

@@ -1,7 +1,7 @@
 /* The page polls saved facts; game reads and treaty changes remain explicit POSTs. */
 window.ipSharingPanel = function () {
   return {
-    tab: 'all', search: '', counts: {active: 0, pending: 0, attention: 0},
+    tab: 'all', search: '', world: '', counts: {active: 0, pending: 0, attention: 0},
     requesting: false, syncing: false, limited: false, syncLabel: 'Revisão semestral', connectionError: false, hasRecords: false,
     _timer: null, _lastSync: 0, _operations: {}, _destroyed: false, _writing: false, _beforeSwap: null, _pendingWrites: [], _root: null, _results: null, _needsSync: false,
     init() {
@@ -26,7 +26,7 @@ window.ipSharingPanel = function () {
     },
     normalize(value) { return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); },
     matches(data) {
-      return (this.tab === 'all' || data.category === this.tab)
+      return (this.tab === 'all' || data.category === this.tab) && (!this.world || data.world === this.world)
         && this.normalize(data.search).includes(this.normalize(this.search));
     },
     visibleCount() { return [...(this._results?.querySelectorAll('[data-share-row]') || [])].filter(row => this.matches(row.dataset)).length; },

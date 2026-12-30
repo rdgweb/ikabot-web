@@ -24,8 +24,10 @@
       {# N-297: the addresses each account left through, and the crossings between owners #}
       <a href="{% url 'diplomacy:ip-history' %}" class="btn btn-sm btn-secondary"><i class="bi bi-clock-history"></i> Histórico{% if ip_history_alerts %} <span class="ip-share-count" style="background:var(--b-b91c1c, #b91c1c);color:#fff;">{{ ip_history_alerts }}</span>{% endif %}</a>
     </div>
+    {% if sharing_scope.worlds|length > 1 %}<select class="filter-select ip-share-worlds" aria-label="Mundo" x-model="world"><option value="">Todos os mundos</option>{% for w in sharing_scope.worlds %}<option value="{{ w }}">{{ w|world }}</option>{% endfor %}</select>{% endif %}
     <label class="ip-share-search"><i class="bi bi-search" aria-hidden="true"></i><input type="search" class="filter-input" placeholder="Buscar jogador" aria-label="Buscar jogador" x-model.debounce.150ms="search"></label>
   </div>
+  <div class="ip-share-scope"><i class="bi bi-people"></i> <b>{{ sharing_scope.on }}</b> personage{{ sharing_scope.on|pluralize:"m,ns" }} ativo{{ sharing_scope.on|pluralize }}{% if sharing_scope.off_total %} <span class="ip-share-out">fora, inativos ou bloqueados</span>{% for w, n in sharing_scope.off %}<span class="ip-share-clue">{{ w|world }} <b>{{ n }}</b></span>{% endfor %}{% endif %}</div>
   <div id="ip-sharing-results" x-ref="results">
     {% include "diplomacy/partials/ip_sharing_panel.html" %}
   </div>

@@ -22,6 +22,7 @@ from services.resource_transport import incoming_cargo_to_city
 from services.island_donation import extract_city_data
 from services.gold_income import net_gold_income
 from services.route_time import shipment_seconds, travel_seconds as route_travel_seconds
+from services.action_points import give_back_finished, seconds_to_next_point
 
 logger = logging.getLogger(__name__)
 
@@ -955,7 +956,10 @@ def _merge_build_options_for_city(city: dict[str, Any], raw_options: list[dict[s
 class _SnapshotMixin:
     def _get_snapshot(self, job_id: str, game_account_id: str) -> dict[str, Any] | None:
         try:
-            return self.hub.get_snapshot(game_account_id=game_account_id)
+            snapshot = self.hub.get_snapshot(game_account_id=game_account_id)
+            give_back_finished(snapshot)
+            self._trips_snapshot = snapshot
+            return snapshot
         except Exception as exc:
             self.log(job_id, "warn", f"Nao foi possivel obter snapshot: {exc}")
             return None
@@ -3089,7 +3093,9 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                 # N-437: another city has it and only lacks action points; buying now would pay for what is coming
                 self._last_missing_skip_reason = None
                 self._last_arrival_seconds = self._uncovered_wait(cities, city, missing)
-                return TRANSPORT_RECHECK_SECONDS, False, {"resource_wait_reason": "donor_action_points"}, False
+                back = seconds_to_next_point(getattr(self, "_trips_snapshot", None), self._resting_donor_ids)
+                wait = max(MIN_RECHECK_SECONDS, min(TRANSPORT_RECHECK_SECONDS, back or TRANSPORT_RECHECK_SECONDS))
+                return wait, False, {"resource_wait_reason": "donor_action_points"}, False
 
             donor_wait = self._estimate_donor_wait_seconds(
                 cities=cities,
@@ -3757,6 +3763,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                    and self._score_donor_candidate(city, transport_need, reserved_by_city) > 0]
         if resting:
             self._resting_donors = [_city_name(city) for city in resting]
+            self._resting_donor_ids = [str(city.get("id")) for city in resting]
             self.log(job_id, "info", f"{target_name}: {', '.join(self._resting_donors)} sem pontos de ação; não envia agora")
             cities = [city for city in cities if not _out_of_action_points(city)]
         remaining_need = dict(transport_need)

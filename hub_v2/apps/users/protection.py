@@ -94,11 +94,11 @@ def login_target(typed):
     return user
 
 
-def _send_lock_mail(email, subject, text):
-    from django.core.mail import send_mail
+def _send_lock_mail(email, subject, text, name=""):
+    from apps.notifications.mail import send_mail
 
     try:
-        send_mail("IkaHub · " + subject, text, None, [email], fail_silently=True)
+        send_mail("IkaHub · " + subject, text, None, [email], name=name, title=subject, label="Segurança", tone="alert")
     except Exception:  # noqa: BLE001 - the lock holds either way
         logger.warning("Could not send the login lock notice", exc_info=True)
 
@@ -114,21 +114,25 @@ def alert_owner(user, *, account_wide, minutes, attempts, ip):
     if not cache.add(f"auth:mailed:{kind}:{user.pk}", 1, minutes * 60):
         return
     when = timezone.localtime()
-    where = f", a partir do IP {ip}" if public_ip(ip) and not account_wide else ""
+    from apps.notifications.mail import person_name
+
+    site = settings.SITE_URL or settings.HUB_PUBLIC_URL
+    where = f"\n• IP: {ip}" if public_ip(ip) and not account_wide else ""
+    facts = f"• Tentativas: {attempts}\n• Última: {when:%d/%m/%Y às %H:%M}{where}\n• Bloqueio: {minutes} minutos"
+    link = f"\n\nRever a segurança da conta:\n{site}/conta/?tab=security" if site else ""
     if account_wide:
         subject = "Muitas tentativas de entrar na sua conta"
-        text = (f"Houve {attempts} tentativas erradas de entrar na sua conta, de lugares diferentes, até {when:%d/%m/%Y às %H:%M}.\n\n"
+        text = (f"Alguém tentou entrar na sua conta, de lugares diferentes, com a senha ou o código errado.\n\n{facts}\n\n"
                 f"Por segurança, novos navegadores ficam sem entrar por {minutes} minutos. "
                 "Os navegadores onde você já entrou antes continuam funcionando normalmente.\n\n"
-                "Se não foi você, troque a senha e ative a verificação em duas etapas em Minha conta.")
+                f"Se não foi você, troque a senha e ative a verificação em duas etapas.{link}")
     else:
         subject = "Acesso bloqueado por segurança"
-        text = (f"Houve {attempts} tentativas seguidas de entrar na sua conta com a senha ou o código errado "
-                f"(última em {when:%d/%m/%Y às %H:%M}{where}).\n\n"
+        text = (f"Alguém tentou entrar na sua conta com a senha ou o código errado.\n\n{facts}\n\n"
                 f"Esse local ficou sem poder tentar por {minutes} minutos. "
                 "Você continua entrando normalmente de outro lugar e dos navegadores onde já entrou antes.\n\n"
-                "Se não foi você, troque a senha e considere ativar a verificação em duas etapas em Minha conta.")
-    threading.Thread(target=_send_lock_mail, args=(user.email, subject, text), daemon=True).start()
+                f"Se não foi você, troque a senha e ative a verificação em duas etapas.{link}")
+    threading.Thread(target=_send_lock_mail, args=(user.email, subject, text, person_name(user)), daemon=True).start()
 
 
 # -- known browsers: where the owner already got in keeps working while someone else is locked out ---------------

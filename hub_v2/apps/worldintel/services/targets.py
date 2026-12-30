@@ -50,8 +50,9 @@ def _defense(data_json) -> tuple[int, int, list]:
     return troops, ships, sorted(units, key=lambda u: (u["naval"], -u["count"]))
 
 
-def _own_cities(organization, server_id: str) -> list[tuple[int, int, str, str, str, str]]:
-    """(x, y, city name, account name, game account id, city id) of every city of the organization on that server."""
+def _own_cities(organization, server_id: str) -> list[tuple[int, int, str, str, str, str, int]]:
+    """(x, y, city name, account name, game account id, city id, Sea Chart Archive level) of every city of the organization on that server."""
+    from apps.espionage.services.travel import archive_level
     from apps.game.models import AccountSnapshot
     from apps.jobs.services.eligibility import enabled_game_accounts
 
@@ -64,7 +65,7 @@ def _own_cities(organization, server_id: str) -> list[tuple[int, int, str, str, 
         for city in cities or []:
             if isinstance(city, dict) and str(city.get("id") or "").isdigit() and city.get("x") is not None and city.get("y") is not None:
                 out.append((int(city["x"]), int(city["y"]), str(city.get("name") or ""), str(name or ""), str(ga_id),
-                            str(city.get("id") or "")))
+                            str(city.get("id") or ""), archive_level(city)))
     return out
 
 
@@ -76,8 +77,8 @@ def _accounts_by_trip(own, target) -> list[dict]:
 
     by_account: dict[str, list] = {}
     names = {}
-    for x, y, city_name, account, ga_id, city_id in own:
-        trip = travel.journey_seconds(math.dist((x, y), target), 60, travel.TROOPS_JOURNEY_BASE)
+    for x, y, city_name, account, ga_id, city_id, archive in own:
+        trip = travel.journey_seconds(math.dist((x, y), target), 60, archive)
         by_account.setdefault(ga_id, []).append({"city_id": city_id, "city": city_name, "trip": trip,
                                                  "trip_human": travel.human(trip)})
         names[ga_id] = account

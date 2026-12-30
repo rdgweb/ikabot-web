@@ -126,7 +126,8 @@ class TradePickerTests(TestCase):
             content_type="application/json", HTTP_X_AGENT_TOKEN="test-agent-token", HTTP_X_AGENT_NODE_ID=str(self.node.pk))
 
     def test_sailing_time(self):
-        self.assertEqual((sail_seconds(0), sail_seconds(1), sail_seconds(12)), (300, 600, 7200))
+        self.assertEqual((sail_seconds(0), sail_seconds(1), sail_seconds(12)), (600, 1200, 14400))
+        self.assertLess(sail_seconds(12, 20), sail_seconds(12))
         self.assertEqual((sail_label(300), sail_label(600), sail_label(7200), sail_label(5400)), ("5min", "10min", "2h00", "1h30"))
 
     def test_cities_grouped_by_account_with_luxury_coordinates_and_hours(self):
@@ -138,8 +139,8 @@ class TradePickerTests(TestCase):
         row = public_market_overview(resource_idx=2)["offers"][0]
         groups = [(g["account"], [(t["city"], t["coords"], t["luxury"], t["sail"]) for t in g["options"]])
                   for g in row.trade_groups]
-        self.assertEqual(groups, [("Alfa", [("Vila", "50:10", 4, "10min")]),
-                                  ("Beta", [("Ilha", "40:10", 3, "30min"), ("Porto", "33:10", 1, "2h00")])])
+        self.assertEqual(groups, [("Alfa", [("Vila", "50:10", 4, "20min")]),
+                                  ("Beta", [("Ilha", "40:10", 3, "1h00"), ("Porto", "33:10", 1, "4h00")])])
         self.assertEqual(row.trade_default["city"], "Vila")       # the nearest is the default
         html = self.client.get(reverse("market:public-market"), {"resource": 2}).content.decode()
         self.assertIn('class="mk-tp-list"', html)

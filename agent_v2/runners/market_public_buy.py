@@ -24,6 +24,7 @@ import time
 from typing import Any
 
 from core.runner_registry import register_runner
+from services.action_points import wait_for_point
 from runners.base import RunnerResult
 from runners.market import RESOURCE_INPUT_KEYS, RESOURCE_LABELS, InternalMarketBuyRunner
 from sessions.game_session_service import LoginCooldownActive
@@ -433,7 +434,8 @@ class PublicMarketBuyRunner(InternalMarketBuyRunner):
                     if tries > ACTION_POINTS_MAX_RETRIES:
                         out.update(stop=f"{buyer_name} sem pontos de ação há horas", stop_status="failed")
                         break
-                    out["wait"] = min(ACTION_POINTS_MAX_WAIT_SECONDS, 600 * 2 ** (tries - 1))
+                    out["wait"] = wait_for_point(self.hub, self._ga_id, buyer_city_id,
+                                                 min(ACTION_POINTS_MAX_WAIT_SECONDS, 600 * 2 ** (tries - 1)))
                     out["action_points"] = tries
                     self.log(jid, "warn", f"Mercado geral: {buyer_name} sem pontos de ação; nada foi comprado agora. "
                              f"Nova tentativa em {out['wait'] // 60} min ({tries}/{ACTION_POINTS_MAX_RETRIES})")

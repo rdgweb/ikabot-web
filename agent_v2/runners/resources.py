@@ -27,6 +27,7 @@ from sessions.game_session_service import LoginCooldownActive
 from services.island_donation import fetch_city_context
 from services.production_views import ProductionViewError, LuxuryResearchRequired, production_template
 from services.route_time import remember_route
+from services.action_points import give_back_finished, wait_for_point
 from services.resource_transport import (
     PortBlockedError,
     is_game_flag_set,
@@ -486,7 +487,7 @@ class SendResourcesRunner(BaseRunner):
             planned = distribution_route or bool(inputs.get("construction_support"))   # its plan is made again
             tries = _to_int(inputs.get("_no_points_tries"), 0, 0)
             if no_points and not planned and tries < ACTION_POINTS_TRIES:
-                wait_seconds = ACTION_POINTS_WAITS[min(tries, len(ACTION_POINTS_WAITS) - 1)]
+                wait_seconds = wait_for_point(self.hub, ga_id, from_city, ACTION_POINTS_WAITS[min(tries, len(ACTION_POINTS_WAITS) - 1)])
                 self.log(
                     jid,
                     "warn",
@@ -1995,7 +1996,9 @@ class DistributeResourcesRunner(BaseRunner):
 
     def _get_snapshot(self, job_id: str, game_account_id: str) -> dict[str, Any] | None:
         try:
-            return self.hub.get_snapshot(game_account_id=game_account_id)
+            snapshot = self.hub.get_snapshot(game_account_id=game_account_id)
+            give_back_finished(snapshot)
+            return snapshot
         except Exception as exc:
             self.log(job_id, "warn", f"Falha ao buscar snapshot atual: {exc}")
             return None

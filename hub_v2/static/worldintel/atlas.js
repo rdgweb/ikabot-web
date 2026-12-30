@@ -184,8 +184,9 @@
   }
 
   const dist = i => origin ? Math.hypot(i.x - origin.x, i.y - origin.y) : 0,
-    seconds = i => i === origin ? 0 : Math.max(300, Math.ceil(dist(i) * num('mode') / Math.max(1, num(
-      'speed')))),
+    /* N-379: the same rule as espionage/services/travel.py (archive = Sea Chart Archive of the origin) */
+    archive = d => num('archive') > 0 && d >= 2 ? 1 / (1 + 0.02637 * num('archive') ** 1.053 * d / (d + 20.107)) : 1,
+    seconds = i => i === origin ? 0 : Math.ceil(dist(i) * 72000 / Math.max(1, num('speed')) * archive(dist(i))),
     duration = t => [Math.floor(t / 3600), Math.floor(t / 60) % 60, t % 60].map(v => String(v).padStart(2,
       '0')).join(':'),
     match = (i, p) => fold([p.name, p.city, p.tag].join(' ')).includes(fold(val('q').trim()));

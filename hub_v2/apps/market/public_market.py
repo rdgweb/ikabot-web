@@ -65,11 +65,11 @@ def _cities_by_account() -> dict:
     return out
 
 
-def sail_seconds(distance: int) -> int:
-    """One way for a merchant ship: 600 s per map unit, 300 s on the same island (as the game counts it)."""
+def sail_seconds(distance: int, archive: int = 0) -> int:
+    """One way for a merchant ship leaving a city with that Sea Chart Archive (as the game counts it)."""
     from apps.espionage.services.travel import journey_seconds
 
-    return journey_seconds(max(0, _int(distance)), 60)
+    return journey_seconds(max(0, _int(distance)), 60, archive)
 
 
 def sail_label(seconds: int) -> str:
@@ -246,7 +246,9 @@ def _trade_url(offer: PublicMarketOffer, sighting: PublicMarketOffer) -> str:
 def _city_bits(city: dict | None, distance: int) -> dict:
     city = city or {}
     x, y = city.get("x"), city.get("y")
-    seconds = sail_seconds(distance)
+    from apps.espionage.services.travel import archive_level
+
+    seconds = sail_seconds(distance, archive_level(city))
     return {
         "luxury": _int(city.get("tradegood")),
         "coords": f"{x}:{y}" if x not in (None, "") and y not in (None, "") else "",

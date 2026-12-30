@@ -37,13 +37,15 @@ def _load():
     for name in ("_parse_free_transporters", "_parse_ship_capacity", "_parse_transport_times",
                  "estimate_incoming_transport_wait_seconds", "fetch_city_state"):
         setattr(transport, name, lambda *a, **k: None)
+    services = types.ModuleType("services")
+    services.__path__ = [str(ROOT / "services")]          # N-437: action_points is pure arithmetic, the real one
     sessions = types.ModuleType("sessions.game_session_service")
     sessions.LoginCooldownActive = type("LoginCooldownActive", (Exception,), {})
     stubs = {"core": core_pkg, "core.runner_registry": registry,
              "game_client": types.ModuleType("game_client"), "game_client.actions": types.ModuleType("game_client.actions"),
              "game_client.actions.market": market_actions, "game_client.parsers": types.ModuleType("game_client.parsers"),
              "game_client.parsers.html_parser": html_parser, "runners": types.ModuleType("runners"),
-             "runners.base": base, "services": types.ModuleType("services"),
+             "runners.base": base, "services": services,
              "services.resource_transport": transport, "sessions": types.ModuleType("sessions"),
              "sessions.game_session_service": sessions}
     saved = {name: sys.modules.get(name) for name in [*stubs, "runners.market"]}

@@ -248,7 +248,7 @@ class PagesTests(TestCase):
     def test_filters_and_actions_only_redraw_the_board(self):
         html = self.client.get("/proxy/").content.decode()
         self.assertIn('id="px-board" hx-target="#px-board" hx-select="#px-board"', html)
-        self.assertIn('hx-get="/proxy/?tab=free&amp;org=&amp;lobby="', html)
+        self.assertIn('hx-get="/proxy/?tab=free"', html)
         # the tabs redraw only the table; the page keeps its height while the list is shorter
         self.assertIn('id="px-table" class="px-card"', html)
         self.assertIn('hx-target="#px-table" hx-select="#px-table" hx-indicator="#px-table"', html)

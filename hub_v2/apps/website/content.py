@@ -302,15 +302,16 @@ SIGNUP = {
         "error_password": "As senhas não conferem.", "error_terms": "É preciso aceitar os termos.",
         "error_rate": "Muitos cadastros deste endereço. Tente de novo mais tarde.", "error_send": "Não conseguimos enviar o e-mail agora. Tente de novo em instantes.",
         "mail_subject": "Confirme sua conta no IkaHub",
-        "mail_body": """Olá, {name}!
+        "mail_title": "Falta só confirmar", "mail_label": "Boas-vindas", "mail_team": "Organização",
+        "mail_body": """Sua conta no IkaHub está pronta. Confirme o e-mail para começar o teste grátis.
 
-Para ativar sua conta no IkaHub, abra o link abaixo (vale 48 horas):
+• Usuário: {name}{team}
+• O link vale: 48 horas
 
+Ativar minha conta:
 {link}
 
-Se não foi você, ignore este e-mail.
-
-IkaHub""",
+Se não foi você, ignore este e-mail.""",
     },
     "en": {
         "title": "Create a free account", "lead": "7 free days, up to 4 sub-accounts, no card. Then pick a tier.",
@@ -326,14 +327,15 @@ IkaHub""",
         "error_password": "The passwords do not match.", "error_terms": "You need to accept the terms.",
         "error_rate": "Too many sign-ups from this address. Try again later.", "error_send": "We could not send the email right now. Try again shortly.",
         "mail_subject": "Confirm your IkaHub account",
-        "mail_body": """Hi, {name}!
+        "mail_title": "One step left", "mail_label": "Welcome", "mail_team": "Organization",
+        "mail_body": """Your IkaHub account is ready. Confirm your email to start the free trial.
 
-To activate your IkaHub account, open the link below (valid for 48 hours):
+• Username: {name}{team}
+• Link valid for: 48 hours
 
+Activate my account:
 {link}
 
-If this was not you, ignore this email.
-
-IkaHub""",
+If this was not you, ignore this email.""",
     },
 }

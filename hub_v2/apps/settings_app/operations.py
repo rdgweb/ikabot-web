@@ -6,7 +6,6 @@ from datetime import timedelta
 from django import forms
 from django.conf import settings
 from django.core.cache import cache
-from django.core.mail import send_mail
 from django.contrib import messages
 from django.db import connection
 from django.http import Http404, HttpResponse
@@ -15,6 +14,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET
 
 from apps.audit.services import record
+from apps.notifications.mail import send_mail
 from .models import AppSetting
 from .retention_views import StaffOnly
 from django.views import View
@@ -65,7 +65,9 @@ class PolicyView(StaffOnly, View):
                 messages.error(request, "Configure o SMTP e confirme seu próprio e-mail antes do teste.")
             elif cache.add("ops:test-mail", True, 60):
                 try:
-                    sent = send_mail("Teste do Hub", "O Hub enviou este teste de configuração.", None, [request.user.email])
+                    sent = send_mail("Teste do Hub", "O envio de e-mail está funcionando.\n\n"
+                                     f"• Enviado em: {timezone.localtime():%d/%m/%Y às %H:%M}\n• Para: {request.user.email}",
+                                     None, [request.user.email], user=request.user, label="Teste de envio", tone="win")
                 except Exception:
                     sent = False
                 record("service.mail_test", user=request.user, result="ok" if sent else "failed")

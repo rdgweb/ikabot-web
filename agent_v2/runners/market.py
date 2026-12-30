@@ -16,6 +16,7 @@ from core.runner_registry import register_runner
 from game_client.actions.market import BuyAction, CreateOfferAction
 from game_client.parsers.html_parser import GamePageParser
 from runners.base import BaseRunner, RunnerResult
+from services.action_points import wait_for_point
 from services.resource_transport import (
     _parse_free_transporters,
     _parse_ship_capacity,
@@ -654,6 +655,7 @@ class InternalMarketBuyRunner(BaseRunner):
                 return transporter_wait
             action_points_wait = self._maybe_reschedule_for_action_points(
                 jid=jid, inputs=inputs, order_id=str(order_id), buyer_city_name=str(buyer_city_name), exc_str=exc_str,
+                ga_id=str(ga_id or ""),
             )
             if action_points_wait is not None:
                 return action_points_wait
@@ -968,6 +970,7 @@ class InternalMarketBuyRunner(BaseRunner):
         order_id: str,
         buyer_city_name: str,
         exc_str: str,
+        ga_id: str = "",
     ) -> RunnerResult | None:
         """N-245: the game refused the buy because the buying city has no action point left. Nothing was bought, so the
         same order waits for a point to come back (a mission of that city ending) instead of failing — a failed order
@@ -984,7 +987,8 @@ class InternalMarketBuyRunner(BaseRunner):
             except Exception as fail_exc:
                 self.log(jid, "warn", f"[Order {order_id}] Falha ao marcar ordem como failed: {fail_exc}")
             return None
-        delay = min(self._ACTION_POINTS_MAX_WAIT_SECONDS, 600 * 2 ** (tries - 1))
+        delay = wait_for_point(self.hub, ga_id, inputs.get("buyer_city_id"),
+                               min(self._ACTION_POINTS_MAX_WAIT_SECONDS, 600 * 2 ** (tries - 1)))
         retry_inputs = dict(inputs)
         retry_inputs["action_points_retry_count"] = tries
         self.hub.reschedule_job(jid, delay_seconds=delay, inputs=retry_inputs)

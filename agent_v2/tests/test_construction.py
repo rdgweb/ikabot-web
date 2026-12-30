@@ -48,6 +48,7 @@ def _load_city_runner_module():
     sessions_pkg.game_session_service = game_session_service
 
     services_pkg = types.ModuleType("services")
+    services_pkg.__path__ = [str(ROOT / "services")]          # N-437: action_points is pure arithmetic, the real one
     resource_transport = types.ModuleType("services.resource_transport")
     resource_transport.account_ship_capacity = lambda *_args, **_kwargs: (500, 50000)   # N-347
     resource_transport.fetch_city_state = lambda *_args, **_kwargs: None   # N-347

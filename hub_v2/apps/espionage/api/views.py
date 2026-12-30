@@ -912,15 +912,16 @@ class ScanRaidAlertsView(APIView):
                 if report.target_x is None or report.target_y is None:
                     return "?"
                 snap = AccountSnapshot.objects.filter(game_account_id=choice["ga_id"]).only("cities").first()
-                source = next(((int(c["x"]), int(c["y"])) for c in ((snap.cities if snap else None) or [])
+                source = next((c for c in ((snap.cities if snap else None) or [])
                                if str(c.get("id")) == str(choice["source_city_id"]) and c.get("x") is not None), None)
                 if source is None:
                     return "?"
-                distance = travel.island_distance(source, (report.target_x, report.target_y))
-                text = f"~{travel.human(travel.troops_journey(distance, (choice.get('recommended') or {}).keys()))} (tropas)"
+                distance = travel.island_distance((int(source["x"]), int(source["y"])), (report.target_x, report.target_y))
+                archive = travel.archive_level(source)
+                text = f"~{travel.human(travel.troops_journey(distance, (choice.get('recommended') or {}).keys(), archive))} (tropas)"
                 fleet = (choice.get("recommended_fleet") or {}).keys()
                 if fleet and choice.get("fleet_can_win") is not False:
-                    text += f" · ~{travel.human(travel.fleet_journey(distance, fleet))} (frota)"
+                    text += f" · ~{travel.human(travel.fleet_journey(distance, fleet, archive))} (frota)"
                 return text
 
             if top:

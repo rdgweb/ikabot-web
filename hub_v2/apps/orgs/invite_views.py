@@ -116,7 +116,7 @@ class InviteManageView(LoginRequiredMixin, View):
             return redirect("invites")
         invite, token = create_invite(email=email, organization_name=name[:120], created_by=request.user)
         link = (settings.SITE_URL or settings.HUB_PUBLIC_URL or request.build_absolute_uri("/").rstrip("/")) + f"/convite/{token}/"
-        sent = _send_beta_invite(email, link, language)
+        sent = _send_beta_invite(email, link, language, invite)
         request.session["invite-link"] = link
         request.session["invite-sent"] = email if sent else ""
         InviteRequest.objects.filter(email__iexact=email, handled_at__isnull=True).update(handled_at=timezone.now())
@@ -128,24 +128,33 @@ class InviteManageView(LoginRequiredMixin, View):
         return redirect("invites")
 
 
-def _send_beta_invite(email: str, link: str, language: str = "pt") -> bool:
+def _send_beta_invite(email: str, link: str, language: str = "pt", invite=None) -> bool:
     """N-219: the beta invitation by e-mail — in Portuguese, or in English for the other languages of the site."""
     if not settings.EMAIL_READY:
         return False
-    from django.core.mail import send_mail
+    from apps.notifications.mail import send_mail
 
-    if (language or "pt").lower().startswith("pt"):
+    pt = (language or "pt").lower().startswith("pt")
+    team, until = (invite.organization_name, timezone.localtime(invite.expires_at)) if invite else ("", None)
+    if pt:
         subject = "Seu convite para o beta do IkaHub"
-        body = ("Olá!\n\nSeu pedido de convite para o beta do IkaHub foi aceito.\n\n"
-                f"Para criar sua conta, abra o link abaixo (vale 7 dias e funciona uma vez):\n\n{link}\n\n"
-                "Ao entrar você vai ler e aceitar os termos do beta.\n\nIkaHub")
+        title, label = "Seu convite chegou", "Beta do IkaHub"
+        facts = "".join(line for line in (f"• Organização: {team}\n" if team else "", f"• Convite para: {email}\n",
+                                          f"• Vale até: {until:%d/%m/%Y às %H:%M}\n" if until else ""))
+        body = (f"Seu pedido de convite para o beta do IkaHub foi aceito.\n\n{facts}\n"
+                f"Criar minha conta:\n{link}\n\n"
+                "O link funciona uma vez. Ao entrar você vai ler e aceitar os termos do beta.")
     else:
         subject = "Your IkaHub beta invitation"
-        body = ("Hello!\n\nYour request for an IkaHub beta invitation was accepted.\n\n"
-                f"To create your account, open the link below (valid for 7 days, works once):\n\n{link}\n\n"
-                "When you sign up you will read and accept the beta terms.\n\nIkaHub")
+        title, label = "Your invitation is here", "IkaHub beta"
+        facts = "".join(line for line in (f"• Organization: {team}\n" if team else "", f"• Invitation for: {email}\n",
+                                          f"• Valid until: {until:%Y-%m-%d %H:%M}\n" if until else ""))
+        body = (f"Your request for an IkaHub beta invitation was accepted.\n\n{facts}\n"
+                f"Create my account:\n{link}\n\n"
+                "The link works once. When you sign up you will read and accept the beta terms.")
     try:
-        send_mail(subject, body, None, [email])
+        send_mail(subject, body, None, [email], title=title, label=label, tone="plan", lang="pt" if pt else "en",
+                  site=link.split("/convite/")[0])
         return True
     except Exception:  # noqa: BLE001 - the link is shown instead
         return False

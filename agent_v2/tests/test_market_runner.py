@@ -48,6 +48,7 @@ def _load_market_runner_module():
     runners_pkg.base = base_mod
 
     services_pkg = types.ModuleType("services")
+    services_pkg.__path__ = [str(ROOT / "services")]          # N-437: action_points is pure arithmetic, the real one
     resource_transport = types.ModuleType("services.resource_transport")
     resource_transport.account_ship_capacity = lambda *_args, **_kwargs: (500, 50000)   # N-347
     resource_transport.incoming_cargo_to_city = lambda *_args, **_kwargs: []   # N-347

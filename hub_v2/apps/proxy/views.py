@@ -34,7 +34,8 @@ class ProxyListView(LoginRequiredMixin, TemplateView):
         full = self.request.GET.get("full") == "1" and self.request.user.is_superuser
         ctx.update(board_context(
             tab=tab if tab in dict(TABS) else "all", org=self.request.GET.get("org", "")[:40],
-            lobby=self.request.GET.get("lobby", "")[:40], full=full,
+            lobby=self.request.GET.get("lobby", "")[:40], full=full, world=self.request.GET.get("world", "")[:20],
+            people=self.request.GET.get("people", "") if self.request.GET.get("people") in ("on", "off") else "",
         ))
         ctx["can_see_full"] = self.request.user.is_superuser
         return ctx

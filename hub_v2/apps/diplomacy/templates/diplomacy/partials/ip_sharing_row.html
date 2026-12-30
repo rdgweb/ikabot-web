@@ -1,16 +1,16 @@
 {% load hub_tags humanize %}
-<article class="ip-share-row {% if suggestion %}ip-share-suggestion{% endif %}" {% if not suggestion %}data-share-row data-category="{{ row.category }}" data-search="{{ row.a.name }} {{ row.b.name }} {{ row.server_id }}" x-show="matches($el.dataset)"{% endif %}>
+<article class="ip-share-row {% if suggestion %}ip-share-suggestion{% endif %}" {% if not suggestion %}data-share-row data-category="{{ row.category }}" data-world="{{ row.server_id }}" data-search="{{ row.a.name }} {{ row.b.name }} {{ row.server_id }}" x-show="matches($el.dataset)"{% endif %}>
   <div class="ip-share-pair">
     <div class="ip-share-portraits" aria-hidden="true"><span>{{ row.a.name|first|upper }}</span><span>{{ row.b.name|first|upper }}</span></div>
     <div class="ip-share-players">
       <div class="ik-pv"><strong>{{ row.a.name }}</strong><i class="bi bi-link-45deg" aria-hidden="true"></i><strong>{{ row.b.name }}</strong></div>
-      <span class="ip-share-world">{{ row.server_id|world }}</span>{% if not row.b.pk %}<span class="ip-share-external">{% if row.b.is_own %}Conta da organização{% else %}Jogador externo{% endif %}</span>{% endif %}
+      <span class="ip-share-world">{{ row.server_id|world }}</span>{% if row.clue %}<span class="ip-share-clue is-{{ row.clue.code }}"><i class="bi {% if row.clue.code == 'ip' %}bi-eye{% elif row.clue.code == 'proxy' %}bi-hdd-network{% else %}bi-cpu{% endif %}"></i> {{ row.clue.label }}{% if row.clue.at %} {{ row.clue.at|date:"d/m" }}{% endif %}</span>{% endif %}{% if not row.b.pk %}<span class="ip-share-external">{% if row.b.is_own %}Conta da organização{% else %}Jogador externo{% endif %}</span>{% endif %}
     </div>
   </div>
   <div class="ip-share-state">
     {% if row.busy and row.operation_current %}<span class="badge badge-info ip-share-status"><i aria-hidden="true" class="bi bi-arrow-repeat ip-share-spin"></i>{{ row.busy_label }}…</span>
     {% else %}<span class="badge ip-share-status {% if row.state == 'active' %}badge-success{% elif row.state == 'incoming' or row.state == 'missing' and row.network_confirmed %}badge-warning{% elif row.state == 'pending' %}badge-info{% else %}badge-secondary{% endif %}"><span class="ip-share-status-dot"></span>{{ row.label }}</span>{% endif %}
-    <span class="ip-share-state-detail">{% if row.state == 'active' %}Ativo na última consulta ao jogo{% elif row.state == 'incoming' %}Recebido por <span class="ik-pv">{{ row.acceptor.name }}</span>{% elif row.state == 'pending' %}Enviado por <span class="ik-pv">{{ row.source.name }}</span>{% elif row.state == 'unknown' and row.last_state %}Último estado: {{ row.last_label }}{% else %}{{ row.evidence }}{% endif %}{% if row.checked_at %}<time class="ip-share-mobile-time" title="{{ row.checked_at|date:'d/m/Y H:i:s' }}"> · {{ row.checked_at|naturaltime }}</time>{% endif %}</span>
+    <span class="ip-share-state-detail">{% if row.state == 'active' %}Ativo na última consulta ao jogo{% elif row.state == 'incoming' %}Recebido por <span class="ik-pv">{{ row.acceptor.name }}</span>{% elif row.state == 'pending' %}Enviado por <span class="ik-pv">{{ row.source.name }}</span>{% elif row.state == 'unknown' and row.last_state %}Último estado: {{ row.last_label }}{% elif row.state == 'missing' %}Sem acordo na última consulta{% else %}Ainda não consultado{% endif %}{% if row.checked_at %}<time class="ip-share-mobile-time" title="{{ row.checked_at|date:'d/m/Y H:i:s' }}"> · {{ row.checked_at|naturaltime }}</time>{% endif %}</span>
     {% if row.close_error %}<span class="ip-share-action-error">Não fechou: {{ row.close_error }}</span>{% endif %}
     {% if row.failed %}<span class="ip-share-action-error">A última ação não foi concluída. O estado anterior foi preservado.</span>{% endif %}
     {% if row.busy and not row.operation_current %}<span class="ip-share-state-detail">Outra operação nesta conta está em andamento.</span>{% endif %}

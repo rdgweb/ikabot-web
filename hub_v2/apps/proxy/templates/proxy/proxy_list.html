@@ -44,6 +44,13 @@
   .px-pos .n { width:22px; height:22px; border-radius:7px; display:grid; place-items:center; font-size:11px; font-weight:700; background:var(--b-4f86b9-120, rgba(79,134,185,.12)); color:var(--t-2f5f8a, #2f5f8a); }
   .px-pos.empty { color:var(--t-9ca3af, #9ca3af); }
   .px-pos.empty .n { background:var(--b-9ca3af-150, rgba(156,163,175,.15)); color:var(--t-9ca3af, #9ca3af); }
+  .px-scope { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:-6px 0 12px; font-size:12px; color:var(--t-8a7b66, #8a7b66); }
+  .px-scope a { text-decoration:underline; }
+  .px-worlds { display:flex; flex-wrap:wrap; gap:4px; margin:-2px 0 6px; }
+  .px-world { font-size:11px; padding:2px 8px; border-radius:8px; background:var(--b-16a34a-120, rgba(22,163,74,.12)); color:var(--t-15803d, #15803d); }
+  .px-world.off { background:var(--b-9ca3af-180, rgba(156,163,175,.18)); color:var(--t-4b5563, #4b5563); }
+  .px-treaty { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:6px; padding:5px 0 1px; border-top:1px dashed var(--ik-line); font-size:12px; color:var(--t-2b2117, #2b2117); }
+  .px-alert.past { opacity:.85; border-color:var(--ik-line); background:var(--b-fffdf8, #fffdf8); }
   .px-foot { margin-top:6px; font-size:11px; color:var(--t-8a7b66, #8a7b66); }
   .px-grp { font-size:10px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--t-8a7b66, #8a7b66); margin:6px 0 3px; }
   .px-row { display:grid; grid-template-columns:10px minmax(0,1fr) auto auto; gap:8px; align-items:center; font-size:12px; padding:3px 0; }
@@ -102,7 +109,7 @@
   <div class="px-acts ik-responsive-actions">
     <div x-data="{ filterOpen: false }" class="relative">
       <button @click="filterOpen = !filterOpen" class="btn btn-secondary btn-sm relative" type="button">
-        <i class="bi bi-funnel"></i> Filtros{% if org or lobby %}<span class="filter-badge"></span>{% endif %}
+        <i class="bi bi-funnel"></i> Filtros{% if org or lobby or world or people %}<span class="filter-badge"></span>{% endif %}
       </button>
       <div x-show="filterOpen" x-cloak @click.away="filterOpen = false" class="filter-panel right-0"
            x-transition:enter="transition ease-out duration-150" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100">
@@ -124,6 +131,21 @@
               {% for key, label in lobby_choices %}<option value="{{ key }}" {% if lobby == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
             </select>
           </div>
+          <div>
+            <label class="filter-panel-label" for="px-world">Mundo</label>
+            <select id="px-world" name="world" class="filter-select" onchange="this.form.requestSubmit()">
+              <option value="">Todos</option>
+              {% for key in world_choices %}<option value="{{ key }}" {% if world == key %}selected{% endif %}>{{ key|world }}</option>{% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="filter-panel-label" for="px-people">Personagens</label>
+            <select id="px-people" name="people" class="filter-select" onchange="this.form.requestSubmit()">
+              <option value="">Todos</option>
+              <option value="on" {% if people == 'on' %}selected{% endif %}>Com personagem ativo</option>
+              <option value="off" {% if people == 'off' %}selected{% endif %}>Sem personagem ativo</option>
+            </select>
+          </div>
           <div class="flex justify-between items-center pt-3" style="border-top: 1px solid var(--ik-line);">
             <a href="{% url 'proxy:list' %}" class="text-sm text-muted hover:text-ink">Limpar filtros</a>
             <button type="button" @click="filterOpen = false" class="btn btn-primary btn-sm">Fechar</button>
@@ -133,8 +155,8 @@
     </div>
     {% if can_see_full %}
     <a class="px-switch {% if full %}on{% endif %}" role="switch"
-       hx-get="{{ request.path }}?tab={{ tab }}&amp;org={{ org|urlencode }}&amp;lobby={{ lobby|urlencode }}{% if not full %}&amp;full=1{% endif %}" aria-checked="{% if full %}true{% else %}false{% endif %}"
-       href="{{ request.path }}?tab={{ tab }}&amp;org={{ org|urlencode }}&amp;lobby={{ lobby|urlencode }}{% if not full %}&amp;full=1{% endif %}"><span class="k"></span> IP completo</a>
+       hx-get="{{ request.path }}?tab={{ tab }}{{ scope_query }}{% if not full %}&amp;full=1{% endif %}" aria-checked="{% if full %}true{% else %}false{% endif %}"
+       href="{{ request.path }}?tab={{ tab }}{{ scope_query }}{% if not full %}&amp;full=1{% endif %}"><span class="k"></span> IP completo</a>
     {% endif %}
     <a href="{% url 'proxy:create' %}" class="btn btn-secondary btn-sm"><i class="bi bi-plus-lg"></i> Novo Proxy</a>
     <button type="button" class="btn btn-secondary btn-sm" title="Testar todos os proxies ativos"
@@ -146,24 +168,30 @@
   </div>
 </div>
 
+{% if org or lobby or world or people %}
+<div class="px-scope"><i class="bi bi-funnel-fill"></i>
+  {% if org %}<span class="px-pill org">{{ org_name|default:org }}</span>{% endif %}{% if lobby %}<span class="px-pill lobby">{{ lobby_name|default:lobby }}</span>{% endif %}{% if world %}<span class="px-pill">{{ world|world }}</span>{% endif %}{% if people %}<span class="px-pill {% if people == 'on' %}ok{% else %}mute{% endif %}">{% if people == 'on' %}com{% else %}sem{% endif %} personagem ativo</span>{% endif %}
+  <a href="{% url 'proxy:list' %}">Limpar</a></div>
+{% endif %}
 <div class="px-sum">
   <div class="px-stat" style="--c:var(--t-15803d, #15803d);"><i class="bi bi-box-seam"></i><div style="flex:1; min-width:0;"><p class="px-l">Livres</p><p class="px-v">{{ stock.free }}</p><p class="px-s">nunca usados · plataforma</p>
-    <div class="px-bar"><span style="width:{{ stock.pct.free }}%;background:var(--b-15803d, #15803d)"></span><span style="width:{{ stock.pct.used }}%;background:var(--b-8b5e34, #8b5e34)"></span><span style="width:{{ stock.pct.parked }}%;background:var(--b-9ca3af, #9ca3af)"></span></div></div></div>
+    <div class="px-bar"><span style="width:{{ stock.pct.free }}%;background:var(--b-15803d, #15803d)"></span><span style="width:{{ stock.pct.used }}%;background:var(--b-8b5e34, #8b5e34)"></span><span style="width:{{ stock.pct.reserve }}%;background:var(--b-c4b8a4, #c4b8a4)"></span><span style="width:{{ stock.pct.parked }}%;background:var(--b-9ca3af, #9ca3af)"></span></div></div></div>
   <div class="px-stat" style="--c:var(--t-8b5e34, #8b5e34);"><i class="bi bi-person-badge"></i><div><p class="px-l">Em uso</p><p class="px-v">{{ stock.used }}</p><p class="px-s">{{ stock.lobbies }} lobb{{ stock.lobbies|pluralize:"y,ies" }}{% if stock.nodes %} · {{ stock.nodes }} de nó{% endif %}</p></div></div>
+  <div class="px-stat" style="--c:var(--t-8a7b66, #8a7b66);"><i class="bi bi-shield-check"></i><div><p class="px-l">Reserva</p><p class="px-v">{{ stock.reserve }}</p><p class="px-s">do lobby, sem tráfego agora</p></div></div>
   <div class="px-stat" style="--c:var(--t-6b7280, #6b7280);"><i class="bi bi-pause-circle"></i><div><p class="px-l">Parados</p><p class="px-v">{{ stock.parked }}</p><p class="px-s">liberados, presos ao dono</p></div></div>
   <div class="px-stat" style="--c:var(--t-7c3aed, #7c3aed);"><i class="bi bi-arrow-left-right"></i><div><p class="px-l">Trocas do provedor</p><p class="px-v">{{ stock.rotated }}</p><p class="px-s">endereços trocados em 30 dias</p></div></div>
 </div>
 
 {% for alert in alerts %}
-<div class="px-alert">
+<div class="px-alert {% if not alert.together %}past{% endif %}">
   <span class="ic"><i class="bi bi-people-fill"></i></span>
-  <div style="min-width:0;"><p class="t1">{{ alert.title }}</p>
+  <div style="min-width:0;"><p class="t1">{{ alert.title }} <span class="px-pill {% if alert.together %}bad{% else %}mute{% endif %}">{% if alert.together %}ao mesmo tempo{% else %}um depois do outro{% endif %}</span></p>
     <p class="m">{% for p in alert.people %}<span class="px-pill lobby">{{ p.label }}</span>{% if p.from %}<span>{{ p.from|date:"d/m" }}{% if p.now %} → agora{% else %} → {{ p.to|date:"d/m" }}{% endif %}</span>{% endif %}{% if not forloop.last %}<span>·</span>{% endif %}{% endfor %}
       {% if alert.keeps %}<span>· fica com <b>{{ alert.keeps }}</b>, não vai para outro</span>{% endif %}</p></div>
   <a class="btn btn-secondary btn-sm" href="{% url 'diplomacy:ip-history' %}"><i class="bi bi-clock-history"></i> Histórico de IP</a>
 </div>
 {% endfor %}
-{% if more_alerts %}<p class="text-xs text-muted" style="margin:-4px 0 12px;">e mais {{ more_alerts }} — filtro "Mais de 1 lobby".</p>{% endif %}
+{% if more_alerts %}<p class="text-xs text-muted" style="margin:-4px 0 12px;">e mais {{ more_alerts }} — filtro "Vários lobbies".</p>{% endif %}
 
 {% with q=webshare_quota line=swap_line %}
 <div class="px-card">
@@ -202,17 +230,23 @@
     {% for card in lobby_cards %}
     <div class="px-slot">
       <div class="h"><span>{{ card.account.label }}{% if card.org %} <span class="px-pill org">{{ card.org }}</span>{% endif %}</span>
-        <small>{% if card.node %}{{ card.node }} · {% endif %}{{ card.games }} conta{{ card.games|pluralize }}</small></div>
+        <small>{% if card.node %}{{ card.node }}{% endif %}</small></div>
+      <div class="px-worlds">{% if card.stopped %}<span class="px-pill bad">lobby parado</span>{% endif %}
+        {% for w in card.people.worlds %}<span class="px-world {% if not w.on %}off{% endif %}" title="{{ w.on }} ativo{{ w.on|pluralize }}{% if w.off %}, {{ w.off }} inativo{{ w.off|pluralize }}{% endif %}{% if w.blocked %}, {{ w.blocked }} bloqueado{{ w.blocked|pluralize }}{% endif %}"><b>{{ w.server|world }}</b>{% if w.on %} {{ w.on }} ativo{{ w.on|pluralize }}{% endif %}{% if w.off %}{% if w.on %} ·{% endif %} {{ w.off }} inativo{{ w.off|pluralize }}{% endif %}{% if w.blocked %}{% if w.on or w.off %} ·{% endif %} {{ w.blocked }} bloqueado{{ w.blocked|pluralize }}{% endif %}</span>{% empty %}<span class="text-xs text-muted">sem personagens</span>{% endfor %}</div>
       <div class="px-grp">Em uso</div>
       {% for u in card.in_use %}
       <div class="px-row use"><span class="d ok"></span>
-        <span><span class="px-lab">{{ u.label }}</span> <span class="px-ip">{{ u.address }}</span>{% if u.multi %} <span class="px-pill bad">+1 lobby</span>{% endif %}</span>
+        <span><span class="px-lab">{{ u.label }}</span> <span class="px-ip">{{ u.address }}</span>{% for o in u.others %} <span class="px-pill {% if o.now %}bad{% else %}mute{% endif %}">{% if o.now %}também {{ o.label }}{% else %}{{ o.label }} até {{ o.at|date:"d/m" }}{% endif %}</span>{% endfor %}</span>
         <span class="px-pill ok">{% if u.node %}nó {{ u.node }}{% elif u.latency %}{{ u.latency }} ms{% else %}ok{% endif %}</span></div>
       {% empty %}
       <div class="px-row use"><span class="d bad"></span><span style="color:var(--t-b91c1c, #b91c1c);">nenhum funcionando</span><span class="px-pill mute">pega um na próxima entrada</span></div>
       {% endfor %}
+      {% if card.treaties %}
+      <a class="px-treaty" href="{% url 'diplomacy:ip-sharing' %}"><i class="bi bi-link-45deg"></i> <span>Partilha de IP</span>
+        <b>{{ card.treaties.active }} de {{ card.treaties.total }}</b>{% if card.treaties.pending %} <span class="px-pill">{{ card.treaties.pending }} pedido{{ card.treaties.pending|pluralize }}</span>{% endif %}{% if card.treaties.missing %} <span class="px-pill warn">{{ card.treaties.missing }} faltando</span>{% endif %}{% if card.treaties.unknown %} <span class="px-pill mute">{{ card.treaties.unknown }} sem leitura</span>{% endif %}</a>
+      {% endif %}
       {% if card.kept %}
-      <div class="px-grp">Guardados do lobby</div>
+      <div class="px-grp">Reserva</div>
       {% for k in card.kept %}
       <div class="px-row"><span class="d {% if k.ok %}mute{% else %}bad{% endif %}"></span>
         <span><span class="px-lab">{{ k.label }}</span> <span class="px-ip">{{ k.address }}</span></span>
@@ -233,7 +267,7 @@
   <h3><i class="bi bi-hdd-network"></i> Proxies <small>clique numa linha para ver os endereços que ele já teve</small></h3>
   <div class="px-chips">
     {% for key, label, count in tabs %}
-    <a class="px-chip {% if tab == key %}on{% endif %}" hx-target="#px-table" hx-select="#px-table" hx-indicator="#px-table" onclick="pxChip(this)" hx-get="{{ request.path }}?tab={{ key }}&amp;org={{ org|urlencode }}&amp;lobby={{ lobby|urlencode }}{% if full %}&amp;full=1{% endif %}" href="?tab={{ key }}&amp;org={{ org|urlencode }}&amp;lobby={{ lobby|urlencode }}{% if full %}&amp;full=1{% endif %}">{{ label }} <b>{{ count }}</b></a>
+    <a class="px-chip {% if tab == key %}on{% endif %}" hx-target="#px-table" hx-select="#px-table" hx-indicator="#px-table" onclick="pxChip(this)" hx-get="{{ request.path }}?tab={{ key }}{{ scope_query }}{% if full %}&amp;full=1{% endif %}" href="?tab={{ key }}{{ scope_query }}{% if full %}&amp;full=1{% endif %}">{{ label }} <b>{{ count }}</b></a>
     {% endfor %}
   </div>
   <div style="overflow-x:auto;">
@@ -248,7 +282,7 @@
         <td><span class="px-pill {% if r.org_key == 'platform' %}mute{% else %}org{% endif %}">{{ r.org_label }}</span></td>
         <td>{% if r.owner %}<span class="px-pill lobby">{{ r.owner }}</span>{% else %}<span class="text-muted">—</span>{% endif %}
           {% if r.lobbies > 1 %} <span class="px-pill bad">{{ r.lobbies }} lobbies{% if r.orgs > 1 %} · {{ r.orgs }} org.{% endif %}</span>{% endif %}</td>
-        <td><span class="px-pill {% if r.kind == 'used' and r.use != 'falha' %}{% if r.use == 'reserva' %}mute{% else %}ok{% endif %}{% elif r.kind == 'parked' %}warn{% elif r.kind == 'gone' or r.use == 'falha' %}bad{% else %}ok{% endif %}">{{ r.situation }}</span>
+        <td><span class="px-pill {% if r.kind == 'reserve' and r.use != 'falha' %}mute{% elif r.kind == 'used' %}ok{% elif r.kind == 'parked' %}warn{% elif r.kind == 'gone' or r.use == 'falha' %}bad{% else %}ok{% endif %}">{{ r.situation }}</span>
           {% if r.rotations %} <span class="px-pill" style="background:var(--b-7c3aed-100, rgba(124,58,237,.1));color:var(--t-6d28d9, #6d28d9);" title="trocas de endereço em 30 dias"><i class="bi bi-arrow-left-right"></i> {{ r.rotations }}</span>{% endif %}</td>
         <td class="px-hide">{{ r.proxy.country_code|default:"—" }}</td>
         <td class="px-hide">{% if r.proxy.last_test_status %}<span class="px-pill ok" title="{{ r.proxy.last_test_at|date:'d/m H:i' }}">ok</span>{% elif r.proxy.last_test_status is None %}<span class="px-pill mute">—</span>{% else %}<span class="px-pill bad" title="{{ r.proxy.last_test_at|date:'d/m H:i' }}">falha</span>{% endif %}</td>

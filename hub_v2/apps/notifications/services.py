@@ -59,7 +59,7 @@ def deliver(users, *, kind: str, title: str, body: str = "", url: str = "", orga
                 if not fresh:
                     continue                 # a repeat (or already known): no second e-mail
             if catalog.wants(prefs, kind, "email") and getattr(user, "email", ""):
-                _email_later(user, title, body, url, notice)
+                _email_later(user, title, body, url, notice, organization=organization, kind=kind)
         except Exception:  # noqa: BLE001 -- a notice never breaks what caused it
             logger.warning("notice %s for user %s failed", kind, getattr(user, "pk", None), exc_info=True)
     return made
@@ -86,17 +86,21 @@ def _keep(Notification, user, *, kind, category, title, body, url, organization,
         return None, False
 
 
-def _email_later(user, title, body, url, notice) -> None:
+def _email_later(user, title, body, url, notice, *, organization=None, kind="") -> None:
     if not getattr(settings, "EMAIL_READY", False):
         return
     link = f"{settings.SITE_URL}{url}" if url and getattr(settings, "SITE_URL", "") and url.startswith("/") else ""
-    text = "\n\n".join(part for part in (title, body, link, "Você recebe este aviso pelas suas preferências em Avisos.") if part)
+    item = catalog.spec(kind)
+    when = f"• Quando: {timezone.localtime():%d/%m/%Y às %H:%M}"
+    text = "\n\n".join(part for part in (body, when, f"Ver no IkaHub:\n{link}" if link else "") if part)
+    tone = {"good": "win", "bad": "alert", "warn": "plan"}.get(item.get("tone"), "info")
 
     def send():
-        from django.core.mail import send_mail
+        from .mail import send_mail
 
         try:
-            send_mail(f"IkaHub: {title}"[:120], text, None, [user.email])
+            send_mail(f"IkaHub: {title}"[:120], text, None, [user.email], user=user, organization=organization, title=title,
+                      label=item["label"], tone=tone, links=(("Escolher quais avisos recebo", "/avisos/preferencias/"),))
             if notice is not None:
                 type(notice).objects.filter(pk=notice.pk).update(emailed_at=timezone.now())
         except Exception:  # noqa: BLE001
