@@ -153,6 +153,38 @@
     font-size: 12px; font-weight: 700; color: var(--ik-ink); white-space: nowrap; }
   .gm-mv-eta small { font-family: inherit; font-size: 10px; font-weight: 400; color: var(--ik-muted); }
   .gm-mv-eta.bad { color: var(--ik-bad); }
+  /* N-434: Poseidon in Transportes */
+  .gm-sea { margin-bottom: 8px; border-radius: 12px; border: 1px solid var(--ik-line); border-left: 4px solid var(--l-9ca3af, #9ca3af); background: var(--b-fffdf8-940, rgba(255,253,248,.94)); }
+  .gm-sea.active { border-left-color: var(--ik-sea); background: linear-gradient(90deg, var(--b-4f86b9-120, rgba(79,134,185,.12)), var(--b-fffdf8-940, rgba(255,253,248,.94)) 70%); }
+  .gm-sea.ready { border-left-color: var(--l-16a34a, #16a34a); }
+  .gm-sea-head { display: flex; width: 100%; align-items: center; gap: 10px; padding: 7px 12px; text-align: left; cursor: pointer; color: var(--ik-ink); }
+  .gm-sea-head > img { width: 30px; height: 30px; object-fit: contain; }
+  .gm-sea-now { display: flex; flex: 1; min-width: 0; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 13px; }
+  .gm-sea-now .gm-mv-tag { white-space: nowrap; }
+  .gm-sea-gain { font-size: 11px; color: var(--ik-muted); text-align: right; }
+  .gm-sea-gain b { color: var(--t-15803d, #15803d); font-size: 13px; white-space: nowrap; }
+  .gm-sea-head > .bi { color: var(--ik-muted); }
+  .gm-sea-body { padding: 10px 12px 12px; border-top: 1px solid var(--ik-line); }
+  .gm-sea-next { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 0 18px; padding: 2px 0 10px; }
+  .gm-sea-past { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px dashed var(--ik-line); }
+  .gm-sea-periods { display: inline-flex; border: 1px solid var(--l-4f86b9-350, rgba(79,134,185,0.35)); border-radius: 999px; overflow: hidden; }
+  .gm-sea-periods button { padding: 2px 11px; font-size: 11px; line-height: 1.7; font-weight: 700; color: var(--t-4f86b9, #4f86b9); cursor: pointer; }
+  .gm-sea-periods button.on { background: var(--b-4f86b9, #4f86b9); color: #fff; }
+  .gm-sea-sums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+  .gm-sea-sums b { display: block; font-size: 15px; font-weight: 700; color: var(--ik-ink); font-variant-numeric: tabular-nums; }
+  .gm-sea-sums b.good { color: var(--t-15803d, #15803d); }
+  .gm-sea-sums small { font-size: 10.5px; color: var(--ik-muted); }
+  .gm-sea-trip { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto 38px; gap: 8px; align-items: center; padding: 6px 0; font-size: 12px; color: var(--ik-ink); }
+  .gm-sea-trip > .bi { color: var(--ik-sea); }
+  .gm-sea-trip > .bi.raid { color: var(--ik-bad); }
+  .gm-sea-route { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gm-sea-route b { font-weight: 600; }
+  .gm-sea-time { font-weight: 700; color: var(--t-15803d, #15803d); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .gm-sea-time s { margin-right: 4px; font-weight: 400; color: var(--ik-muted); }
+  .gm-sea-trip small { text-align: right; font-size: 11px; color: var(--ik-muted); font-variant-numeric: tabular-nums; }
+  .gm-sea-tag { display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 7px 0 3px; border-radius: 9999px; font-size: 10px; font-weight: 700;
+    background: var(--b-16a34a-120, rgba(22,163,74,.12)); color: var(--t-15803d, #15803d); }
+  .gm-sea-tag img { width: 14px; height: 14px; object-fit: contain; }
   .gm-split { display: flex; gap: 2px; height: 6px; margin: 4px 0; border-radius: 9px; overflow: hidden; }
   .gm-split i { background: var(--on-bad, var(--ik-bad)); }
   .gm-split i.sea { background: var(--on-sea, var(--ik-sea)); }
@@ -164,6 +196,13 @@
     background: var(--b-4f86b9-180, rgba(79,134,185,.18)); color: inherit; font-size: 9px; font-weight: 700; line-height: 1; }
   .gm-tabn.bad { background: var(--on-bad, var(--ik-bad)); color: #fff; }
   @media (max-width: 640px) {
+    .gm-sea-sums { grid-template-columns: 1fr 1fr; }
+    .gm-sea-gain { font-size: 10px; line-height: 1.3; }
+    .gm-sea-gain b { display: block; }
+    .gm-sea-trip { grid-template-columns: 18px minmax(0, 1fr) auto; gap: 1px 8px; }
+    .gm-sea-trip > .bi { grid-row: 1 / 3; }
+    .gm-sea-trip .gm-sea-route { grid-column: 2 / 4; }
+    .gm-sea-trip .gm-sea-time { grid-column: 2; }
     .gm-mv { grid-template-columns: 34px minmax(0, 1fr) auto; }
     .gm-mv-load { grid-column: 2 / 4; align-items: flex-start; order: 4; }
     .gm-mv-chips { justify-content: flex-start; }

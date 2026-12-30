@@ -13,6 +13,7 @@
       {% else %}<span class="gm-mv-tag {{ row.tone }}"{% if row.tone == 'load' and row.kind == 'plunder' %} x-text="now >= {{ row.arrives_at }} ? 'Aguardando leitura' : 'Carregando'"{% endif %}>{{ row.state }}</span>{% endif %}
       {% if row.job_url and row.tone != "job" %}<a href="{{ row.job_url }}" class="gm-mv-tag job" title="{{ row.job_label }}"><i class="bi bi-robot"></i>&nbsp;Job</a>{% endif %}
       {% if row.label != "Transportar" %}<span class="gm-xy">{{ row.label }}</span>{% endif %}
+      {% if row.sea_saved %}<span class="gm-sea-tag" title="Saiu com o Poseidon ativo"><img src="{% static 'worldintel/poseidon.png' %}" alt="Poseidon">−{{ row.sea_saved }}</span>{% endif %}
       {% if row.other_player %}<span class="gm-mv-other ik-pv" title="Cidade de outro jogador"><i class="bi bi-person"></i> {{ row.other_player }}</span>{% endif %}
     </p>
   </div>

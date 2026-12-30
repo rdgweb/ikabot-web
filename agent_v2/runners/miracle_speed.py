@@ -1,84 +1,72 @@
-"""N-141/N-386: independent Poseidon and Hermes switches for shipments and attacks.
+"""Poseidon and Hermes right before ships leave (N-141, N-386, N-434).
 
-The hub sends the organization's rule with each shipment job (`job["miracle_rules"]`):
-speed_on_shipments, ship_share (% of the account's ships) and speed_miracles (names as the game writes them).
-A miracle works for every city of the account, so any temple with one of them available will do; it is asked
-through the usual Ativar Milagre job (ac=11), at most once every few hours per account from this agent.
+The bonus only counts for what leaves while it is on, so the hub is asked at each departure (it sees everything the
+character is about to send). When it says so, the miracle is activated and confirmed here first, and only then do the
+ships leave. Each departure is told back to the hub.
 """
 from __future__ import annotations
 
+import logging
 import re
 import time
-from typing import Any
 
-ASK_AGAIN_SECONDS = 6 * 60 * 60
-_asked_at: dict[tuple[str, str], float] = {}
+logger = logging.getLogger(__name__)
 
 
-def speed_miracle_city(snapshot: dict[str, Any] | None, names: list[str]) -> tuple[str, str] | None:
-    """(city_id, miracle name) of a temple whose speed miracle can be activated now, from the snapshot."""
-    cities = (snapshot or {}).get("cities") if isinstance(snapshot, dict) else None
-    for wanted in names:
-        for city in cities if isinstance(cities, list) else []:
-            if not isinstance(city, dict):
-                continue
-            state = city.get("miracle_state") or {}
-            name = str(state.get("wonder_name") or "").split(" (")[0].strip()
-            if name == wanted and str(state.get("activate_state") or "").lower() == "enabled":
-                return str(city.get("id")), name
-    return None
-
-
-def ship_share_reached(rules: dict[str, Any], ships_used: int, max_ships: int, *, freighters: bool = False) -> bool:
-    """N-312: freighters have their own rule (an account has only a few of them, so the merchant ships' minimum
-    never let a freighter shipment ask for a miracle)."""
-    if not rules.get("speed_on_shipments") or ships_used <= 0 or max_ships <= 0:
-        return False
-    min_key, share_key, min_default = ("min_freighters", "freighter_share", 1) if freighters else ("min_ships", "ship_share", 10)
+def ask_hub(runner, jid, kind, seconds, **data):
+    """The hub's answer for this departure, or None when it has none to give (older hub, no connection)."""
+    if not seconds or seconds <= 0:
+        return None
     try:
-        if ships_used < max(1, int(rules.get(min_key) or min_default)):     # N-148: a miracle is not spent on a few ships
-            return False
-    except (TypeError, ValueError):
-        return False
-    try:
-        share = max(1, min(100, int(rules.get(share_key) or 50)))
-    except (TypeError, ValueError):
-        share = 50
-    return ships_used * 100 >= share * max_ships
+        answer = runner.hub.sea_decision(jid, {"kind": kind, "seconds": int(seconds), **data})
+    except Exception as exc:
+        logger.info("sea decision unavailable: %s", type(exc).__name__)
+        return None
+    return answer if isinstance(answer, dict) and isinstance(answer.get("activate"), list) else None
 
 
-def maybe_ask_speed_miracle(runner, job: dict[str, Any], snapshot: dict[str, Any] | None, ships_used: int,
-                            *, freighters: bool = False) -> bool:
-    """Apply the selected shipping miracles, keeping legacy fallback until explicitly configured."""
-    rules = job.get("miracle_rules") or {}
-    jid = job["job_id"]
-    ga_id = str(job.get("game_account_id") or "")
-    if not rules or not ga_id:
-        return False
-    base = (snapshot.get("base_snapshot") or {}) if isinstance(snapshot, dict) else {}
+def tell_hub(runner, jid, kind, note=None, **data):
+    note = note or {}
     try:
-        max_ships = int(base.get("max_freighters" if freighters else "max_transporters") or 0)
-    except (TypeError, ValueError):
-        max_ships = 0
-    if not ship_share_reached(rules, ships_used, max_ships, freighters=freighters):
-        return False
-    requested = False
-    for name in rules.get("speed_miracles") or []:
-        key = (ga_id, name) if rules.get("independent_miracles") else (ga_id, "")
-        if time.time() - _asked_at.get(key, 0) < ASK_AGAIN_SECONDS:
-            continue
-        found = speed_miracle_city(snapshot, [name])
-        if not found:
-            continue
-        try:
-            runner.hub.spawn_job(jid, action_code=11, inputs={"city": found[0], "reason": f"envio com {ships_used} de {max_ships} navios"})
-        except Exception as exc:
-            runner.log(jid, "warn", f"{name} não pedido: {exc}")
-            continue
-        _asked_at[key] = time.time()
-        runner.log(jid, "info", f"✨ {name} pedido: o envio usa {ships_used} de {max_ships} navios")
-        requested = True
-    return requested
+        runner.hub.sea_departure(jid, {
+            "kind": kind, "activated": bool(note.get("activated")), "state": note.get("state") or "",
+            "left": note.get("left") or 0, "reason": note.get("reason") or "", **data})
+    except Exception as exc:
+        logger.info("sea departure not recorded: %s", type(exc).__name__)
+
+
+def names_to_activate(answer) -> list[str]:
+    return [str(row.get("name")) for row in answer["activate"] if isinstance(row, dict)]
+
+
+def note_of(answer) -> dict:
+    return {key: answer.get(key) for key in ("state", "left", "reason")} if answer else {}
+
+
+def before_shipment(runner, client, job, snapshot, *, ships, freighters, seconds, free):
+    """(note for the record, True when the game was touched and the transport form must be opened again)."""
+    jid, ga_id = job["job_id"], str(job.get("game_account_id") or "")
+    answer = ask_hub(runner, jid, "ship", seconds, ships=ships, freighters=freighters, free=None if freighters else free)
+    if answer is None or not ga_id:
+        return {}, False
+    note, touched, done = note_of(answer), False, []
+    names = names_to_activate(answer)
+    if names:
+        found = snapshot()
+        for name in names:
+            touched |= before_sea_raid(runner, client, found, jid, str(job.get("account_id") or ""), ga_id, name,
+                                       label="", status="activated_shipment", done=done)
+    elif answer.get("state") == "kept":
+        runner.log(jid, "info", f"Poseidon {answer.get('reason')}.")
+    return settle(note, names, done), touched
+
+
+def settle(note, names, done) -> dict:
+    """What really happened to Poseidon at the temple."""
+    if POSEIDON in names:
+        note["activated"] = POSEIDON in done
+        note["state"] = "activated" if note["activated"] else "failed"
+    return note
 
 
 # The executor serializes work by character. Briefly coalesce a batch, including
@@ -86,7 +74,7 @@ def maybe_ask_speed_miracle(runner, job: dict[str, Any], snapshot: dict[str, Any
 _raid_attempts: dict[tuple[str, str], float] = {}
 
 
-POSEIDON = "Templo de Poseidon"
+POSEIDON, HERMES = "Templo de Poseidon", "Templo de Hermes"
 
 
 def regeneration_left(state):
@@ -99,22 +87,22 @@ def regeneration_left(state):
     return sum(int(n) * units[u] for n, u in re.findall(r"(\d+)\s*([dhms])\b", remaining))
 
 
-def before_attack(runner, client, snapshot, jid, aid, ga_id, names, *, fleet=False, on_regen=None):
+def before_attack(runner, client, snapshot, jid, aid, ga_id, names, *, fleet=False, on_regen=None, done=None):
     touched = False
-    for name in ("Templo de Poseidon", "Templo de Hermes"):
+    for name in (POSEIDON, HERMES):
         if name in names:
             touched |= before_sea_raid(runner, client, snapshot, jid, aid, ga_id, name, fleet,
-                                       on_regen=on_regen)
+                                       on_regen=on_regen, done=done)
     return touched
 
 
 def before_sea_raid(runner, client, snapshot, jid, aid, ga_id, name=POSEIDON, fleet=False,
-                    *, on_regen=None, return_eta=None):
-    """Return whether we touched the game and must reopen the plunder form."""
+                    *, on_regen=None, return_eta=None, label="[Raid] ", status="", done=None):
+    """Return whether we touched the game and must reopen the form. The names activated go to `done`."""
     from .economy import ActivateMiracleRunner
 
     def log(message):
-        runner.log(jid, "info", f"[Raid] {name}: {message}")
+        runner.log(jid, "info", f"{label}{name}: {message}")
 
     if not ga_id or time.monotonic() < _raid_attempts.get((ga_id, name), 0):
         log("pedido recente, sem repetir nesta viagem.")
@@ -150,9 +138,12 @@ def before_sea_raid(runner, client, snapshot, jid, aid, ga_id, name=POSEIDON, fl
                 return True
             ActivateMiracleRunner(runner.hub, runner.sessions)._persist_miracle_state(
                 job_id=jid, account_id=aid, game_account_id=ga_id, snapshot=snapshot,
-                city_id=cid, state=after, last_status="activated_return" if return_eta else
-                ("activated_fleet" if fleet else "activated_raid"))
-            log("ativação solicitada para a volta do saque." if return_eta else "ativação solicitada antes do ataque.")
+                city_id=cid, state=after, last_status=status or ("activated_return" if return_eta else
+                "activated_fleet" if fleet else "activated_raid"))
+            if done is not None:
+                done.append(name)
+            log("ativado para a volta do saque." if return_eta else
+                "ativado antes da saída dos barcos." if status else "ativado antes do ataque.")
         except Exception as exc:
             log(f"não foi possível confirmar a ativação ({type(exc).__name__}). Seguindo com a missão.")
         return True

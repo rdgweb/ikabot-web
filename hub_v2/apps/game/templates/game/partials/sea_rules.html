@@ -2,7 +2,7 @@
 <style>
   .sea-rules {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;font-size:13px;color:var(--ik-ink)}
   .sea-rules .sr-panel {min-width:0;padding:16px 18px;border:1px solid var(--ik-line);border-radius:16px;background:linear-gradient(135deg,var(--b-f4e5c8-231, #f4e5c83b),transparent 52%),var(--ik-paper);box-shadow:0 3px 12px #4f36110a}
-  .sea-rules .sr-panel:last-child {background:linear-gradient(135deg,var(--b-448abb-63, #448abb10),transparent 55%),var(--ik-paper)}
+  .sea-rules .sr-panel:nth-child(2) {background:linear-gradient(135deg,var(--b-448abb-63, #448abb10),transparent 55%),var(--ik-paper)}
   .sea-rules header,.sea-rules footer,.sea-rules .sr-line {display:flex;gap:10px;align-items:center}
   .sea-rules header {padding-bottom:12px;border-bottom:1px solid var(--ik-line)}
   .sea-rules h3 {font-size:16px;font-weight:750;line-height:1.3}
@@ -30,7 +30,28 @@
   .sea-rules .sr-god img {width:44px}
   .sea-rules .sr-row .sr-line img{width:32px;height:32px}
   .sea-rules .sr-switch input:focus-visible {outline:2px solid var(--ik-sea);outline-offset:2px}
+  .sr-docks {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px;font-size:13px;color:var(--ik-ink)}
+  .sr-dock {position:relative;display:flex;flex-direction:column;min-width:0;border:1px solid var(--ik-line);border-radius:16px;overflow:hidden;background:var(--ik-paper);box-shadow:0 3px 12px #4f36110a;transition:border-color .15s,box-shadow .15s}
+  .sr-dock {--tone:#448abb}
+  .sr-dock.first {--tone:#c08a2e}
+  .sr-dock.manual {--tone:#8d867a}
+  .sr-dock-top {position:relative;height:82px;padding:16px 108px 0 16px;border-bottom:1px solid var(--ik-line);background:linear-gradient(100deg,transparent 25%,color-mix(in srgb,var(--tone) 22%,transparent))}
+  .sr-dock-top b {display:flex;align-items:center;gap:8px;font-size:15.5px;line-height:1.3}
+  .sr-dock-top b i {width:9px;height:9px;border-radius:50%;background:var(--tone)}
+  .sr-dock-top span {display:block;margin-top:2px;font-size:11.5px;color:var(--ik-muted)}
+  .sr-dock-top img {position:absolute;right:12px;bottom:4px;height:74px;width:88px;object-fit:contain}
+  .sr-crew {display:flex;flex-wrap:wrap;align-content:flex-start;gap:7px;min-height:78px;padding:12px 14px 14px}
+  .sr-crew>button {display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:6px 12px;border-radius:999px;border:1px solid var(--ik-line);background:var(--b-fffaf0, #fffaf0);font-size:12.5px;font-weight:700;line-height:1.3;cursor:grab;transition:transform .12s,box-shadow .12s}
+  .sr-crew>button span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sr-crew>button small {font-weight:400;font-size:10.5px;color:var(--ik-muted);white-space:nowrap}
+  .sr-crew>button.on {border-color:var(--ik-sea);box-shadow:0 0 0 1px var(--ik-sea);transform:translateY(-1px)}
+  .sr-crew>em {margin:auto;font-size:12px;color:var(--ik-muted);font-style:normal}
+  .sr-dock.over {border-color:var(--ik-sea);box-shadow:0 0 0 2px var(--ik-sea)}
+  .sr-here {position:absolute;inset:0;z-index:3;display:flex;align-items:flex-start;padding:38px 14px 0;border:2px dashed var(--ik-sea);border-radius:16px;font-size:12px;font-weight:700;color:var(--ik-sea);cursor:pointer}
+  .sr-here span {padding:4px 12px;border-radius:999px;background:var(--ik-paper);box-shadow:0 1px 5px #0003}
+  @media(max-width:760px){.sr-docks{grid-template-columns:1fr;gap:9px}.sr-dock-top{height:70px;padding-top:11px}.sr-dock-top img{height:62px}.sr-here{padding-top:32px}.sr-crew{min-height:52px}}
   @media(max-width:1100px){.sea-rules{grid-template-columns:1fr}}
+  @media(max-width:560px){}
   @media(max-width:560px){.sea-rules .sr-panel{padding:12px}.sea-rules .sr-fleet{grid-template-columns:1fr 63px 58px;gap:8px}.sea-rules .sr-col{font-size:9px;letter-spacing:0}.sea-rules .sr-line img{width:26px}.sea-rules .sr-line{gap:6px}.sea-rules h3{font-size:14px}.sea-rules .sr-row{grid-template-columns:1fr 58px 58px;font-size:12px}}
 </style>
 <form method="post" id="velocidade" x-data="{dirty:false}" @input="dirty=true">
@@ -69,4 +90,23 @@
     </fieldset>
     </div>
   </div>
+  {% if sea_characters %}
+  {{ sea_characters|json_script:"sea-characters" }}
+  <div class="sr-docks" x-data="{people:JSON.parse(document.getElementById('sea-characters').textContent),pick:'',over:'',edit:{{ can_change_rules|yesno:'true,false' }},
+       move(id,mode){const p=this.people.find(x=>x.id===id);if(this.edit&&p&&p.mode!==mode){p.mode=mode;dirty=true}this.pick='';this.over=''}}" @keydown.escape="pick=''">
+    {% for key, label, image, about in sea_modes %}
+    <section class="sr-dock {{ key }}" :class="over==='{{ key }}'&&'over'" @dragover.prevent="over='{{ key }}'" @dragleave.self="over=''" @drop.prevent="move(pick,'{{ key }}')">
+      <div class="sr-dock-top"><b><i></i>{{ label }}</b><span :style="pick&&!over&&people.find(x=>x.id===pick).mode!=='{{ key }}'&&'visibility:hidden'">{{ about }}</span><img src="{% static image %}" alt=""></div>
+      <div class="sr-crew">
+        <template x-for="p in people.filter(x=>x.mode==='{{ key }}')" :key="p.id">
+          <button type="button" :class="pick===p.id&&'on'" :disabled="!edit" :draggable="edit" :aria-pressed="pick===p.id" @click="pick=pick===p.id?'':p.id" @dragstart="pick=p.id;$event.dataTransfer.setData('text/plain',p.id)" @dragend="pick='';over=''"><span class="ik-pv" x-text="p.name"></span><small x-show="p.world" x-text="p.world"></small></button>
+        </template>
+        <em x-show="!people.some(x=>x.mode==='{{ key }}')">Ninguém</em>
+      </div>
+      <button type="button" class="sr-here" x-show="pick&&!over&&people.find(x=>x.id===pick).mode!=='{{ key }}'" x-cloak @click="move(pick,'{{ key }}')"><span>Mover para cá</span></button>
+    </section>
+    {% endfor %}
+    <template x-for="p in people" :key="p.id"><input type="hidden" :name="'sea_mode_'+p.id" :value="p.mode"></template>
+  </div>
+  {% endif %}
 </form>

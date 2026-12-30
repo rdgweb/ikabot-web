@@ -14,6 +14,8 @@ from .api.agent import (
     PatchSnapshotResourcesView,
     PatchSnapshotGoldView,
     PatchSnapshotShipsView,
+    SeaDecisionView,
+    SeaDepartureView,
     SolveCaptchaView,
     UpdateSnapshotView,
 )
@@ -35,5 +37,7 @@ urlpatterns = [
     path("captcha/challenge/<int:pk>/", CaptchaChallengePollView.as_view(), name="captcha-challenge-poll"),
     path("captcha/challenge/<int:pk>/result/", CaptchaChallengeResultView.as_view(), name="captcha-challenge-result"),
     path("captcha/seen/", CaptchaSeenView.as_view(), name="captcha-seen"),
+    path("jobs/<uuid:job_id>/sea-decision/", SeaDecisionView.as_view(), name="sea-decision"),
+    path("jobs/<uuid:job_id>/sea-departure/", SeaDepartureView.as_view(), name="sea-departure"),
     path("military-movements/", MilitaryMovementsUpdateView.as_view(), name="military-movements"),
 ]

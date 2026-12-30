@@ -434,18 +434,22 @@ def _parse_transport_times(
     percent = _normalize_transport_load_percent(capacity_percent)
     speed_factor = 1.0 + (-0.835 * percent + 83.5) / 100.0
     fleet_speed = floor(transporter_speed * speed_factor) * world_bonus * government_bonus * (1.0 + poseidon_effect)
-    if fleet_speed <= 0:
-        travel_time = minimum_journey
-    else:
-        uncapped = int(ceil(((distance * fleet_journey_time) / fleet_speed) * marine_chart_bonus))
+
+    def journey(speed: float) -> int:
+        if speed <= 0:
+            return minimum_journey
+        uncapped = int(ceil(((distance * fleet_journey_time) / speed) * marine_chart_bonus))
         if use_freighters:
             uncapped *= 20
-        travel_time = uncapped if uncapped > minimum_journey else minimum_journey
+        return max(uncapped, minimum_journey)
+
+    travel_time = journey(fleet_speed)
 
     return {
         "queue_seconds": queue_time,
         "loading_seconds": loading_time,
         "travel_seconds": travel_time,
+        "normal_travel_seconds": journey(fleet_speed / (1.0 + poseidon_effect)),     # N-434: without Poseidon's bonus
         "total_seconds": queue_time + loading_time + travel_time,
     }
 

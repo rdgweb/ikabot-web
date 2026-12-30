@@ -148,3 +148,34 @@ class DashboardCardPref(UUIDTimestampModel):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["user", "game_account"], name="game_card_pref_unique")]
+
+
+class SeaDeparture(models.Model):
+    """N-434: one departure by sea (a shipment, a raid going or coming back), with and without Poseidon's bonus, and
+    why the miracle was or was not used for it. Kept for a month."""
+
+    KINDS = ("ship", "raid_out", "raid_back")
+
+    objects = OrgScopedManager()
+
+    game_account = models.ForeignKey("accounts.GameAccount", on_delete=models.CASCADE, related_name="sea_departures")
+    job_id = models.UUIDField(null=True, blank=True)
+    kind = models.CharField(max_length=10)
+    origin_id = models.CharField(max_length=20, blank=True, default="")
+    target_id = models.CharField(max_length=20, blank=True, default="")
+    ships = models.PositiveSmallIntegerField(default=0)
+    freighters = models.BooleanField(default=False)
+    seconds = models.PositiveIntegerField()
+    normal_seconds = models.PositiveIntegerField()
+    loading_seconds = models.PositiveIntegerField(default=0)
+    boosted = models.BooleanField(default=False)
+    activated = models.BooleanField(default=False)       # the miracle was activated for this departure
+    state = models.CharField(max_length=12, blank=True, default="")
+    reason = models.CharField(max_length=120, blank=True, default="")
+    left_seconds = models.PositiveIntegerField(default=0)
+    sailed_at = models.DateTimeField()
+    bonus_until = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-sailed_at"]
+        indexes = [models.Index(fields=["game_account", "sailed_at"], name="game_sea_account_time")]

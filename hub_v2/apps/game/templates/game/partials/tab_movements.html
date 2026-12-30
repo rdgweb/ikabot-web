@@ -115,9 +115,10 @@
   </section>
   {% endif %}
 
-  {% if mv.transports %}
+  {% if mv.transports or mv.sea %}
   <section class="gm-sec">
     <h5 class="gm-h"><i class="bi bi-box-seam"></i> Transportes <span class="gm-hn">{{ mv.transports_count }}</span></h5>
+    {% if mv.sea %}{% include "game/partials/poseidon_window.html" %}{% endif %}
     <div class="gm-mvs">
       {% for row in mv.transports %}{% include "game/partials/movement_row.html" %}{% endfor %}
     </div>

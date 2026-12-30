@@ -1,0 +1,44 @@
+{% load static hub_tags %}
+{# N-434: the character's Poseidon — bonus or regeneration now, the next window, the departures that will use it, time saved #}
+{% with sea=mv.sea %}
+<div class="gm-sea {{ sea.state }}" x-data="{ open: localStorage.getItem('gmSeaOpen') === '1', period: '7d' }">
+  <button type="button" class="gm-sea-head" :aria-expanded="open" @click="open = !open; localStorage.setItem('gmSeaOpen', open ? '1' : '0')">
+    <img src="{% static 'worldintel/poseidon.png' %}" alt="">
+    <span class="gm-sea-now"><b>Poseidon</b>
+      {% if sea.state == "active" %}<span class="gm-mv-tag">ativo até&nbsp;<span x-text="clock({{ sea.until }})"></span></span>
+      {% elif sea.state == "regen" %}<span class="gm-mv-tag back">pronto às&nbsp;<span x-text="clock({{ sea.ready_at }})"></span></span>
+      {% else %}<span class="gm-mv-tag job">pronto</span>{% endif %}
+      {% if sea.manual %}<span class="gm-mv-tag back">só manual</span>{% endif %}</span>
+    {% if sea.saves %}<span class="gm-sea-gain">vai poupar <b>{{ sea.saves }}</b></span>{% endif %}
+    <i class="bi" :class="open ? 'bi-chevron-up' : 'bi-chevron-down'"></i>
+  </button>
+  <div class="gm-sea-body" x-show="open" x-cloak>
+    {% if sea.next %}
+    <p class="gm-stat-l">{% if sea.state == "active" %}Saem nesta janela{% else %}Próxima janela · <span x-text="clock({{ sea.start }})"></span> – <span x-text="clock({{ sea.end }})"></span>{% endif %}</p>
+    <div class="gm-sea-next">
+      {% for trip in sea.next %}
+      <div class="gm-sea-trip">
+        <i class="bi {{ trip.icon }}{% if trip.raid %} raid{% endif %}"></i>
+        <span class="gm-sea-route"><b class="ik-pv">{{ trip.origin }}</b> <i class="bi bi-arrow-right gm-xy"></i> <b class="ik-pv">{{ trip.target }}</b></span>
+        <span class="gm-sea-time"><s>{{ trip.normal }}</s> {{ trip.fast }}</span>
+        <small x-text="clock({{ trip.at }})"></small>
+      </div>
+      {% endfor %}
+    </div>
+    {% if sea.more %}<p class="gm-stat-s" style="padding-bottom: 8px;">+ {{ sea.more }} saída{{ sea.more|pluralize }}</p>{% endif %}
+    {% endif %}
+    <div class="gm-sea-past">
+      <p class="gm-stat-l">Tempo poupado</p>
+      <span class="gm-sea-periods">{% for key, label, total, ship, out, back, uses in sea.past %}<button type="button" :class="period === '{{ key }}' && 'on'" @click="period = '{{ key }}'">{{ label }}</button>{% endfor %}</span>
+    </div>
+    {% for key, label, total, ship, out, back, uses in sea.past %}
+    <div class="gm-sea-sums" x-show="period === '{{ key }}'"{% if key != "7d" %} x-cloak{% endif %}>
+      <div><b class="good">{{ total }}</b><small>Total · {{ uses }} ativaç{{ uses|pluralize:"ão,ões" }}</small></div>
+      <div><b>{{ ship }}</b><small><i class="bi bi-box-seam"></i> Envios</small></div>
+      <div><b>{{ out }}</b><small><i class="bi bi-fire"></i> Ida do saque</small></div>
+      <div><b>{{ back }}</b><small><i class="bi bi-fire"></i> Volta do saque</small></div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endwith %}

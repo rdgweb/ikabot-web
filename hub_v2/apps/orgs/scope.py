@@ -63,6 +63,7 @@ SCOPES: dict[str, tuple[str, str, bool]] = {
     "diplomacy.DiplomacyReply": ("game_account", "game_account", False),       # N-412
     "diplomacy.FriendsSnapshot": ("game_account", "game_account", False),      # N-412
     "worldintel.IslandChange": ("game_account", "game_account", False),         # N-440
+    "game.SeaDeparture": ("game_account", "game_account", False),               # N-434
     "diplomacy.IPSharingSnapshot": ("game_account", "game_account", False),
     "diplomacy.PlayerInteraction": ("game_account", "game_account", False),   # N-377
     "diplomacy.IPSharingPairResult": ("game_account", "game_account", False),   # N-334

@@ -118,6 +118,9 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         # N-378: the merchant ships each character's raids keep (Movimentos)
         from apps.jobs.services.raid_ships import active_raids, ship_plan, target_names
         raids_by_ga = active_raids([str(pk) for pk in game_account_ids]) if game_account_ids else {}
+        # N-434: Poseidon in Movimentos — what is going to leave, what already left with it and what it saved
+        from apps.game.services import sea_windows
+        sea = sea_windows.for_panel(game_account_ids) if game_account_ids else None
         total_income = 0
         total_score = 0
         account_cards = []
@@ -391,6 +394,8 @@ class DashboardView(LoginRequiredMixin, TemplateView):
                                      "ships_out": r["ships_out"]} for r in plan["raids"]]
                     plan["kept"] = plan["share"] * len(plan["raids"]) + plan["reserve"]
                     moves["raid_ships"] = plan
+                if sea and snapshot:
+                    moves["sea"] = sea.block(ga, acct, snapshot, moves)
                 link_hostile_players(moves, ga.server_id)
                 add_job_sends(moves, job_sends, {str(c.get("id")): str(c.get("name") or "") for c in enriched_cities})
                 decorate(moves, {str(c.get("id")): (str(c.get("name") or ""), _si(c.get("x")), _si(c.get("y")))

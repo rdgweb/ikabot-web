@@ -59,6 +59,7 @@ logger = logging.getLogger(__name__)
 BATTLE_CYCLE_SECONDS  = 15 * 60   # cada ciclo de batalha = 15 min
 RETURN_MIRACLE_LEAD = 120
 BATTLE_BUFFER = 120
+USUAL_LOADING = 35 * 60      # N-434: from the arrival to the loot on board
 RETURN_BUFFER_SECONDS = 5  * 60   # buffer após estimativa de retorno
 # Small transshipment routes need merchant ships even when a freighter is available.
 class ShipPlan(NamedTuple):
@@ -599,11 +600,30 @@ class RaidCityRunner(BaseRunner):
                          "[Raid] Envio antecipado. Frota a caminho, dispersão prevista e ainda não confirmada.")
                 return None
             options["check_route"] = check_route
-        ready_at = []
+        ready_at, sea_note = [], {}
+        from .miracle_speed import POSEIDON, ask_hub, before_attack, names_to_activate, note_of, settle, tell_hub
         if miracles.get("troop_miracles"):
-            from .miracle_speed import before_attack
-            options["before_sea_raid"] = lambda: before_attack(
-                self, client, snap, jid, aid, ga_id, miracles["troop_miracles"], on_regen=ready_at.append)
+            def before_troops(travel=0):
+                # N-434: the hub compares this departure with the character's next ones; without its answer, as before
+                names = list(miracles["troop_miracles"])
+                answer = ask_hub(self, jid, "raid_out", travel, ships=share) if POSEIDON in names else None
+                sea_note["normal"] = travel
+                if answer:
+                    sea_note.update(note_of(answer))
+                    if answer.get("state") == "active":
+                        sea_note["normal"] = round(travel * (1 + float(answer.get("effect") or 1)))
+                    elif answer.get("state") == "regen":
+                        ready_at.append(int(time.time()) + _parse_int(answer.get("left")))
+                    elif answer.get("state") == "kept":
+                        self.log(jid, "info", f"[Raid] Poseidon {answer.get('reason')}.")
+                    if POSEIDON not in names_to_activate(answer):
+                        names.remove(POSEIDON)
+                done = []
+                touched = before_attack(self, client, snap, jid, aid, ga_id, names, on_regen=ready_at.append, done=done)
+                if answer or done:
+                    settle(sea_note, names, done)
+                return touched
+            options["before_sea_raid"] = before_troops
         try:
             plunder_result = client.plunder_land(
                 **options,
@@ -673,6 +693,10 @@ class RaidCityRunner(BaseRunner):
             self.log(jid, "info",
                      f"[Raid] Tempo de viagem das tropas: {travel_seconds//60}min {travel_seconds%60}s")
 
+        if not land and (plunder_result or {}).get("travel_seconds"):
+            tell_hub(self, jid, "raid_out", sea_note, origin_id=source_city_id, target_id=target_city_id, ships=sent_ships,
+                     seconds=travel_seconds, normal_seconds=sea_note.get("normal") or 0)
+
         # Agendar check_battle: tempo de ida + 2min buffer (chegada → início da batalha)
         check_delay = max(travel_seconds + BATTLE_BUFFER, 300)
         self.log(jid, "info",
@@ -691,6 +715,8 @@ class RaidCityRunner(BaseRunner):
                 "_loot_origin":     source_city_id,
                 "_trips_done":      trips_done,
                 "_travel_seconds":  travel_seconds,
+                "_normal_travel":   sea_note.get("normal") or travel_seconds,
+                "_sea_note":        {},
                 "_transporters_sent": transporters,
                 "_merchant_capacity": ship_capacity,
                 "_storage_waits":   0,
@@ -812,7 +838,7 @@ class RaidCityRunner(BaseRunner):
 
     def _prepare_return(self, jid, ga_id, aid, inputs, rules):
         """One optional wake-up within check_battle. Never replay the send phase."""
-        from .miracle_speed import POSEIDON, before_sea_raid
+        from .miracle_speed import POSEIDON, ask_hub, before_sea_raid, names_to_activate, note_of, settle
 
         eta = int(inputs["_poseidon_eta"])
         # Hub merges patches into existing inputs, so explicitly clear the marker.
@@ -832,8 +858,16 @@ class RaidCityRunner(BaseRunner):
                 ]
                 if len(matches) == 1 and time.time() < int(matches[0]["event_time"]):
                     eta = int(matches[0]["event_time"])
-                    before_sea_raid(self, client, self._get_snapshot(jid, ga_id), jid, aid, ga_id,
-                                    return_eta=eta)
+                    answer = ask_hub(self, jid, "raid_back", _parse_int(inputs.get("_normal_travel")),
+                                     ships=_parse_int(inputs.get("_transporters_sent")), sails_at=eta + USUAL_LOADING)
+                    if answer is None or POSEIDON in names_to_activate(answer):
+                        done = []
+                        before_sea_raid(self, client, self._get_snapshot(jid, ga_id), jid, aid, ga_id,
+                                        return_eta=eta, done=done)
+                        if done:
+                            next_inputs["_sea_note"] = {**settle(note_of(answer), done, done), "at": int(time.time())}
+                    else:
+                        self.log(jid, "info", "[Raid] Poseidon guardado. Nova conferência no carregamento.")
                 else:
                     self.log(jid, "info", "[Raid] Ida do saque não confirmada. Poseidon preservado.")
             else:
@@ -1139,7 +1173,7 @@ class RaidCityRunner(BaseRunner):
         return any(word in text for word in ("carregar", "carregando", "carregamento", "loading"))
 
     def _return_step(self, jid, ga_id, inputs, advisor, *, first=False, client=None, aid=None, rules=None):
-        from .miracle_speed import POSEIDON, before_sea_raid
+        from .miracle_speed import POSEIDON, ask_hub, before_sea_raid, names_to_activate, note_of, settle, tell_hub
         home = str(inputs.get("_loot_origin") or inputs.get("_source_city_id") or inputs.get("source_city_id"))
         target = str(inputs["target_city_id"])
         event = str(inputs.get("_return_event") or "")
@@ -1176,15 +1210,33 @@ class RaidCityRunner(BaseRunner):
             checks = _parse_int(inputs.get("_loading_checks"))
             if (loading and checks < 2 and eta > now + 15 and m.get("event_id")
                     and POSEIDON in ((rules or {}).get("troop_miracles") or [])):
-                ready = []
+                ready, done = [], []
                 self.log(jid, "info", "[Raid] Conferindo Poseidon durante o carregamento.")
-                before_sea_raid(self, client, self._get_snapshot(jid, ga_id), jid, aid, ga_id,
-                                on_regen=ready.append, return_eta=eta)
+                answer = ask_hub(self, jid, "raid_back", _parse_int(inputs.get("_normal_travel")),
+                                 ships=_parse_int(inputs.get("_transporters_sent")), sails_at=eta)
+                if answer is None or POSEIDON in names_to_activate(answer):
+                    before_sea_raid(self, client, self._get_snapshot(jid, ga_id), jid, aid, ga_id,
+                                    on_regen=ready.append, return_eta=eta, done=done)
+                elif answer.get("state") == "regen":
+                    ready.append(now + _parse_int(answer.get("left")))
+                elif answer.get("reason"):
+                    self.log(jid, "info", f"[Raid] Poseidon: {answer['reason']}.")
+                if done:
+                    inputs = {**inputs, "_sea_note": {**settle(note_of(answer), done, done), "at": now}}
+                elif answer and not (inputs.get("_sea_note") or {}).get("activated"):
+                    inputs = {**inputs, "_sea_note": note_of(answer)}
                 checks += 1
                 if ready and checks == 1 and ready[0] < eta - 15:
                     delay = max(ready[0] - now, eta - now - RETURN_MIRACLE_LEAD)
                 else:
                     checks = 2
+            loaded_at = _parse_int(inputs.get("_return_eta"))
+            if not loading and inputs.get("_loading") and eta > loaded_at > 0 and not inputs.get("_land_route"):
+                note = inputs.get("_sea_note") or {}
+                tell_hub(self, jid, "raid_back", note, origin_id=target, target_id=home, seconds=eta - loaded_at,
+                         ships=_parse_int(inputs.get("_transporters_sent")),
+                         normal_seconds=_parse_int(inputs.get("_normal_travel")),
+                         activated_ago=now - _parse_int(note.get("at")) if note.get("activated") else 0)
             stage = "Carregando o saque" if loading else "Navegando de volta"
             self.log(jid, "info", f"[Raid] {stage}. Conferir movimentos em {delay}s.")
             return RunnerResult(success=True, reschedule_seconds=delay, reschedule_inputs={
@@ -1207,7 +1259,7 @@ class RaidCityRunner(BaseRunner):
             if not snap.get("cities"):
                 return RunnerResult(success=True, reschedule_seconds=300, reschedule_inputs=inputs)
             self._transship(jid, ga_id, snap, home, inputs)
-        clean = {**inputs, "_return_pending": False, "_shipped_trip": done,
+        clean = {**inputs, "_sea_note": {}, "_return_pending": False, "_shipped_trip": done,
                  "_return_eta": 0, "_loading": False, "_return_event": "", "_unconfirmed_until": 0}
         if inputs.get("_finish_target"):
             if inputs.get("_recall_after"):

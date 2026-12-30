@@ -72,6 +72,28 @@ class PoseidonReturnTests(unittest.TestCase):
             self.assertEqual(self.raid.execute(self.job).reschedule_inputs["_poseidon_eta"], 0)
         self.client.activate_miracle.assert_not_called()
 
+    def test_the_hub_decides_the_way_out_and_records_it(self):
+        self.state["activate_state"] = "enabled"
+        for activate, state, times in (([], "kept", 0), ([{"name": POSEIDON}], "ready", 1)):
+            _raid_attempts.clear()
+            self.raid.hub.sea_decision.return_value = {"activate": activate, "state": state, "left": 900, "reason": "r"}
+
+            def plunder(**kwargs):
+                kwargs["before_sea_raid"](11353)
+                return {"travel_seconds": 5677 if times else 11353, "transporters": 100}
+            self.client.plunder_land.side_effect = plunder
+            result = self.raid.execute({**self.job, "inputs": dict(self.job["inputs"])})
+            self.assertEqual(self.client.activate_miracle.call_count, times)
+            self.assertEqual(result.reschedule_inputs["_normal_travel"], 11353)
+            sent = self.raid.hub.sea_departure.call_args.args[1]
+            self.assertEqual((sent["kind"], sent["activated"], sent["normal_seconds"]), ("raid_out", bool(times), 11353))
+
+    def test_the_hub_keeps_the_way_back_for_the_loading(self):
+        self.send()
+        self.raid.hub.sea_decision.return_value = {"activate": [], "state": "kept", "left": 900, "reason": "r"}
+        self.raid.execute(self.job)
+        self.client.activate_miracle.assert_not_called()
+
     def test_check_live_temple_and_rules(self):
         self.send()
         self.client.get_temple_miracle_state.return_value = self.state

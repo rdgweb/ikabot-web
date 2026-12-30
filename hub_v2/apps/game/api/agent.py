@@ -1247,3 +1247,48 @@ class MilitaryMovementsUpdateView(APIView):
             except Exception:
                 logger.exception("N-377: interaction reconcile failed for %s", ga.pk)
         return Response({"ok": True})
+
+
+class _SeaJobView(APIView):
+    authentication_classes = [AgentTokenAuthentication]
+    permission_classes = [IsAgent]
+
+    @staticmethod
+    def job(job_id):
+        from apps.jobs.models import Job
+
+        return (Job.objects.select_related("game_account", "account__organization")
+                .filter(pk=job_id, game_account__isnull=False).first())
+
+
+class SeaDecisionView(_SeaJobView):
+    """POST /api/agent/jobs/<id>/sea-decision/ (N-434) — asked right before ships leave: which miracle to activate first,
+    if any, and why. {"kind", "ships", "freighters", "seconds", "free", "sails_at"}."""
+
+    def post(self, request, job_id):
+        from apps.game.services.sea_windows import decide
+
+        job = self.job(job_id)
+        if job is None:
+            return Response({"error": "not_found"}, status=status.HTTP_404_NOT_FOUND)
+        data = request.data if isinstance(request.data, dict) else {}
+        kind = str(data.get("kind") or "ship")
+        if kind not in ("ship", "raid_out", "raid_back"):
+            return Response({"error": "invalid kind"}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(decide(job, kind=kind, ships=data.get("ships"), freighters=bool(data.get("freighters")),
+                               seconds=data.get("seconds"), free=data.get("free"), sails_at=data.get("sails_at")))
+
+
+class SeaDepartureView(_SeaJobView):
+    """POST /api/agent/jobs/<id>/sea-departure/ (N-434) — ships left: how long they take, and with which bonus."""
+
+    def post(self, request, job_id):
+        from apps.game.services.sea_windows import record
+
+        job = self.job(job_id)
+        if job is None:
+            return Response({"error": "not_found"}, status=status.HTTP_404_NOT_FOUND)
+        row = record(job, request.data if isinstance(request.data, dict) else {})
+        if row is not None:
+            bump_dashboard_cache_version()
+        return Response({"recorded": row is not None}, status=status.HTTP_201_CREATED if row else status.HTTP_200_OK)

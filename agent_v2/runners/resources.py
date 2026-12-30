@@ -480,6 +480,28 @@ class SendResourcesRunner(BaseRunner):
                 )
             return RunnerResult(success=False, data={"error": "nothing_dispatchable"})
 
+        # N-434: a miracle only counts for ships that leave while it is on, so it comes before them
+        from math import ceil
+
+        from runners.miracle_speed import before_shipment, tell_hub
+
+        ships_used = max(1, ceil(plan.total_dispatched / max(1, plan.effective_ship_capacity)))
+        normal_seconds = int(plan.eta.get("normal_travel_seconds") or plan.eta["travel_seconds"])
+        sea_note, reopened = before_shipment(
+            self, client, job, lambda: self.get_snapshot(jid, ga_id), ships=ships_used, freighters=use_freighters,
+            seconds=normal_seconds, free=plan.free_transporters)
+        if reopened:
+            # the temple's screen changed the city, the form's token and maybe the travel time
+            plan = prepare_transport(
+                client, from_city_id=from_city, to_city_id=to_city, requested=requested,
+                use_freighters=use_freighters, capacity_percent=transport_load_percent, held_ships=merchant_hold,
+                max_ships=max_ships)
+            if plan.total_dispatched <= 0:
+                self.log(jid, "warn", "Os barcos ou os recursos mudaram antes da saída. Nova tentativa em 1 min.")
+                return RunnerResult(success=True, reschedule_seconds=60, reschedule_inputs=inputs,
+                                    data={"status": "waiting_ships"})
+            if sea_note.get("activated"):
+                self.log(jid, "info", f"Viagem com Poseidon: {plan.eta['travel_seconds'] // 60} min em vez de {normal_seconds // 60} min")
         response = submit_transport(client, plan, use_freighters=use_freighters)
         if not response["ok"]:
             feedback_text = " | ".join(str(entry.get("text") or entry.get("locakey") or "") for entry in response["feedbacks"])
@@ -585,9 +607,14 @@ class SendResourcesRunner(BaseRunner):
             ),
         )
 
+        if ga_id:
+            tell_hub(self, jid, "ship", sea_note, origin_id=from_city, target_id=to_city, ships=ships_used,
+                     freighters=use_freighters, seconds=int(plan.eta["travel_seconds"]),
+                     normal_seconds=int(plan.eta.get("normal_travel_seconds") or 0),
+                     loading_seconds=int(plan.eta["queue_seconds"]) + int(plan.eta["loading_seconds"]))
+
         # Desconta navios no snapshot (delta atômico no hub)
         if ga_id and plan.total_dispatched > 0:
-            from math import ceil
             ship_cap = plan.ship_capacity or (50000 if use_freighters else 500)
             ships_used = max(1, ceil(plan.total_dispatched / max(1, ship_cap)))
             try:
@@ -599,11 +626,6 @@ class SendResourcesRunner(BaseRunner):
                     self.log(jid, "info", f"  ↳ {ships_used} mercante(s) reservado(s) no snapshot")
             except Exception as _exc:
                 self.log(jid, "warn", f"  ↳ Falha ao patch snapshot ships: {_exc}")
-            if (job.get("miracle_rules") or {}).get("speed_on_shipments") and not inputs.get("distribution_route"):
-                # N-141: a shipment taking most of the ships asks Poseidon/Hermes (the distribution asks per cycle)
-                from runners.miracle_speed import maybe_ask_speed_miracle
-
-                maybe_ask_speed_miracle(self, job, self.get_snapshot(jid, ga_id), ships_used, freighters=use_freighters)
 
         if ga_id:
             origin_after_dispatch = {
@@ -1277,7 +1299,6 @@ class DistributeResourcesRunner(BaseRunner):
         # last (widening window), so the batch as a whole loses its metronome cadence.
         dispatch_delay = 0.0
         dispatches_made = 0
-        cycle_ships = 0
         for route in route_entries:
             if actions_spawned >= max_routes_per_cycle:
                 break
@@ -1462,13 +1483,11 @@ class DistributeResourcesRunner(BaseRunner):
                 chunk_total = sum(remaining_chunk.values())
                 if use_freighters:
                     n = max(1, chunk_total // 50000 + (1 if chunk_total % 50000 else 0))
-                    cycle_ships += n
                     free_freighters = max(0, free_freighters - n)
                     self.log(jid, "info",
                         f"  ↳ cargueiro × {n} ({chunk_total:,}) — cargueiros restantes: {free_freighters}")
                 else:
                     n = max(1, chunk_total // 500 + (1 if chunk_total % 500 else 0))
-                    cycle_ships += n
                     self.log(jid, "info",
                         f"  ↳ mercante × {n} ({chunk_total:,})")
             if route_spawned:
@@ -1482,12 +1501,6 @@ class DistributeResourcesRunner(BaseRunner):
                         + ", ".join(f"{key}={value:,}" for key, value in route_spawned_resources.items() if value > 0)
                     ),
                 )
-
-        if cycle_ships:
-            # N-141: the cycle's shipments taking most of the ships ask Poseidon/Hermes
-            from runners.miracle_speed import maybe_ask_speed_miracle
-
-            maybe_ask_speed_miracle(self, job, snapshot, cycle_ships, freighters=use_freighters)
 
         next_seconds = 0
         if loop_enabled:

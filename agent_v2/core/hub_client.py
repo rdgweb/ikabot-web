@@ -721,6 +721,15 @@ class HubClient:
         has going, the asking one included, so each takes its part of the merchant ships."""
         return self._get(f"/api/agent/jobs/{job_id}/raid-share/")
 
+    def sea_decision(self, job_id: str, data: dict) -> dict:
+        """POST /api/agent/jobs/<id>/sea-decision/ (N-434) — asked right before ships leave: {"activate": [{"name",
+        "city_id"}], "state", "left", "reason"}: the miracles to activate first, if any."""
+        return self._post(f"/api/agent/jobs/{job_id}/sea-decision/", data)
+
+    def sea_departure(self, job_id: str, data: dict) -> dict:
+        """POST /api/agent/jobs/<id>/sea-departure/ (N-434) — ships left: time with and without the bonus, and why."""
+        return self._post(f"/api/agent/jobs/{job_id}/sea-departure/", data)
+
     def get_ships_held(self, game_account_id: str, exclude_job_id: str = "") -> dict:
         """GET /api/agent/ships/held/ (N-378) — {"held": n}: merchant ships in port that are a raid's part; no other
         job loads them (the asking raid's own part left out)."""

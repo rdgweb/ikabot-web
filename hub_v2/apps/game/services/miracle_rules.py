@@ -9,7 +9,7 @@ cidades"), so any of the account's temples will do:
   so far -> Colosso (scatters part of the enemy troops).
 - speed_on_shipments: a shipment using at least `ship_share`% of the account's cargo ships (freighters: their own
   `freighter_share`% and `min_freighters`) -> Templo de Poseidon or
-  Templo de Hermes (applied by the agent, which knows the ships of each shipment).
+  Templo de Hermes (N-434: sea_windows decides at each departure, and the agent activates before the ships leave).
 A miracle is activated through the usual Ativar Milagre job (ac=11), never twice within the same hour.
 """
 from __future__ import annotations
@@ -31,6 +31,16 @@ SHORT_NAMES = {"Templo de Atena": "Atena", "Forja de Hefesto": "Hefesto", "Colos
                "Templo de Poseidon": "Poseidon", "Templo de Hermes": "Hermes"}
 
 
+# N-434: when the navigation miracles go — kept for the best departure, in the first good one, or never by themselves
+SEA_MODES = ("coordinated", "first", "manual")
+
+
+def sea_mode(rules, game_account_id=None) -> str:
+    """Each character has its own; coordinated until someone chooses."""
+    mode = (rules.get("sea_modes") or {}).get(str(game_account_id))
+    return mode if mode in SEA_MODES else SEA_MODES[0]
+
+
 def rules_for(organization) -> dict:
     from apps.orgs.models import OrganizationPreferences
 
@@ -40,6 +50,7 @@ def rules_for(organization) -> dict:
         rules.update({k: v for k, v in prefs.miracle_rules.items() if k in DEFAULTS or k == "independent_miracles"})
     stored = (prefs.miracle_rules or {}) if prefs else {}
     rules.setdefault("independent_miracles", False)
+    rules["sea_modes"] = stored.get("sea_modes") if isinstance(stored.get("sea_modes"), dict) else {}
     for key in ("shipment_miracles", "troop_miracles", "fleet_miracles"):
         default = SPEED_MIRACLES if key == "shipment_miracles" and rules["speed_on_shipments"] else ()
         rules[key] = [name for name in SPEED_MIRACLES if name in stored.get(key, default)]
@@ -88,8 +99,15 @@ def save_rules(organization, data, *, section="rules") -> dict:
                                              if data.get(f"{kind}_{SHORT_NAMES[name].lower()}")]
             rules["speed_on_shipments"] = bool(rules["shipment_miracles"])
             rules["independent_miracles"] = True
+        chosen = {key[9:]: value for key, value in data.items() if key.startswith("sea_mode_")}
     with transaction.atomic():
         prefs = OrganizationPreferences.objects.select_for_update().get(pk=preferences_of(organization).pk)
+        if section == "shipping_rules" and chosen:
+            from apps.accounts.models import GameAccount
+
+            own = set(map(str, GameAccount.objects.filter(account__organization=organization).values_list("pk", flat=True)))
+            modes = {**((prefs.miracle_rules or {}).get("sea_modes") or {}), **{k: v for k, v in chosen.items() if k in own}}
+            rules["sea_modes"] = {k: v for k, v in modes.items() if v in SEA_MODES[1:]}
         prefs.miracle_rules = {**(prefs.miracle_rules or {}), **rules}
         prefs.save(update_fields=["miracle_rules", "updated_at"])
     return rules
@@ -207,10 +225,16 @@ def on_combat_round(report) -> list[str]:
     return asked
 
 
-def agent_rules(organization) -> dict:
+def agent_rules(organization, game_account_id=None) -> dict:
     """Keep the original fallback for organizations that have not saved the new switches."""
-    rules = rules_for(organization)
-    return {"speed_on_shipments": bool(rules["speed_on_shipments"]),
+    return character_rules(rules_for(organization), game_account_id)
+
+
+def character_rules(rules, game_account_id=None) -> dict:
+    mode = sea_mode(rules, game_account_id)
+    if mode == "manual":
+        rules = {**rules, "speed_on_shipments": False, "shipment_miracles": [], "troop_miracles": [], "fleet_miracles": []}
+    return {"mode": mode, "speed_on_shipments": bool(rules["speed_on_shipments"]),
             "ship_share": int(rules["ship_share"]), "min_ships": int(rules["min_ships"]),
             "freighter_share": int(rules["freighter_share"]), "min_freighters": int(rules["min_freighters"]),
             "independent_miracles": rules["independent_miracles"],

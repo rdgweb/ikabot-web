@@ -1,19 +1,12 @@
 """N-312/N-317: construction shipments go by merchant ship while the free ones carry them; a freighter only for a
-level it reaches in time; a freighter on its way never holds the level that can start; freighters have their own
-miracle rule."""
-import importlib.util
+level it reaches in time; a freighter on its way never holds the level that can start."""
 import sys
 import unittest
-from pathlib import Path
 
 from tests.test_construction import CITY_MODULE, ConstructionPlanRunner
 from tests.test_construction_window import _Hub, _city, _donor, _plan
 
 ROUTE_TIME = sys.modules["services.route_time"]
-
-_spec = importlib.util.spec_from_file_location("miracle_speed_under_test", Path(__file__).resolve().parents[1] / "runners" / "miracle_speed.py")
-miracle_speed = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(miracle_speed)
 
 
 def _runner(free_transporters=204, free_freighters=2):
@@ -185,19 +178,6 @@ class PrefetchWithSlowArrivalTests(unittest.TestCase):
                                                  cities=[_city(20, upgrading=True, wood=30_000), _donor()], plan_steps=_plan(),
                                                  support_by_city={}, cost_overrides={})
         self.assertTrue(sent)
-
-
-class FreighterMiracleRuleTests(unittest.TestCase):
-    RULES = {"speed_on_shipments": True, "ship_share": 15, "min_ships": 25, "freighter_share": 50, "min_freighters": 1}
-
-    def test_freighters_follow_their_own_rule(self):
-        self.assertTrue(miracle_speed.ship_share_reached(self.RULES, 2, 2, freighters=True))
-        self.assertFalse(miracle_speed.ship_share_reached(self.RULES, 2, 2))                  # as merchant ships: under 25
-        self.assertFalse(miracle_speed.ship_share_reached({**self.RULES, "freighter_share": 60}, 1, 2, freighters=True))
-
-    def test_rules_from_an_older_hub_still_let_freighters_ask(self):
-        old = {"speed_on_shipments": True, "ship_share": 15, "min_ships": 25}
-        self.assertTrue(miracle_speed.ship_share_reached(old, 2, 2, freighters=True))
 
 
 if __name__ == "__main__":

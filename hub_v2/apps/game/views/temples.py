@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.views.generic import TemplateView
 
 from apps.accounts.models import GameAccount
+from apps.accounts.world_names import world_label
 from apps.game.services import miracle_rules
 from apps.game.services.shrine import shrines_for_organization
 from apps.orgs.views import can_change
@@ -63,6 +64,16 @@ class TemplesView(LoginRequiredMixin, TemplateView):
             ("troop", "Ataque de tropas", "game/units/hoplita.png", ctx["rules"]["troop_miracles"]),
             ("fleet", "Ataque de frota", "game/units/barcomorteiro.png", ctx["rules"]["fleet_miracles"]),
         ]
+        # N-434: when they go, for each character with one of the two temples
+        seen = {t.game_account_id: (t.game_account_name, island.server_id) for island in islands
+                if island.wonder_name in miracle_rules.SPEED_MIRACLES for t in island.own}
+        worlds = {world for _name, world in seen.values()}
+        ctx["sea_modes"] = [("coordinated", "Coordenado", "worldintel/poseidon.png", "Guarda para a melhor saída"),
+                            ("first", "Primeira saída", "game/units/barco_mercante.png", "No 1º envio grande ou saque"),
+                            ("manual", "Só manual", "game/buildings/temple.png", "Espera você pedir")]
+        ctx["sea_characters"] = [{"id": key, "name": name, "world": world_label(world) if len(worlds) > 1 else "",
+                                  "mode": miracle_rules.sea_mode(ctx["rules"], key)}
+                                 for key, (name, world) in sorted(seen.items(), key=lambda kv: (kv[1][1], kv[1][0].lower()))]
         ctx["can_change_rules"] = can_change(self.request)
         ctx["rule_cards"] = [
             {"key": "attack", "title": "Ataque chegando", "miracles": "Templo de Atena + Forja de Hefesto",

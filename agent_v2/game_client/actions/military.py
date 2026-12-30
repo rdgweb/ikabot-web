@@ -798,7 +798,7 @@ class PlunderLandAction(BaseAction):
             logger.info("PlunderLand: %s transporters asked, %s free on the screen", transporters, free)
             transporters = free
         before = kwargs.get("before_sea_raid")
-        if before and form["function"] == "sendArmyPlunderSea" and transporters > 0 and before():
+        if before and form["function"] == "sendArmyPlunderSea" and transporters > 0 and before(travel_seconds):
             # Reading a temple can change city, form token and ETA. Reopen the form once
             # with the source city restored. No troops have been sent yet.
             return self.execute(from_city_id, to_city_id, island_id, units, transporters,
