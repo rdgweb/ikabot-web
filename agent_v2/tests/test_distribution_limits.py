@@ -477,11 +477,24 @@ class DispatchTests(unittest.TestCase):
         runner.hub.spawn_job.assert_not_called()
         self.assertTrue(_said(runner, "Origem está sem pontos de ação", "warn"))
 
-    def test_for_a_send_asked_by_hand_it_still_is(self):
+    def test_a_send_asked_by_hand_waits_for_a_point_and_only_gives_up_after_hours(self):
         feedback = [{"type": 11, "text": "A cidade não tem mais pontos de ação disponíveis!"}]
         _runner, result, _submit, _estimate = _send(_plan(requested=20_000, dispatched=20_000), ok=False, feedbacks=feedback, distribution=False)
+        self.assertTrue(result.success)
+        self.assertEqual((result.data["status"], result.reschedule_seconds), ("waiting_action_points", 900))
+        self.assertEqual(result.reschedule_inputs["_no_points_tries"], 1)
+
+        _runner, result, _submit, _estimate = _send(_plan(requested=20_000, dispatched=20_000), ok=False, feedbacks=feedback,
+                                                    distribution=False, _no_points_tries=12)
         self.assertFalse(result.success)
         self.assertEqual(result.data["error"], "transport_submit_failed")
+
+    def test_a_construction_send_without_points_goes_back_to_the_plan(self):
+        feedback = [{"type": 11, "text": "A cidade não tem mais pontos de ação disponíveis!"}]
+        runner, result, _submit, _estimate = _send(_plan(requested=20_000, dispatched=20_000), ok=False, feedbacks=feedback,
+                                                   distribution=False, construction_support=True)
+        self.assertTrue(result.success)
+        self.assertEqual((result.data["status"], result.reschedule_seconds), ("no_action_points", 0))
 
     def test_a_port_with_a_long_queue_is_left_alone(self):
         plan = _plan(requested=20_000, dispatched=20_000, queue=7_000, loading=1_000)

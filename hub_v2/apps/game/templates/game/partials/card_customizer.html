@@ -32,7 +32,10 @@
   .game-card.gc-card > .gc-head:not(.gc-bg):not(.gc-tex):not(.gc-fx) { z-index: 3; }
   /* nothing clips the card now, so on a phone the header wraps instead of going past the card's edge */
   .game-card .gc-head { flex-wrap: wrap; row-gap: 8px; column-gap: 16px; align-items: flex-start; }
-  .game-card .gc-head > div:first-child { min-width: 0; flex: 1 1 auto; gap: 12px; align-items: flex-start; }
+  .game-card .gc-head > div:first-child { min-width: 0; flex: 1 1 240px; gap: 12px; align-items: flex-start; }
+  /* room for the wider states of the manual control; without it the indicators would cover its buttons */
+  .game-card .gc-head > div:first-child:has([id^="control-chip-"] > :is(span, a)) { flex-basis: 320px; }
+  .game-card .gc-title [id^="control-chip-"] { flex: 0 0 auto; max-width: 100%; flex-wrap: wrap; }
   .game-card .gc-head > div:first-child > .gc-handle { height: 44px; display: flex; align-items: center; padding: 0 2px; }
   .game-card .gc-head > div:last-child { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; gap: 8px; min-height: 28px; margin-top: 1px; }
   .game-card .gc-head > div:last-child > div:not(.gc-stats):not(.gc-statcol) { gap: 8px; }
@@ -71,13 +74,14 @@
 
   .gc-tag { display: inline-flex; align-items: center; flex-shrink: 0; height: 18px; border-radius: 9999px; padding: 0 9px; font-size: 10px; font-weight: 700;
     line-height: 1; letter-spacing: .02em; white-space: nowrap; color: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
-  /* the name line: the name gives way first (cut with "…"), the tag and badges keep their size beside it */
+  /* the name line: what does not fit beside the name goes to the next line, never under the indicators */
   .game-card .gc-title { padding-top: 0; }
   .game-card .gc-title > div:first-child { column-gap: 8px; row-gap: 4px; min-height: 28px; }
-  @media (min-width: 640px) { .game-card .gc-title > div:first-child { flex-wrap: nowrap; } }
   .game-card .gc-title h3 { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     font-size: 16px !important; line-height: 28px; font-weight: 700 !important; letter-spacing: -.01em; color: var(--ik-ink); }
   .game-card .gc-title > p { margin-top: 0; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .game-card .gc-title > p:has([data-rest-piracy]) { white-space: normal; }
+  .game-card .gc-title [data-rest-piracy] { display: inline-block; white-space: nowrap; }
   /* the indicators and, under them, the motto (the quick note); the pill above the motto so its tooltips cover it */
   .game-card .gc-statcol > .gc-stats { position: relative; z-index: 2; }
   .game-card .gc-statcol > .gc-motto { position: relative; z-index: 1; }

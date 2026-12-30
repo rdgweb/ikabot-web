@@ -55,6 +55,9 @@ DEFAULT_MAX_LOADING_MINUTES = 120
 # without getting any more level.
 DEFAULT_EVENLY_TOLERANCE_PERCENT = 10
 ACTION_POINTS_FEEDBACK = ("pontos de a", "action point", "aktionspunkt", "puntos de acci")
+# N-437: a point comes back when a mission of the city ends: 15m, 30m, then 1h each (~10h before it is an error)
+ACTION_POINTS_WAITS = (15 * 60, 30 * 60, 3600)
+ACTION_POINTS_TRIES = 12
 RESOURCE_KEYS = tuple(RESOURCE_ORDER)
 RESOURCE_PRODUCED_MAP = {
     "wood": 0,
@@ -479,7 +482,28 @@ class SendResourcesRunner(BaseRunner):
         response = submit_transport(client, plan, use_freighters=use_freighters)
         if not response["ok"]:
             feedback_text = " | ".join(str(entry.get("text") or entry.get("locakey") or "") for entry in response["feedbacks"])
-            if distribution_route and _is_action_points_feedback(response["feedbacks"]):
+            no_points = _is_action_points_feedback(response["feedbacks"])
+            planned = distribution_route or bool(inputs.get("construction_support"))   # its plan is made again
+            tries = _to_int(inputs.get("_no_points_tries"), 0, 0)
+            if no_points and not planned and tries < ACTION_POINTS_TRIES:
+                wait_seconds = ACTION_POINTS_WAITS[min(tries, len(ACTION_POINTS_WAITS) - 1)]
+                self.log(
+                    jid,
+                    "warn",
+                    (
+                        f"{plan.origin.city_name} está sem pontos de ação; nada saiu. "
+                        f"Nova tentativa em {wait_seconds // 60} min"
+                    ),
+                )
+                if ga_id:
+                    self.save_game_client(ga_id, client)
+                return RunnerResult(
+                    success=True,
+                    reschedule_seconds=wait_seconds,
+                    reschedule_inputs={**inputs, "_no_points_tries": tries + 1},
+                    data={"status": "waiting_action_points", "from_city": from_city},
+                )
+            if planned and no_points:
                 # the snapshot the plan was made from did not know: have it refreshed
                 self.log(
                     jid,
@@ -1091,9 +1115,20 @@ class DistributeResourcesRunner(BaseRunner):
         city_map = {str(city.get("id")): city for city in snapshot_cities if str(city.get("id") or "").strip()}
         planned_cities = [city_map[city_id] for city_id in selected_city_ids if city_id in city_map]
         if len(planned_cities) < 2:
-            self.log(jid, "warn", "Distribuicao exige pelo menos duas cidades com snapshot valido")
-            self._ensure_status_refresh(jid, ga_id)
-            return RunnerResult(success=True, reschedule_seconds=refresh_wait_seconds, data={"status": "insufficient_cities"})
+            missing = [city_id for city_id in selected_city_ids if city_id not in city_map]
+            # N-287: one fresh reading may bring the city back; after it, the city is really not there and asking
+            # again every 5 min only logs in for nothing. The long wait still notices the city if it returns.
+            if not _to_bool(inputs.get("_cities_checked"), False):
+                self.log(jid, "warn", f"Só {len(planned_cities)} das cidades marcadas apareceu na leitura; conferindo mais uma vez")
+                self._ensure_status_refresh(jid, ga_id)
+                return RunnerResult(success=True, reschedule_seconds=refresh_wait_seconds,
+                                    reschedule_inputs={**inputs, "_cities_checked": True},
+                                    data={"status": "insufficient_cities"})
+            self.log(jid, "warn", f"{len(missing)} cidade(s) marcada(s) não existe(m) mais na conta; sem par para distribuir. "
+                                  f"Próxima conferência em {max_recheck_seconds // 3600} h; edite o job para marcar outra cidade")
+            return RunnerResult(success=True, reschedule_seconds=max_recheck_seconds, reschedule_inputs=inputs,
+                                data={"status": "cities_gone", "missing": missing})
+        inputs = {key: value for key, value in inputs.items() if key != "_cities_checked"}
 
         # N-75: a city whose port is blockaded can neither send nor receive by sea (the
         # same island included: goods always travel by ship), so it takes no part in the

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from html import unescape
+import json
 import logging
+import math
 import re
 from typing import Any
 
@@ -14,6 +16,39 @@ from ..unit_stats import UNIT_STATS
 from .base_action import BaseAction
 
 logger = logging.getLogger(__name__)
+
+
+_UNIT_COST_KEYS = {"citizens": "citizens", "wood": "wood", "wine": "wine", "marble": "marble", "glass": "crystal",
+                   "crystal": "crystal", "sulfur": "sulfur", "upkeep": "upkeep"}
+
+
+def _unit_costs(slider: dict, costs_html: str) -> dict[str, int]:
+    """N-398: what one unit costs. The quantity slider carries it as data (control_data.costs); without a slider it is
+    read from the list on the page, one item at a time -- read as a whole, the list always came out empty."""
+    data = slider.get("control_data") if isinstance(slider, dict) else None
+    if isinstance(data, str):
+        try:
+            data = json.loads(data, strict=False)
+        except ValueError:
+            data = None
+    raw = data.get("costs") if isinstance(data, dict) else None
+    costs: dict[str, int] = {}
+    if isinstance(raw, dict):
+        for key, value in raw.items():
+            name = _UNIT_COST_KEYS.get(str(key).lower())
+            try:
+                if name:
+                    costs[name] = max(0, math.ceil(float(value or 0)))
+            except (TypeError, ValueError):
+                continue
+    if any(costs.values()):
+        return costs
+    for item in re.finditer(r'<li\b[^>]*class="([^"]*)"[^>]*>(.*?)</li>', costs_html or "", re.DOTALL | re.IGNORECASE):
+        name = next((_UNIT_COST_KEYS[c] for c in item.group(1).split() if c in _UNIT_COST_KEYS), None)
+        numbers = re.findall(r"\d[\d.,]*", re.sub(r"<[^>]+>", " ", item.group(2)))
+        if name and numbers:
+            costs[name] = int(re.sub(r"[.,]", "", numbers[-1]) or 0)
+    return costs
 
 
 def _parse_barracks_units(template_data: dict, building_type: str) -> list[dict[str, Any]]:
@@ -52,15 +87,7 @@ def _parse_barracks_units(template_data: dict, building_type: str) -> list[dict[
         except Exception:
             max_build = 0
 
-        # Parse resource costs from HTML
-        costs: dict[str, int] = {}
-        for rm in re.finditer(r'class="(\w+)"[^>]*>(?:[^<]*<[^>]+>)*([^<]*)', costs_html):
-            key, val_raw = rm.group(1), rm.group(2).strip().replace(".", "").replace(",", "")
-            if key in ("citizens", "wood", "wine", "marble", "glass", "sulfur", "upkeep"):
-                try:
-                    costs[key] = int(val_raw)
-                except ValueError:
-                    pass
+        costs = _unit_costs(slider, costs_html)
 
         # Training time per unit — format "Xm Ys" or "Xh Ym Zs"
         time_m = re.search(r'class="time"[^>]*>.*?(?:(\d+)h\s*)?(?:(\d+)m\s*)?(?:(\d+)s)?', costs_html, re.DOTALL)
@@ -84,7 +111,7 @@ def _parse_barracks_units(template_data: dict, building_type: str) -> list[dict[
             "wood": costs.get("wood", 0),
             "wine": costs.get("wine", 0),
             "marble": costs.get("marble", 0),
-            "crystal": costs.get("glass", 0),
+            "crystal": costs.get("crystal", 0),
             "sulfur": costs.get("sulfur", 0),
             "upkeep": costs.get("upkeep", 0),
             "train_time_seconds": train_time,
@@ -393,6 +420,7 @@ class TrainAction(BaseAction):
         resp = self.client._request("POST", self.client._server_url, data=payload, timeout=30)
 
         # Update actionRequest
+        said: list[str] = []
         try:
             resp_data = resp.json()
             if resp_data and isinstance(resp_data[0], list) and len(resp_data[0]) > 1:
@@ -406,12 +434,15 @@ class TrainAction(BaseAction):
                         if isinstance(fb, dict):
                             if int(fb.get("type", 0)) == 11:
                                 raise ActionError(f"Game error: {fb.get('text', 'unknown')}", action="train")
+                            text = re.sub(r"<[^>]+>", " ", str(fb.get("text") or "")).strip()
+                            if text and int(fb.get("type", 0)) != 10:
+                                said.append(text[:160])
         except ActionError:
             raise
         except Exception:
             pass
 
-        return {"ok": True, "units_trained": units}
+        return {"ok": True, "units_trained": units, "said": " | ".join(said)}
 
 
 class StationAction(BaseAction):

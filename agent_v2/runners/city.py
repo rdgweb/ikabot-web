@@ -169,6 +169,11 @@ def _city_name(city: dict[str, Any]) -> str:
     return str(city.get("name") or city.get("city_name") or city.get("id") or "?")
 
 
+def _out_of_action_points(city: dict[str, Any]) -> bool:
+    """N-437: the last reading (or what this cycle already sent) left the city without a point to send with."""
+    return city.get("action_points_current") is not None and _to_int(city.get("action_points_current"), 0) <= 0
+
+
 def _city_stock(city: dict[str, Any]) -> dict[str, int]:
     return {
         "wood": _to_int(city.get("wood"), 0),
@@ -3080,6 +3085,12 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                 self._last_arrival_seconds = self._uncovered_wait(cities, city, missing)
                 return TRANSPORT_RECHECK_SECONDS, False, {"resource_wait_reason": "donor_small_surplus"}, False
 
+            if getattr(self, "_resting_donors", None):
+                # N-437: another city has it and only lacks action points; buying now would pay for what is coming
+                self._last_missing_skip_reason = None
+                self._last_arrival_seconds = self._uncovered_wait(cities, city, missing)
+                return TRANSPORT_RECHECK_SECONDS, False, {"resource_wait_reason": "donor_action_points"}, False
+
             donor_wait = self._estimate_donor_wait_seconds(
                 cities=cities,
                 target_city_id=target_city_id,
@@ -3521,6 +3532,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
         """What the level that can't start lacks, and the level after it, each with when it is needed (N-317)."""
         reserved_by_city = reserved_by_city or {}
         self._small_surplus_skipped = {}
+        self._resting_donors = []
         stock = _city_stock(target_city)
         next_level = int(pending["next_level"])
         levels: list[tuple[str, dict[str, int], int]] = []
@@ -3741,6 +3753,12 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
         # (up to MAX_TRANSPORT_DONORS total) for the remainder, instead of giving up
         # on whatever the single best donor couldn't supply.
         target_id = str(target_city.get("id"))
+        resting = [city for city in cities if _out_of_action_points(city) and str(city.get("id")) != target_id
+                   and self._score_donor_candidate(city, transport_need, reserved_by_city) > 0]
+        if resting:
+            self._resting_donors = [_city_name(city) for city in resting]
+            self.log(job_id, "info", f"{target_name}: {', '.join(self._resting_donors)} sem pontos de ação; não envia agora")
+            cities = [city for city in cities if not _out_of_action_points(city)]
         remaining_need = dict(transport_need)
         used_donor_ids: set[str] = set()
         contributions: list[tuple[dict[str, Any], dict[str, int]]] = []
@@ -3988,11 +4006,14 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                 "confirm_arrival": True,
                 "confirmation_margin_minutes": 2,
                 "use_freighters": use_freighters,
+                "construction_support": True,      # N-437: not retried by itself, the plan picks again
                 **chunk,
             }
             if use_freighters and freighter_deadline is not None:
                 chunk_payload["needed_by_ts"] = now + int(freighter_deadline)   # the transport runner checks the real ETA
             self.hub.spawn_job(job_id, action_code=2, inputs=chunk_payload)
+            if donor.get("action_points_current") is not None:
+                donor["action_points_current"] = max(0, _to_int(donor["action_points_current"], 0) - 1)
             total = sum(chunk.values())
             eta = shipment_seconds(donor, target_city, total, freighters=use_freighters)
             if eta is None:

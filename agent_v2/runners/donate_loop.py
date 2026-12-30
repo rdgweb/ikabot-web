@@ -40,6 +40,9 @@ DONATION_TYPE_MAP = {
 }
 
 
+EXPANSION_STARTED = "encontra em expans"          # "A sua Pedreira se encontra em expansão."
+
+
 @register_runner(1006)
 @register_runner(902)
 class DonateLoopRunner(BaseRunner):
@@ -320,9 +323,15 @@ class DonateLoopRunner(BaseRunner):
                     self.log(jid, "warn", "Doacao enviada sem confirmacao final. Sem repeticao imediata; verificar no proximo ciclo normal.")
                 return result
             exc_str = str(exc)
+            if donation_attempted and not job.get("_expansion_seen") and EXPANSION_STARTED in exc_str.casefold():
+                # N-291: another account finished the level between the reading and the donation. Nothing was given;
+                # read again and wait for the expansion by the same rule as when it was already going
+                self.log(jid, "info", f"{target_label.capitalize()} de {city_name} entrou em expansão antes desta doação; nada foi doado")
+                return self.execute({**job, "_expansion_seen": True})
             # Transient game states that should reschedule silently (not mark as error)
             _TRANSIENT_PATTERNS = (
                 "ainda está em construção",
+                EXPANSION_STARTED,
                 "still under construction",
                 "serraria",
                 "sawmill",

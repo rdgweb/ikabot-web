@@ -85,6 +85,7 @@ class SpawnTransportCoverMultiDonorTests(unittest.TestCase):
         )})()
         runner.log = lambda jid, level, msg: logs.append((level, msg))
         runner._get_snapshot = lambda jid, ga_id: None
+        runner.ships_held = lambda *args, **kwargs: 0      # no ships kept for a raid
         runner._spawn_calls = spawn_calls
         runner._logs = logs
         return runner
@@ -95,6 +96,30 @@ class SpawnTransportCoverMultiDonorTests(unittest.TestCase):
             "next_level": next_level,
             "level_rows": [{"level": next_level, "costs": {"marble": marble_cost}}],
         }
+
+    def test_a_city_without_action_points_is_left_out_and_each_shipment_spends_one(self):
+        runner = self._runner()
+        spawned = runner._spawn_calls
+        target = _city("t", "Target", marble=0)
+        rich = _city("1", "Nortunia", marble=50_000)
+        rich["action_points_current"] = 0
+        other = _city("2", "Outra", marble=30_000)
+        other["action_points_current"] = 2
+
+        def cover():
+            return runner._spawn_transport_cover(
+                job_id="j1", cities=[target, rich, other], target_city=target,
+                pending=self._pending(4_000), missing={}, support_by_city={}, transport_round_to=0,
+            )
+
+        self.assertTrue(cover())
+        self.assertEqual([call["from_city"] for call in spawned], ["2"])
+        self.assertTrue(spawned[0]["construction_support"])
+        self.assertEqual((other["action_points_current"], runner._resting_donors), (1, ["Nortunia"]))
+
+        runner, other["action_points_current"] = self._runner(), 0
+        self.assertFalse(cover())
+        self.assertEqual((runner._spawn_calls, runner._resting_donors), ([], ["Nortunia", "Outra"]))
 
     def test_single_donor_that_fully_covers_behaves_like_before(self):
         runner = self._runner()

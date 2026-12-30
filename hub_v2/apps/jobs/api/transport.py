@@ -13,7 +13,7 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
-from django.db import transaction
+from django.db import OperationalError, connection, transaction
 from django.db.models import F, Q
 from django.utils import timezone
 from rest_framework import status
@@ -84,8 +84,7 @@ class JobClaimView(APIView):
             if is_draining(node):
                 slots = 0                       # N-261: an update is waiting for this node to be free
 
-        jobs = []
-        if slots:
+        def claim():
             now = timezone.now()
             with transaction.atomic():
                 due = (
@@ -97,9 +96,23 @@ class JobClaimView(APIView):
                     .exclude(pk__in=HeldJob._base_manager.values("job_id"))      # waiting for a manual session to end
                     .order_by(F("scheduled_for").asc(nulls_first=True), "created_at")[:slots]
                 )
-                jobs = list(due)
-                if jobs:
-                    Job._base_manager.filter(pk__in=[job.pk for job in jobs]).update(lease_expires_at=now + CLAIM_LEASE)
+                claimed = list(due)
+                if claimed:
+                    Job._base_manager.filter(pk__in=[job.pk for job in claimed]).update(lease_expires_at=now + CLAIM_LEASE)
+            return claimed
+
+        jobs = []
+        if slots:
+            # another request changed a row between the reading and the lock (1020; 1213/1205 = deadlock, lock wait):
+            # nothing was claimed, so read again; still busy, the agent asks again in a few seconds
+            for attempt in range(3):
+                try:
+                    jobs = claim()
+                    break
+                except OperationalError as exc:
+                    if (exc.args or (0,))[0] not in (1020, 1205, 1213) or connection.in_atomic_block:
+                        raise
+                    logger.info("Node %s: jobs busy while claiming (%s), attempt %s", node.pk, exc.args[0], attempt + 1)
         if jobs:
             logger.info("Node %s claimed %d job(s) over HTTPS", node.pk, len(jobs))
         return Response({"jobs": [build_payload(job) for job in jobs], "transport": node.transport, "manual": manual_active(node)})

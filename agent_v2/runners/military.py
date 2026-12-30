@@ -243,6 +243,19 @@ def _training_capacity(train_state: dict[str, Any] | None) -> dict[str, Any] | N
     return {"budget": {key: max(0, _to_int(budget.get(key))) for key in _COST_KEYS}, "units": units}
 
 
+def _fill_costs(capacities: dict[int, dict[str, Any]], known: dict[str, dict[str, int]]) -> None:
+    """N-398: a unit a city showed without its cost takes the cost another city of the account showed, so an order
+    the city cannot pay is never sent again and again."""
+    for capacity in capacities.values():
+        for uid, info in (capacity or {}).get("units", {}).items():
+            if not info.get("costs"):
+                info["costs"] = dict(known.get(str(uid)) or {})
+
+
+def _refusal_key(units: dict) -> str:
+    return ",".join(f"{_to_int(uid)}:{_to_int(qty)}" for uid, qty in sorted(units.items(), key=lambda kv: _to_int(kv[0])))
+
+
 def _fit_order(capacity: dict[str, Any] | None, order: dict) -> tuple[dict[int, int], dict[int, int]]:
     """Split an order into what the city pays now and what is left, spending that city's capacity. A unit its
     barracks did not list is left to the game (the check after training tells whether it went in)."""
@@ -949,7 +962,39 @@ class TrainUnitsRunner(BaseRunner):
         recheck_minutes int     interval for maintain mode (default 120)
     """
 
+    KEEP_WAITS = (10 * 60, 20 * 60, 40 * 60, 3600, 2 * 3600)     # after each failure in a row; then every 2 h
+    KEEP_NOTICE_AT = 4                                          # one notice, on this failure in a row
+    KEEP_SETUP_ERRORS = ("missing_city_id", "no_cities", "no_building_found", "no_units", "missing_credentials")
+
     def execute(self, job: dict[str, Any]) -> RunnerResult:
+        """N-384: a Manter never ends because one cycle failed (login, hub or game away). It tries again after a
+        growing wait and says so once; the next cycle reads garrison and queue again, so nothing is ordered twice."""
+        inputs = job.get("inputs") or {}
+        if str(inputs.get("mode") or "once").strip() != "maintain":
+            return self._run(job)
+        from core.cancellation import JobCancelled
+
+        jid = job["job_id"]
+        try:
+            result = self._run(job)
+        except (LoginCooldownActive, JobCancelled):
+            raise
+        except Exception as exc:
+            self.log(jid, "warn", f"Ciclo do Manter interrompido: {exc}")
+            result = RunnerResult(success=False, data={"error": str(exc)})
+        error = str((result.data or {}).get("error") or "")
+        if result.success or error in self.KEEP_SETUP_ERRORS:
+            if result.success and result.reschedule_seconds and inputs.get("_keep_failures"):
+                result.reschedule_inputs = {k: v for k, v in (result.reschedule_inputs or inputs).items() if k != "_keep_failures"}
+            return result
+        failures = _to_int(inputs.get("_keep_failures")) + 1
+        wait = self.KEEP_WAITS[min(failures, len(self.KEEP_WAITS)) - 1]
+        self.log(jid, "warn", f"Manter continua: nova tentativa em {wait // 60} min ({failures}ª falha seguida)")
+        return RunnerResult(success=failures != self.KEEP_NOTICE_AT, reschedule_seconds=wait,
+                            reschedule_inputs={**(result.reschedule_inputs or inputs), "_keep_failures": failures},
+                            data={**(result.data or {}), "status": "keep_retry", "failures": failures})
+
+    def _run(self, job: dict[str, Any]) -> RunnerResult:
         jid = job["job_id"]
         aid = job["account_id"]
         ga_id = job.get("game_account_id")
@@ -1695,7 +1740,8 @@ class TrainUnitsRunner(BaseRunner):
                             # snapshot's occupation, as elsewhere here: the barracks page's notice is not reliable
                             bucket = occupied_costs if city_id in occupied_ids else unit_costs
                             for uid, info in capacity['units'].items():
-                                bucket.setdefault(str(uid), dict(info['costs']))
+                                if info['costs']:
+                                    bucket.setdefault(str(uid), dict(info['costs']))
                         for entry in train_state.get('training_queue') or []:
                             uid_str = str(entry.get('unit_id') or '')
                             qty = _to_int(entry.get('quantity'), 0)
@@ -1713,6 +1759,7 @@ class TrainUnitsRunner(BaseRunner):
                     self.log(jid, 'info', f'{city_name}: sem {bname} -- pode receber redistribuicao, mas nao treinar')
 
             self._save_unit_costs(jid, ga_id, building_type, {**occupied_costs, **unit_costs})
+            _fill_costs(city_capacity, {**occupied_costs, **unit_costs})
 
             self._patch_snapshot_city_garrisons(
                 job_id=jid,
@@ -1886,17 +1933,28 @@ class TrainUnitsRunner(BaseRunner):
             # room and reaches the short one through the redistribution above (as for cities without a barracks).
             train_plan, unplaced = self._fit_train_plan(jid, train_plan, trainable_city_ids, city_capacity, city_names, catalog)
 
+            now_ts = int(time.time())
+            refusals = {key: value for key, value in (inputs.get('_refused_orders') or {}).items()
+                        if isinstance(value, dict) and _to_int(value.get('until')) > now_ts}
             for city_id in trainable_city_ids:
                 meta = city_meta.get(city_id)
                 to_train = train_plan.get(city_id, {})
                 if not to_train:
+                    continue
+                # N-398: the very same order refused before waits longer each time (up to a day) instead of going out
+                # on every cycle; a different order is tried at once
+                before_refusal = refusals.get(str(city_id)) or {}
+                if before_refusal.get('order') == _refusal_key(to_train) and _to_int(before_refusal.get('next')) > now_ts:
+                    self.log(jid, 'info', f'{meta["name"]}: pedido recusado pelo jogo há pouco; tenta de novo em '
+                                          f'{_duration_human(_to_int(before_refusal.get("next")) - now_ts)}')
                     continue
                 try:
                     _time.sleep(0.4)
                     summary = ', '.join(f'{catalog.get(uid, uid)} x{qty}' for uid, qty in to_train.items())
                     self.log(jid, 'info', f'{meta["name"]}: treinando {summary}')
                     self._reserve_maintenance(jid, city_id, to_train)
-                    client.train_units(city_id, meta['position'], to_train, building_type)
+                    answer = client.train_units(city_id, meta['position'], to_train, building_type)
+                    said = str((answer or {}).get('said') or '') if isinstance(answer, dict) else ''
                     accepted = True
                     refused = {}
                     try:
@@ -1915,8 +1973,15 @@ class TrainUnitsRunner(BaseRunner):
                             accepted = len(refused) < len(to_train) or any(refused[uid] < _to_int(to_train.get(uid)) for uid in refused)
                             lack = _shortage(_training_capacity(train_state), refused)
                             names = ', '.join(f'{catalog.get(uid, uid)} x{qty}' for uid, qty in refused.items())
-                            self.log(jid, 'warn', f'{meta["name"]}: o jogo nao aceitou {names} -- a fila do {bname} nao mostra a ordem' + (f' (faltam {lack})' if lack else ''))
+                            self.log(jid, 'warn', f'{meta["name"]}: o jogo nao aceitou {names} -- a fila do {bname} nao mostra a ordem' + (f' (faltam {lack})' if lack else '') + (f' | resposta do jogo: {said}' if said else ''))
                             errors.append(str(city_id))
+                            if not accepted:
+                                tries = _to_int(before_refusal.get('tries')) + 1 if before_refusal.get('order') == _refusal_key(to_train) else 1
+                                wait = min(24 * 3600, 2 * 3600 * 2 ** (tries - 1))
+                                refusals[str(city_id)] = {'order': _refusal_key(to_train), 'tries': tries,
+                                                          'next': now_ts + wait, 'until': now_ts + wait + 24 * 3600}
+                        if accepted:
+                            refusals.pop(str(city_id), None)
                     except Exception as eta_exc:
                         self.log(jid, 'warn', f'{meta.get("name", city_id)}: treino iniciado, mas ETA da fila nao foi lido -- {eta_exc}')
                     self._release_refused(jid, city_id, refused)
@@ -1941,10 +2006,13 @@ class TrainUnitsRunner(BaseRunner):
                 else:
                     self.log(jid, 'info', f'Sistema equilibrado -- proxima verificacao em {recheck_minutes}min')
 
+            next_inputs = {key: value for key, value in inputs.items() if key != '_refused_orders'}
+            if refusals:
+                next_inputs['_refused_orders'] = refusals
             return RunnerResult(
                 success=True,
                 reschedule_seconds=wait_seconds,
-                reschedule_inputs=inputs,
+                reschedule_inputs=next_inputs,
                 data={
                     "status": "trained" if trained_any else ("redistribution_scheduled" if transfers_done else ("waiting_resources" if unplaced else "at_target")),
                     "at_target": at_target,

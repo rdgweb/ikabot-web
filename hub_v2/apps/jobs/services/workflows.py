@@ -564,7 +564,7 @@ def create_job_with_workflow(
 
         if source_job is not None and trigger_type.startswith("agent_") and Job.objects.filter(pk=source_job.pk, status="cancelled").exists():
             raise ValueError("A execução de origem foi cancelada.")
-        if Workflow.objects.select_for_update().get(pk=workflow.pk).archived_at:
+        if Workflow._base_manager.select_for_update().get(pk=workflow.pk).archived_at:
             raise ValueError("Workflow arquivado.")
         if source_job is not None and source_job.workflow_id and source_job.workflow_id != workflow.pk:
             if Workflow.objects.select_for_update().get(pk=source_job.workflow_id).archived_at:

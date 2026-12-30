@@ -159,7 +159,7 @@ ACTIONS = {
             {"key": "shipment_cap", "type": FIELD_INT, "label": "Envio máximo por rota", "required": True, "min": 1, "default": 50000, "help": "Limite total por remessa consolidada."},
             {"key": "max_routes_per_cycle", "type": FIELD_INT, "label": "Máximo de rotas por ciclo", "required": True, "min": 1, "default": 5, "help": "Limita quantas remessas serão criadas em cada execução."},
             {"key": "transport_load_percent", "type": FIELD_CHOICE, "label": "Carga por barco", "required": True, "choices": TRANSPORT_LOAD_CHOICES, "default": "100", "help": "Ajusta capacidade x velocidade das remessas filhas."},
-            {"key": "freighter_threshold", "type": FIELD_INT, "label": "Mínimo de cargo pra usar cargueiro", "required": True, "min": 0, "default": 30000, "help": "Cargo desse valor ou mais usa cargueiro (1 cargueiro = 50k). Resto vai mercante. Default 30k."},
+            {"key": "freighter_threshold", "type": FIELD_INT, "label": "Carga mínima para usar cargueiro", "required": True, "min": 0, "default": 30000, "help": "Carga desse valor ou mais usa cargueiro (1 cargueiro = 50k). Resto vai mercante. Default 30k."},
             {"key": "confirm_arrival", "type": FIELD_BOOL, "label": "Confirmar chegada automaticamente", "required": False, "default": True},
             {"key": "confirmation_margin_minutes", "type": FIELD_INT, "label": "Margem da confirmação (min)", "required": True, "min": 0, "default": 2},
             {"key": "loop_enabled", "type": FIELD_BOOL, "label": "Executar em loop", "required": False, "default": True, "help": "Se ativo, o runner se reagenda dinamicamente."},

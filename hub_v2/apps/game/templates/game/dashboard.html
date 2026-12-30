@@ -252,7 +252,7 @@
          :class="open ? 'mb-4 pb-3' : ''"
          :style="open ? 'border-bottom: 2px solid var(--ik-line)' : ''"
          @click="open = !open">
-      <div class="flex items-center gap-3" style="min-width:0;flex:1 1 180px;">
+      <div class="flex items-center gap-3">
         {# N-274: arrastar pela alça muda a ordem dos cartões #}
         <span class="gc-handle" title="Arrastar para reordenar" @click.stop><i class="bi bi-grip-vertical"></i></span>
         {# imagem da conta (N-88): clicar abre o seletor; sem imagem mostra as iniciais #}
@@ -307,7 +307,7 @@
             {% endif %}
             {% control_chip card.game_account_id %}
           </div>
-          <p class="text-xs text-muted"><span data-gc="player" class="ik-pv" {% if not card.pref.display_name %}hidden{% endif %}>{{ card.player_name|default:card.account.label }} &middot; </span><span class="ik-pv">{{ card.server_id|world }}</span> &middot; {{ card.city_count }} cidades</p>
+          <p class="text-xs text-muted"><span data-gc="player" class="ik-pv" {% if not card.pref.display_name %}hidden{% endif %}>{{ card.player_name|default:card.account.label }} &middot; </span><span class="ik-pv">{{ card.server_id|world }}</span> &middot; {{ card.city_count }} cidades{% if card.rest.piracy %}&ensp;<span title="Descanso {{ card.rest.piracy }}" data-rest-piracy><i class="bi bi-moon-stars"></i> sem descanso até {{ card.rest.piracy|slice:"-11:" }}</span>{% endif %}</p>
         </div>
       </div>
 

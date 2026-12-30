@@ -226,6 +226,17 @@ class AgentHeartbeatView(APIView):
         except Exception:
             logger.warning("Could not flush Telegram digests from heartbeat", exc_info=True)
 
+        # N-436: no rest in the last days of the piracy ranking (looked at every 5 min per node)
+        try:
+            from django.core.cache import cache
+
+            from apps.accounts.services.rest import sweep_piracy
+
+            if cache.add(f"rest:piracy:{node_id}", 1, 300):
+                sweep_piracy(node_id)
+        except Exception:
+            logger.warning("Could not check the piracy window of the rests from heartbeat", exc_info=True)
+
         if _should_run_stale_recovery(previous_last_seen, now=now):
             try:
                 node = Node.objects.get(pk=node_id)

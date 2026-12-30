@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def _load_job_executor_module():
     core_pkg = types.ModuleType("core")
+    core_pkg.__path__ = [str(ROOT / "core")]      # what has no stand-in below comes from the real package
     config_mod = types.ModuleType("core.config")
     config_mod.settings = types.SimpleNamespace(agent_name="test-agent")
 

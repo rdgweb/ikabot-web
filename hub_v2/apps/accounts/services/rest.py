@@ -6,11 +6,13 @@ through that same answer, so nothing changes in the agent. Only the "Acordar ago
 
 A rest that would hurt is put off: the login already waiting, vacation, an attack on its way, a general market
 purchase still sailing, or wine running out before the rest ends (then the rest is shortened, or put off).
+
+N-436: in the last days of the piracy ranking an account with its piracy job on does not rest at all.
 """
 from __future__ import annotations
 
 import random
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as dt_timezone
 
 from django.db import transaction
 from django.utils import timezone
@@ -21,6 +23,36 @@ SHORTEST_REST_HOURS = 2                  # shortened by the wine below this, the
 RETURN_SPREAD_SECONDS = (5 * 60, 25 * 60)  # each job's return after the rest (the agent adds 0-15 min more)
 LOG_SIZE = 30
 WAKE_WINDOW = timedelta(minutes=45)      # jobs pushed by the rest land within this after its end
+
+
+PIRATE_ACTION = 17
+PIRACY_WINDOW_HOURS = 72                 # when the job does not say
+PIRACY_LONGEST_RANKING = timedelta(days=35)
+PIRACY_NOTE = "suspenso na reta final da pirataria"      # rest_note begins with it while the exception lasts
+
+
+def piracy_window(ga, now=None) -> tuple[datetime, datetime] | None:
+    """N-436: (start, end) of the ranking's last days for an account whose piracy job is on, or None. The size is the
+    job's own "Fase final"; the end comes from the ranking the job last read. Over = None, until the next reading."""
+    import json
+
+    from apps.jobs.models import Job
+
+    now = now or timezone.now()
+    raw = (Job._base_manager.filter(game_account=ga, action_code=PIRATE_ACTION, status__in=("queued", "scheduled", "running"))
+           .order_by("-created_at").values_list("inputs_json", flat=True).first())
+    try:
+        inputs = raw if isinstance(raw, dict) else json.loads(raw or "{}")
+        left, read = int(inputs.get("piracy_highscore_time_left") or 0), int(inputs.get("piracy_highscore_updated_at") or 0)
+        hours = int(inputs.get("final_phase_hours") or PIRACY_WINDOW_HOURS)
+    except (AttributeError, TypeError, ValueError):
+        return None
+    if left <= 0 or read <= 0 or hours <= 0:
+        return None
+    end = datetime.fromtimestamp(read + left, tz=dt_timezone.utc)
+    if not now < end <= now + PIRACY_LONGEST_RANKING:
+        return None
+    return end - timedelta(hours=hours), end
 
 
 def _draw_hours(low, high) -> float:
@@ -77,6 +109,12 @@ def put_off_reason(ga, now, length_hours: float) -> tuple[str, object, float]:
 
     if ga.login_blocked_until and ga.login_blocked_until > now:
         return "login em espera", ga.login_blocked_until, length_hours
+    window = piracy_window(ga, now)
+    if window:                                          # a rest never runs into the last days of the ranking
+        room = (window[0] - now).total_seconds() / 3600
+        if room < SHORTEST_REST_HOURS:
+            return "reta final da pirataria perto", window[0], length_hours
+        length_hours = min(length_hours, room)
     snapshot = AccountSnapshot.objects.filter(game_account=ga).first()
     if snapshot is not None:
         if read_vacation_state(snapshot.base_snapshot)["active"]:
@@ -129,6 +167,19 @@ def advance(ga, now=None) -> None:
             locked.rest_until = locked.rest_started_at = None
             schedule_next(locked, now)
         before = [getattr(locked, f) for f in FIELDS]
+        if locked.rest_until is None:
+            suspended = locked.rest_note.startswith(PIRACY_NOTE)
+            window = piracy_window(locked, now)
+            if window and window[0] <= now:
+                locked.rest_next_at = window[1] + PUT_OFF
+                locked.rest_note = f"{PIRACY_NOTE}, até {timezone.localtime(window[1]):%d/%m %H:%M}"
+                if not suspended:
+                    _log(locked, {"start": now.isoformat(), "end": now.isoformat(), "by": PIRACY_NOTE})
+            elif suspended:
+                # the ranking turned, or the piracy job stopped: the usual interval counts again from now
+                locked.rest_note = ""
+                schedule_next(locked, now)
+                _log(locked, {"start": now.isoformat(), "end": now.isoformat(), "by": "descanso retomado: fim da reta final da pirataria"})
         if locked.rest_until is None:
             if locked.rest_next_at is None:
                 schedule_next(locked, now)
@@ -186,6 +237,24 @@ def wake(ga, *, by: str, now=None) -> int:
     return len(pushed)
 
 
+def sweep_piracy(node, now=None) -> int:
+    """N-436: from the node's heartbeat. An account still resting when the last days begin (the piracy job was turned
+    on, or its window grew, during the rest) is woken; the others enter and leave the exception without a login."""
+    from apps.accounts.models import GameAccount
+
+    now = now or timezone.now()
+    woken = 0
+    for ga in GameAccount._base_manager.filter(account__node=node, rest_enabled=True):
+        if ga.rest_until and ga.rest_until > now:
+            window = piracy_window(ga, now)
+            if not (window and window[0] <= now):
+                continue
+            wake(ga, by=PIRACY_NOTE, now=now)
+            woken += 1
+        advance(ga, now)
+    return woken
+
+
 def configure(ga, *, enabled: bool, every=(24, 48), length=(4, 8), by: str = "", now=None) -> None:
     """Save the rest settings of one sub-account. Turning it on draws the first rest; off ends a rest in course."""
     now = now or timezone.now()
@@ -217,6 +286,7 @@ def card_rest(ga, now=None) -> dict | None:
     resting = bool(ga.rest_until and ga.rest_until > now)
     local = timezone.localtime
     return {
+        "piracy": ga.rest_note if not resting and ga.rest_note.startswith(PIRACY_NOTE) else "",
         "resting": resting,
         "until": ga.rest_until if resting else None,
         "until_text": local(ga.rest_until).strftime("%d/%m %H:%M") if resting else "",
