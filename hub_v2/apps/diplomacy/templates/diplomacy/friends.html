@@ -11,13 +11,15 @@
   .fa-found { display: flex; flex-wrap: wrap; gap: 8px; } .fa-found:not(:empty) { padding-top: 10px; }
   .fa-p { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 5px 11px; border: 1px solid var(--ik-line); border-radius: 999px; font-size: 13px; color: var(--ik-ink); background: transparent; }
   button.fa-p:hover { border-color: var(--ik-sea); } button.fa-p i { color: var(--ik-sea); } .fa-p.is { opacity: .65; } .fa-p small { color: var(--ik-muted); }
+  .fa-al { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 16px 0; } .fa-al .fa-p { padding-right: 5px; } .fa-al .fa-p > i { color: var(--ik-gold-dark); }
+  .fa-al button { border: 0; background: transparent; color: var(--ik-muted); width: 26px; height: 26px; border-radius: 50%; cursor: pointer; } .fa-al button:hover { color: var(--ik-bad); }
   .fa-no { width: 100%; font-size: 12px; color: var(--ik-muted); }
 </style>
 <div class="dm-card">
   {% if can_manage %}<div class="fa-box" x-data="{ open: false }" x-show="open" x-cloak @friend-add.window="open = !open; if (open) $nextTick(() => $refs.name.focus())">
     <form class="fa-in" id="fa-form" onsubmit="return false" hx-get="{% url 'diplomacy:friend-add' %}" hx-target="#fa-found" hx-swap="innerHTML" hx-trigger="input changed delay:350ms from:find input[name=nome]{% if worlds|length > 1 %}, change from:find select{% endif %}, submit, friendsChanged from:body" hx-push-url="false">
       {% if worlds|length > 1 %}<select name="mundo" class="filter-select" style="width:auto;margin:0" aria-label="Mundo">{% for w in worlds %}<option value="{{ w.server }}">{% firstof w.server|world_name w.server %}</option>{% endfor %}</select>{% endif %}
-      <input type="search" x-ref="name" class="filter-input" name="nome" placeholder="Nome, ou vários separados por vírgula" aria-label="Jogador" autocomplete="off">
+      <input type="search" x-ref="name" class="filter-input" name="nome" placeholder="Jogador ou aliança" title="Vários jogadores: separe por vírgula" aria-label="Jogador ou aliança" autocomplete="off">
     </form>
     <div class="fa-found" id="fa-found"></div>
   </div>{% endif %}

@@ -74,6 +74,41 @@ class AddedFriendTests(Base):
         self.assertFalse(PlayerMark.objects.filter(kind="friend").exists())
 
 
+class FriendAllianceTests(Base):
+    """N-453: a whole alliance added by hand."""
+
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+        self.url, isle = reverse("diplomacy:friend-add"), WorldDumpIsland.objects.get(dump=self.dump)
+        WorldDumpCity.objects.create(dump=self.dump, island=isle, position=7, type="city", owner_id="1", owner_name="Aquiles", ally_tag="-ĐŤ-")
+        WorldDumpCity.objects.filter(owner_name__in=("Rival", "Heitor")).update(ally_tag="-ĐŤ-")
+
+    def test_the_tag_is_found_as_a_person_types_it(self):
+        found = lambda text: [(t["tag"], t["n"], t["friend"]) for t in inbox.search_people(self.org, "s78-br", text)["tags"]]
+        self.assertEqual((found("dt"), found("xy"), found("d")), ([("-ĐŤ-", 3, False)], [], []))
+        self.assertContains(self.client.get(self.url, {"nome": "DT"}), "aliança · 3 jogadores")
+
+    def test_its_members_are_never_targets_and_the_own_account_is_not_one_of_them(self):
+        self.assertContains(self.client.post(self.url, {"alianca": "-ĐŤ-"}), "-ĐŤ-")
+        self.client.post(self.url, {"alianca": "-ĐŤ-"})
+        mark = PlayerMark.objects.get(kind="friend_tag")
+        self.assertEqual(marks.friends(self.org, "s78-br"), ({"501", "777"}, {"heitor", "rival"}))
+        self.assertEqual(marks.friend_target(self.ga, city_id="9002"), "Rival")
+        self.assertEqual(interactions.check_many(self.ga, cities=["9002"], attack=True)["9002"].code, "friend")
+        WorldDumpCity.objects.filter(owner_name="Rival").update(ally_tag="")          # left the alliance
+        self.assertEqual(marks.friend_target(self.ga, city_id="9002"), "")
+        self.assertEqual([(a["tag"], a["server"]) for a in inbox.friends(self.org)["alliances"]], [("-ĐŤ-", "s78-br")])
+        self.client.post(self.url, {"remover": str(mark.pk)})
+        self.assertEqual(marks.friends(self.org, "s78-br"), (set(), set()))
+
+    def test_an_unknown_tag_is_refused_and_another_organization_is_not_touched(self):
+        self.assertEqual(self.client.post(self.url, {"alianca": "NADA"}).status_code, 400)
+        PlayerMark._base_manager.create(organization=Organization.objects.create(name="Outra", slug="outra"), server_id="s78-br",
+                                        kind="friend_tag", owner_name="-ĐŤ-")
+        self.assertEqual(marks.friends(self.org, "s78-br"), (set(), set()))
+
+
 class AllianceByAccountTests(Base):
     """Aquiles is in VIP, Navegante in none, Teseu is not on the map; Rival is in VIP."""
 

@@ -395,7 +395,9 @@ def friends(organization, account: str = "", state: str = "", text: str = "") ->
     blocks = [{"server": server, "friends": [p for p in shown if p["server"] == server]} for server in [w["server"] for w in worlds(accounts)] if any(p["server"] == server for p in shown)]
     for b in blocks:
         b["online"] = sum(p["state"] == ONLINE for p in b["friends"])
-    return {"friends": shown, "blocks": blocks, "counts": counts, "read_at": max((s.read_at for s in shots.values()), default=None),
+    allied = friend_alliances(organization, [w["server"] for w in worlds(accounts) if not account or account == w["server"]
+                                             or any(str(ga.pk) == account for ga in w["accounts"])])
+    return {"friends": shown, "blocks": blocks, "alliances": [a for a in allied if not text or _plain(text) in fold(a["tag"])], "counts": counts, "read_at": max((s.read_at for s in shots.values()), default=None),
             "missing": [ga for ga in accounts if ga.pk not in shots and (not account or account in (str(ga.pk), ga.server_id))]}
 
 
@@ -437,6 +439,40 @@ def _added(organization, servers) -> list:
     return list(PlayerMark._base_manager.filter(organization=organization, kind=PlayerMark.KIND_FRIEND, server_id__in=servers))
 
 
+def fold(text: str) -> str:
+    """The tag as a person types it: the letters that alliances borrow count as the ones they look like."""
+    return _plain(text).translate(str.maketrans({"đ": "d", "ð": "d", "ø": "o", "ł": "l", "σ": "e", "α": "a", "ο": "o", "ν": "v", "ħ": "h", "ŧ": "t"}))
+
+
+def tags_of(dump) -> dict:
+    """{tag: how many players} of the alliances of a map."""
+    from django.core.cache import cache
+    from django.db.models import Count
+    from apps.worldintel.models import WorldDumpCity
+
+    if dump is None:
+        return {}
+    key = f"friend-tags:{dump.pk}"
+    found = cache.get(key)
+    if found is None:
+        found = dict(WorldDumpCity._base_manager.filter(dump=dump).exclude(ally_tag="").order_by().values("ally_tag")
+                     .annotate(n=Count("owner_name", distinct=True)).values_list("ally_tag", "n"))
+        cache.set(key, found, 10 * 60)
+    return found
+
+
+def friend_alliances(organization, servers) -> list[dict]:
+    """N-453: the alliances added as friends, with how many players each has in the newest map."""
+    from apps.worldintel.models import PlayerMark
+    from apps.worldintel.services.shared_map import newest
+
+    if organization is None:
+        return []
+    rows = list(PlayerMark._base_manager.filter(organization=organization, kind=PlayerMark.KIND_FRIEND_TAG, server_id__in=servers))
+    sizes = {s: tags_of(newest(organization, s)) for s in {r.server_id for r in rows}}
+    return [{"pk": r.pk, "tag": r.owner_name, "server": r.server_id, "n": sizes[r.server_id].get(r.owner_name, 0)} for r in rows]
+
+
 def search_people(organization, server: str, text: str, limit: int = 8) -> dict:
     """N-452: who can be added by hand. One name (or a part of it), or several whole names parted by comma or line:
     {"people", "missing": names nobody has, "ours": the organization's own accounts, "several"}."""
@@ -447,7 +483,7 @@ def search_people(organization, server: str, text: str, limit: int = 8) -> dict:
     names = [n.strip() for n in text.replace("\n", ",").split(",") if n.strip()][:60]
     dump = newest(organization, server) if names else None
     if dump is None:
-        return {"people": [], "missing": names, "several": len(names) > 1}
+        return {"people": [], "missing": names, "several": len(names) > 1, "tags": []}
     rows = WorldDumpPlayer._base_manager.filter(dump=dump).exclude(owner_id="").order_by("owner_name")
     if len(names) > 1:
         wanted = Q()
@@ -464,7 +500,21 @@ def search_people(organization, server: str, text: str, limit: int = 8) -> dict:
     people = [{"id": r.owner_id, "name": r.owner_name, "ally": r.ally_tag, "friend": is_marked(r.owner_id, r.owner_name, mates)}
               for r in rows if r.owner_name.casefold() not in own]
     return {"people": people if len(names) > 1 else people[:limit], "missing": missing, "several": len(names) > 1,
-            "ours": [r.owner_name for r in rows if r.owner_name.casefold() in own]}
+            "ours": [r.owner_name for r in rows if r.owner_name.casefold() in own],
+            "tags": search_tags(organization, server, dump, names[0]) if len(names) == 1 else []}
+
+
+def search_tags(organization, server: str, dump, text: str, limit: int = 4) -> list[dict]:
+    """The alliances whose tag looks like the text, the most alike and the largest first."""
+    from apps.worldintel.models import PlayerMark
+    from apps.worldintel.services.marks import marks_of
+
+    wanted = fold(text)
+    if len(wanted) < 2:
+        return []
+    added = set(marks_of(organization, server, PlayerMark.KIND_FRIEND_TAG).values_list("owner_name", flat=True))
+    found = [{"tag": tag, "n": n, "friend": tag in added} for tag, n in tags_of(dump).items() if wanted in fold(tag)]
+    return sorted(found, key=lambda t: (fold(t["tag"]).strip("-_.*[]() ") != wanted, -t["n"], t["tag"]))[:limit]
 
 
 # ---- reading now -----------------------------------------------------------------------------------------------------

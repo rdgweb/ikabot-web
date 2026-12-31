@@ -45,7 +45,7 @@ def is_marked(owner_id, owner_name, marks: tuple[set[str], set[str]]) -> bool:
 
 def friends(organization, server_id: str) -> tuple[set[str], set[str]]:
     """N-412: (player ids, names casefolded) of the friends of any character of the organization in that world, and
-    N-452: of the ones added by hand in Diplomacia > Amigos."""
+    N-452/N-453: of the players and of the members of the alliances added by hand in Diplomacia > Amigos."""
     from apps.diplomacy.models import FriendsSnapshot
 
     ids, names = set(), set()
@@ -56,7 +56,8 @@ def friends(organization, server_id: str) -> tuple[set[str], set[str]]:
                 ids.add(str(f.get("id") or ""))
                 names.add(_norm(f.get("name")))
     added = marked(organization, server_id, "friend")
-    ids, names = ids | added[0], names | added[1]
+    members = alliance_members(organization, server_id)
+    ids, names = ids | added[0] | members[0], names | added[1] | members[1]
     return ids - {""}, names - {""}
 
 
@@ -64,6 +65,24 @@ def off_limits(organization, server_id: str) -> tuple[set[str], set[str]]:
     """Who is never a target: a possible multi account and, N-412, a friend."""
     multi, mates = marked(organization, server_id, "multi"), friends(organization, server_id)
     return multi[0] | mates[0], multi[1] | mates[1]
+
+
+def alliance_members(organization, server_id: str) -> tuple[set[str], set[str]]:
+    """N-453: who is, in the newest map, in the alliances added as friends; the organization's own characters are left out."""
+    from apps.accounts.models import GameAccount
+    from apps.worldintel.models import WorldDumpCity
+
+    from .shared_map import newest
+
+    tags = list(marks_of(organization, server_id, "friend_tag").values_list("owner_name", flat=True))
+    dump = newest(organization, server_id) if tags else None
+    if dump is None:
+        return set(), set()
+    own = {_norm(n) for n in GameAccount._base_manager.filter(account__organization=organization, server_id=server_id)
+           .values_list("name", flat=True)}
+    found = [(str(i or ""), _norm(n)) for i, n in WorldDumpCity._base_manager.filter(dump=dump, ally_tag__in=tags).order_by()
+             .values_list("owner_id", "owner_name").distinct() if _norm(n) not in own]
+    return {i for i, _n in found} - {""}, {n for _i, n in found} - {""}
 
 
 def add_friends(organization, server_id: str, players, user: str = "") -> int:

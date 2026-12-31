@@ -154,7 +154,8 @@ class FriendsView(LoginRequiredMixin, View):
 
 
 class FriendAddView(LoginRequiredMixin, View):
-    """N-452: friends put here by hand, not in the game. GET finds the players of the world; POST adds or removes."""
+    """N-452/N-453: friends put here by hand, not in the game. GET finds the players and the alliances of the world; POST
+    adds or removes."""
 
     def _server(self, data):
         servers = [w["server"] for w in inbox.worlds(list(_accounts()))]
@@ -176,10 +177,17 @@ class FriendAddView(LoginRequiredMixin, View):
             raise PermissionDenied
         if request.POST.get("remover"):
             mark = get_object_or_404(PlayerMark._base_manager, pk=request.POST["remover"], organization=request.organization,
-                                     kind=PlayerMark.KIND_FRIEND)
+                                     kind__in=(PlayerMark.KIND_FRIEND, PlayerMark.KIND_FRIEND_TAG))
             name = mark.owner_name
             mark.delete()
             message = f"{name} saiu dos amigos adicionados."
+        elif request.POST.get("alianca"):
+            server, tag = self._server(request.POST), request.POST["alianca"]
+            if tag not in inbox.tags_of(newest(request.organization, server)):
+                return _toast(HttpResponse(status=400), "Aliança não encontrada neste mundo.", "warning")
+            PlayerMark._base_manager.get_or_create(organization=request.organization, server_id=server, owner_name=tag,
+                                                   kind=PlayerMark.KIND_FRIEND_TAG, defaults={"created_by": request.user.get_username()[:150]})
+            message = f"Aliança {tag} adicionada."
         else:
             server = self._server(request.POST)
             dump = newest(request.organization, server)
