@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 from core.runner_registry import register_runner
 from game_client.exceptions import CaptchaRequiredError
 from runners.base import BaseRunner, RunnerResult
-from runners.misc import detect_founded_city, fetch_city_payload, fetch_owned_cities
+from runners.misc import fetch_city_payload, fetch_owned_cities
 
 logger = logging.getLogger(__name__)
 
@@ -34,27 +34,18 @@ _MISSION_DURATIONS: dict[int, int] = {
     15: 28800,
     17: 57600,
 }
-_MISSION_CAPTURE_POINTS: dict[int, int] = {
-    1: 115,
-    3: 276,
-    5: 442,
-    7: 707,
-    9: 1131,
-    11: 1810,
-    13: 2896,
-    15: 4634,
-    17: 7414,
-}
-
+_MISSION_POINTS: dict[int, int] = {1: 115, 3: 276, 5: 442, 7: 707, 9: 1131, 11: 1810, 13: 2896, 15: 4634, 17: 7414}
 CAPTCHA_RESCHEDULE = 5 * 60       # 5 min — best-effort captcha handling
 CAPTCHA_MAX_RESCHEDULE = 60 * 60  # 1 h — ceiling of the back-off when captchas keep failing
 ERROR_RESCHEDULE = 10 * 60        # 10 min — generic error back-off
 MISSION_BUFFER = 60               # seconds of extra buffer after mission completes
 COLLECT_INTERVAL = 8 * 3600       # 8 h — legacy collect runner interval
-TARGETED_RECHECK = 60
-# N-211 (22/11): the month's plan founds a temporary colony to reach a target out of the fortress's reach — off for now
-PLAN_COLONY = False
-TARGETED_ROOM_RETRY = 6 * 3600   # no room for a colony / colonize refused: look again later, missions go on
+# N-441: what the settlers take for the fortress of the colony (a new town stores no more than 2,500 of each)
+COLONY_GOODS = {1: {"wood": 700, "marble": 400}, 2: {"wood": 1800, "marble": 1000}}
+FORTRESS_POSITION = 17
+FORTRESS_RECHECK = 60
+RAIDABLE = 1                     # the island's mark of a fortress this account can raid; 6: it has one, out of reach
+CONVERT_LEAST_CREW = 200         # a conversion of this crew ends before a mission of half an hour
 TARGETED_TZ = ZoneInfo("America/Cuiaba")
 
 
@@ -75,20 +66,6 @@ def _to_bool(value: Any) -> bool:
     if isinstance(value, bool):
         return value
     return str(value or "").strip().lower() in {"1", "true", "yes", "on"}
-
-
-def _clear_targeted_state(inputs: dict[str, Any]) -> dict[str, Any]:
-    """The special cycle's keys emptied (N-218, 23/11: the hub MERGES the rescheduled inputs into the job's, so a key
-    left out kept its old value — Totem went back to "wait_abandon" every 30 s and never to its missions)."""
-    cleaned = dict(inputs or {})
-    for key in list(cleaned.keys()):
-        if key.startswith("_targeted_"):
-            cleaned[key] = None
-    return cleaned
-
-
-def _server_key(server_id: str) -> str:
-    return str(server_id or "").strip().lower()
 
 
 def _mission_level_for_time(inputs: dict, now_hour: int) -> int:
@@ -152,7 +129,7 @@ class PiracyMissionRunner(BaseRunner):
     """
 
     def _select_mission_by_time(self, inputs: dict) -> int:
-        return _mission_level_for_time(inputs, datetime.now().hour)
+        return _mission_level_for_time(inputs, datetime.now(TARGETED_TZ).hour)
 
     @staticmethod
     def _stats_window(inputs: dict[str, Any], now: int) -> dict[str, int]:
@@ -250,38 +227,6 @@ class PiracyMissionRunner(BaseRunner):
 
         return state
 
-    def _targeted_cycle_due(self, inputs: dict[str, Any]) -> bool:
-        if not _to_bool(inputs.get("enable_targeted_cycle")):
-            return False
-        interval_days = max(1, _to_int(inputs.get("targeted_interval_days"), 7))
-        after_hour = max(0, min(23, _to_int(inputs.get("targeted_after_hour"), 16)))
-        now_local = datetime.now(TARGETED_TZ)
-        if now_local.hour < after_hour:
-            return False
-        if _to_int(inputs.get("targeted_retry_after"), 0) > time.time():
-            return False
-        last_ts = _to_int(inputs.get("last_targeted_cycle_at"), 0)
-        if last_ts <= 0:
-            return True
-        return (time.time() - last_ts) >= interval_days * 86400
-
-    def _colony_room(self, game_account_id: str) -> tuple[int, int] | None:
-        """(towns, towns the palace allows) from the hub snapshot; the palace of level N holds N + 1 towns.
-        None when the snapshot does not say."""
-        try:
-            snapshot = self.hub.get_snapshot(game_account_id=game_account_id) or {}
-        except Exception:
-            return None
-        cities = [c for c in (snapshot.get("cities") or []) if isinstance(c, dict)]
-        palace = 0
-        for city in cities:
-            for building in city.get("buildings") or []:
-                if isinstance(building, dict) and str(building.get("building") or "") == "palace":
-                    palace = max(palace, _to_int(building.get("level"), 0))
-        if not cities or not palace:
-            return None
-        return len(cities), palace + 1
-
     # ── N-211: the month's plan (champions) ──────────────────────────────────────────────────────────────────────
 
     def _plan_next(self, game_account_id: str, crew: int | None = None, points: int | None = None) -> dict[str, Any]:
@@ -326,7 +271,7 @@ class PiracyMissionRunner(BaseRunner):
                 raise
             if self.is_ip_sharing_refusal(exc):
                 return {"ok": False, "ip_sharing_refused": True, "message": str(exc)}
-            self.log(jid, "info", f"Plano do mês: o assalto direto não saiu ({exc})")
+            self.log(jid, "info", f"O assalto não saiu ({exc})")
             raid = {"ok": False}
         if raid.get("ok"):
             return raid
@@ -352,7 +297,7 @@ class PiracyMissionRunner(BaseRunner):
 
     @staticmethod
     def _conversion_seconds(state: dict[str, Any], crew: int) -> int:
-        """How long the game takes to turn that crew into strength (the points leave at once, the crew comes in)."""
+        """How long the game takes to turn that crew into strength; the points leave when it ends."""
         return _to_int(state.get("conversion_time_base"), 0) + _to_int(state.get("conversion_time_per_unit"), 0) * max(0, crew)
 
     def _convert_checked(self, jid: str, client, city_id: str, crew: int, capture_points: int, factor: int,
@@ -376,11 +321,13 @@ class PiracyMissionRunner(BaseRunner):
             return crew                                     # the game said nothing: as asked
         spent = capture_points - after
         asked = crew * max(1, factor)
+        if spent == 0:
+            return crew                                     # N-441: accepted; the points only leave when it ends
         if state_inputs is not None:
             state_inputs["last_capture_points"] = after
         # a conversion takes exactly what was asked (the state was read seconds before): anything else is a raid
         if spent <= 0 or abs(spent - asked) > max(2 * factor, asked // 10):
-            self.log(jid, "warn", f"Plano do mês: a conversão não entrou — o jogo tem {after} pontos "
+            self.log(jid, "warn", f"A conversão não entrou — o jogo tem {after} pontos "
                                   f"(antes {capture_points}, pedidos {asked})")
             return 0
         return max(1, spent // max(1, factor))
@@ -464,426 +411,300 @@ class PiracyMissionRunner(BaseRunner):
                 return True
         return False
 
-    def _out_of_reach(self, jid: str, client, route: dict[str, Any], game_account_id: str):
-        """The plan's target is out of the fortress's reach: (target_entry, colony_spot) to found a temporary colony
-        near it, or None. N-211 (22/11): Rodrigo does not want temporary colonies for now (PLAN_COLONY off): the route
-        goes back to the hub as failed and the hub draws someone else."""
-        name = route.get("player_name") or route.get("target_name")
-        if PLAN_COLONY:
-            self.log(jid, "info", f"Plano do mês: {name} fora do alcance da fortaleza; tentando pela colônia temporária")
-            return self._planned_pair(jid, client, route, game_account_id)
-        self.log(jid, "info", f"Plano do mês: {name} fora do alcance da fortaleza; sem colônia temporária (desligada), "
-                              f"o hub escolhe outro")
-        self._report_route(jid, str(route.get("route_id") or ""), "failed", "fora do alcance da fortaleza")
-        return None
+    # ── N-441: the place in the ranking and the special cycle ────────────────────────────────────────────────────
+    # The hub decides (it has the whole list of the day, the map and the other accounts); here each order is checked in
+    # the game and carried out, and everything done is told back.
 
-    def _planned_pair(self, jid: str, client, route: dict[str, Any], game_account_id: str):
-        """(target_entry, colony_spot) for the plan's route, or None (reported to the hub as failed)."""
-        route_id = str(route.get("route_id") or "")
-        name = str(route.get("player_name") or route.get("target_name") or "?")
-        if self._same_lobby(game_account_id, route):
-            self.log(jid, "error", f"SEGURANCA: o plano pediu assalto em {name}, do mesmo lobby; recusado")
-            self._report_route(jid, route_id, "failed", "mesmo lobby")
-            return None
-        target_city_id = str(route.get("target_city_id") or "")
-        if not target_city_id:
-            self._report_route(jid, route_id, "failed", "sem a cidade da fortaleza do alvo")
-            return None
-        spot = self._find_colony_spot(client, target_city_id)
-        if not spot:
-            self.log(jid, "info", f"Plano do mês: sem vaga para colônia perto de {name}")
-            self._report_route(jid, route_id, "failed", "sem vaga para a colônia perto do alvo")
-            return None
-        self.log(jid, "info", f"Plano do mês: pegar os pontos de {name} (semana {route.get('week')}, etapa {route.get('stage')})")
-        entry = {"player_name": name, "target_city_id": target_city_id, "target_island_id": str(route.get("target_island_id") or ""),
-                 "score": 10 ** 9, "_route_id": route_id, "_route_keep": _to_int(route.get("stage")) == 1}
-        return entry, spot
+    @staticmethod
+    def _until(wait: int, hunt: dict[str, Any]) -> int:
+        """`wait`, or less when a colony needs something before that."""
+        wake_at = _to_int(hunt.get("wake_at"), 0)
+        return max(60, min(wait, wake_at - int(time.time()) + 30)) if wake_at else wait
 
-    def _player_marks(self, game_account_id: str) -> tuple[set[str], set[str]]:
-        """(possible multi accounts, piracy targets picked by hand), names casefolded; empty when the hub fails."""
+    def _tell(self, jid: str, game_account_id: str, what: str, **data: Any) -> dict[str, Any]:
         try:
-            marks = self.hub.get_player_marks(game_account_id) or {}
-        except Exception:
-            return set(), set()
-        return ({str(n).strip().casefold() for n in marks.get("multi") or []},
-                {str(n).strip().casefold() for n in marks.get("pirate_target") or []})
-
-    def _protected_owner_names(self, game_account_id: str, current_player_name: str) -> set[str]:
-        protected = {str(current_player_name or "").strip().lower()}
-        try:
-            config = self.get_agent_config()
-        except Exception:
-            return {name for name in protected if name}
-
-        target_server = ""
-        for account in config.get("accounts") or []:
-            for ga in account.get("game_accounts") or []:
-                if str(ga.get("id") or "") == str(game_account_id or ""):
-                    target_server = _server_key(str(ga.get("server_id") or ""))
-                    break
-            if target_server:
-                break
-
-        for account in config.get("accounts") or []:
-            for ga in account.get("game_accounts") or []:
-                if target_server and _server_key(str(ga.get("server_id") or "")) != target_server:
-                    continue
-                name = str(ga.get("name") or ga.get("player_name") or "").strip().lower()
-                if name:
-                    protected.add(name)
-        return {name for name in protected if name}
-
-    def _protected_targets(self, game_account_id: str, current_player_name: str) -> tuple[set[str], set[str]]:
-        protected_names = self._protected_owner_names(game_account_id, current_player_name)
-        protected_city_ids: set[str] = set()
-        try:
-            config = self.get_agent_config()
-        except Exception:
-            return protected_names, protected_city_ids
-
-        target_server = ""
-        same_server_ids: list[str] = []
-        for account in config.get("accounts") or []:
-            for ga in account.get("game_accounts") or []:
-                if str(ga.get("id") or "") == str(game_account_id or ""):
-                    target_server = _server_key(str(ga.get("server_id") or ""))
-                    break
-            if target_server:
-                break
-
-        for account in config.get("accounts") or []:
-            for ga in account.get("game_accounts") or []:
-                ga_id = str(ga.get("id") or "").strip()
-                if not ga_id:
-                    continue
-                if target_server and _server_key(str(ga.get("server_id") or "")) != target_server:
-                    continue
-                same_server_ids.append(ga_id)
-                for raw_name in (ga.get("name"), ga.get("player_name")):
-                    name = str(raw_name or "").strip().lower()
-                    if name:
-                        protected_names.add(name)
-
-        for ga_id in same_server_ids:
-            try:
-                snapshot = self.hub.get_snapshot(game_account_id=ga_id)
-            except Exception:
-                continue
-            if not isinstance(snapshot, dict):
-                continue
-            base_snapshot = snapshot.get("base_snapshot") or {}
-            for raw_name in (
-                base_snapshot.get("player_name"),
-                base_snapshot.get("name"),
-                base_snapshot.get("account_name"),
-            ):
-                name = str(raw_name or "").strip().lower()
-                if name:
-                    protected_names.add(name)
-            for city in snapshot.get("cities") or []:
-                city_id = str(city.get("id") or city.get("city_id") or "").strip()
-                if city_id:
-                    protected_city_ids.add(city_id)
-        return {name for name in protected_names if name}, protected_city_ids
-
-    def _within_active_foundation_limit(self, client, *, limit: int, game_account_id: str = "", piracy_city_id: int | str = 0) -> bool:
-        if limit <= 0:
-            return True
-        snapshot_city_ids: set[int] = set()
-        if game_account_id:
-            try:
-                snap = self.hub.get_snapshot(game_account_id=game_account_id)
-                for c in (snap.get("cities") or []):
-                    cid = _to_int(c.get("id") or c.get("city_id"), 0)
-                    if cid > 0:
-                        snapshot_city_ids.add(cid)
-            except Exception:
-                pass
-        own_cities = fetch_owned_cities(client)
-        if snapshot_city_ids:
-            extra = [c for c in own_cities if _to_int(c.get("id"), 0) > 0 and _to_int(c.get("id"), 0) not in snapshot_city_ids]
-            return len(extra) < limit
-        # fallback: sem snapshot, conta cidades com pirateFortress excluindo a cidade pirata permanente
-        skip_city = str(_to_int(piracy_city_id)) if piracy_city_id else ""
-        active_colonies = 0
-        for city in own_cities:
-            city_id = _to_int(city.get("id"), 0)
-            if city_id <= 0 or (skip_city and str(city_id) == skip_city):
-                continue
-            try:
-                payload = fetch_city_payload(client, city_id)
-            except Exception:
-                continue
-            if bool(payload.get("isCapital")):
-                continue
-            if len(payload.get("position") or []) > 17:
-                pos17 = (payload.get("position") or [])[17] or {}
-                if str(pos17.get("building") or "") == "pirateFortress":
-                    active_colonies += 1
-        return active_colonies < limit
-
-    def _read_player_scores(self, client, city_id: str) -> tuple[str, dict[str, int]]:
-        payload = fetch_city_payload(client, city_id)
-        owner_id = str(payload.get("ownerId") or payload.get("owner_id") or "").strip()
-        island = client.fetch_island_by_city_id(city_id)
-        score = island.get("avatar_scores", {}).get(owner_id) or {}
-        return owner_id, {
-            "total_score": _to_int(score.get("building_score")) + _to_int(score.get("research_score")) + _to_int(score.get("army_score")),
-            "general_score": _to_int(score.get("army_score")),
-        }
-
-    def _target_scores_for_entry(self, client, entry: dict[str, Any]) -> tuple[dict[str, Any], dict[str, int]]:
-        island = client.fetch_island_by_city_id(entry.get("target_city_id") or "")
-        target_city = next(
-            (
-                city for city in (island.get("cities") or [])
-                if str(city.get("id") or "") == str(entry.get("target_city_id") or "")
-            ),
-            None,
-        )
-        if not target_city:
-            raise RuntimeError("target_city_not_found")
-        owner_id = str(target_city.get("owner_id") or "").strip()
-        score = island.get("avatar_scores", {}).get(owner_id) or {}
-        return target_city, {
-            "total_score": _to_int(score.get("building_score")) + _to_int(score.get("research_score")) + _to_int(score.get("army_score")),
-            "general_score": _to_int(score.get("army_score")),
-        }
-
-    def _choose_targeted_entry_with_spot(
-        self,
-        jid: str,
-        client,
-        *,
-        city_id: str,
-        game_account_id: str,
-        highscore_state: dict[str, Any],
-        inputs: dict[str, Any],
-    ) -> tuple[dict[str, Any], dict[str, Any]] | None:
-        """Return (target_entry, colony_spot) for the first valid candidate that has a free slot."""
-        entries = list(highscore_state.get("piracy_highscore_entries") or [])
-        self_entry = highscore_state.get("piracy_highscore_self") or {}
-        self_avatar_id = str(highscore_state.get("piracy_highscore_avatar_id") or "")
-        self_place = _to_int(self_entry.get("place"), 0)
-        max_gap = max(1, _to_int(inputs.get("target_max_score_gap"), 5))
-        require_lower_total = _to_bool(inputs.get("target_require_lower_total_score"))
-        require_lower_general = _to_bool(inputs.get("target_require_lower_general_score"))
-        protected_names, protected_city_ids = self._protected_targets(
-            game_account_id,
-            str(client.account_info.get("player_name") or ""),
-        )
-        # N-174/N-175: players marked in the hub — picked by hand come first, possible multi accounts never
-        multi, picked = self._player_marks(game_account_id)
-        only_picked = _to_bool(inputs.get("targeted_only_marked"))
-
-        own_owner_id, own_scores = self._read_player_scores(client, city_id)
-        candidates: list[tuple[int, int, int, dict[str, Any]]] = []
-        for entry in entries:
-            avatar_id = str(entry.get("avatar_id") or "")
-            target_city_id = str(entry.get("target_city_id") or "")
-            if not target_city_id or target_city_id == city_id or (self_avatar_id and avatar_id == self_avatar_id):
-                continue
-            if target_city_id in protected_city_ids:
-                self.log(jid, "info", f"Alvo {entry.get('player_name')} é uma conta sua; pulando")
-                continue
-            player = str(entry.get("player_name") or "").strip().casefold()
-            if player in multi:
-                self.log(jid, "info", f"Alvo {entry.get('player_name')} marcado como possível multi conta; pulando")
-                continue
-            is_picked = player in picked
-            if only_picked and not is_picked:
-                continue
-            place_gap = abs(_to_int(entry.get("place")) - self_place) if self_place > 0 else 0
-            if self_place > 0 and place_gap > max_gap and not is_picked:
-                continue
-            try:
-                target_city, target_scores = self._target_scores_for_entry(client, entry)
-            except Exception:
-                continue
-            owner_name = str(target_city.get("owner_name") or "").strip().lower()
-            if owner_name and owner_name in protected_names:
-                self.log(jid, "info", f"Alvo {entry.get('player_name')} é uma conta sua; pulando")
-                continue
-            if owner_name and owner_name.casefold() in multi:
-                continue
-            if str(target_city.get("state") or "").strip().lower() == "umod":
-                self.log(jid, "info", f"Alvo {entry.get('player_name')} em ferias; pulando")
-                continue
-            actions = target_city.get("actions") or {}
-            if isinstance(actions, dict):
-                raid_available = _to_int(actions.get("piracy_raid"), 0) > 0
-            else:
-                raid_available = "piracy_raid" in actions
-            if not raid_available:
-                continue
-            if require_lower_total and target_scores["total_score"] >= own_scores["total_score"]:
-                self.log(jid, "info", f"Alvo {entry.get('player_name')} tem pontos gerais maiores (total); pulando")
-                continue
-            if require_lower_general and target_scores["general_score"] >= own_scores["general_score"]:
-                self.log(jid, "info", f"Alvo {entry.get('player_name')} tem mais pontos de generais; pulando")
-                continue
-            weight = abs(_to_int(entry.get("score")) - _to_int(self_entry.get("score")))
-            enriched = {
-                **entry,
-                "target_owner_id": str(target_city.get("owner_id") or ""),
-                "target_owner_name": str(target_city.get("owner_name") or ""),
-                "target_total_score": target_scores["total_score"],
-                "target_general_score": target_scores["general_score"],
-                "own_total_score": own_scores["total_score"],
-                "own_general_score": own_scores["general_score"],
-                "own_owner_id": own_owner_id,
-                "place_gap": place_gap,
-            }
-            candidates.append((0 if is_picked else 1, place_gap, weight, enriched))
-
-        if not candidates:
-            return None
-        candidates.sort(key=lambda item: (item[0], item[1], item[2], str(item[3].get("player_name") or "")))
-        for _, _, _, enriched in candidates:
-            spot = self._find_colony_spot(client, str(enriched.get("target_city_id") or ""))
-            if spot:
-                self.log(jid, "info",
-                         f"Alvo escolhido: {enriched.get('player_name')} (lugar {enriched.get('place')}, "
-                         f"{enriched.get('score')} pts no ranking; pontos gerais {enriched['target_total_score']:,} contra "
-                         f"{enriched['own_total_score']:,} seus; generais {enriched['target_general_score']:,} contra "
-                         f"{enriched['own_general_score']:,}); colônia na ilha {spot.get('island_id')} pos {spot.get('position')}"
-                         .replace(",", "."))
-                return enriched, spot
-            self.log(jid, "info", f"Sem slot livre para alvo {enriched.get('player_name')}; tentando proximo candidato")
-        return None
-
-    def _targeted_convert_capture_points(
-        self,
-        jid: str,
-        client,
-        *,
-        city_id: int,
-        inputs: dict[str, Any],
-    ) -> None:
-        state = client.get_piracy_state(str(city_id))
-        capture_points = _to_int(state.get("capture_points"), 0)
-        if capture_points <= 0:
-            return
-        convert_mode = str(inputs.get("targeted_convert_mode") or "all").strip().lower()
-        if convert_mode == "never":
-            self.log(jid, "info", f"Ciclo especial: mantendo {capture_points} pontos sem converter antes do abandono")
-            return
-        if convert_mode == "percent":
-            percent = max(1, min(100, _to_int(inputs.get("targeted_convert_percent"), 100)))
-            points_to_convert = int(capture_points * percent / 100)
-        else:
-            points_to_convert = capture_points
-        conversion_factor = max(1, _to_int(state.get("conversion_factor"), 10))
-        crew_to_create = points_to_convert // conversion_factor
-        if crew_to_create <= 0:
-            return
-        client.convert_piracy_points(str(city_id), crew_to_create)
-        self.log(
-            jid,
-            "info",
-            f"Ciclo especial: convertidos {points_to_convert} pontos em {crew_to_create} de tripulação antes do abandono",
-        )
-
-    def _targeted_eta_viable(
-        self,
-        *,
-        preview: dict[str, Any],
-        target_entry: dict[str, Any],
-        inputs: dict[str, Any],
-    ) -> tuple[bool, str]:
-        colony_eta = _to_int(preview.get("loading_time_seconds")) + _to_int(preview.get("travel_time_seconds"))
-        max_travel_hours = _to_int(inputs.get("targeted_max_travel_hours"), 12)
-        if max_travel_hours > 0 and colony_eta > max_travel_hours * 3600:
-            return False, f"Viagem muito longa ({colony_eta / 3600:.1f}h > {max_travel_hours}h max)"
-        if not _to_bool(inputs.get("target_require_eta_efficiency", True)):
-            return True, ""
-        compare_level = _to_int(inputs.get("targeted_compare_mission_level"), 17)
-        if compare_level not in _MISSION_DURATIONS:
-            compare_level = 17
-        mission_duration = _MISSION_DURATIONS.get(compare_level, _MISSION_DURATIONS[17])
-        mission_capture = _MISSION_CAPTURE_POINTS.get(compare_level, _MISSION_CAPTURE_POINTS[17])
-        target_score = _to_int(target_entry.get("score"))
-        if colony_eta <= mission_duration:
-            return True, ""
-        if target_score > mission_capture:
-            return True, ""
-        return False, (
-            f"ETA da colonia ({colony_eta}s) pior que missao nv {compare_level} "
-            f"({mission_duration}s / {mission_capture} pts) para alvo {target_score}"
-        )
-
-    def _start_mission_if_idle(self, jid: str, client, city_id: str, state: dict, inputs: dict) -> int:
-        """Start piracy mission on main city if ship is idle during a targeted cycle phase.
-
-        Returns seconds until mission completes, or 0 if ship is already traveling or failed.
-        """
-        time_remaining = _to_int(state.get("time_remaining"), 0)
-        if time_remaining > 0:
-            return time_remaining
-        schedule_by_time = _to_bool(inputs.get("schedule_by_time"))
-        level = _mission_level_for_time(inputs, datetime.now().hour) if schedule_by_time else _to_int(inputs.get("mission_level"), 7)
-        fortress_level = _to_int(state.get("fortress_level"), 1)
-        available = sorted((lvl for lvl in _MISSION_DURATIONS if lvl <= fortress_level), reverse=True)
-        effective_level = min(level, available[0] if available else 1)
-        if schedule_by_time:
-            fit = _fitting_level(effective_level, fortress_level, _seconds_to_switch(inputs, datetime.now()))
-            if fit is None:
-                return 0                                 # N-224: nothing ends before the period switch
-            effective_level = fit
-        try:
-            result = client.start_piracy_mission(city_id, effective_level)
-            new_remaining = _to_int(result.get("time_remaining"), _MISSION_DURATIONS.get(effective_level, 1800))
-            self.log(jid, "info", f"Missao pirata iniciada (nivel {effective_level}) durante ciclo especial; retorna em {new_remaining}s")
-            return new_remaining
+            return self.hub.piracy_report(game_account_id, jid, {"what": what, **data}) or {}
         except Exception as exc:
-            self.log(jid, "warn", f"Falha ao iniciar missao pirata durante ciclo especial: {exc}")
-            return 0
+            self.log(jid, "warn", f"Ciclo especial: o hub não registrou ({what}): {exc}")
+            return {}
 
-    def _find_colony_spot(self, client, target_city_id: str) -> dict[str, Any] | None:
-        target_island = client.fetch_island_by_city_id(target_city_id)
-        islands_to_check = [target_island]
+    def _hunt_step(self, jid: str, client, game_account_id: str, city_id: str, state: dict[str, Any], inputs: dict[str, Any],
+                   state_inputs: dict[str, Any], final_left: int | None, now: int) -> dict[str, Any]:
+        """Asks the hub what to do and carries out the colonies' orders; the answer has the raid, the points to convert,
+        when the ship should be in port and when to come back."""
+        converting = _to_int(inputs.get("_hunt_convert_points"), 0) if _to_int(inputs.get("_hunt_convert_until"), 0) > now else 0
+        state_inputs.update(_hunt_convert_points=converting,
+                            _hunt_convert_until=_to_int(inputs.get("_hunt_convert_until"), 0) if converting else 0)
+        # the raid of a colony takes the ship of the colony: the town's may be in port, or away on a mission of its own
+        ship_left, raid_left = _to_int(state.get("time_remaining"), 0), max(0, _to_int(inputs.get("_hunt_raid_until"), 0) - now)
+        earned, coming = _to_int(inputs.get("_hunt_earned"), 0), _to_int(inputs.get("_hunt_mission_points"), 0)
+        if coming and not ship_left:
+            earned, coming = earned + coming, 0
+        state_inputs.update(_hunt_earned=earned, _hunt_mission_points=coming, _hunt_raid_until=now + raid_left if raid_left else 0)
+        asked = {"points": _to_int(state.get("capture_points"), 0), "crew": _to_int(state.get("complete_crew_points"), 0),
+                 "converting": converting, "ship_left": ship_left, "raid_left": raid_left, "earned": earned, "fortress_level": _to_int(state.get("fortress_level"), 0),
+                 "city_id": str(city_id), "final_phase": final_left is not None}
+        hunt: dict[str, Any] = {}
+        for _turn in range(5):
+            try:
+                hunt = self.hub.piracy_step(game_account_id, jid, asked) or {}
+            except Exception as exc:
+                if _to_bool(inputs.get("place_control")) or _to_bool(inputs.get("hunt_enabled")):
+                    self.log(jid, "warn", f"Ciclo especial: o hub não respondeu ({exc})")
+                return {"unreachable": True}
+            changed = False
+            for order in hunt.get("orders") or []:
+                try:
+                    changed = self._colony_order(jid, client, game_account_id, city_id, order) or changed
+                except Exception as exc:
+                    if self.is_network_error(exc):
+                        raise
+                    self.log(jid, "warn", f"Ciclo especial: {exc}")
+            if not changed:
+                break
+        place = hunt.get("place")
+        if place:
+            state_inputs["piracy_place"] = place
+            want = f" ({place['want']:,} pontos)".replace(",", ".") if place.get("want") else ""
+            text = {"climb": "juntando pontos", "there": "no lugar", "above": "acima do lugar"}.get(str(place.get("state")), "")
+            self.log(jid, "info", f"Lugar no ranking: {place.get('goal')}º{want}, {text}")
+        elif inputs.get("piracy_place"):
+            state_inputs["piracy_place"] = None
+        return hunt
+
+    def _colony_order(self, jid: str, client, game_account_id: str, city_id: str, order: dict[str, Any]) -> bool:
+        """One order about a temporary colony; True when something changed (the hub is asked again)."""
+        what = order.get("do")
+        if what == "found":
+            return self._found_colony(jid, client, game_account_id, city_id, order)
+        colony_id, name = str(order.get("colony_id") or ""), order.get("player_name") or "?"
+        if what == "look":
+            town = self._colony_town(client, order)
+            if not town:
+                self.log(jid, "info", f"Colônia perto de {name}: ainda não apareceu")
+                return False
+            self.log(jid, "info", f"Colônia perto de {name} fundada (cidade {town})")
+            return bool(self._tell(jid, game_account_id, "founded", colony_id=colony_id, town_id=town).get("ok"))
+        town = str(order.get("town_id") or "")
+        if what == "fortress":
+            level, left, trouble = self._raise_fortress(jid, client, town, _to_int(order.get("level"), 1))
+            self.log(jid, "info", f"Colônia perto de {name}: fortaleza nível {level} de {order.get('level')}"
+                                  + (f", a próxima em {left // 60 + 1} min" if left else "") + (f" ({trouble})" if trouble else ""))
+            return bool(self._tell(jid, game_account_id, "fortress", colony_id=colony_id, level=level, seconds=left, message=trouble).get("ok"))
+        if what == "abandon":
+            return self._leave_colony(jid, client, game_account_id, city_id, order)
+        return False
+
+    @staticmethod
+    def _colony_town(client, order: dict[str, Any]) -> str:
+        """The town in the place where the settlers were sent, when it is this account's and was not there before."""
+        position, known = _to_int(order.get("position"), 0), {str(t) for t in order.get("known_towns") or []}
+        owned = {str(_to_int(item.get("id"), 0)) for item in fetch_owned_cities(client)} - {"0"}
+        if not position or not known or not owned:
+            return ""
+        for slot in client.fetch_island_by_id(order.get("island_id")).get("cities") or []:
+            town = str(_to_int(slot.get("id"), 0))
+            if _to_int(slot.get("position"), 0) == position and town in owned and town not in known:
+                return town
+        return ""
+
+    @staticmethod
+    def _fortress(client, town: str) -> tuple[int, int]:
+        """(level of the pirate fortress, seconds until the level going up is ready)."""
+        payload = fetch_city_payload(client, town) or {}
+        places = list(payload.get("position") or [])
+        there = places[FORTRESS_POSITION] if len(places) > FORTRESS_POSITION and isinstance(places[FORTRESS_POSITION], dict) else {}
+        level = _to_int(there.get("level"), 0) if str(there.get("building") or "").startswith("pirateFortress") else 0
+        going = _to_int(payload.get("underConstruction"), -1) == FORTRESS_POSITION
+        return level, max(1, _to_int(payload.get("endUpgradeTime"), 0) - int(time.time())) if going else 0
+
+    def _raise_fortress(self, jid: str, client, town: str, wanted: int) -> tuple[int, int, str]:
+        """Builds the next level when nothing is going up: (level, seconds left, what the game said)."""
+        level, left = self._fortress(client, town)
+        if left or level >= wanted:
+            return level, left, ""
+        trouble = ""
         try:
-            x = _to_int(target_island.get("x"))
-            y = _to_int(target_island.get("y"))
-            nearby = client.fetch_island_area(max(0, x - 1), max(0, y - 1), x + 1, y + 1)
-            for item in nearby:
-                island_id = str(item.get("island_id") or "")
-                if not island_id or island_id == str(target_island.get("island_id") or ""):
-                    continue
-                islands_to_check.append(client.fetch_island_by_id(island_id))
-        except Exception:
-            pass
+            if level:
+                client.upgrade(_to_int(town), FORTRESS_POSITION, current_level=level, template_view="pirateFortress")
+            else:
+                client.build(city_id=_to_int(town), building_type="pirateFortress", position=FORTRESS_POSITION)
+        except Exception as exc:
+            if self.is_network_error(exc):
+                raise
+            trouble = str(exc)[:200]
+        level, left = self._fortress(client, town)
+        return level, left, trouble or ("" if left or level >= wanted else "a obra não começou")
 
-        for island in islands_to_check:
-            for slot in island.get("cities") or []:
-                if str(slot.get("type") or "").strip() not in {"empty", "buildplace"}:
-                    continue
-                position = _to_int(slot.get("position"))
-                if position <= 0 or position == 17:
-                    continue
-                return {
-                    "island_id": str(island.get("island_id") or ""),
-                    "island_name": str(island.get("name") or ""),
-                    "coord_x": _to_int(island.get("x")),
-                    "coord_y": _to_int(island.get("y")),
-                    "position": position,
-                    "adjacent": str(island.get("island_id") or "") != str(target_island.get("island_id") or ""),
-                }
-        return None
+    def _found_colony(self, jid: str, client, game_account_id: str, city_id: str, order: dict[str, Any]) -> bool:
+        name = order.get("player_name") or "?"
+        told = {k: order.get(k) for k in ("avatar_id", "player_name", "points", "target_city_id", "target_island_id")}
 
-    def _pirate_fortress_ready(self, client, city_id: int | str) -> tuple[bool, int]:
-        payload = fetch_city_payload(client, city_id)
-        positions = list(payload.get("position") or [])
-        if len(positions) > 17:
-            fortress = positions[17] or {}
-            if str(fortress.get("building") or "") == "pirateFortress":
-                if _to_int(payload.get("underConstruction"), -1) == 17:
-                    return False, max(0, _to_int(payload.get("endUpgradeTime")) - int(time.time()))
-                return True, 0
-        under_construction = _to_int(payload.get("underConstruction"), -1)
-        if under_construction == 17:
-            return False, max(0, _to_int(payload.get("endUpgradeTime")) - int(time.time()))
-        return False, 0
+        def refuse(why: str, **more: Any) -> bool:
+            self.log(jid, "info", f"Colônia perto de {name} não saiu: {why}")
+            self._tell(jid, game_account_id, "not_founded", **told, message=why, **more)
+            return False
+
+        _slot, trouble = self._target_now(client, order)
+        if trouble:
+            return refuse(trouble)
+        spot, position = None, 0
+        for item in order.get("spots") or []:
+            island = client.fetch_island_by_id(item.get("island_id"))
+            position = next((_to_int(c.get("position"), 0) for c in island.get("cities") or []
+                             if str(c.get("type") or "") in ("empty", "buildplace") and 0 < _to_int(c.get("position"), 0) < 17), 0)
+            if position:
+                spot = item
+                break
+        if not spot:
+            return refuse("sem vaga nas ilhas perto do alvo")
+        where = {"island_id": str(spot.get("island_id") or ""), "x": _to_int(spot.get("x")), "y": _to_int(spot.get("y")),
+                 "position": position, "level": max(1, min(max(COLONY_GOODS), _to_int(spot.get("level"), 1)))}
+        try:
+            preview = client.get_colonization_preview(source_city_id=city_id, island_id=where["island_id"], position=position)
+        except Exception as exc:
+            if self.is_network_error(exc):
+                raise
+            return refuse(str(exc)[:200], **where)
+        seconds = _to_int(preview.get("loading_time_seconds"), 0) + _to_int(preview.get("travel_time_seconds"), 0)
+        if seconds > _to_int(order.get("travel_hours"), 12) * 3600:
+            return refuse(f"viagem de {seconds / 3600:.1f} h", **where)
+        if order.get("before") and time.time() + seconds > _to_int(order["before"]):
+            return refuse("não chega antes do fim da rodada", **where)
+        goods = COLONY_GOODS[where["level"]]
+        free = _to_int(preview.get("transporters"), 0)
+        needed = -(-sum(goods.values()) // (_to_int(preview.get("capacity_per_transport"), 0) or 500)) + 3
+        if free and free - self.ships_held(jid, game_account_id, free=free) < needed:
+            return refuse(f"precisa de {needed} barcos mercantes livres", **where)
+        known = [str(item["id"]) for item in fetch_owned_cities(client) if _to_int(item.get("id"), 0) > 0]
+        if not known:
+            return False
+        # told before the settlers leave: the hub must know which towns were already there
+        colony = self._tell(jid, game_account_id, "founding", **told, **where, seconds=seconds, known_towns=known).get("colony_id")
+        if not colony:
+            return False
+        try:
+            client.start_colonization(source_city_id=city_id, island_id=where["island_id"], position=position, resources=goods)
+        except Exception as exc:
+            if self.is_network_error(exc):
+                raise                                           # it may have left: the hub looks for it when it should be there
+            self._tell(jid, game_account_id, "failed", colony_id=colony, message=str(exc)[:200])
+            self.log(jid, "warn", f"Colônia perto de {name} não saiu: {exc}")
+            return False
+        self.log(jid, "info", f"Colônia a caminho de [{where['x']}:{where['y']}], perto de {name} ({_to_int(order.get('points')):,} pontos); "
+                              .replace(",", ".") + f"chega em {seconds // 60} min")
+        return True
+
+    def _leave_colony(self, jid: str, client, game_account_id: str, city_id: str, order: dict[str, Any]) -> bool:
+        """Abandons a temporary colony: only the town in the very place it was founded, never one that was there before."""
+        town, known = str(order.get("town_id") or ""), {str(t) for t in order.get("known_towns") or []}
+        colony_id = str(order.get("colony_id") or "")
+        if not _to_int(town, 0) or not known or town in known or town == str(city_id):
+            self.log(jid, "error", f"SEGURANÇA: a cidade {town or '?'} não é uma colônia temporária; abandono bloqueado")
+            return False
+        if self._colony_gone(client, _to_int(town)):
+            return bool(self._tell(jid, game_account_id, "gone", colony_id=colony_id).get("ok"))
+        if self._colony_town(client, order) != town:
+            self.log(jid, "error", f"SEGURANÇA: a cidade {town} não está no lugar da colônia temporária; abandono bloqueado")
+            return False
+        if self._abandon_temp_colony(jid, client, game_account_id, _to_int(town)) is not None:
+            return False                                        # not yet: the hub asks again
+        self.log(jid, "info", f"Colônia temporária {town} abandonada")
+        return bool(self._tell(jid, game_account_id, "gone", colony_id=colony_id).get("ok"))
+
+    @staticmethod
+    def _target_now(client, target: dict[str, Any]) -> tuple[dict[str, Any], str]:
+        """(the town in the island read now, why it can no longer be raided)."""
+        wanted = str(target.get("target_city_id") or "")
+        island = client.fetch_island_by_city_id(wanted) or {}
+        slot = next((c for c in island.get("cities") or [] if str(c.get("id") or "") == wanted), None)
+        if slot is None:
+            return {}, "a cidade não está mais na ilha"
+        if str(slot.get("state") or "").strip().lower() in ("umod", "vacation"):
+            return slot, "entrou em férias"
+        owner = str(slot.get("owner_id") or "")
+        if owner and str(target.get("avatar_id") or "") and owner != str(target["avatar_id"]):
+            return slot, "a cidade mudou de dono"
+        return slot, ""
+
+    def _hunt_raid(self, jid: str, client, game_account_id: str, raid: dict[str, Any], state: dict[str, Any],
+                   state_inputs: dict[str, Any]) -> int:
+        """Sends the raid the hub chose; seconds until the ship is back, 0 when it did not leave (the missions go on)."""
+        name, target = raid.get("player_name") or "?", str(raid.get("target_city_id") or "")
+        if raid.get("colony_id") and _to_int(client.get_piracy_state(str(raid.get("source_city_id") or "")).get("time_remaining"), 0):
+            self.log(jid, "info", f"Assalto em {name} espera: o navio da colônia ainda não está livre")
+            return 0
+        slot, trouble = self._target_now(client, raid)
+        actions = slot.get("actions")
+        code = _to_int(actions.get("piracy_raid"), 0) if isinstance(actions, dict) else 0
+        told = {**raid, "crew": _to_int(state.get("complete_crew_points"), 0), "points_before": _to_int(state.get("capture_points"), 0),
+                "converting": _to_int(state_inputs.get("_hunt_convert_points"), 0), "code": code}
+        sent = None
+        if not trouble:
+            blocked = self.interaction_gate(jid, game_account_id, city_id=target, attack=True)
+            if blocked and not blocked.get("permanent"):
+                return 0                                        # another character is dealing with that player: later
+            trouble = "amigo ou conta ligada" if blocked else ""
+        if not trouble:
+            sent = self._direct_raid(jid, client, str(raid.get("source_city_id") or ""), raid)
+            if sent and sent.get("ip_sharing_refused"):
+                self.interaction_refused(jid, game_account_id, sent.get("message", ""), city_id=target)
+                sent, trouble = None, "partilha de IP"
+        if not sent:
+            trouble = trouble or ("o jogo não deixou o assalto sair" if code == RAIDABLE else "fora do alcance da fortaleza")
+            self.log(jid, "info", f"Assalto em {name} não saiu: {trouble}")
+            self._tell(jid, game_account_id, "raid", **told, sent=False, message=trouble)
+            return 0
+        left = _to_int(sent.get("time_remaining"), 0) or int(max(10, 20 * float(raid.get("distance") or 0)) * 60)
+        state_inputs.update(_hunt_raid_until=int(time.time()) + left, _hunt_earned=0)
+        if not raid.get("colony_id"):
+            state_inputs["last_time_remaining"] = left
+        self.interaction_sent(jid, game_account_id, "piracy", city_id=target, until_ts=int(time.time()) + left + 600)
+        self._tell(jid, game_account_id, "raid", **told, sent=True, seconds=left)
+        self.log(jid, "info", f"Assalto em {name} ({_to_int(raid.get('points')):,} pontos, {raid.get('reason')}); volta em ".replace(",", ".", 1)
+                              + f"{left // 60} min")
+        return left
+
+    def _final_convert(self, inputs: dict[str, Any], points: int, final_left: int, now: int, state_inputs: dict[str, Any]) -> int:
+        """The last hours of the round: the chosen share of the points held when they began, and of what comes after."""
+        percent = max(0, min(100, _to_int(inputs.get("final_phase_convert_percent"), 0)))
+        ends = (now + final_left + 300) // 600 * 600
+        if abs(_to_int(inputs.get("_final_round"), 0) - ends) > 3600:
+            left = points * percent // 100
+        else:
+            # the points of a conversion that ended meanwhile left: they are no loss of what the mission brought
+            ended = _to_int(inputs.get("_hunt_convert_points"), 0) if 0 < _to_int(inputs.get("_hunt_convert_until"), 0) <= now else 0
+            left = (_to_int(inputs.get("_final_left"), 0)
+                    + self._capture_gain_since_last_mission(inputs, points + ended) * percent // 100)
+        state_inputs.update(_final_round=ends, _final_left=min(left, points))
+        return min(left, points)
+
+    def _convert_some(self, jid: str, client, city_id: str, wanted: int, points: int, state: dict[str, Any], now: int,
+                      mission_level: int, state_inputs: dict[str, Any]) -> int:
+        """Converts up to `wanted` points, no more than what ends while the next mission is out: the points only leave
+        when the conversion ends, so a small lot at a time is safe sooner."""
+        factor = max(1, _to_int(state.get("conversion_factor"), 10))
+        if wanted < factor or max(_to_int(state_inputs.get(k), 0) for k in ("_hunt_convert_until", "_hunt_raid_until")) > now:
+            return 0
+        run = _MISSION_DURATIONS.get(_fitting_level(mission_level, max(1, _to_int(state.get("fortress_level"), 1)), None) or 1, 1800)
+        each = max(1, _to_int(state.get("conversion_time_per_unit"), 0) or 7)
+        lot = max(CONVERT_LEAST_CREW, (run - _to_int(state.get("conversion_time_base"), 0)) // each)
+        try:
+            crew = self._convert_checked(jid, client, city_id, min(min(wanted, points) // factor, lot), points, factor, state_inputs)
+        except Exception as exc:
+            if self.is_network_error(exc):
+                raise
+            self.log(jid, "warn", f"A conversão não saiu: {exc}")
+            return 0
+        if not crew:
+            return 0
+        seconds = self._conversion_seconds(state, crew)
+        state_inputs.update(_hunt_convert_points=crew * factor, _hunt_convert_until=now + seconds,
+                            total_crew_converted=_to_int(state_inputs.get("total_crew_converted"), 0) + crew)
+        if state_inputs.get("_final_left"):
+            state_inputs["_final_left"] = max(0, state_inputs["_final_left"] - crew * factor)
+        self.log(jid, "info", f"Convertendo {crew * factor} pontos em {crew} de tripulação ({seconds // 60} min)")
+        return crew
 
     @staticmethod
     def _colony_gone(client, city_id: int) -> bool:
@@ -904,7 +725,7 @@ class PiracyMissionRunner(BaseRunner):
             self.log(jid, "warn", f"Abandono da colonia falhou por enquanto: {exc}")
             return RunnerResult(
                 success=True,
-                reschedule_seconds=TARGETED_RECHECK,
+                reschedule_seconds=FORTRESS_RECHECK,
                 data={"status": "abandon_retry", "city_id": city_id},
             )
 
@@ -913,7 +734,7 @@ class PiracyMissionRunner(BaseRunner):
             self.log(jid, "info", "Pedido de abandono enviado; cidade ainda visivel, aguardando confirmacao")
             return RunnerResult(
                 success=True,
-                reschedule_seconds=TARGETED_RECHECK,
+                reschedule_seconds=FORTRESS_RECHECK,
                 data={"status": "abandon_pending", "city_id": city_id},
             )
         return None
@@ -1013,185 +834,19 @@ class PiracyMissionRunner(BaseRunner):
                 self.log(jid, "info", f"Fase final do ranking (vira em {final_left // 3600}h{(final_left % 3600) // 60:02d}): "
                                       f"acumulando pontos de captura, sem converter")
 
-            targeted_phase = str(inputs.get("_targeted_phase") or "").strip().lower()
-            if targeted_phase:
-                target_city_id = str(inputs.get("_targeted_target_city_id") or "").strip()
-                target_island_id = str(inputs.get("_targeted_target_island_id") or "").strip()
-                colony_island_id = str(inputs.get("_targeted_colony_island_id") or "").strip()
-                colony_position = _to_int(inputs.get("_targeted_colony_position"), 0)
-                temp_city_id = _to_int(inputs.get("_targeted_temp_city_id"), 0)
-
-                if targeted_phase == "wait_colony":
-                    founded_city = detect_founded_city(
-                        client,
-                        known_city_ids=list(inputs.get("_targeted_known_city_ids") or []),
-                        island_id=colony_island_id,
-                        position=colony_position,
-                        owner_name=str(client.account_info.get("player_name") or ""),
-                    )
-                    if not founded_city:
-                        self.log(jid, "info", "Aguardando a fundacao da colonia temporaria")
-                        mission_remaining = self._start_mission_if_idle(jid, client, city_id, state, inputs)
-                        recheck = min(mission_remaining + MISSION_BUFFER, 15 * 60) if mission_remaining > 0 else 15 * 60
-                        self.save_game_client(game_account_id, client)
-                        return RunnerResult(
-                            success=True,
-                            reschedule_seconds=recheck,
-                            reschedule_inputs={**inputs, **_state_inputs},
-                            data={"status": "waiting_temp_colony"},
-                        )
-                    temp_city_id = _to_int(founded_city.get("id"), 0)
-                    inputs = {
-                        **inputs,
-                        "_targeted_phase": "wait_fortress",
-                        "_targeted_temp_city_id": temp_city_id,
-                    }
-                    self.log(jid, "info", f"Colonia temporaria detectada: {founded_city.get('name') or temp_city_id} ({temp_city_id})")
-                    targeted_phase = "wait_fortress"
-
-                if targeted_phase == "wait_fortress":
-                    if temp_city_id <= 0:
-                        self.log(jid, "warn", "Cidade temporaria ausente; limpando ciclo especial")
-                        return RunnerResult(
-                            success=True,
-                            reschedule_seconds=30,
-                            reschedule_inputs={**_clear_targeted_state(inputs), **_state_inputs},
-                        )
-
-                    fortress_ready, wait_left = self._pirate_fortress_ready(client, temp_city_id)
-                    if not fortress_ready:
-                        if wait_left <= 0:
-                            self.log(jid, "info", f"Construindo fortaleza pirata na colonia {temp_city_id}")
-                            client.build(city_id=temp_city_id, building_type="pirateFortress", position=17)
-                            wait_left = TARGETED_RECHECK
-                        else:
-                            self.log(jid, "info", f"Fortaleza pirata em construcao na colonia {temp_city_id}; faltam {wait_left}s")
-                        mission_remaining = self._start_mission_if_idle(jid, client, city_id, state, inputs)
-                        fortress_wait = min(wait_left + MISSION_BUFFER, 3600)
-                        recheck = min(mission_remaining + MISSION_BUFFER, fortress_wait) if mission_remaining > 0 else fortress_wait
-                        self.save_game_client(game_account_id, client)
-                        return RunnerResult(
-                            success=True,
-                            reschedule_seconds=max(recheck, TARGETED_RECHECK),
-                            reschedule_inputs={**inputs, **_state_inputs, "_targeted_phase": "wait_fortress"},
-                            data={"status": "waiting_pirate_fortress", "temp_city_id": temp_city_id},
-                        )
-
-                    self.log(jid, "info", f"Fortaleza pronta na colonia {temp_city_id}; executando raid em {target_city_id}")
-                    blocked = self.interaction_gate(jid, game_account_id, city_id=target_city_id, attack=True)
-                    if blocked:
-                        self.save_game_client(game_account_id, client)
-                        return RunnerResult(success=True, reschedule_seconds=blocked["wait_seconds"],
-                                            reschedule_inputs={**inputs, **_state_inputs},
-                                            data={"status": "targeted_interaction_wait", "temp_city_id": temp_city_id})
-                    try:
-                        raid = client.start_piracy_raid(
-                            source_city_id=temp_city_id,
-                            destination_city_id=target_city_id,
-                            destination_island_id=target_island_id,
-                        )
-                    except Exception as exc:
-                        if not self.is_ip_sharing_refusal(exc):
-                            raise
-                        wait = self.interaction_refused(jid, game_account_id, str(exc), city_id=target_city_id)
-                        self.save_game_client(game_account_id, client)
-                        return RunnerResult(success=True, reschedule_seconds=wait, reschedule_inputs={**inputs, **_state_inputs},
-                                            data={"status": "targeted_interaction_wait", "temp_city_id": temp_city_id})
-                    self.interaction_sent(jid, game_account_id, "piracy", city_id=target_city_id,
-                                          until_ts=int(time.time()) + _to_int(raid.get("time_remaining"), 0) + 600
-                                          if _to_int(raid.get("time_remaining"), 0) else None)
-                    raid_wait = max(TARGETED_RECHECK, _to_int(raid.get("time_remaining"), 0) + MISSION_BUFFER)
-                    self._report_route(jid, str(inputs.get("_targeted_route_id") or ""), "sent", f"assalto saiu da colônia {temp_city_id}",
-                                       seconds=_to_int(raid.get("time_remaining"), 0) // 2)
-                    self.save_game_client(game_account_id, client)
-                    return RunnerResult(
-                        success=True,
-                        reschedule_seconds=raid_wait,
-                        reschedule_inputs={
-                            **inputs,
-                            **_state_inputs,
-                            "_targeted_phase": "wait_abandon",
-                            "_targeted_temp_city_id": temp_city_id,
-                        },
-                        data={"status": "targeted_raid_started", "temp_city_id": temp_city_id, "raid": raid},
-                    )
-
-                if targeted_phase == "wait_abandon":
-                    if temp_city_id <= 0:
-                        return RunnerResult(
-                            success=True,
-                            reschedule_seconds=30,
-                            reschedule_inputs={**_clear_targeted_state(inputs), **_state_inputs, "last_targeted_cycle_at": int(time.time())},
-                            data={"status": "targeted_cycle_complete"},
-                        )
-                    try:
-                        temp_state = client.get_piracy_state(str(temp_city_id))
-                        temp_remaining = _to_int(temp_state.get("time_remaining"), 0)
-                    except Exception:
-                        temp_remaining = 0
-                    if temp_remaining > 0:
-                        self.log(jid, "info", f"Assalto em andamento na colonia {temp_city_id}; abandono depois de {temp_remaining}s")
-                        mission_remaining = self._start_mission_if_idle(jid, client, city_id, state, inputs)
-                        recheck = min(mission_remaining + MISSION_BUFFER, temp_remaining + MISSION_BUFFER) if mission_remaining > 0 else temp_remaining + MISSION_BUFFER
-                        self.save_game_client(game_account_id, client)
-                        return RunnerResult(
-                            success=True,
-                            reschedule_seconds=recheck,
-                            reschedule_inputs={**inputs, **_state_inputs, "_targeted_phase": "wait_abandon"},
-                            data={"status": "waiting_assault_end", "temp_city_id": temp_city_id},
-                        )
-                    # N-211 (22/11): the colony may be gone already (abandoned by hand): asking the game to abandon a
-                    # town that is not there failed every minute ("form not found") and kept the job from its missions
-                    if self._colony_gone(client, temp_city_id):
-                        self.log(jid, "info", f"Colonia temporaria {temp_city_id} ja nao e da conta; ciclo especial concluido")
-                        self._report_route(jid, str(inputs.get("_targeted_route_id") or ""), "done", "colônia já abandonada")
-                        cleaned = _clear_targeted_state(inputs)
-                        cleaned["last_targeted_cycle_at"] = int(time.time())
-                        self.save_game_client(game_account_id, client)
-                        return RunnerResult(
-                            success=True,
-                            reschedule_seconds=30,
-                            reschedule_inputs={**cleaned, **_state_inputs},
-                            data={"status": "targeted_cycle_complete", "temp_city_id": temp_city_id},
-                        )
-                    known_ids_set = {_to_int(x) for x in (inputs.get("_targeted_known_city_ids") or [])}
-                    if known_ids_set and temp_city_id in known_ids_set:
-                        self.log(jid, "error", f"SEGURANCA: temp_city_id {temp_city_id} esta nos IDs originais — abandono bloqueado para proteger cidades permanentes")
-                        return RunnerResult(
-                            success=False,
-                            data={"error": "abandon_safety_blocked", "temp_city_id": temp_city_id, "known_ids": list(known_ids_set)},
-                        )
-                    try:
-                        keep = _to_bool(inputs.get("_targeted_route_keep"))
-                        self._targeted_convert_capture_points(
-                            jid, client, city_id=temp_city_id,
-                            inputs={**inputs, "targeted_convert_mode": "never"} if keep else inputs)
-                    except Exception as exc:
-                        self.log(jid, "warn", f"Falha ao converter pontos do ciclo especial antes do abandono: {exc}")
-                    abandon_pending = self._abandon_temp_colony(jid, client, game_account_id, temp_city_id)
-                    if abandon_pending is not None:
-                        self.save_game_client(game_account_id, client)
-                        return RunnerResult(
-                            success=abandon_pending.success,
-                            reschedule_seconds=abandon_pending.reschedule_seconds,
-                            reschedule_inputs={**inputs, **_state_inputs, "_targeted_phase": "wait_abandon"},
-                            data=abandon_pending.data,
-                        )
-                    self.log(jid, "info", f"Colonia temporaria {temp_city_id} abandonada; ciclo especial concluido")
-                    self._report_route(jid, str(inputs.get("_targeted_route_id") or ""), "done", "assalto feito e colônia abandonada")
-                    cleaned = _clear_targeted_state(inputs)
-                    cleaned["last_targeted_cycle_at"] = int(time.time())
-                    self.save_game_client(game_account_id, client)
-                    return RunnerResult(
-                        success=True,
-                        reschedule_seconds=30,
-                        reschedule_inputs={**cleaned, **_state_inputs},
-                        data={"status": "targeted_cycle_complete", "temp_city_id": temp_city_id},
-                    )
+            # N-441: the place in the ranking and the special cycle — the colonies are looked after with the ship out too
+            hunt = self._hunt_step(jid, client, game_account_id, city_id, state, inputs, _state_inputs, final_left, now_ts)
+            if time_remaining > 0 and (hunt.get("raid") or {}).get("colony_id"):
+                # the ship of the town is on a mission, the one of the colony may leave (the month's plan comes first)
+                plan = self._plan_next(game_account_id, complete_crew_points, capture_points)
+                if not (plan["hold"] or plan["convert_all"]):
+                    left = self._hunt_raid(jid, client, game_account_id, hunt["raid"], state, _state_inputs)
+                    if left:
+                        hunt["wake_at"] = min(x for x in (_to_int(hunt.get("wake_at"), 0), int(time.time()) + left) if x)
 
             # Step 2: mission already active — wait for it
             if time_remaining > 0:
-                wait = time_remaining + MISSION_BUFFER
+                wait = self._until(time_remaining + MISSION_BUFFER, hunt)
                 self.log(
                     jid,
                     "info",
@@ -1281,7 +936,6 @@ class PiracyMissionRunner(BaseRunner):
                         raise
                     self.log(jid, "warn", f"Plano do mês: falha na conversão: {exc}")
             # ...then the raid the hub decided: straight from the fortress, a temporary colony when out of its reach
-            planned_pair = None
             route = plan["route"]
             if route and self._same_lobby(game_account_id, route):
                 self.log(jid, "error", f"SEGURANCA: o plano pediu assalto em {route.get('player_name')}, do mesmo lobby; recusado")
@@ -1347,198 +1001,40 @@ class PiracyMissionRunner(BaseRunner):
                                        seconds=_to_int(raid.get("time_remaining"), 0) // 2)
                     self.log(jid, "info", f"Plano do mês: assalto em {route.get('player_name') or route.get('target_name') or '?'} saiu da fortaleza")
                     self.save_game_client(game_account_id, client)
-                    wait = max(TARGETED_RECHECK, _to_int(raid.get("time_remaining"), 0) + MISSION_BUFFER)
+                    wait = max(FORTRESS_RECHECK, _to_int(raid.get("time_remaining"), 0) + MISSION_BUFFER)
                     return RunnerResult(
                         success=True,
                         reschedule_seconds=wait,
                         reschedule_inputs={**inputs, **_state_inputs, "_plan_route_id": route_id, "_plan_points_before": capture_points},
                         data={"status": "plan_raid_sent", "route": route_id},
                     )
-                planned_pair = self._out_of_reach(jid, client, route, game_account_id)
-            room = self._colony_room(game_account_id) if (planned_pair or self._targeted_cycle_due(inputs)) else None
-            if room and room[0] >= room[1]:
-                # no free town slot: the game has no colonize form; the special cycle waits and the missions go on
-                self.log(jid, "info", f"Ciclo especial adiado: a conta tem {room[0]} cidades e o palácio permite "
-                                      f"{room[1]}; sem vaga para a colônia. Sigo com as missões.")
-                inputs = {**inputs, "targeted_retry_after": int(time.time()) + TARGETED_ROOM_RETRY}
-                if planned_pair:
-                    self._report_route(jid, planned_pair[0]["_route_id"], "failed", "sem vaga de cidade (palácio)")
-                    planned_pair = None
-            if planned_pair or self._targeted_cycle_due(inputs):
-                result_pair = planned_pair or self._choose_targeted_entry_with_spot(
-                    jid,
-                    client,
-                    city_id=city_id,
-                    game_account_id=game_account_id,
-                    highscore_state=highscore_state,
-                    inputs=inputs,
-                )
-                if result_pair:
-                    target_entry, colony_spot = result_pair
-                else:
-                    target_entry, colony_spot = None, None
-                if target_entry and colony_spot:
-                    # ── Fase: aguardar check_status antes de colonizar ──
-                    pending_cs_id = str(inputs.get("_targeted_pending_check_status_id") or "").strip()
-                    if pending_cs_id:
-                        try:
-                            cs_info = self.hub.get_job_info(pending_cs_id)
-                        except Exception:
-                            cs_info = {}
-                        if not cs_info.get("finished"):
-                            self.log(jid, "info", f"Aguardando check_status {pending_cs_id} concluir antes de colonizar")
+                self.log(jid, "info", f"Plano do mês: {route.get('player_name') or route.get('target_name') or '?'} fora do alcance da "
+                                      f"fortaleza; o hub escolhe outro")
+                self._report_route(jid, str(route.get("route_id") or ""), "failed", "fora do alcance da fortaleza")
+
+            # N-441: the raid of the special cycle, and only the points above the place wanted become crew (the month's
+            # plan, when there is one, comes first)
+            if not (plan["hold"] or plan["convert_all"]):
+                if hunt.get("raid"):
+                    left = self._hunt_raid(jid, client, game_account_id, hunt["raid"], state, _state_inputs)
+                    if left:
+                        busy = left
+                        if hunt["raid"].get("colony_id"):
+                            hunt["wake_at"] = min(x for x in (_to_int(hunt.get("wake_at"), 0), int(time.time()) + left) if x)
+                            busy = _to_int(client.get_piracy_state(city_id).get("time_remaining"), 0)
+                        if busy:
                             self.save_game_client(game_account_id, client)
-                            return RunnerResult(
-                                success=True,
-                                reschedule_seconds=60,
-                                reschedule_inputs={**inputs, **_state_inputs},
-                                data={"status": "waiting_check_status", "check_status_job_id": pending_cs_id},
-                            )
-                        inputs = {**inputs, "_targeted_pending_check_status_id": ""}
-                    else:
-                        spawned = self.ensure_status_refresh(
-                            jid,
-                            game_account_id=game_account_id,
-                            message="Check status solicitado para atualizar snapshot antes de colonizar",
-                        )
-                        cs_id = str(spawned.get("new_job_id") or "").strip()
-                        self.log(jid, "info", f"Disparando check_status {cs_id} para atualizar snapshot antes de colonizar")
-                        self.save_game_client(game_account_id, client)
-                        return RunnerResult(
-                            success=True,
-                            reschedule_seconds=60,
-                            reschedule_inputs={**inputs, **_state_inputs, "_targeted_pending_check_status_id": cs_id},
-                            data={"status": "waiting_check_status", "check_status_job_id": cs_id},
-                        )
-                    # ── Check_status concluído — snapshot fresco ──
-                    # Revalida alvo: dump fresco da ilha do alvo confirma que não entrou em férias
-                    try:
-                        fresh_target_island = client.fetch_island_by_city_id(str(target_entry.get("target_city_id") or ""))
-                        fresh_target_city = next(
-                            (c for c in (fresh_target_island.get("cities") or [])
-                             if str(c.get("id") or "") == str(target_entry.get("target_city_id") or "")),
-                            None,
-                        )
-                        if fresh_target_city and str(fresh_target_city.get("state") or "").strip().lower() == "umod":
-                            self.log(jid, "info", f"Alvo {target_entry.get('player_name')} entrou em ferias; abortando ciclo especial")
-                            self._report_route(jid, str(target_entry.get("_route_id") or ""), "failed", "alvo em férias")
-                            self.save_game_client(game_account_id, client)
-                            return RunnerResult(
-                                success=True,
-                                reschedule_seconds=30 * 60,
-                                reschedule_inputs={**inputs, **_state_inputs},
-                                data={"status": "targeted_aborted_vacation", "target": target_entry},
-                            )
-                        # Revalida slot na ilha de destino (colônia)
-                        fresh_colony_island = client.fetch_island_by_id(colony_spot["island_id"])
-                        slot_still_free = any(
-                            c.get("type") == "empty" and _to_int(c.get("position")) == int(colony_spot["position"])
-                            for c in (fresh_colony_island.get("cities") or [])
-                        )
-                        if not slot_still_free:
-                            self.log(jid, "warn", f"Slot pos {colony_spot['position']} na ilha {colony_spot['island_id']} foi ocupado; buscando novo slot")
-                            new_spot = self._find_colony_spot(client, str(target_entry.get("target_city_id") or ""))
-                            if new_spot:
-                                colony_spot = new_spot
-                                self.log(jid, "info", f"Novo slot encontrado: ilha {new_spot['island_id']} pos {new_spot['position']}")
-                            else:
-                                self.log(jid, "warn", "Nenhum slot disponivel nas ilhas proximas; adiando ciclo especial")
-                                self._report_route(jid, str(target_entry.get("_route_id") or ""), "failed", "vaga da colônia ocupada")
-                                self.save_game_client(game_account_id, client)
-                                return RunnerResult(
-                                    success=True,
-                                    reschedule_seconds=30 * 60,
-                                    reschedule_inputs={**inputs, **_state_inputs},
-                                    data={"status": "targeted_aborted_slot_taken", "colony_spot": colony_spot},
-                                )
-                    except Exception as exc:
-                        self.log(jid, "warn", f"Falha ao revalidar ilha antes de colonizar: {exc}; prosseguindo mesmo assim")
-                    max_foundations = max(1, _to_int(inputs.get("targeted_max_active_foundations"), 1))
-                    if not self._within_active_foundation_limit(client, limit=max_foundations, game_account_id=game_account_id, piracy_city_id=city_id):
-                        self.log(jid, "info", f"Limite ativo de colonias temporarias atingido ({max_foundations}); adiando ciclo especial")
-                        self._report_route(jid, str(target_entry.get("_route_id") or ""), "failed", "limite de colônias temporárias")
-                        self.save_game_client(game_account_id, client)
-                        return RunnerResult(
-                            success=True,
-                            reschedule_seconds=30 * 60,
-                            reschedule_inputs={**inputs, **_state_inputs},
-                            data={"status": "targeted_foundation_limit_reached", "limit": max_foundations},
-                        )
-                    try:
-                        preview = client.get_colonization_preview(
-                            source_city_id=city_id,
-                            island_id=colony_spot["island_id"],
-                            position=int(colony_spot["position"]),
-                        )
-                    except Exception as exc:  # noqa: BLE001 - the game refused the colony: missions must go on
-                        if self.is_network_error(exc):
-                            raise
-                        preview = None
-                        self.log(jid, "warn", f"Ciclo especial adiado: {exc}. "
-                                              f"Tento de novo em {TARGETED_ROOM_RETRY // 3600} h; sigo com as missões.")
-                        inputs = {**inputs, "targeted_retry_after": int(time.time()) + TARGETED_ROOM_RETRY}
-                        self._report_route(jid, str(target_entry.get("_route_id") or ""), "failed", "o jogo não abriu a colonização")
-                    if preview is not None:
-                        eta_ok, eta_reason = self._targeted_eta_viable(
-                            preview=preview,
-                            target_entry=target_entry,
-                            inputs=inputs,
-                        )
-                        if not eta_ok:
-                            self.log(jid, "info", f"Ciclo especial ignorado: {eta_reason}. Sigo com as missões.")
-                            self._report_route(jid, str(target_entry.get("_route_id") or ""), "failed", eta_reason)
-                            inputs = {**inputs, "targeted_retry_after": int(time.time()) + TARGETED_ROOM_RETRY}
-                        else:
-                            known_city_ids = [item["id"] for item in fetch_owned_cities(client)]
-                            result = client.start_colonization(
-                                source_city_id=city_id,
-                                island_id=colony_spot["island_id"],
-                                position=int(colony_spot["position"]),
-                                resources={
-                                    "wood": 2250,
-                                    "marble": 2500,
-                                },
-                            )
-                            wait_seconds = (
-                                _to_int(preview.get("loading_time_seconds"))
-                                + _to_int(preview.get("travel_time_seconds"))
-                                + MISSION_BUFFER
-                            )
-                            self.log(
-                                jid,
-                                "info",
-                                f"Ciclo especial iniciado contra {target_entry.get('player_name')} "
-                                f"(cidade {target_entry.get('target_city_id')}) | colonia em {colony_spot['coord_x']}:{colony_spot['coord_y']} "
-                                f"pos {colony_spot['position']} | chegada {preview.get('arrival_at_text') or '-'}",
-                            )
-                            self.save_game_client(game_account_id, client)
-                            return RunnerResult(
-                                success=True,
-                                reschedule_seconds=max(wait_seconds, TARGETED_RECHECK),
-                                reschedule_inputs={
-                                    **inputs,
-                                    **_state_inputs,
-                                    "_targeted_phase": "wait_colony",
-                                    "_targeted_target_city_id": str(target_entry.get("target_city_id") or ""),
-                                    "_targeted_target_island_id": str(target_entry.get("target_island_id") or ""),
-                                    "_targeted_colony_island_id": str(colony_spot["island_id"]),
-                                    "_targeted_colony_position": int(colony_spot["position"]),
-                                    "_targeted_known_city_ids": known_city_ids,
-                                    "_targeted_target_player_name": str(target_entry.get("player_name") or ""),
-                                    "_targeted_route_id": str(target_entry.get("_route_id") or ""),
-                                    "_targeted_route_keep": bool(target_entry.get("_route_keep")),
-                                    "_targeted_colonization_feedback": result.get("feedback") or [],
-                                    "_targeted_colonization_arrival_at_text": preview.get("arrival_at_text") or "",
-                                },
-                                data={
-                                    "status": "targeted_cycle_started",
-                                    "target": target_entry,
-                                    "colony_spot": colony_spot,
-                                    "colonization": result,
-                                },
-                            )
-                else:
-                    self.log(jid, "info", "Nenhum alvo elegivel com slot livre no ranking pirata nesta rodada especial")
+                            return RunnerResult(success=True, reschedule_seconds=self._until(busy + MISSION_BUFFER, hunt),
+                                                reschedule_inputs=_state_inputs, data={"status": "raid_sent"})
+                        self.log(jid, "info", "O navio da cidade está livre: segue em missão durante o assalto")
+                to_convert = _to_int(hunt.get("convert"), 0)
+                if hunt.get("place") or to_convert or (hunt.get("unreachable") and _to_bool(inputs.get("place_control"))):
+                    convert_mode = "never"
+                if final_left is not None:
+                    to_convert = self._final_convert(inputs, capture_points, final_left, now_ts, _state_inputs)
+                self._convert_some(jid, client, city_id, to_convert, capture_points, state, now_ts, mission_level, _state_inputs)
+                if _to_int(_state_inputs.get("_hunt_raid_until"), 0) > now_ts:
+                    convert_mode = "never"                       # what the raid brings is told by the points
 
             # Step 3: ship in port — optionally convert, then start new mission
             # a) convert capture points to crew based on mode
@@ -1557,7 +1053,7 @@ class PiracyMissionRunner(BaseRunner):
                 should_convert = False
                 points_to_convert = 0
 
-            _total_crew_converted = int(inputs.get("total_crew_converted") or 0)
+            _total_crew_converted = int(_state_inputs.get("total_crew_converted") or 0)
             _total_missions = int(inputs.get("total_missions_started") or 0)
 
             if should_convert and points_to_convert > 0:
@@ -1622,7 +1118,7 @@ class PiracyMissionRunner(BaseRunner):
             # N-224: by day/night, the mission ends by the period switch — the biggest one that fits; none fits:
             # wait for the switch (a long night mission no longer runs into the day, nor a day one into the night)
             if schedule_by_time:
-                left = _seconds_to_switch(inputs, datetime.now())
+                left = _seconds_to_switch(inputs, datetime.now(TARGETED_TZ))
                 fit = _fitting_level(effective_level, fortress_level, left)
                 if fit is None:
                     wait = max(60, (left or 0) + 30)
@@ -1634,6 +1130,14 @@ class PiracyMissionRunner(BaseRunner):
                 if fit != effective_level:
                     self.log(jid, "info", f"Missão nível {effective_level} passaria da troca de período (em {(left or 0) // 60} min); "
                                           f"mando a nível {fit}, a maior que cabe")
+                    effective_level = fit
+
+            # N-441: the ship in port when the next list comes out or the colony is ready
+            free_at = _to_int(hunt.get("free_at"), 0)
+            if now_ts < free_at < now_ts + _MISSION_DURATIONS.get(effective_level, 0):
+                fit = _fitting_level(effective_level, fortress_level, free_at - now_ts)
+                if fit and fit != effective_level:
+                    self.log(jid, "info", f"Missão nível {fit}, para o navio estar livre às {datetime.fromtimestamp(free_at, TARGETED_TZ):%H:%M}")
                     effective_level = fit
 
             # N-211: a raid of the plan is due soon — no mission that would keep the ship away at that time
@@ -1692,6 +1196,7 @@ class PiracyMissionRunner(BaseRunner):
                 f"Missão pirata iniciada (nível {effective_level}). "
                 f"Reagendando em {wait}s. Total missões: {_total_missions}.",
             )
+            wait = self._until(wait, hunt)
 
             self.save_game_client(game_account_id, client)
             return RunnerResult(
@@ -1700,10 +1205,10 @@ class PiracyMissionRunner(BaseRunner):
                 reschedule_inputs={
                     **_state_inputs,
                     "last_time_remaining": new_time_remaining,
+                    "_hunt_mission_points": _MISSION_POINTS.get(effective_level, 0),
                     "total_missions_started": _total_missions,
                     "total_crew_converted": _total_crew_converted,
                     "captcha_fail_streak": 0,
-                    "targeted_retry_after": _to_int(inputs.get("targeted_retry_after"), 0),
                 },
             )
 

@@ -1,0 +1,606 @@
+"""N-441: the place each account keeps in the ranking of capture points, and the special raid cycle.
+
+The hub decides, since it has the list of the day (what all the accounts read, put together), the map and every account
+of the organization; the agent carries the orders out and checks the game before each one. What was measured in the game:
+a raid takes 10 minutes for each island of distance (5 on the same island) and as long to come back; a fortress reaches
+one island for each level; converted points only leave when the conversion ends (156 s + 7 s for each crew); an account
+with some 7,000 points gets 1,400 of crew strength; the points belong to the account, not to the town.
+"""
+from __future__ import annotations
+
+import json
+import math
+from datetime import timedelta
+
+from django.core.cache import cache
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
+
+from .models import PiracyColony, PiracyRaid, PiracyRank
+
+ROUND_DAYS = 21
+WINDOW_UP, WINDOW_DOWN = 4, 5                 # the places an account sees above and below its own
+GOALS = (5, 15, 25, 35, 45)                   # five accounts there see the 50 that win a prize
+FACTOR = 10                                   # points for each crew strength
+BONUS_POINTS = 7000                           # below this the points held add no crew strength
+LEAST = 100                                   # points: less than this is not worth a conversion
+SLACK = 0.05                                  # above the place wanted by less than this: nothing to convert
+FELL = 0.9                                    # less than this of what it had: it converted or was raided
+ISLAND_MINUTES, SAME_ISLAND_MINUTES = 10, 5
+SHIP_MINUTES = 20                             # a merchant ship takes this for each island
+LIST_READY = timedelta(minutes=6)             # after the hour, until the game shows the new list
+FOUND_BEFORE_END = timedelta(hours=36)        # so close to the end of the round nobody founds a colony
+COLONY_WAIT = timedelta(hours=26)             # a colony ready and still without a raid waits for one more list
+COLONY_LOST = timedelta(hours=12)             # the settlers should be there by now
+FOUND_AGAIN = timedelta(hours=6)              # after a colony that did not leave
+STUCK = timedelta(hours=1)                    # the fortress of the colony stopped going up
+LOOK_AGAIN = timedelta(minutes=10)
+AIMED_SECONDS = 10 * 60                       # from the order until the agent says that the raid left
+SPOTS, TRIED = 5, 12
+ALL_SLOTS = 9
+DEFAULTS = {"place_control": False, "place_goal": 0, "hunt_enabled": False, "hunt_direct": True, "hunt_colonies": 1,
+            "hunt_fortress_level": 2, "hunt_min_points": 15000, "hunt_new_hours": 2, "hunt_steady_hours": 12,
+            "hunt_travel_hours": 12, "hunt_crew": 1800}
+# level 2 takes 1,546 wood and 818 marble and some 2 minutes; a new town stores 2,500, and level 3 would take 3,363 wood
+LIMITS = {"place_goal": (0, 100), "hunt_colonies": (0, ALL_SLOTS), "hunt_fortress_level": (1, 2),
+          "hunt_min_points": (1000, 200000), "hunt_new_hours": (1, 12), "hunt_steady_hours": (1, 48),
+          "hunt_travel_hours": (1, 48), "hunt_crew": (0, 50000)}
+
+
+def options(inputs: dict) -> dict:
+    """The job's settings of the place and of the special cycle, always complete and within the limits."""
+    out = {}
+    for key, default in DEFAULTS.items():
+        value = inputs.get(key)
+        if isinstance(default, bool):
+            out[key] = default if value in (None, "") else str(value).strip().lower() in ("1", "true", "yes", "on")
+            continue
+        low, high = LIMITS[key]
+        try:
+            out[key] = max(low, min(high, int(value)))
+        except (TypeError, ValueError):
+            out[key] = default
+    return out
+
+
+def job_inputs(job) -> dict:
+    data = job.inputs_json if job else None
+    for _ in range(2):
+        if isinstance(data, str):
+            try:
+                data = json.loads(data or "{}")
+            except ValueError:
+                data = {}
+    return data if isinstance(data, dict) else {}
+
+
+def _number(value) -> int:
+    try:
+        return max(0, int(value or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def jobs_of(organization, server_id: str) -> dict:
+    """{game account id: (game account, inputs)} of the piracy jobs that run or will run."""
+    from apps.jobs.models import Job
+    from apps.jobs.services.eligibility import enabled_game_accounts
+
+    out = {}
+    for job in (Job._base_manager.filter(enabled_game_accounts("game_account__"), action_code=17,
+                                         status__in=("queued", "running", "scheduled"),
+                                         game_account__account__organization=organization, game_account__server_id=server_id)
+                .select_related("game_account__account").order_by("created_at")):
+        out[job.game_account_id] = (job.game_account, job_inputs(job))
+    return out
+
+
+# ── the place in the ranking ───────────────────────────────────────────────────────────────────────────────────────
+
+def spread(count: int) -> list[int]:
+    """The places `count` accounts take to see the most of the list: from the 50th up, the first ones last."""
+    if count <= len(GOALS):
+        return list(GOALS[len(GOALS) - count:])
+    return list(GOALS) + [GOALS[-1] + 10 * n for n in range(1, count - len(GOALS) + 1)]
+
+
+def goals(jobs: dict, listed=()) -> dict:
+    """{game account id: place}: the one chosen in the job, or one of the free ones — the most points, the best place.
+    The points are those of the last list, so nobody swaps places with another account until the next one comes out."""
+    scores = {row.player_name.casefold(): row.score for row in listed}
+    fixed, auto = {}, []
+    for ga_id, (ga, inputs) in jobs.items():
+        chosen = options(inputs)
+        if chosen["place_control"]:
+            if chosen["place_goal"]:
+                fixed[ga_id] = chosen["place_goal"]
+            else:
+                auto.append((-scores.get(ga.name.casefold(), 0), str(ga_id), ga_id))
+    free = [place for place in spread(len(fixed) + len(auto)) if place not in fixed.values()]
+    free = sorted(sorted(free, reverse=True)[:len(auto)])
+    return {**fixed, **{item[2]: place for item, place in zip(sorted(auto), free)}}
+
+
+def score_at(steps: dict[int, int], place: int) -> int | None:
+    """The points of that place in the list; between two places seen, in proportion; None above all that was seen."""
+    if place in steps:
+        return steps[place]
+    above = max((p for p in steps if p < place), default=None)
+    below = min((p for p in steps if p > place), default=None)
+    if above is None:
+        return None
+    if below is None:
+        return int(steps[above] * (above / place) ** 0.7)
+    part = (math.log(place) - math.log(above)) / (math.log(below) - math.log(above))
+    return int(steps[above] * (max(1, steps[below]) / steps[above]) ** part) if steps[above] else 0
+
+
+def wanted(steps: dict[int, int], place: int, list_at, ends) -> int | None:
+    """The points that place should need in the NEXT list: the others go on gathering (as much a day as until now)."""
+    now = score_at(steps, place)
+    if now is None:
+        return None
+    days = ROUND_DAYS - (ends - list_at).total_seconds() / 86400
+    return int(now * min(2.0, (days + 1) / days)) if days >= 1 else now
+
+
+def place_step(points: int, want: int | None) -> tuple[str, int]:
+    """(state, points to convert): climbing, there, or above it — then the surplus becomes crew."""
+    if want is None or points < want * (1 - SLACK):
+        return "climb", 0
+    surplus = points - max(int(want * (1 + SLACK)), BONUS_POINTS)
+    return ("above", surplus // FACTOR * FACTOR) if surplus >= LEAST else ("there", 0)
+
+
+# ── who can be raided ──────────────────────────────────────────────────────────────────────────────────────────────
+
+class Field:
+    """What is known of one world at this moment: the last list, who each player is, where it is, who is spoken for."""
+
+    def __init__(self, organization, server_id: str, now=None):
+        from . import ranking
+
+        self.now = now or timezone.now()
+        self.organization, self.server_id = organization, server_id
+        rows = list(PiracyRank._base_manager.filter(organization=organization, server_id=server_id,
+                                                    round_ends__gt=self.now).order_by("list_at", "place"))
+        self.ends = rows[-1].round_ends if rows else None
+        rows = [r for r in rows if r.round_ends == self.ends]
+        self.list_at = rows[-1].list_at if rows else None
+        self.last_day = bool(rows) and self.ends - self.list_at <= timedelta(days=1)
+        self.players: dict[str, list] = {}
+        for r in rows:
+            self.players.setdefault(r.avatar_id, []).append(r)
+        self.listed = [r for r in rows if r.list_at == self.list_at]
+        self.steps = {r.place: r.score for r in self.listed}
+        self.dump = _newest_map(organization, server_id) if rows else None
+        self.spots, self.towns, _near = ranking._world(self.dump, [seen[-1] for seen in self.players.values()], near=False)
+        self.who = ranking.sides(organization, server_id, self.dump, self.towns) if rows else (lambda _row: "")
+        self.picked = ranking.picked(organization, server_id) if rows else (lambda _row: False)
+        mine = {"game_account__account__organization": organization, "game_account__server_id": server_id}
+        # when each player was last raided by one of the accounts: what a list older than that says of it no longer holds
+        self.raided = {avatar_id: self.now if status == PiracyRaid.SENT else sent_at for avatar_id, status, sent_at in
+                       PiracyRaid._base_manager.filter(**mine, sent_at__gte=self.now - timedelta(days=ROUND_DAYS)).order_by("sent_at")
+                       .values_list("avatar_id", "status", "sent_at")}
+        self.held = dict(PiracyColony._base_manager.filter(**mine, status__in=PiracyColony.OPEN).values_list("avatar_id", "game_account_id"))
+
+    def aim(self, avatar_id: str, game_account_id) -> bool:
+        """Keeps the player for this account until the agent says that the raid left; False: another one was first."""
+        key = f"piracy441:aim:{self.organization.pk}:{self.server_id}:{avatar_id}"
+        return cache.add(key, str(game_account_id), AIMED_SECONDS) or cache.get(key) == str(game_account_id)
+
+    def spot(self, row):
+        town = self.towns.get(row.city_id) or {}
+        return self.spots.get(row.island_id) or ((town["island__x"], town["island__y"]) if town else None)
+
+    def trend(self, row) -> str:
+        """new (seen once), steady (seen before and not less since) or fell."""
+        before = [r for r in self.players.get(row.avatar_id) or [] if r.list_at < row.list_at]
+        if not before:
+            return "new"
+        return "fell" if row.score < before[-1].score * FELL else "steady"
+
+    def allowed(self, row, game_account_id, minimum: int) -> bool:
+        return bool(row.city_id and row.island_id and row.score >= minimum and not self.who(row)
+                    and (self.towns.get(row.city_id) or {}).get("state") != "vacation" and self.spot(row)
+                    and not (row.avatar_id in self.raided and self.raided[row.avatar_id] >= row.list_at)
+                    and self.held.get(row.avatar_id, game_account_id) == game_account_id)
+
+    def candidates(self, game_account_id, minimum: int) -> list:
+        """The lines of the last list that this account may go for, whatever the distance."""
+        return [r for r in self.listed if self.trend(r) != "fell" and self.allowed(r, game_account_id, minimum)]
+
+    def in_time(self, row, lands, chosen: dict) -> bool:
+        """A player seen once only right after the list comes out; one that has been gathering, for longer."""
+        # on the last day of the round the game renews the list every half hour: what counts is the reading
+        since = row.read_at if self.last_day and row.list_at == self.list_at else row.list_at
+        return lands - since <= timedelta(hours=chosen["hunt_steady_hours" if self.trend(row) == "steady" else "hunt_new_hours"])
+
+
+def _newest_map(organization, server_id: str):
+    from apps.worldintel.models import WorldDump
+
+    return (WorldDump._base_manager.filter(account__organization=organization, game_account__server_id=server_id, status="complete")
+            .order_by("-captured_at").first())
+
+
+def one_way(distance: float) -> timedelta:
+    return timedelta(minutes=max(SAME_ISLAND_MINUTES, ISLAND_MINUTES * distance))
+
+
+def pick_raid(field: Field, game_account, chosen: dict, bases: list[dict]) -> dict | None:
+    """The raid that brings the most for each hour of the ship. bases: {"city", "level", "x", "y", "colony"}."""
+    rows, found = field.candidates(game_account.pk, chosen["hunt_min_points"]), []
+    for base in bases:
+        colony, lost = base["colony"], None
+        if colony is not None:
+            # founded for someone: out of the list is not a fall (it may have gone up) — the raid goes anyway
+            seen = field.players.get(colony.avatar_id) or []
+            if seen and seen[-1].list_at < field.list_at and field.allowed(seen[-1], game_account.pk, 0):
+                lost = seen[-1]
+        for row in rows + ([lost] if lost else []):
+            distance = math.dist(field.spot(row), (base["x"], base["y"]))
+            lands = field.now + one_way(distance)
+            its_own = colony is not None and row.avatar_id == colony.avatar_id
+            if distance > base["level"] or lands >= field.ends or not (its_own or field.in_time(row, lands, chosen)):
+                continue
+            worth = row.score / ((2 * one_way(distance).total_seconds() + 600) / 3600)
+            reason = "saiu de vista, colônia já perto" if row is lost else "marcado por você" if field.picked(row) else \
+                "vem juntando" if field.trend(row) == "steady" else "1ª vez na lista"
+            found.append(((row is not lost, field.picked(row), worth), {"row": row, "distance": round(distance, 2), "base": base, "reason": reason}))
+    for _rank, item in sorted(found, key=lambda i: i[0], reverse=True):
+        if field.aim(item["row"].avatar_id, game_account.pk):
+            return item
+    return None
+
+
+def pick_colony(field: Field, game_account, chosen: dict, home: tuple[int, int], home_level: int) -> dict | None:
+    """Whom to found a colony for, and the islands to try: where the smallest fortress is enough, then the ones with more
+    targets around, then the ones nearest to home."""
+    from apps.worldintel.models import WorldDumpCity, WorldDumpIsland
+
+    if field.dump is None or not field.ends or field.ends - field.now < FOUND_BEFORE_END:
+        return None
+    top = chosen["hunt_fortress_level"]
+    rows = []
+    for row in field.candidates(game_account.pk, chosen["hunt_min_points"]):
+        spot = field.spot(row)
+        away = math.dist(spot, home)
+        hours = away * SHIP_MINUTES / 60
+        if row.avatar_id in field.held or hours > chosen["hunt_travel_hours"] or (chosen["hunt_direct"] and away <= home_level):
+            continue
+        # until the colony is ready a player seen once may well have converted
+        rows.append((field.picked(row), row.score * (1 if field.trend(row) == "steady" else 0.5) / (6 + hours), row, spot))
+    rows.sort(key=lambda i: i[:2], reverse=True)
+    for _picked, _worth, row, spot in rows[:TRIED]:
+        around = {pk: (island, x, y) for pk, island, x, y in WorldDumpIsland._base_manager.filter(
+            dump=field.dump, x__gte=max(0, spot[0] - top), x__lte=spot[0] + top, y__gte=max(0, spot[1] - top), y__lte=spot[1] + top)
+            .values_list("pk", "island_id", "x", "y") if math.dist((x, y), spot) <= top}
+        free = set(WorldDumpCity._base_manager.filter(island_id__in=list(around), type__in=("empty", "buildplace"))
+                   .exclude(position__in=(0, 17)).values_list("island_id", flat=True))
+        spots = []
+        for pk in free:
+            island_id, x, y = around[pk]
+            level = max(1, math.ceil(math.dist((x, y), spot)))
+            others = sum(1 for item in rows if item[2] is not row and math.dist(item[3], (x, y)) <= top)
+            spots.append((level, -others, math.dist((x, y), home), {"island_id": island_id, "x": x, "y": y, "level": top}))
+        if spots and field.aim(row.avatar_id, game_account.pk):
+            return {"row": row, "spots": [s[3] for s in sorted(spots, key=lambda s: s[:3])[:SPOTS]]}
+    return None
+
+
+# ── one step of the job ────────────────────────────────────────────────────────────────────────────────────────────
+
+def _towns(game_account) -> list[dict]:
+    from apps.game.models import AccountSnapshot
+
+    snap = AccountSnapshot._base_manager.filter(game_account=game_account).only("cities").first()
+    return [c for c in (snap.cities if snap else None) or [] if isinstance(c, dict)]
+
+
+def _close(colony, status: str, message: str, now) -> None:
+    colony.status, colony.message, colony.closed_at = status, message[:255], now
+    colony.save(update_fields=["status", "message", "closed_at", "updated_at"])
+
+
+def _leave(colony, why: str) -> dict:
+    if colony.status != PiracyColony.LEAVING:
+        colony.status, colony.message = PiracyColony.LEAVING, why[:255]
+        colony.save(update_fields=["status", "message", "updated_at"])
+    return {"do": "abandon", **_place(colony)}
+
+
+def _place(colony) -> dict:
+    return {"colony_id": str(colony.pk), "town_id": colony.town_id, "island_id": colony.island_id, "position": colony.position,
+            "known_towns": colony.known_towns, "player_name": colony.player_name}
+
+
+def settle(game_account, points: int, ship_left: int, now, raid_left: int = 0, earned: int = 0, converting: int = 0) -> PiracyRaid | None:
+    """The raid still away (None when there is none); one that came back is closed with what it brought. `earned`: what
+    the missions brought meanwhile (the ship of the town may go on while the one of a colony raids)."""
+    away = None
+    for raid in PiracyRaid._base_manager.filter(game_account=game_account, status=PiracyRaid.SENT):
+        if (raid_left if raid.colony_id else max(ship_left, raid_left)) > 0 and (raid.back_at is None or raid.back_at > now - timedelta(minutes=5)):
+            away = raid
+            continue
+        raid.points_after = points
+        raid.gained = points - raid.points_before + raid.converting - converting - earned
+        raid.status = PiracyRaid.WON if raid.gained >= LEAST else PiracyRaid.LOST
+        raid.save(update_fields=["points_after", "gained", "status", "updated_at"])
+    return away
+
+
+def colony_orders(colonies, away, over: bool, now) -> list[dict]:
+    """What each open colony needs: look whether it was founded, raise its fortress, or leave it."""
+    orders = []
+    for colony in colonies:
+        if colony.status == PiracyColony.SAILING:
+            if now > (colony.arrives_at or colony.created_at + timedelta(hours=24)) + COLONY_LOST:
+                _close(colony, PiracyColony.FAILED, "a colônia não apareceu no jogo", now)
+            elif colony.arrives_at is None or now >= colony.arrives_at:
+                orders.append({"do": "look", **_place(colony)})
+        elif away is not None and away.colony_id == colony.pk:
+            continue                                          # its raid is still out
+        elif colony.status == PiracyColony.LEAVING or over:
+            orders.append(_leave(colony, "a rodada acabou"))
+        elif colony.status == PiracyColony.BUILDING and (colony.next_at is None or colony.next_at <= now):
+            orders.append({"do": "fortress", "level": colony.wanted_level, **_place(colony)})
+    return orders
+
+
+@transaction.atomic
+def step(game_account, job, state: dict, now=None) -> dict:
+    """What the job does now. `state` is what the agent has just read in the game: points, crew (with the bonus of the
+    points held), converting (points on their way to crew), ship_left (s, the ship of the town), raid_left (s, the last
+    raid), earned (points of the missions that ended since that raid left), fortress_level, city_id, final_phase."""
+    from apps.orgs.models import Organization
+
+    now = now or timezone.now()
+    organization = game_account.account.organization
+    chosen = options(job_inputs(job))
+    points, crew, converting = _number(state.get("points")), _number(state.get("crew")), _number(state.get("converting"))
+    out = {"place": None, "hunt": chosen["hunt_enabled"], "orders": [], "raid": None, "convert": 0, "weak": False, "free_at": 0, "wake_at": 0}
+    away = settle(game_account, points, _number(state.get("ship_left")), now, _number(state.get("raid_left")), _number(state.get("earned")), converting)
+    colonies = list(PiracyColony._base_manager.filter(game_account=game_account, status__in=PiracyColony.OPEN).order_by("created_at"))
+    if not (chosen["place_control"] or chosen["hunt_enabled"] or colonies):
+        return out
+    # one account decides at a time: two never go for the same player
+    Organization._base_manager.select_for_update().filter(pk=organization.pk).values_list("pk", flat=True).first()
+    field = Field(organization, game_account.server_id, now)
+    kept = points - converting                                       # the converted ones only leave when it ends
+    final = bool(state.get("final_phase"))
+    if chosen["place_control"] and not final:
+        goal = goals(jobs_of(organization, game_account.server_id), field.listed).get(game_account.pk) or chosen["place_goal"] or GOALS[-1]
+        want = wanted(field.steps, goal, field.list_at, field.ends) if field.list_at else None
+        doing, out["convert"] = place_step(kept, want)
+        out["place"] = {"goal": goal, "want": want, "state": doing}
+    out["orders"] = colony_orders(colonies, away, field.ends is None, now)
+    if chosen["hunt_enabled"] and field.list_at:
+        _hunt(out, game_account, chosen, state, field, colonies, away, final, kept, crew)
+    elif not chosen["hunt_enabled"]:
+        out["orders"] += [_leave(c, "ciclo especial desligado") for c in colonies if c.status in (PiracyColony.BUILDING, PiracyColony.READY)
+                          and (away is None or away.colony_id != c.pk)]
+        out["orders"] = [o for o in out["orders"] if o["do"] != "fortress"]
+    if away or converting:
+        out["convert"] = 0                                           # what the raid brings is told by the points
+    moments = [c.arrives_at if c.status == PiracyColony.SAILING else c.next_at for c in colonies if c.status in (PiracyColony.SAILING, PiracyColony.BUILDING)]
+    if away and colonies:
+        moments.append(away.back_at)                                 # its colony raids again or is left, whatever the town's ship does
+    if field.list_at and any(c.status == PiracyColony.READY for c in colonies):
+        moments.append(field.list_at + timedelta(days=1) + LIST_READY)
+    out["wake_at"] = min((int(m.timestamp()) for m in moments if m and m > now), default=0)
+    return out
+
+
+def _hunt(out: dict, game_account, chosen: dict, state: dict, field: Field, colonies, away, final: bool, kept: int, crew: int) -> None:
+    now = field.now
+    towns = _towns(game_account)
+    home = next((c for c in towns if str(c.get("id") or "") == str(state.get("city_id") or "") and c.get("x") and c.get("y")), None)
+    level = _number(state.get("fortress_level"))
+    lacking = max(0, chosen["hunt_crew"] - crew)
+    can = max(0, kept - BONUS_POINTS) // FACTOR                      # crew that the points above the bonus make
+    out["weak"] = lacking > 0
+    if lacking and can and not final:
+        # what a raid asks for comes before the place, but never takes the points below the bonus
+        out["convert"] = max(out["convert"], min(lacking, can) * FACTOR)
+    ready = [c for c in colonies if c.status == PiracyColony.READY]
+    if not away:
+        bases = [{"city": c.town_id, "level": c.level, "x": c.x, "y": c.y, "colony": c} for c in ready]
+        if chosen["hunt_direct"] and home and level and not _number(state.get("ship_left")):
+            bases.append({"city": str(home["id"]), "level": level, "x": _number(home["x"]), "y": _number(home["y"]), "colony": None})
+        found = None if lacking else pick_raid(field, game_account, chosen, bases)
+        if found:
+            row, base = found["row"], found["base"]
+            out["raid"] = {"source_city_id": base["city"], "target_city_id": row.city_id, "target_island_id": row.island_id,
+                           "avatar_id": row.avatar_id, "player_name": row.player_name, "points": row.score,
+                           "list_at": row.list_at.isoformat(), "distance": found["distance"], "reason": found["reason"],
+                           "colony_id": str(base["colony"].pk) if base["colony"] else ""}
+        elif not final or not lacking:
+            for colony in ready:
+                late = now >= (colony.ready_at or now) + COLONY_WAIT
+                # nobody left there for it: the slot goes to the next one
+                if late or not lacking:
+                    out["orders"].append(_leave(colony, "ninguém mais por perto" if not late else "esperou uma lista e não teve alvo"))
+    coming = field.list_at + timedelta(days=1) + LIST_READY
+    if chosen["hunt_direct"] and now < coming < field.ends:
+        out["free_at"] = int(coming.timestamp())                     # only the raid from the town takes the ship of the town
+    live = [c for c in colonies if c.status in PiracyColony.OPEN]
+    slots = chosen["hunt_colonies"] if chosen["hunt_colonies"] < ALL_SLOTS else 99
+    if final or not home or len(live) >= slots or crew + can < chosen["hunt_crew"]:
+        return
+    from .services import town_room
+    here = {str(c.get("id")) for c in towns}
+    room = (town_room(towns) or 0) - sum(1 for c in live if not c.town_id or c.town_id not in here)
+    failed = PiracyColony._base_manager.filter(game_account=game_account, status=PiracyColony.FAILED, closed_at__gt=now - FOUND_AGAIN).exists()
+    found = pick_colony(field, game_account, chosen, (_number(home["x"]), _number(home["y"])), level) if room > 0 and not failed else None
+    if found:
+        row = found["row"]
+        out["orders"].append({"do": "found", "avatar_id": row.avatar_id, "player_name": row.player_name, "points": row.score,
+                              "target_city_id": row.city_id, "target_island_id": row.island_id, "spots": found["spots"],
+                              "travel_hours": chosen["hunt_travel_hours"], "before": int((field.ends - timedelta(hours=6)).timestamp())})
+
+
+# ── what the agent did ─────────────────────────────────────────────────────────────────────────────────────────────
+
+def _when(value, now):
+    seconds = _number(value)
+    return now + timedelta(seconds=seconds) if seconds else None
+
+
+def _text(data: dict, key: str, size: int = 32) -> str:
+    return str(data.get(key) or "")[:size]
+
+
+def _colony(game_account, pk):
+    try:
+        return PiracyColony._base_manager.filter(pk=pk, game_account=game_account).first() if pk else None
+    except (ValidationError, ValueError):
+        return None
+
+
+def report(game_account, data: dict, now=None) -> dict:
+    """The agent says what it did: founding or not_founded, founded, fortress, raid, gone or failed."""
+    now = now or timezone.now()
+    what, message = str(data.get("what") or ""), _text(data, "message", 255)
+    if what in ("founding", "not_founded"):
+        # said before the settlers leave: whatever happens next, the towns the account had are never abandoned
+        left = what == "founding"
+        colony = PiracyColony._base_manager.create(
+            game_account=game_account, status=PiracyColony.SAILING if left else PiracyColony.FAILED, closed_at=None if left else now,
+            avatar_id=_text(data, "avatar_id"), player_name=_text(data, "player_name", 128), target_city_id=_text(data, "target_city_id"),
+            target_island_id=_text(data, "target_island_id"), points=_number(data.get("points")), island_id=_text(data, "island_id"),
+            position=_number(data.get("position")), x=_number(data.get("x")), y=_number(data.get("y")),
+            wanted_level=max(1, _number(data.get("level"))), known_towns=[str(t) for t in data.get("known_towns") or []],
+            arrives_at=_when(data.get("seconds"), now), message=message)
+        return {"ok": True, "colony_id": str(colony.pk)}
+    colony = _colony(game_account, data.get("colony_id"))
+    if what == "raid":
+        round_trip, sent = _number(data.get("seconds")), bool(data.get("sent"))
+        code = data.get("code")
+        raid = PiracyRaid._base_manager.create(
+            game_account=game_account, colony=colony, status=PiracyRaid.SENT if sent else PiracyRaid.REFUSED,
+            avatar_id=_text(data, "avatar_id"), player_name=_text(data, "player_name", 128), city_id=_text(data, "target_city_id"),
+            island_id=_text(data, "target_island_id"), points=_number(data.get("points")), list_at=parse_datetime(_text(data, "list_at", 40)),
+            distance=float(data.get("distance") or 0), reason=_text(data, "reason", 120), crew=_number(data.get("crew")),
+            points_before=_number(data.get("points_before")), converting=_number(data.get("converting")),
+            code=code if isinstance(code, int) else None, sent_at=now, lands_at=_when(round_trip // 2, now) if sent else None,
+            back_at=_when(round_trip, now) if sent else None, message=message)
+        return {"ok": True, "raid_id": str(raid.pk)}
+    if colony is None or colony.status not in PiracyColony.OPEN:
+        return {"ok": False, "error": "colony not found"}
+    if what == "founded":
+        town = _text(data, "town_id")
+        if not town or town in colony.known_towns:
+            return {"ok": False, "error": "that town is not new"}
+        colony.town_id, colony.status, colony.next_at, colony.moved_at = town, PiracyColony.BUILDING, None, now
+    elif what == "fortress":
+        level, wait = _number(data.get("level")), _when(data.get("seconds"), now)
+        if level > colony.level or wait:
+            colony.moved_at = now
+        stuck = not wait and now - (colony.moved_at or colony.created_at) > STUCK
+        colony.level, colony.message = level, message
+        colony.next_at = wait or now + LOOK_AGAIN
+        if (level >= colony.wanted_level and not wait) or (stuck and level):
+            colony.status, colony.ready_at, colony.next_at = PiracyColony.READY, now, None
+        elif stuck:
+            colony.status, colony.message = PiracyColony.LEAVING, ("a fortaleza não subiu: " + message)[:255]
+    elif what in ("gone", "failed"):
+        _close(colony, PiracyColony.DONE if what == "gone" else PiracyColony.FAILED, message or colony.message, now)
+        return {"ok": True, "status": colony.status}
+    else:
+        return {"ok": False, "error": "unknown"}
+    colony.save()
+    return {"ok": True, "status": colony.status}
+
+
+# ── what the pages show ────────────────────────────────────────────────────────────────────────────────────────────
+
+LOG_SIZE = 12
+
+
+def _log(accounts, now, dump=None, since=None) -> dict:
+    """The colonies still open and the last raids (those of the round, from `since`), with where each one went."""
+    from apps.worldintel.models import WorldDumpIsland
+    from apps.worldintel.services.changes import map_url
+
+    colonies = list(PiracyColony._base_manager.filter(game_account__in=accounts).select_related("game_account")
+                    .filter(status__in=PiracyColony.OPEN).order_by("created_at"))
+    every = PiracyRaid._base_manager.filter(game_account__in=accounts).select_related("game_account", "colony").order_by("-sent_at")
+    if since:
+        every = every.filter(sent_at__gte=since)
+    raids = list(every)
+    spots = {i: (x, y) for i, x, y in WorldDumpIsland._base_manager.filter(
+        dump=dump, island_id__in={r.island_id for r in raids}).values_list("island_id", "x", "y")} if dump and raids else {}
+    for item in colonies + raids:
+        spot = (item.x, item.y) if isinstance(item, PiracyColony) else spots.get(item.island_id)
+        item.spot = "%s:%s" % spot if spot else ""
+        item.map = map_url(item.spot, item.game_account.server_id) if spot else ""
+    for colony in colonies:
+        moment = colony.arrives_at if colony.status == PiracyColony.SAILING else colony.next_at
+        colony.left = max(0, int((moment - now).total_seconds())) if moment else 0
+    for raid in raids:
+        raid.left = max(0, int((raid.back_at - now).total_seconds())) if raid.status == PiracyRaid.SENT and raid.back_at else 0
+    back = [r for r in raids if r.status in (PiracyRaid.WON, PiracyRaid.LOST)]
+    return {"colonies": colonies, "raids": raids[:LOG_SIZE], "more": raids[LOG_SIZE:], "count": len(raids),
+            "won": sum(1 for r in back if r.status == PiracyRaid.WON), "back": len(back), "gained": sum(max(0, r.gained or 0) for r in back)}
+
+
+def _round_start(ends):
+    return ends - timedelta(days=ROUND_DAYS) if ends else None
+
+
+def _place_view(goal: int | None, steps: dict, list_at, ends, points: int) -> dict | None:
+    if not goal:
+        return None
+    want = wanted(steps, goal, list_at, ends) if list_at else None
+    state = place_step(points, want)[0]
+    return {"goal": goal, "points": points, "want": want, "state": state, "missing": max(0, (want or 0) - points) if state == "climb" else 0,
+            "over": points - want if want and state == "above" else 0,
+            "pct": min(100, round(100 * points / want)) if want else 0, "from": max(1, goal - WINDOW_UP), "to": goal + WINDOW_DOWN}
+
+
+def account_view(game_account, inputs: dict, now=None) -> dict:
+    """For the page of the piracy job: its settings, the place it keeps, its colonies and its raids of the round."""
+    now = now or timezone.now()
+    organization, server_id = game_account.account.organization, game_account.server_id
+    chosen = options(inputs)
+    listed = list(PiracyRank._base_manager.filter(organization=organization, server_id=server_id, round_ends__gt=now).order_by("-list_at")[:200])
+    listed = [r for r in listed if r.list_at == listed[0].list_at]
+    ends, list_at = (listed[0].round_ends, listed[0].list_at) if listed else (None, None)
+    place = None
+    if chosen["place_control"]:
+        goal = goals(jobs_of(organization, server_id), listed).get(game_account.pk) or chosen["place_goal"]
+        place = _place_view(goal, {r.place: r.score for r in listed}, list_at, ends, _number(inputs.get("last_capture_points")))
+    log = _log([game_account], now, _newest_map(organization, server_id), _round_start(ends))
+    return {"options": chosen, "place": place, **log, "show": bool(chosen["hunt_enabled"] or log["colonies"] or log["raids"])}
+
+
+def panel(organization, server_id: str, board: dict, dump=None, now=None) -> dict:
+    """For the ranking page: the place each account keeps, what the 50 first will show once all are there, and the cycle."""
+    now = now or timezone.now()
+    jobs = jobs_of(organization, server_id)
+    current = bool(board) and board["ends"] > now
+    listed = list(PiracyRank._base_manager.filter(organization=organization, server_id=server_id, list_at=board["lists"][-1])) if current else []
+    steps = {r.place: r.score for r in listed}
+    places = {}
+    for ga_id, goal in goals(jobs, listed).items():
+        ga, inputs = jobs[ga_id]
+        view = _place_view(goal, steps, listed[0].list_at if listed else None, board["ends"] if current else None, _number(inputs.get("last_capture_points")))
+        places[ga.name.casefold()] = {**view, "name": ga.name}
+    for item in (board or {}).get("mine", []) + (board or {}).get("absent", []):
+        item["goal"] = places.get(item["name"].casefold())
+    top = (board or {}).get("top") or 50
+    cover = [next((p["name"] for p in places.values() if p["from"] <= n <= p["to"]), "") for n in range(1, top + 1)]
+    hunting = [ga.name for ga, inputs in jobs.values() if options(inputs)["hunt_enabled"]]
+    start = _round_start(board["ends"]) if board else None
+    log = _log(_accounts(organization, server_id), now, dump, start)
+    return {"places": places, "cover": [{"n": n + 1, "name": name} for n, name in enumerate(cover)], "covered": sum(1 for c in cover if c),
+            "hunting": hunting, **log, "show": bool(hunting or log["colonies"] or log["raids"])}
+
+
+def _accounts(organization, server_id: str) -> list:
+    from apps.accounts.models import GameAccount
+
+    return list(GameAccount._base_manager.filter(account__organization=organization, server_id=server_id))

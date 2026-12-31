@@ -758,6 +758,15 @@ class HubClient:
             body["seconds"] = int(seconds)
         return self._post(f"/api/agent/piracy/routes/{route_id}/", body)
 
+    def piracy_step(self, game_account_id: str, job_id: str, state: dict) -> dict:
+        """POST /api/agent/piracy/step/ — N-441: with what was just read in the game, the place wanted in the ranking, how
+        many points to convert, whom to raid and what the temporary colonies need."""
+        return self._post("/api/agent/piracy/step/", {"game_account_id": game_account_id, "job_id": job_id, "state": state})
+
+    def piracy_report(self, game_account_id: str, job_id: str, report: dict) -> dict:
+        """POST /api/agent/piracy/step/ — N-441: what was done: founding, not_founded, founded, fortress, raid, gone, failed."""
+        return self._post("/api/agent/piracy/step/", {"game_account_id": game_account_id, "job_id": job_id, "report": report})
+
     def get_player_marks(self, game_account_id: str) -> dict:
         """GET /api/agent/worldintel/player-marks/ — players the organization marked on that server (N-174/N-175):
         {"multi": [names], "pirate_target": [names]}."""

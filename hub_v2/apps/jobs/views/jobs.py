@@ -2020,19 +2020,21 @@ class JobListView(FilterSortListView):
             "plan": cls._piracy_plan(job),
             "convert_percent": _to_int(inputs.get("convert_percent"), 100),
             "convert_threshold": _to_int(inputs.get("convert_threshold"), 0),
-            "enable_targeted_cycle": bool(inputs.get("enable_targeted_cycle")),
-            "targeted_interval_days": _to_int(inputs.get("targeted_interval_days"), 7),
-            "targeted_after_hour": _to_int(inputs.get("targeted_after_hour"), 16),
-            "target_require_lower_total_score": bool(inputs.get("target_require_lower_total_score")),
-            "target_require_lower_general_score": bool(inputs.get("target_require_lower_general_score")),
-            "target_max_score_gap": _to_int(inputs.get("target_max_score_gap"), 5),
-            "targeted_max_active_foundations": _to_int(inputs.get("targeted_max_active_foundations"), 1),
+            "final_phase_percent": _to_int(inputs.get("final_phase_convert_percent"), 0),
+            "hunt": cls._piracy_hunt(job, inputs),
             "highscore_entries": highscore_entries[:10],
             "highscore_self": highscore_self,
             "highscore_time_left": _to_int(inputs.get("piracy_highscore_time_left"), 0),
             "highscore_updated_at": _to_int(inputs.get("piracy_highscore_updated_at"), 0),
             "has_state": capture_points is not None,
         }
+
+    @staticmethod
+    def _piracy_hunt(job, inputs):
+        """N-441: the place in the ranking and the special cycle of this job's account: settings, colonies and last raids."""
+        from apps.piracy.hunt import account_view
+
+        return account_view(job.game_account, inputs) if getattr(job, "game_account_id", None) else None
 
     @staticmethod
     def _snapshot_current_levels(job):

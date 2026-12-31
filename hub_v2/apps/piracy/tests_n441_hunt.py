@@ -1,0 +1,404 @@
+"""N-441: the place each account keeps in the ranking and the special raid cycle, decided by the hub."""
+import json
+from datetime import timedelta
+from types import SimpleNamespace
+
+from django.core.cache import cache
+from django.utils import timezone
+
+from apps.diplomacy.tests_n412 import Base, friend
+from apps.game.models import AccountSnapshot
+from apps.jobs.models import Job
+from apps.orgs.models import Organization
+from apps.piracy import hunt
+from apps.piracy.models import PiracyColony, PiracyRaid
+from apps.piracy.ranking import board, record
+from apps.piracy.tests_n441 import ENDS, moment, reading
+from apps.worldintel.models import PlayerMark, WorldDumpCity, WorldDumpIsland
+
+NOW = moment(20, 17, 30)                       # half an hour after the list of the 20th
+FORT = {"building": "pirateFortress", "level": 3}
+
+
+class PlaceTests(Base):
+    def test_the_accounts_spread_over_the_fifty_places(self):
+        self.assertEqual([hunt.spread(n) for n in (0, 1, 2, 5, 7)], [[], [45], [35, 45], [5, 15, 25, 35, 45], [5, 15, 25, 35, 45, 55, 65]])
+        for count in range(1, 6):
+            seen = {p for g in hunt.spread(count) for p in range(g - hunt.WINDOW_UP, g + hunt.WINDOW_DOWN + 1)}
+            self.assertEqual(len(seen), 10 * count)                       # nobody looks at what another one already sees
+
+    def test_the_most_points_take_the_best_place_and_a_chosen_one_is_kept(self):
+        def job(name, **inputs):
+            return SimpleNamespace(name=name), {"place_control": True, **inputs}
+        listed = [SimpleNamespace(player_name=n, score=p) for n, p in (("ana", 10), ("Bia", 900), ("Caio", 500))]
+        jobs = {"a": job("Ana"), "b": job("Bia"), "c": job("Caio"), "off": (SimpleNamespace(name="Duda"), {})}
+        self.assertEqual(hunt.goals(jobs, listed), {"b": 25, "c": 35, "a": 45})
+        self.assertEqual(hunt.goals({"a": job("Ana"), "b": job("Bia", place_goal=45)}, listed), {"b": 45, "a": 35})
+
+    def test_the_points_of_a_place_between_two_seen(self):
+        steps = {10: 1000, 20: 500, 40: 100}
+        self.assertEqual(hunt.score_at(steps, 20), 500)
+        self.assertTrue(500 < hunt.score_at(steps, 15) < 1000)
+        self.assertLess(hunt.score_at(steps, 60), 100)
+        self.assertIsNone(hunt.score_at(steps, 5))
+        # half the round gone: a tenth more until the next list
+        self.assertEqual(hunt.wanted({20: 500}, 20, ENDS - timedelta(days=11), ENDS), 550)
+
+    def test_only_what_is_above_the_place_becomes_crew(self):
+        self.assertEqual(hunt.place_step(9000, None), ("climb", 0))
+        self.assertEqual(hunt.place_step(9000, 20000), ("climb", 0))
+        self.assertEqual(hunt.place_step(20100, 20000), ("there", 0))
+        self.assertEqual(hunt.place_step(31000, 20000), ("above", 10000))
+        self.assertEqual(hunt.place_step(9000, 300), ("above", 2000))         # never below what gives the bonus
+
+    def test_the_settings_are_always_within_the_limits(self):
+        chosen = hunt.options({"hunt_fortress_level": 9, "hunt_colonies": "x", "hunt_enabled": "on", "hunt_direct": "false"})
+        self.assertEqual((chosen["hunt_fortress_level"], chosen["hunt_colonies"], chosen["hunt_enabled"], chosen["hunt_direct"]), (2, 1, True, False))
+        self.assertFalse(hunt.options({})["place_control"] or hunt.options({})["hunt_enabled"])
+
+
+class HuntBase(Base):
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+        self.job = self.new_job(self.ga)
+        # the account's fortress at [1:1], the player Heitor (501) at [86:88], Rival (777) in the same island
+        self.towns(self.ga, palace=2)
+        far = WorldDumpIsland.objects.create(dump=self.dump, island_id="5000", x=2, y=1, resource_type=1, city_count=1)
+        WorldDumpCity.objects.create(dump=self.dump, island=far, position=3, game_city_id="9100", type="city", name="Perto",
+                                     owner_id="600", owner_name="Vizinho")
+        near = WorldDumpIsland.objects.create(dump=self.dump, island_id="4495", x=10, y=10, resource_type=1, city_count=1)
+        WorldDumpCity.objects.create(dump=self.dump, island=near, position=1, game_city_id="9200", type="city", name="Longe",
+                                     owner_id="700", owner_name="Tebas")
+        WorldDumpCity.objects.create(dump=self.dump, island=near, position=5, game_city_id="", type="empty")
+
+    def towns(self, ga, palace=0):
+        AccountSnapshot._base_manager.filter(game_account=ga).update(cities=[
+            {"id": 101, "name": "Casa", "x": 1, "y": 1, "buildings": [FORT, {"building": "palace", "level": palace}]}])
+
+    def new_job(self, ga, **inputs):
+        inputs = {"city_id": "101", "hunt_enabled": True, **inputs}
+        return Job._base_manager.bulk_create([Job(account=ga.account, game_account=ga, node=self.node, action_code=17, status="running",
+                                                  inputs_json=json.dumps(inputs))])[0]
+
+    def set(self, **inputs):
+        self.job.inputs_json = json.dumps({**hunt.job_inputs(self.job), **inputs})
+        self.job.save()
+
+    def list(self, day, *players, minute=10):
+        """players: (place, score, name, id, town, island)"""
+        at = moment(day, 17, minute)
+        data = reading(at, *players)
+        for entry, player in zip(data["entries"], players):
+            entry["target_island_id"] = player[5]
+        record(self.ga, data)
+
+    def step(self, now=NOW, ga=None, job=None, **state):
+        state = {"points": 20000, "crew": 2500, "fortress_level": 3, "city_id": "101", **state}
+        return hunt.step(ga or self.ga, job or self.job, state, now)
+
+    def tell(self, what, now=NOW, **data):
+        return hunt.report(self.ga, {"what": what, **data}, now)
+
+    NEAR = (30, 30000, "Vizinho", 600, "9100", "5000")
+    FAR = (31, 29000, "Tebas", 700, "9200", "4495")
+
+
+class RaidTests(HuntBase):
+    def test_off_by_default_and_nothing_is_touched(self):
+        self.job.inputs_json = json.dumps({"city_id": "101"})
+        self.list(20, self.NEAR)
+        out = self.step()
+        self.assertEqual((out["raid"], out["orders"], out["place"], out["convert"]), (None, [], None, 0))
+
+    def test_the_raid_goes_right_after_the_list_and_not_later(self):
+        self.list(20, self.NEAR)
+        raid = self.step()["raid"]
+        self.assertEqual((raid["avatar_id"], raid["source_city_id"], raid["colony_id"], raid["distance"]), ("600", "101", "", 1.0))
+        self.assertIsNone(self.step(NOW + timedelta(hours=4))["raid"])        # seen once: by now it may have converted
+        self.list(19, (33, 28000, *self.NEAR[2:]))
+        self.assertEqual(self.step(NOW + timedelta(hours=4))["raid"]["reason"], "vem juntando")
+        self.assertIsNone(self.step(NOW + timedelta(hours=13))["raid"])
+
+    def test_who_is_never_raided(self):
+        self.list(20, self.NEAR)
+        self.assertIsNotNone(self.step()["raid"])
+        for block in ("fell", "ally", "friend", "multi", "vacation", "low", "far"):
+            with self.subTest(block):
+                cache.clear()
+                undo = lambda: None
+                if block == "fell":
+                    self.list(19, (20, 60000, *self.NEAR[2:]))
+                    undo = lambda: hunt.PiracyRank._base_manager.filter(list_at__day=19).delete()
+                elif block == "ally":
+                    WorldDumpCity._base_manager.filter(owner_id="600").update(ally_tag="ABC")
+                    mine = WorldDumpCity.objects.create(dump=self.dump, island=WorldDumpIsland.objects.get(island_id="5000"), position=9,
+                                                        game_city_id="77", type="city", owner_id="1", owner_name="Aquiles", ally_tag="ABC")
+                    undo = lambda: mine.delete()
+                elif block == "friend":
+                    self.befriend(friend(600, "Vizinho"))
+                    undo = lambda: self.befriend()
+                elif block == "multi":
+                    mark = PlayerMark.objects.create(organization=self.org, server_id="s78-br", owner_id="600", owner_name="Vizinho", kind="multi")
+                    undo = lambda: mark.delete()
+                elif block == "vacation":
+                    WorldDumpCity._base_manager.filter(owner_id="600").update(state="vacation")
+                    undo = lambda: WorldDumpCity._base_manager.filter(owner_id="600").update(state="")
+                elif block == "low":
+                    self.set(hunt_min_points=40000)
+                    undo = lambda: self.set(hunt_min_points=15000)
+                state = {"fortress_level": 0} if block == "far" else {}
+                self.assertIsNone(self.step(**state)["raid"])
+                undo()
+        cache.clear()
+        self.assertIsNotNone(self.step()["raid"])
+
+    def test_two_accounts_never_go_for_the_same_player(self):
+        self.towns(self.other)
+        job = self.new_job(self.other)
+        self.list(20, self.NEAR)
+        self.assertIsNotNone(self.step()["raid"])
+        self.assertIsNone(self.step(ga=self.other, job=job)["raid"])
+        self.assertIsNotNone(self.step()["raid"])                             # the first one still has it
+        self.tell("raid", sent=True, avatar_id="600", player_name="Vizinho", seconds=1200, points_before=20000,
+                  list_at=moment(20, 17).isoformat(), distance=1.0)
+        cache.clear()
+        self.assertIsNone(self.step(ga=self.other, job=job)["raid"])
+        self.assertIsNone(self.step(NOW + timedelta(minutes=30))["raid"])     # once in each list
+
+    def test_what_the_raid_brought_is_recorded(self):
+        self.list(20, self.NEAR)
+        self.tell("raid", sent=True, avatar_id="600", seconds=1200, points_before=20000, converting=500, crew=2500, code=1)
+        self.assertEqual(self.step(NOW + timedelta(minutes=5), ship_left=900)["raid"], None)
+        self.assertEqual(PiracyRaid.objects.get().status, "sent")
+        self.step(NOW + timedelta(minutes=25), points=49500)
+        raid = PiracyRaid.objects.get()
+        self.assertEqual((raid.status, raid.gained, raid.points_after, raid.code), ("won", 30000, 49500, 1))
+        self.assertEqual((raid.lands_at - raid.sent_at).total_seconds(), 600)
+        self.tell("raid", sent=True, avatar_id="600", seconds=1200, points_before=20000)
+        self.step(NOW + timedelta(hours=1))
+        self.assertEqual(PiracyRaid.objects.latest("created_at").status, "lost")
+        # the town's missions went on meanwhile: what they brought is not the raid's
+        self.tell("raid", sent=True, avatar_id="600", seconds=1200, points_before=20000)
+        self.step(NOW + timedelta(hours=1), points=20707, earned=707)
+        self.assertEqual(PiracyRaid.objects.latest("created_at").status, "lost")
+        # a conversion that has not ended yet did not take its points
+        self.tell("raid", sent=True, avatar_id="600", seconds=600, points_before=20000, converting=5000)
+        self.step(NOW + timedelta(minutes=30), points=20000, converting=5000)
+        self.assertEqual(PiracyRaid.objects.latest("created_at").status, "lost")
+        self.tell("raid", sent=False, avatar_id="600", message="recusado")
+        self.assertEqual(PiracyRaid.objects.latest("created_at").status, "refused")
+
+    def test_without_the_crew_it_converts_first_and_keeps_the_bonus(self):
+        self.list(20, self.NEAR)
+        out = self.step(crew=1500, points=20000)
+        self.assertEqual((out["raid"], out["convert"], out["weak"]), (None, 3000, True))
+        self.assertEqual(self.step(crew=1500, points=8000)["convert"], 1000)
+        self.assertEqual(self.step(crew=1500, points=20000, converting=3000)["convert"], 0)
+        self.assertEqual(self.step(crew=1500, points=20000, final_phase=True)["convert"], 0)
+
+    def test_the_ship_is_in_port_for_the_new_list(self):
+        self.list(20, self.NEAR)
+        self.assertEqual(self.step()["free_at"], int((moment(21, 17) + hunt.LIST_READY).timestamp()))
+        self.set(hunt_direct=False)
+        self.assertEqual(self.step()["free_at"], 0)                           # a colony has a ship of its own
+
+    def test_place_control_alone_converts_the_surplus(self):
+        self.set(hunt_enabled=False, place_control=True)
+        self.assertEqual(self.step()["place"], {"goal": 45, "want": None, "state": "climb"})     # no list yet: only gathers
+        self.list(20, (45, 10000, "Alguem", 9, "", ""))
+        out = self.step(points=30000)
+        self.assertEqual((out["place"]["goal"], out["place"]["state"], out["raid"], out["hunt"]), (45, "above", None, False))
+        self.assertTrue(15000 < out["convert"] < 20000)
+        self.assertIsNone(self.step(points=30000, final_phase=True)["place"])
+
+
+class ColonyTests(HuntBase):
+    def found(self, **more):
+        order = next(o for o in self.step()["orders"] if o["do"] == "found")
+        spot = order["spots"][0]
+        self.colony_id = self.tell("founding", **{**order, "island_id": spot["island_id"], "x": spot["x"], "y": spot["y"], "level": spot["level"],
+                                                  "position": 5, "seconds": 3600, "known_towns": ["101"], **more})["colony_id"]
+        return PiracyColony.objects.get(pk=self.colony_id)
+
+    def test_from_the_order_to_the_abandonment(self):
+        self.list(20, self.FAR)
+        colony = self.found()
+        self.assertEqual((colony.status, colony.wanted_level, colony.island_id, colony.known_towns), ("sailing", 2, "4495", ["101"]))
+        self.assertEqual(self.step()["orders"], [])                              # the palace has no room for another one
+        later = NOW + timedelta(hours=1, minutes=1)
+        self.assertEqual([o["do"] for o in self.step(later)["orders"]], ["look"])
+        self.assertFalse(self.tell("founded", later, colony_id=self.colony_id, town_id="101")["ok"])       # a town of mine is never it
+        self.assertTrue(self.tell("founded", later, colony_id=self.colony_id, town_id="555")["ok"])
+        self.assertEqual([(o["do"], o["town_id"]) for o in self.step(later)["orders"]], [("fortress", "555")])
+        self.tell("fortress", later, colony_id=self.colony_id, level=0, seconds=600)
+        out = self.step(later)
+        self.assertEqual((out["orders"], out["wake_at"]), ([], int(later.timestamp()) + 600))
+        ready = later + timedelta(minutes=11)
+        self.assertEqual(self.tell("fortress", ready, colony_id=self.colony_id, level=2)["status"], "ready")
+        raid = self.step(ready)["raid"]
+        self.assertEqual((raid["source_city_id"], raid["colony_id"], raid["target_city_id"]), ("555", self.colony_id, "9200"))
+        self.tell("raid", ready, sent=True, seconds=600, points_before=20000, **raid)
+        out = self.step(ready + timedelta(minutes=2), raid_left=480)
+        self.assertEqual(out["wake_at"], int((ready + timedelta(minutes=10)).timestamp()))
+        self.assertEqual((out["raid"], out["orders"]), (None, []))               # never leaves with the raid still out
+        done = ready + timedelta(minutes=11)
+        out = self.step(done, points=49000)
+        self.assertEqual([(o["do"], o["town_id"], o["known_towns"]) for o in out["orders"]], [("abandon", "555", ["101"])])
+        self.assertEqual(self.step(done + timedelta(minutes=5), points=49000)["orders"][0]["do"], "abandon")
+        self.tell("gone", done, colony_id=self.colony_id)
+        self.assertEqual((PiracyColony.objects.get().status, PiracyRaid.objects.get().gained), ("done", 29000))
+
+    def ready(self, at):
+        self.found()
+        self.tell("founded", at, colony_id=self.colony_id, town_id="555")
+        self.tell("fortress", at, colony_id=self.colony_id, level=2)
+
+    def test_the_colony_raids_with_the_ship_of_the_town_on_a_mission(self):
+        self.list(20, self.FAR)
+        self.ready(NOW)
+        self.assertEqual(self.step(ship_left=900)["raid"]["source_city_id"], "555")
+        self.list(20, self.NEAR, self.FAR)
+        PiracyColony._base_manager.all().delete()
+        self.assertIsNone(self.step(ship_left=900)["raid"])                       # the town's own ship is away
+
+    def test_out_of_sight_is_not_a_fall(self):
+        self.list(20, self.FAR)
+        at = moment(21, 17, 30)
+        self.ready(at)
+        self.list(21, (30, 40000, "Outro", 5, "", ""))
+        raid = self.step(at)["raid"]
+        self.assertEqual(raid["reason"], "saiu de vista, colônia já perto")
+        self.tell("raid", at, sent=True, seconds=600, points_before=20000, **raid)
+        cache.clear()
+        out = self.step(at + timedelta(minutes=11))                               # once: what was known of it is over
+        self.assertEqual((out["raid"], [o["do"] for o in out["orders"]]), (None, ["abandon"]))
+
+    def test_a_fall_that_was_seen_changes_the_target_or_leaves(self):
+        self.list(20, self.FAR)
+        at = moment(21, 17, 30)
+        self.ready(at)
+        self.list(21, (90, 1000, *self.FAR[2:]))
+        out = self.step(at)
+        self.assertEqual((out["raid"], [o["do"] for o in out["orders"]]), (None, ["abandon"]))
+        PiracyColony._base_manager.update(status="ready")
+        isle = WorldDumpIsland.objects.get(island_id="4495")
+        WorldDumpCity.objects.create(dump=self.dump, island=isle, position=2, game_city_id="9201", type="city", owner_id="701", owner_name="Vizinha")
+        self.list(21, (31, 25000, "Vizinha", 701, "9201", "4495"))
+        self.assertEqual(self.step(at)["raid"]["avatar_id"], "701")
+
+    def test_weak_it_waits_for_the_crew(self):
+        self.list(20, self.FAR)
+        self.ready(NOW)
+        self.assertEqual(self.step(crew=1000)["orders"], [])
+        self.assertEqual([o["do"] for o in self.step(NOW + timedelta(hours=27), crew=1000)["orders"]], ["abandon"])
+
+    def test_when_nobody_founds(self):
+        self.list(20, self.FAR)
+        def orders(**state):
+            cache.clear()
+            return [o["do"] for o in self.step(**state)["orders"]]
+        self.assertEqual(orders(), ["found"])
+        self.assertEqual(orders(crew=500, points=8000), [])                       # could never win
+        self.assertEqual(orders(final_phase=True), [])
+        self.set(hunt_colonies=0)
+        self.assertEqual(orders(), [])
+        self.set(hunt_colonies=9)
+        self.assertEqual(orders(), ["found"])
+        self.set(hunt_travel_hours=1)
+        self.assertEqual(orders(), [])
+        self.set(hunt_travel_hours=12)
+        self.towns(self.ga, palace=0)
+        self.assertEqual(orders(), [])
+        self.towns(self.ga, palace=2)
+        self.tell("not_founded", avatar_id="700", message="sem barcos")
+        self.assertEqual(orders(), [])                                            # not again right after a refusal
+        self.assertEqual(PiracyColony.objects.get().status, "failed")
+        WorldDumpCity._base_manager.filter(type="empty").delete()
+        PiracyColony._base_manager.all().delete()
+        self.assertEqual(orders(), [])
+
+    def test_two_colonies_for_two_players(self):
+        self.set(hunt_colonies=2)
+        self.list(20, self.FAR, (20, 60000, "Heitor", 501, "9001", "4494"))
+        self.set(hunt_travel_hours=48)
+        isle = WorldDumpIsland.objects.get(island_id="4494")
+        WorldDumpCity.objects.create(dump=self.dump, island=isle, position=7, game_city_id="", type="empty")
+        self.found()
+        self.towns(self.ga, palace=3)
+        order = next(o for o in self.step()["orders"] if o["do"] == "found")
+        self.assertNotEqual(order["avatar_id"], PiracyColony.objects.get().avatar_id)
+
+    def test_one_that_never_showed_up_or_whose_fortress_stopped(self):
+        self.list(20, self.FAR)
+        self.found()
+        self.step(NOW + timedelta(hours=14))
+        self.assertEqual(PiracyColony.objects.get().status, "failed")
+        PiracyColony._base_manager.update(status="sailing", closed_at=None)
+        self.tell("founded", colony_id=self.colony_id, town_id="555")
+        self.assertEqual(self.tell("fortress", colony_id=self.colony_id, level=0, message="falta madeira")["status"], "building")
+        self.assertEqual(self.tell("fortress", NOW + timedelta(hours=4), colony_id=self.colony_id, level=0, message="falta madeira")["status"], "leaving")
+
+    def test_turned_off_or_round_over_the_colonies_are_left(self):
+        self.list(20, self.FAR)
+        self.ready(NOW)
+        self.assertEqual([o["do"] for o in self.step(ENDS + timedelta(minutes=5))["orders"]], ["abandon"])
+        PiracyColony._base_manager.update(status="ready")
+        self.set(hunt_enabled=False)
+        self.assertEqual([o["do"] for o in self.step()["orders"]], ["abandon"])
+
+
+class ApiTests(HuntBase):
+    def test_the_agent_asks_and_reports(self):
+        body = {"game_account_id": str(self.ga.pk), "job_id": str(self.job.pk)}
+        response = self.api("/api/agent/piracy/step/", {**body, "state": {"points": 5}})
+        self.assertEqual((response.status_code, response.json()["hunt"]), (200, True))
+        response = self.api("/api/agent/piracy/step/", {**body, "report": {"what": "founding", "avatar_id": "700"}})
+        self.assertTrue(response.json()["ok"])
+        self.assertEqual(self.api("/api/agent/piracy/step/", {**body, "report": {"what": "gone", "colony_id": "x"}}).json()["ok"], False)
+        other = self.new_node("outro")[1]
+        for changed, key in (({}, other), ({"job_id": "x"}, None), ({"game_account_id": str(self.other.pk)}, None)):
+            self.assertEqual(self.api("/api/agent/piracy/step/", {**body, **changed}, key=key).status_code, 404)
+
+
+class PageTests(HuntBase):
+    def test_the_job_form_keeps_the_settings(self):
+        self.client.force_login(self.user)
+        html = self.client.get("/jobs/new/form/", {"ga": str(self.ga.pk), "action": "17"}).content.decode()
+        for name in [*hunt.DEFAULTS, "final_phase_convert_percent"]:
+            self.assertEqual(html.count(f'name="{name}"'), 1, name)
+        Job._base_manager.all().delete()
+        self.client.post("/jobs/new/submit/", {
+            "game_account": str(self.ga.pk), "action_code": "17", "city_id": "101", "mission_level": "3", "convert_mode": "all",
+            "final_phase_enabled": "true", "final_phase_hours": "72", "final_phase_mission_level": "0", "final_phase_convert_percent": "50",
+            "place_control": "true", "place_goal": "25", "hunt_enabled": "true", "hunt_direct": "false", "hunt_colonies": "9",
+            "hunt_fortress_level": "2", "hunt_min_points": "20000", "hunt_crew": "0", "hunt_new_hours": "3", "hunt_steady_hours": "10",
+            "hunt_travel_hours": "8"})
+        saved = hunt.job_inputs(Job._base_manager.get(action_code=17))
+        self.assertEqual({k: saved[k] for k in hunt.DEFAULTS}, {
+            "place_control": True, "place_goal": 25, "hunt_enabled": True, "hunt_direct": False, "hunt_colonies": 9, "hunt_fortress_level": 2,
+            "hunt_min_points": 20000, "hunt_crew": 0, "hunt_new_hours": 3, "hunt_steady_hours": 10, "hunt_travel_hours": 8})
+        self.assertEqual((saved["final_phase_enabled"], saved["final_phase_convert_percent"]), (True, 50))
+        self.assertFalse([k for k in saved if "targeted" in k])
+
+    def test_the_job_page_and_the_ranking_page_show_the_cycle(self):
+        now = timezone.now()
+        ends = now + timedelta(days=9, hours=20)
+        entries = [{"place": p, "score": s, "player_name": n, "avatar_id": str(i), "target_city_id": c, "target_island_id": isle}
+                   for p, s, n, i, c, isle in ((29, 31000, "Aquiles", 1, "101", "4495"), self.NEAR, self.FAR)]
+        record(self.ga, {"updated_at": int(now.timestamp()), "time_left": int((ends - now).total_seconds()), "entries": entries})
+        self.set(place_control=True, place_goal=30, last_capture_points=12000, last_complete_crew_points=2000)
+        self.tell("founding", now, avatar_id="700", player_name="Tebas", x=10, y=10, level=1, seconds=3600, points=29000)
+        self.tell("raid", now, sent=True, seconds=1200, avatar_id="600", player_name="Vizinho", target_island_id="5000", points=30000,
+                  points_before=5000, distance=1, reason="vem juntando")
+        PiracyRaid._base_manager.update(status="won", gained=14500)
+        self.client.force_login(self.user)
+        for url in (f"/jobs/{self.job.pk}/", "/intel/targets/?view=pirate"):
+            with self.subTest(url):
+                html = self.client.get(url).content.decode()
+                for text in ("30º", "Tebas", "[10:10]", "chega em", "Vizinho", "[2:1]", "vem juntando", "+14.500", "Ciclo especial de roubo"):
+                    self.assertIn(text, html)
+        view = hunt.panel(self.org, "s78-br", board(self.org, "s78-br", self.dump), self.dump)
+        self.assertEqual((view["covered"], view["won"], view["back"], view["gained"]), (10, 1, 1, 14500))
+        # another organization sees none of it
+        self.assertEqual(hunt.panel(Organization.objects.create(name="Outra", slug="outra"), "s78-br", {}, None)["count"], 0)

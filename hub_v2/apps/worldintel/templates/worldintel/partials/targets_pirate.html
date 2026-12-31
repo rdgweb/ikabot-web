@@ -1,0 +1,232 @@
+{% load humanize hub_tags static %}
+<style>
+  .pr { display: grid; gap: 14px; }
+  .pr-days { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 3px; scrollbar-width: thin; }
+  .pr-days a { flex: 0 0 auto; padding: 5px 9px; border-radius: 9px; border: 1px solid var(--ik-line); background: var(--ik-paper); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ik-muted); }
+  .pr-days a.on { background: var(--on-sea, var(--ik-sea)); border-color: transparent; color: #fff; font-weight: 700; }
+  .pr-top { display: grid; gap: 12px; padding: 14px 16px; border: 1px solid var(--ik-line); border-radius: 16px; background: var(--ik-paper); }
+  .pr-top header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+  .pr-top header h3 { font-size: 15px; font-weight: 700; color: var(--ik-ink); margin-right: auto; }
+  .pr-clock { font-size: 12px; color: var(--ik-muted); white-space: nowrap; }
+  .pr-clock b { color: var(--ik-ink); }
+  .pr-strip { display: grid; grid-template-columns: repeat(50, minmax(0, 1fr)); gap: 2px; }
+  .pr-strip i { height: 26px; border-radius: 4px; border: 1px dashed var(--ik-line); font-style: normal; }
+  .pr-strip i.seen { border: 0; background: var(--on-sea, var(--ik-sea)); cursor: pointer; }
+  .pr-strip i.mine { border: 0; background: var(--on-gold, var(--ik-gold)); cursor: pointer; }
+  .pr-strip i.friend, .pr-strip i.multi, .pr-strip i.ally { border: 0; background: var(--ik-muted); opacity: .6; cursor: pointer; }
+  .pr-scale { display: grid; grid-template-columns: repeat(5, 1fr); font-size: 11px; color: var(--ik-muted); font-variant-numeric: tabular-nums; margin-top: -8px; }
+  .pr-scale span:last-child { display: flex; justify-content: space-between; }
+  .pr-mine { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; }
+  .pr-me { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 11px 14px; border-radius: 14px; border: 1px solid var(--ik-line); border-left: 4px solid var(--ik-gold); background: var(--ik-paper); }
+  .pr-me > b { grid-row: span 2; font-size: 22px; line-height: 1; color: var(--ik-ink); font-variant-numeric: tabular-nums; }
+  .pr-me > b small { font-size: 12px; font-weight: 600; color: var(--ik-muted); }
+  .pr-me strong { font-size: 13px; color: var(--ik-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pr-me span { white-space: nowrap; font-size: 12px; color: var(--ik-muted); font-variant-numeric: tabular-nums; }
+  .pr-me .pr-trail { grid-row: 1 / span 2; grid-column: 3; }
+  .pr-goal { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; margin-top: 7px; padding-top: 7px; border-top: 1px dashed var(--ik-line); font-size: 12px; color: var(--ik-muted); }
+  .pr-goal b { color: var(--ik-ink); } .pr-goal div { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: var(--ik-line); overflow: hidden; } .pr-goal div u { display: block; height: 100%; border-radius: 3px; background: var(--on-gold, var(--ik-gold)); }
+  .pr-cover { display: grid; grid-template-columns: repeat(50, minmax(0, 1fr)); gap: 2px; margin-top: -7px; } .pr-cover i { height: 5px; border-radius: 2px; } .pr-cover i.on { background: var(--on-gold, var(--ik-gold)); opacity: .75; }
+  .pr-hunt header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 9px; } .pr-hunt h3 { font-size: 15px; font-weight: 700; color: var(--ik-ink); margin-right: auto; }
+  .pr-hunt header span { font-size: 12px; color: var(--ik-muted); } .pr-hunt header b { color: var(--ik-ink); font-variant-numeric: tabular-nums; }
+  .pr-off { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--ik-muted); }
+  .pr-off span { padding: 4px 10px; border-radius: 999px; border: 1px dashed var(--ik-line); background: var(--ik-paper); }
+  .pr-off b { color: var(--ik-ink); }
+  .pr-body { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) 290px; align-items: start; }
+  .pr-body > * { min-width: 0; }
+  .pr-show { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .pr-show button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 10px; border: 1px solid var(--ik-line); background: var(--ik-paper); font-size: 12px; font-weight: 600; color: var(--ik-muted); }
+  .pr-show button b { font-variant-numeric: tabular-nums; }
+  .pr-show button[aria-pressed=true] { border-color: var(--ik-sea); color: var(--ik-sea); box-shadow: 0 0 0 1px var(--ik-sea) inset; }
+  .pr-board { border: 1px solid var(--ik-line); border-radius: 16px; background: var(--ik-paper); overflow: hidden; }
+  .pr-row { display: grid; grid-template-columns: 38px 46px minmax(120px, 1.1fr) minmax(130px, 1.5fr) 84px 118px 30px; align-items: center; gap: 10px; padding: 8px 14px; border-top: 1px solid var(--ik-line); }
+  .pr-row:first-child { border-top: 0; }
+  .pr-row.mine { background: var(--b-c99c4e-120, rgba(201,156,78,.12)); }
+  .pr-row.flash { box-shadow: 0 0 0 2px var(--ik-sea) inset; }
+  .pr-n { font-size: 15px; font-weight: 700; color: var(--ik-ink); text-align: right; font-variant-numeric: tabular-nums; }
+  .pr-mv { font-size: 12px; font-weight: 600; color: var(--ik-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .pr-mv.up i { color: var(--ik-good); } .pr-mv.down i { color: var(--ik-bad); }
+  .pr-who { min-width: 0; font-size: 13px; line-height: 1.35; }
+  .pr-who > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pr-who > a { font-weight: 650; color: var(--ik-ink); }
+  .pr-who small { font-size: 11px; color: var(--ik-muted); }
+  .pr-who small a:hover { color: var(--ik-sea); }
+  .pr-pts { min-width: 0; font-variant-numeric: tabular-nums; }
+  .pr-pts p { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 650; color: var(--ik-ink); white-space: nowrap; }
+  .pr-pts p span { font-size: 12px; font-weight: 500; color: var(--ik-muted); }
+  .pr-pts div { height: 6px; margin-top: 3px; border-radius: 0 4px 4px 0; background: var(--on-sea, var(--ik-sea)); min-width: 2px; }
+  .pr-row.mine .pr-pts div { background: var(--on-gold, var(--ik-gold)); }
+  .pr-trail { display: flex; align-items: flex-end; gap: 1px; height: 26px; width: 84px; }
+  .pr-trail u { flex: 1 1 0; min-width: 0; max-width: 5px; border-radius: 2px 2px 0 0; background: var(--on-sea, var(--ik-sea)); text-decoration: none; }
+  .pr-trail u.no { height: 2px !important; background: var(--ik-line); }
+  .mine .pr-trail u:not(.no), .pr-me .pr-trail u:not(.no) { background: var(--on-gold, var(--ik-gold)); }
+  .pr-can { display: inline-flex; align-items: center; gap: 5px; justify-self: start; max-width: 100%; font-size: 12px; font-weight: 600; color: var(--ik-ink); }
+  .pr-can span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pr-can.now i { color: var(--ik-good); } .pr-can.colony i { color: var(--ik-gold-dark); }
+  .pr-can.far, .pr-can.who { color: var(--ik-muted); font-weight: 500; }
+  .pr-pick { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: var(--ik-muted); }
+  .pr-pick:hover { background: var(--ik-sand-light); color: var(--ik-gold-dark); }
+  .pr-pick.on { color: var(--ik-gold-dark); }
+  .pr-gap { display: flex; align-items: center; gap: 10px; padding: 5px 14px; border-top: 1px dashed var(--ik-line); font-size: 11px; color: var(--ik-muted); background: var(--ik-sand-light); font-variant-numeric: tabular-nums; }
+  .pr-side { display: grid; gap: 14px; }
+  .pr-box { border: 1px solid var(--ik-line); border-radius: 16px; background: var(--ik-paper); padding: 13px 14px; }
+  .pr-box h3 { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; color: var(--ik-ink); margin-bottom: 8px; }
+  .pr-box h3 span { font-weight: 500; color: var(--ik-muted); }
+  .pr-lost { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; padding: 7px 0; border-top: 1px solid var(--ik-line); font-size: 12px; align-items: center; }
+  .pr-lost b, .pr-lost small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pr-lost b { font-weight: 650; color: var(--ik-ink); } .pr-lost small { color: var(--ik-muted); font-size: 11px; }
+  .pr-lost > :nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; }
+  .pr-more > summary { list-style: none; cursor: pointer; padding-top: 8px; border-top: 1px solid var(--ik-line); font-size: 12px; font-weight: 600; color: var(--ik-sea); }
+  .pr-more > summary::-webkit-details-marker { display: none; }
+  .pr-more[open] > summary { display: none; }
+  #pr-tip { position: fixed; z-index: 60; pointer-events: none; padding: 6px 9px; border-radius: 9px; background: var(--ik-ink); color: var(--ik-paper); font-size: 12px; line-height: 1.35; white-space: nowrap; box-shadow: 0 4px 14px #0003; }
+  #pr-tip b { display: block; }
+  @media (max-width: 1100px) { .pr-body { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 760px) {
+    .pr-row { grid-template-columns: 30px minmax(0, 1fr) auto 30px; gap: 4px 9px; padding: 9px 11px; }
+    .pr-n { grid-row: 1; grid-column: 1; text-align: left; } .pr-mv { grid-row: 2; grid-column: 1; font-size: 11px; }
+    .pr-who { grid-row: 1; grid-column: 2; } .pr-can { grid-row: 1; grid-column: 3; max-width: 104px; }
+    .pr-pick { grid-row: 1; grid-column: 4; } .pr-pts { grid-row: 2; grid-column: 2; } .pr-row .pr-trail { grid-row: 2; grid-column: 3 / span 2; justify-self: end; }
+    .pr-strip { grid-template-columns: repeat(25, minmax(0, 1fr)); } .pr-scale, .pr-cover { display: none; }
+    .pr-top { padding: 12px; }
+  }
+</style>
+
+{% with r=piracy.rank h=piracy.hunt %}
+<div class="pr" id="pr">
+  {% if not r %}
+  <div class="card text-center py-8"><p class="text-sm text-muted">Nenhuma lista lida ainda.</p></div>
+  {% else %}
+  <nav class="pr-days" aria-label="Listas da rodada">
+    {% for day in r.lists %}<a href="?view=pirate&amp;day={{ day|date:'Y-m-d' }}" {% if day == r.chosen %}class="on" aria-current="date"{% endif %}>{{ day|date:"d/m" }}</a>{% endfor %}
+  </nav>
+
+  <section class="pr-top">
+    <header>
+      <h3>{{ r.seen }} dos {{ r.top }} primeiros à vista</h3>
+      {% if h.covered %}<span class="pr-clock"><i class="bi bi-list-ol" style="color:var(--ik-gold-dark)"></i> <b>{{ h.covered }}</b> com todas no lugar</span>{% endif %}
+      {% if r.latest and r.next_in %}<span class="pr-clock"><i class="bi bi-clock"></i> próxima lista em <b>{{ r.next_in|duration_human }}</b></span>{% endif %}
+      {% if r.ends_in %}<span class="pr-clock"><i class="bi bi-hourglass-split"></i> rodada acaba em <b>{{ r.ends_in|duration_human }}</b></span>{% else %}<span class="pr-clock">rodada encerrada em <b>{{ r.ends|date:"d/m H:i" }}</b></span>{% endif %}
+    </header>
+    <div class="pr-strip">{% for s in r.strip %}<i {% if s.who %}class="{{ s.who }}" data-go="{{ s.n }}" data-tip="{{ s.n }}º {{ s.name }}|{{ s.score|intcomma }} pontos"{% else %}data-tip="{{ s.n }}º|fora de vista"{% endif %}></i>{% endfor %}</div>
+    {% if h.covered %}<div class="pr-cover">{% for c in h.cover %}<i {% if c.name %}class="on" data-tip="{{ c.n }}º|{{ c.name }} no lugar"{% endif %}></i>{% endfor %}</div>{% endif %}
+    <div class="pr-scale"><span>1</span><span>11</span><span>21</span><span>31</span><span><em style="font-style:normal">41</em><em style="font-style:normal">50</em></span></div>
+  </section>
+
+  <section class="pr-mine" aria-label="Minhas contas">
+    {% for m in r.mine %}
+    <div class="pr-me">
+      <b>{{ m.place }}<small>º</small></b><strong>{{ m.name }}</strong>
+      <span>{{ m.score|intcomma }}{% if m.gain %} · {% if m.gain > 0 %}+{% endif %}{{ m.gain|intcomma }}{% endif %}</span>
+      <div class="pr-trail">{% for t in m.trail %}<u {% if t.h %}style="height:{{ t.h }}%" data-tip="{{ t.at|date:'d/m' }} · {{ t.place }}º|{{ t.score|intcomma }} pontos"{% else %}class="no" data-tip="{{ t.at|date:'d/m' }}|sem leitura"{% endif %}></u>{% endfor %}</div>
+      {% if m.goal %}<div class="pr-goal"><span>lugar <b>{{ m.goal.goal }}º</b> · agora {{ m.goal.points|intcomma }}{% if m.goal.want %} de {{ m.goal.want|intcomma }}{% endif %}</span><span>{% if m.goal.state == 'climb' %}{% if m.goal.want %}faltam <b>{{ m.goal.missing|intcomma }}</b>{% else %}subindo{% endif %}{% elif m.goal.state == 'above' %}converte <b>{{ m.goal.over|intcomma }}</b>{% else %}<b>no lugar</b>{% endif %}</span><div><u style="width:{{ m.goal.pct }}%"></u></div></div>{% endif %}
+    </div>
+    {% endfor %}
+  </section>
+  {% if r.absent %}<div class="pr-off">Fora do ranking {% for a in r.absent %}<span><b>{{ a.name }}</b> fortaleza {{ a.level }}{% if a.goal %} · subindo para o {{ a.goal.goal }}º{% endif %}</span>{% endfor %}</div>{% endif %}
+
+  {% if h.show %}
+  <section class="pr-hunt">
+    <header><h3>Ciclo especial de roubo</h3>
+      {% if h.back %}<span><b>{{ h.won }}</b> de {{ h.back }} assaltos</span><span><b>+{{ h.gained|intcomma }}</b> pontos na rodada</span>{% elif not h.colonies and not h.raids %}<span>esperando um alvo · {{ h.hunting|join:", " }}</span>{% endif %}
+    </header>
+    {% include "piracy/partials/hunt_log.html" with names=True %}
+  </section>
+  {% endif %}
+
+  <div class="pr-body">
+    <div>
+      <div class="pr-show" role="group" aria-label="Mostrar">
+        <button type="button" data-show="" aria-pressed="true">Todos <b>{{ r.totals.all }}</b></button>
+        <button type="button" data-show="reach" aria-pressed="false"><i class="bi bi-crosshair"></i> Ao alcance <b>{{ r.totals.reach }}</b></button>
+        <button type="button" data-show="colony" aria-pressed="false"><i class="bi bi-flag"></i> Com colônia <b>{{ r.totals.colony }}</b></button>
+        <button type="button" data-show="picked" aria-pressed="false"><i class="bi bi-bookmark-fill"></i> Marcados <b>{{ r.totals.picked }}</b></button>
+      </div>
+      <div class="pr-board">
+        {% for p in r.lines %}
+        {% if p.gap_from %}
+        <div class="pr-gap"><i class="bi bi-eye-slash"></i>{% if p.gap_from == p.gap_to %}{{ p.gap_from }}º{% else %}{{ p.gap_from }}º a {{ p.gap_to }}º{% endif %} fora de vista</div>
+        {% else %}
+        <div class="pr-row {{ p.who }}" data-place="{{ p.place }}" data-is="{% if p.reach %}reach {% endif %}{% if p.colony %}colony {% endif %}{% if p.picked %}picked{% endif %}">
+          <span class="pr-n">{{ p.place }}</span>
+          <span class="pr-mv {% if p.climb > 0 %}up{% elif p.climb < 0 %}down{% endif %}" {% if p.last %}data-tip="{{ p.last.list_at|date:'d/m' }} · {{ p.last.place }}º|{{ p.last.score|intcomma }} pontos"{% endif %}>{% if not p.last %}1ª vez{% elif p.climb > 0 %}<i class="bi bi-caret-up-fill"></i>{{ p.climb }}{% elif p.climb < 0 %}<i class="bi bi-caret-down-fill"></i>{{ p.climb|cut:"-" }}{% else %}={% endif %}</span>
+          <span class="pr-who">
+            <a href="{% url 'worldintel:player-detail' %}?owner_id={{ p.row.avatar_id }}&owner_name={{ p.name|urlencode }}&dump={{ selected_dump.pk }}">{{ p.name }}</a>
+            <small>{% if p.ally %}[{{ p.ally }}] {% endif %}{% if p.spot %}<a href="{{ p.map }}" style="display:inline">{{ p.town }} [{{ p.spot.0 }}:{{ p.spot.1 }}]</a>{% endif %}{% if p.vacation %} · férias{% endif %}</small>
+          </span>
+          <div class="pr-pts">
+            <p>{{ p.score|intcomma }}{% if p.last %}<span>{% if p.gain > 0 %}+{% endif %}{{ p.gain|intcomma }}{% if p.stale %} desde {{ p.last.list_at|date:"d/m" }}{% endif %}</span>{% endif %}</p>
+            <div style="width:{{ p.width|stringformat:'.1f' }}%"></div>
+          </div>
+          <div class="pr-trail">{% for t in p.trail %}<u {% if t.h %}style="height:{{ t.h }}%" data-tip="{{ t.at|date:'d/m' }} · {{ t.place }}º|{{ t.score|intcomma }} pontos"{% else %}class="no" data-tip="{{ t.at|date:'d/m' }}|fora de vista"{% endif %}></u>{% endfor %}</div>
+          {% if p.who %}<span class="pr-can who">{% if p.who == 'mine' %}minha{% elif p.who == 'friend' %}<i class="bi bi-heart-fill"></i> amigo{% elif p.who == 'ally' %}<i class="bi bi-shield-fill"></i> aliança{% else %}multi conta{% endif %}</span>
+          {% elif p.reach %}<span class="pr-can now" data-tip="{% for f in p.reach|slice:':4' %}{{ f.account }} · {{ f.gap }} de {{ f.level }} ilhas{% if not forloop.last %}|{% endif %}{% endfor %}"><i class="bi bi-crosshair"></i><span>{{ p.reach.0.account }}</span>{% if p.reach|length > 1 %} +{{ p.reach|length|add:"-1" }}{% endif %}</span>
+          {% elif p.colony %}<span class="pr-can colony" data-tip="Vaga perto|fortaleza nível {{ p.colony }}"><i class="bi bi-flag-fill"></i><span>colônia nv {{ p.colony }}</span></span>
+          {% else %}<span class="pr-can far">longe</span>{% endif %}
+          {% if not p.who or p.picked %}
+          <form method="post" action="{% url 'worldintel:player-mark' %}">{% csrf_token %}
+            <input type="hidden" name="dump" value="{{ selected_dump.pk }}"><input type="hidden" name="kind" value="pirate_target">
+            <input type="hidden" name="owner_id" value="{{ p.row.avatar_id }}"><input type="hidden" name="owner_name" value="{{ p.name }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button type="submit" class="pr-pick {% if p.picked %}on{% endif %}" title="{% if p.picked %}Desmarcar{% else %}Marcar{% endif %}" aria-label="{% if p.picked %}Desmarcar{% else %}Marcar{% endif %} {{ p.name }}"><i class="bi bi-bookmark{% if p.picked %}-fill{% endif %}"></i></button>
+          </form>{% endif %}
+        </div>
+        {% endif %}
+        {% endfor %}
+        <div class="pr-gap" data-none hidden>Nenhum jogador aqui.</div>
+      </div>
+    </div>
+    <aside class="pr-side">
+      <section class="pr-box">
+        <h3>Saíram de vista <span>{{ r.lost|length }}</span></h3>
+        {% for p in r.lost|slice:":8" %}<div class="pr-lost"><b>{{ p.name }}</b><b>{{ p.score|intcomma }}</b><small>{% if p.spot %}[{{ p.spot.0 }}:{{ p.spot.1 }}]{% endif %}{% if p.reach %} · {{ p.reach.0.account }}{% elif p.colony %} · colônia nv {{ p.colony }}{% elif p.who == 'ally' %} · aliança{% elif p.who == 'friend' %} · amigo{% elif p.who == 'multi' %} · multi conta{% else %} · longe{% endif %}</small><small>{{ p.place }}º em {{ p.row.list_at|date:"d/m" }}</small></div>{% empty %}<p class="text-xs text-muted">Ninguém.</p>{% endfor %}
+        {% if r.lost|length > 8 %}<details class="pr-more"><summary>Mais {{ r.lost|length|add:"-8" }}</summary>
+        {% for p in r.lost|slice:"8:" %}<div class="pr-lost"><b>{{ p.name }}</b><b>{{ p.score|intcomma }}</b><small>{% if p.spot %}[{{ p.spot.0 }}:{{ p.spot.1 }}]{% endif %}{% if p.reach %} · {{ p.reach.0.account }}{% elif p.colony %} · colônia nv {{ p.colony }}{% elif p.who == 'ally' %} · aliança{% elif p.who == 'friend' %} · amigo{% elif p.who == 'multi' %} · multi conta{% else %} · longe{% endif %}</small><small>{{ p.place }}º em {{ p.row.list_at|date:"d/m" }}</small></div>{% endfor %}</details>{% endif %}
+      </section>
+      <section class="pr-box">
+        <h3>Marcados <span>{{ piracy.picked|length }}</span></h3>
+        {% for p in piracy.picked %}<div class="pr-lost"><b>{{ p.name }}</b>
+          <form method="post" action="{% url 'worldintel:player-mark' %}">{% csrf_token %}
+            <input type="hidden" name="dump" value="{{ selected_dump.pk }}"><input type="hidden" name="kind" value="pirate_target">
+            <input type="hidden" name="owner_id" value="{{ p.owner_id }}"><input type="hidden" name="owner_name" value="{{ p.name }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button type="submit" class="pr-pick" title="Desmarcar" aria-label="Desmarcar {{ p.name }}"><i class="bi bi-x-lg"></i></button>
+          </form></div>{% empty %}<p class="text-xs text-muted">Nenhum.</p>{% endfor %}
+      </section>
+    </aside>
+  </div>
+  {% endif %}
+</div>
+{% endwith %}
+<script>
+(function () {
+  const root = document.getElementById("pr"); if (!root) return;
+  const day = root.querySelector(".pr-days .on"); if (day) day.parentElement.scrollLeft = day.offsetLeft;
+  document.getElementById("pr-tip")?.remove();
+  const tip = Object.assign(document.createElement("div"), {id: "pr-tip", hidden: true}); root.append(tip);
+  const show = (el) => {
+    if (!el) { tip.hidden = true; return; }
+    tip.replaceChildren(...el.dataset.tip.split("|").map((t, i) => Object.assign(document.createElement(i ? "span" : "b"), {textContent: t, style: "display:block"})));
+    tip.hidden = false;
+    const at = el.getBoundingClientRect(), box = tip.getBoundingClientRect();
+    tip.style.left = Math.max(6, Math.min(innerWidth - box.width - 6, at.left + at.width / 2 - box.width / 2)) + "px";
+    tip.style.top = (at.top - box.height - 6 > 0 ? at.top - box.height - 6 : at.bottom + 6) + "px";
+  };
+  root.addEventListener("pointerover", (e) => show(e.target.closest("[data-tip]")));
+  root.addEventListener("pointerleave", () => show(null));
+  addEventListener("scroll", () => { tip.hidden = true; }, {passive: true});
+  root.addEventListener("click", (e) => {
+    const go = e.target.closest("[data-go]"), pick = e.target.closest("[data-show]");
+    if (go) {
+      if (root.querySelector("[data-show='']").getAttribute("aria-pressed") !== "true") root.querySelector("[data-show='']").click();
+      const row = root.querySelector(`.pr-row[data-place="${go.dataset.go}"]`);
+      root.querySelectorAll(".flash").forEach((x) => x.classList.remove("flash"));
+      if (row) { row.classList.add("flash"); row.scrollIntoView({block: "center", behavior: "smooth"}); }
+    }
+    if (pick) {
+      root.querySelectorAll("[data-show]").forEach((b) => b.setAttribute("aria-pressed", String(b === pick)));
+      const want = pick.dataset.show; let left = 0;
+      root.querySelectorAll(".pr-row").forEach((r) => { r.hidden = !!want && !r.dataset.is.split(" ").includes(want); r.style.display = r.hidden ? "none" : ""; left += !r.hidden; });
+      root.querySelectorAll(".pr-gap:not([data-none])").forEach((g) => { g.style.display = want ? "none" : ""; });
+      root.querySelector("[data-none]").hidden = left > 0; root.querySelector("[data-none]").style.display = left ? "none" : "";
+    }
+  });
+})();
+</script>

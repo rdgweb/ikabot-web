@@ -2307,12 +2307,9 @@ def _custom_field_names(action_code: int) -> list[str]:
             "night_mission_level", "night_start_hour", "night_end_hour",
             "max_random_wait",
             "convert_mode", "convert_percent", "convert_threshold",
-            "final_phase_enabled", "final_phase_hours", "final_phase_mission_level",
-            "enable_targeted_cycle", "targeted_interval_days", "targeted_after_hour",
-            "target_require_lower_total_score", "target_require_lower_general_score",
-            "target_max_score_gap", "targeted_max_active_foundations",
-            "target_require_eta_efficiency", "targeted_compare_mission_level",
-            "targeted_convert_mode", "targeted_convert_percent",
+            "final_phase_enabled", "final_phase_hours", "final_phase_mission_level", "final_phase_convert_percent",
+            "place_control", "place_goal", "hunt_enabled", "hunt_direct", "hunt_colonies", "hunt_fortress_level", "hunt_min_points",
+            "hunt_crew", "hunt_new_hours", "hunt_steady_hours", "hunt_travel_hours",
         ]
     if int(action_code) == 820:
         return [
@@ -4483,37 +4480,16 @@ class JobSubmitView(LoginRequiredMixin, View):
 
     @staticmethod
     def _normalize_piracy_inputs(inputs, request):
-        normalized = dict(inputs)
-        bool_fields = (
-            "enable_targeted_cycle",
-            "target_require_lower_total_score",
-            "target_require_lower_general_score",
-            "target_require_eta_efficiency",
-            "final_phase_enabled",
-        )
-        int_fields = (
-            "final_phase_hours",
-            "final_phase_mission_level",
-            "targeted_interval_days",
-            "targeted_after_hour",
-            "target_max_score_gap",
-            "targeted_max_active_foundations",
-            "targeted_compare_mission_level",
-            "targeted_convert_percent",
-        )
-        for key in bool_fields:
-            raw = str(request.POST.get(key) or normalized.get(key) or "").strip().lower()
-            normalized[key] = raw in {"1", "true", "on", "yes"}
-        for key in int_fields:
-            raw = request.POST.get(key, normalized.get(key))
+        from apps.piracy.hunt import options
+
+        normalized = {**inputs, **options(inputs)}
+        raw = str(request.POST.get("final_phase_enabled") or normalized.get("final_phase_enabled") or "").strip().lower()
+        normalized["final_phase_enabled"] = raw in {"1", "true", "on", "yes"}
+        for key, low, high in (("final_phase_hours", 1, 720), ("final_phase_mission_level", 0, 17), ("final_phase_convert_percent", 0, 100)):
             try:
-                normalized[key] = int(raw)
+                normalized[key] = max(low, min(high, int(request.POST.get(key, normalized.get(key)))))
             except (TypeError, ValueError):
                 pass
-        targeted_convert_mode = str(request.POST.get("targeted_convert_mode", normalized.get("targeted_convert_mode") or "all")).strip().lower()
-        if targeted_convert_mode not in {"all", "percent", "never"}:
-            targeted_convert_mode = "all"
-        normalized["targeted_convert_mode"] = targeted_convert_mode
         return normalized
 
     @staticmethod

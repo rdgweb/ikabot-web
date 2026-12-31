@@ -1,0 +1,44 @@
+{% load humanize hub_tags %}
+{# N-441: colônias abertas e assaltos do ciclo especial; h = hunt.panel ou hunt.account_view; names = mostrar a conta #}
+<style>
+  .hl { display: grid; gap: 10px; } .hl > * { min-width: 0; }
+  .hl-cols { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); }
+  .hl-col { padding: 10px 12px; border-radius: 13px; border: 1px solid var(--ik-line); background: var(--ik-paper); font-size: 12px; color: var(--ik-muted); }
+  .hl-col p { display: flex; justify-content: space-between; gap: 8px; } .hl-col b { color: var(--ik-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hl-col a { color: var(--ik-sea); white-space: nowrap; }
+  .hl-way { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin: 8px 0 6px; }
+  .hl-way i { height: 5px; border-radius: 3px; background: var(--ik-line); } .hl-way i.on { background: var(--on-gold, var(--ik-gold)); }
+  .hl-list { border: 1px solid var(--ik-line); border-radius: 13px; overflow: hidden; background: var(--ik-paper); }
+  .hl-row { display: grid; grid-template-columns: 78px minmax(0, 1.2fr) minmax(0, 1.4fr) 92px minmax(112px, auto); gap: 2px 12px; align-items: center; padding: 8px 13px; border-top: 1px solid var(--ik-line); font-size: 12px; color: var(--ik-muted); }
+  .hl-row:first-child { border-top: 0; } .hl-row > * { min-width: 0; } .hl-row b { font-size: 13px; font-weight: 650; color: var(--ik-ink); }
+  .hl-row .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hl-row a:hover { color: var(--ik-sea); }
+  .hl-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .hl-end { justify-self: end; text-align: right; white-space: nowrap; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .hl-end.won { color: var(--ik-good); } .hl-end.lost { color: var(--ik-muted); } .hl-end.sent { color: var(--ik-sea); } .hl-end.refused { color: var(--ik-bad); white-space: normal; }
+  .hl-more > summary { list-style: none; cursor: pointer; padding: 9px 13px; border-top: 1px solid var(--ik-line); font-size: 12px; font-weight: 600; color: var(--ik-sea); }
+  .hl-more > summary::-webkit-details-marker { display: none; } .hl-more[open] > summary { display: none; }
+  .hl-more .hl-row:first-of-type { border-top: 1px solid var(--ik-line); }
+  .hl-head { font-size: 11px; background: var(--ik-sand-light); padding-block: 6px; } .hl-num small { display: none; }
+  @media (max-width: 760px) {
+    .hl-row.hl-head { display: none; } .hl-num small { display: inline; font-size: 11px; }
+    .hl-row { grid-template-columns: minmax(0, 1fr) auto; padding: 9px 11px; }
+    .hl-row .hl-at { grid-row: 3; grid-column: 1; } .hl-row .hl-from { grid-row: 2; grid-column: 1; } .hl-row .hl-to { grid-row: 1; grid-column: 1; }
+    .hl-row .hl-num { grid-row: 2; grid-column: 2; } .hl-row .hl-end { grid-row: 1; grid-column: 2; }
+  }
+</style>
+<div class="hl">
+  {% if h.colonies %}<div class="hl-cols">
+    {% for c in h.colonies %}
+    <div class="hl-col">
+      <p><b>{{ c.player_name }}</b>{% if c.map %}<a href="{{ c.map }}">[{{ c.spot }}]</a>{% endif %}</p>
+      <div class="hl-way"><i class="on"></i><i {% if c.status != 'sailing' %}class="on"{% endif %}></i><i {% if c.status == 'ready' or c.status == 'leaving' %}class="on"{% endif %}></i><i {% if c.status == 'leaving' %}class="on"{% endif %}></i></div>
+      <p><span>{% if c.status == 'sailing' %}<i class="bi bi-water"></i> {% if c.left %}chega em {{ c.left|duration_human }}{% else %}chegando{% endif %}{% elif c.status == 'building' %}<i class="bi bi-building-up"></i> fortaleza nv {{ c.level }} de {{ c.wanted_level }}{% elif c.status == 'ready' %}<i class="bi bi-crosshair"></i> pronta, nv {{ c.level }}{% else %}<i class="bi bi-box-arrow-left"></i> abandonando{% endif %}</span>{% if names %}<span>{{ c.game_account.name }}</span>{% endif %}</p>
+    </div>
+    {% endfor %}
+  </div>{% endif %}
+  {% if h.raids %}<div class="hl-list">
+    <div class="hl-row hl-head"><span>Saiu</span><span>Alvo</span><span>{% if names %}Conta · m{% else %}M{% endif %}otivo</span><span class="hl-num">Na lista</span><span class="hl-end">Trouxe</span></div>
+    {% for r in h.raids %}{% include "piracy/partials/hunt_raid.html" %}{% endfor %}
+    {% if h.more %}<details class="hl-more"><summary>Mais {{ h.more|length }}</summary>{% for r in h.more %}{% include "piracy/partials/hunt_raid.html" %}{% endfor %}</details>{% endif %}
+  </div>{% endif %}
+</div>

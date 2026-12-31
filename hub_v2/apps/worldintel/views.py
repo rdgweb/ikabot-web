@@ -899,7 +899,11 @@ class WorldTargetsView(WorldIntelBaseView):
                         "tab": tab, "only_ignored": only_ignored, "hide_raided": hide_raided, "back": back.urlencode(),
                         "trip_options": (1, 2, 3, 4, 6, 8, 12, 24)})
         elif view == "pirate":
+            from apps.piracy.hunt import panel
+            from apps.piracy.ranking import board
             ctx["piracy"] = piracy_overview(organization, server_id)
+            ctx["piracy"]["rank"] = board(organization, server_id, dump, self.request.GET.get("day") or "")
+            ctx["piracy"]["hunt"] = panel(organization, server_id, ctx["piracy"]["rank"], dump)
         else:
             ctx["multi_marks"] = list(marks_of(organization, server_id, PlayerMark.KIND_MULTI))
             ctx["suggestions"] = suggestions(dump, organization)

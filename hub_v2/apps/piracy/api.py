@@ -1,5 +1,6 @@
 """Agent API of the month's plan (N-211): what the Pirate Fortress job of an account does for the plan now, and how
 the raid went."""
+from django.core.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -7,7 +8,7 @@ from apps.accounts.models import GameAccount
 from core.auth.backends import AgentTokenAuthentication
 from core.auth.permissions import IsAgent
 
-from . import services
+from . import hunt, services
 from .models import PiracyRoute
 
 
@@ -50,3 +51,27 @@ class RouteReportView(APIView):
             seconds = 0
         services.report(route, status, str(request.data.get("message") or ""), seconds=seconds)
         return Response({"ok": True, "status": route.status})
+
+
+class StepView(APIView):
+    """POST /api/agent/piracy/step/ — N-441: {"game_account_id", "job_id", "state": {...}} -> the place wanted in the
+    ranking, how many points to convert, the raid and the colonies' orders; with "report": what was done, recorded."""
+
+    authentication_classes = [AgentTokenAuthentication]
+    permission_classes = [IsAgent]
+
+    def post(self, request):
+        from apps.jobs.models import Job
+
+        try:
+            ga = (GameAccount._base_manager.select_related("account__organization")
+                  .filter(pk=request.data.get("game_account_id") or None, account__node_id=request.agent_node_id).first())
+            job = Job._base_manager.filter(pk=request.data.get("job_id") or None, game_account=ga, action_code=17).first() if ga else None
+        except (ValidationError, ValueError):
+            ga = job = None
+        if ga is None or job is None or ga.account.organization is None:
+            return Response({"error": "account or job not found"}, status=404)
+        told, state = request.data.get("report"), request.data.get("state")
+        if isinstance(told, dict):
+            return Response(hunt.report(ga, told))
+        return Response(hunt.step(ga, job, state if isinstance(state, dict) else {}))

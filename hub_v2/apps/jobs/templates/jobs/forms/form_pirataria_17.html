@@ -16,18 +16,10 @@
         nightMissionLevel: 13, nightStartHour: 22, nightEndHour: 8,
         maxRandomWait: 0,
         convertMode: 'all', convertPercent: 100, convertThreshold: 500,
-        enableTargetedCycle: false,
-        targetedIntervalDays: 7,
-        targetedAfterHour: 16,
-        targetRequireLowerTotalScore: false,
-        targetRequireLowerGeneralScore: false,
-        targetMaxScoreGap: 5,
-        targetedMaxActiveFoundations: 1,
-        targetRequireEtaEfficiency: true,
-        targetedCompareMissionLevel: 17,
-        targetedConvertMode: 'all',
-        targetedConvertPercent: 100,
-        finalPhaseEnabled: false, finalPhaseHours: 72, finalPhaseMissionLevel: 0,
+        placeControl: false, placeGoal: 0,
+        huntEnabled: false, huntDirect: true, huntColonies: 1, huntLevel: 2,
+        huntMinPoints: 15000, huntCrew: 1800, huntNewHours: 2, huntSteadyHours: 12, huntTravelHours: 12,
+        finalPhaseEnabled: false, finalPhaseHours: 72, finalPhaseMissionLevel: 0, finalPhasePercent: 0,
         rankingLeftSeconds: 0,
         convertOptions: [
           {val: 'never',     icon: 'bi-slash-circle',   label: 'Nunca converter',                  desc: 'Acumula os pontos sem converter.'},
@@ -35,18 +27,11 @@
           {val: 'percent',   icon: 'bi-percent',        label: 'Converter X% dos pontos',          desc: 'Converte uma porcentagem dos pontos acumulados.'},
           {val: 'threshold', icon: 'bi-bar-chart-fill', label: 'Converter ao atingir mínimo',      desc: 'Só converte quando atingir o mínimo configurado.'}
         ],
-        targetedConvertOptions: [
-          {val: 'all',     icon: 'bi-arrow-repeat', label: 'Converter tudo',      desc: 'Converte todo o ganho do assalto especial antes de abandonar.'},
-          {val: 'percent', icon: 'bi-percent',      label: 'Converter percentual', desc: 'Converte só uma parte do ganho do assalto especial.'},
-          {val: 'never',   icon: 'bi-slash-circle', label: 'Não converter',        desc: 'Abandona a colônia sem converter o ganho do assalto especial.'}
-        ],
         init(cityId, missionLevel, scheduleByTime, dayMissionLevel, dayStartHour, dayEndHour,
              nightMissionLevel, nightStartHour, nightEndHour, maxRandomWait,
              convertMode, convertPercent, convertThreshold,
-             enableTargetedCycle, targetedIntervalDays, targetedAfterHour,
-             targetRequireLowerTotalScore, targetRequireLowerGeneralScore, targetMaxScoreGap,
-             targetedMaxActiveFoundations, targetRequireEtaEfficiency, targetedCompareMissionLevel,
-             targetedConvertMode, targetedConvertPercent, finalPhaseEnabled, finalPhaseHours, finalPhaseMissionLevel) {
+             finalPhaseEnabled, finalPhaseHours, finalPhaseMissionLevel, extra) {
+          Object.assign(this, extra);
           this.cities = JSON.parse(document.getElementById('piracy-cities-data')?.textContent || '[]');
           this.missions = JSON.parse(document.getElementById('piracy-missions-data')?.textContent || '[]');
           this.selectedMissionLevel = parseInt(missionLevel) || 7;
@@ -61,17 +46,6 @@
           this.convertMode = convertMode || 'all';
           this.convertPercent = parseInt(convertPercent) || 100;
           this.convertThreshold = parseInt(convertThreshold) || 500;
-          this.enableTargetedCycle = !!enableTargetedCycle;
-          this.targetedIntervalDays = parseInt(targetedIntervalDays) || 7;
-          this.targetedAfterHour = parseInt(targetedAfterHour) || 16;
-          this.targetRequireLowerTotalScore = !!targetRequireLowerTotalScore;
-          this.targetRequireLowerGeneralScore = !!targetRequireLowerGeneralScore;
-          this.targetMaxScoreGap = parseInt(targetMaxScoreGap) || 5;
-          this.targetedMaxActiveFoundations = parseInt(targetedMaxActiveFoundations) || 1;
-          this.targetRequireEtaEfficiency = targetRequireEtaEfficiency !== false;
-          this.targetedCompareMissionLevel = parseInt(targetedCompareMissionLevel) || 17;
-          this.targetedConvertMode = targetedConvertMode || 'all';
-          this.targetedConvertPercent = parseInt(targetedConvertPercent) || 100;
           this.finalPhaseEnabled = !!finalPhaseEnabled;
           this.finalPhaseHours = parseInt(finalPhaseHours) || 72;
           this.finalPhaseMissionLevel = parseInt(finalPhaseMissionLevel) || 0;
@@ -91,6 +65,10 @@
         selectDayMission(level) { this.dayMissionLevel = level; },
         selectNightMission(level) { this.nightMissionLevel = level; },
         setConvertMode(val) { this.convertMode = val; },
+        toggleHunt() { this.huntEnabled = !this.huntEnabled; if (this.huntEnabled) this.placeControl = true; },
+        inSight(n) { return this.placeGoal > 0 && n >= this.placeGoal - 4 && n <= this.placeGoal + 5; },
+        finalText() { return this.finalPhasePercent >= 100 ? 'Converter tudo' : this.finalPhasePercent > 0 ? 'Converter ' + this.finalPhasePercent + '% e guardar o resto' : 'Guardar todos os pontos'; },
+        beforeText() { return this.placeControl ? 'Converter o que passa do lugar' : (this.convertOptions.find(o => o.val === this.convertMode) || {}).label; },
         hoursLabel(h) { h = Math.round(h); return h >= 48 && h % 24 === 0 ? (h / 24) + ' dias' : h + ' h'; },
         rankingLeftLabel() {
           const s = this.rankingLeftSeconds; if (!s) return '';
@@ -123,20 +101,16 @@
            '{{ form.convert_mode.value|default:'all'|escapejs }}',
            {{ form.convert_percent.value|default:100 }},
            {{ form.convert_threshold.value|default:500 }},
-           {{ request.POST.enable_targeted_cycle|yesno:'true,false,false' }},
-           {{ request.POST.targeted_interval_days|default:7 }},
-           {{ request.POST.targeted_after_hour|default:16 }},
-           {{ request.POST.target_require_lower_total_score|yesno:'true,false,false' }},
-           {{ request.POST.target_require_lower_general_score|yesno:'true,false,false' }},
-           {{ request.POST.target_max_score_gap|default:5 }},
-           {{ request.POST.targeted_max_active_foundations|default:1 }},
-           {{ request.POST.target_require_eta_efficiency|default:'true'|yesno:'true,false,false' }},
-           {{ request.POST.targeted_compare_mission_level|default:17 }},
-           '{{ request.POST.targeted_convert_mode|default:'all'|escapejs }}',
-           {{ request.POST.targeted_convert_percent|default:100 }},
            {{ form.final_phase_enabled.value|yesno:'true,false,false' }},
            {{ form.final_phase_hours.value|default:72 }},
-           {{ form.final_phase_mission_level.value|default:0 }})">
+           {{ form.final_phase_mission_level.value|default:0 }}, {
+             finalPhasePercent: {{ form.final_phase_convert_percent.value|default:0 }},
+             placeControl: {{ form.place_control.value|yesno:'true,false,false' }}, placeGoal: {{ form.place_goal.value|default:0 }},
+             huntEnabled: {{ form.hunt_enabled.value|yesno:'true,false,false' }}, huntDirect: {{ form.hunt_direct.value|yesno:'true,false,true' }},
+             huntColonies: {{ form.hunt_colonies.value|default:0 }}, huntLevel: {{ form.hunt_fortress_level.value|default:2 }},
+             huntMinPoints: {{ form.hunt_min_points.value|default:15000 }}, huntCrew: {{ form.hunt_crew.value|default:0 }},
+             huntNewHours: {{ form.hunt_new_hours.value|default:2 }}, huntSteadyHours: {{ form.hunt_steady_hours.value|default:12 }},
+             huntTravelHours: {{ form.hunt_travel_hours.value|default:12 }} })">
 
       <input type="hidden" name="{{ form.city_id.html_name }}" x-model="selectedCityId">
       <input type="hidden" name="{{ form.mission_level.html_name }}" :value="selectedMissionLevel">
@@ -151,20 +125,16 @@
       <input type="hidden" name="{{ form.convert_mode.html_name }}" :value="convertMode">
       <input type="hidden" name="{{ form.convert_percent.html_name }}" :value="convertPercent">
       <input type="hidden" name="{{ form.convert_threshold.html_name }}" :value="convertThreshold">
-      <input type="hidden" name="enable_targeted_cycle" :value="enableTargetedCycle ? 'true' : 'false'">
-      <input type="hidden" name="targeted_interval_days" :value="targetedIntervalDays">
-      <input type="hidden" name="targeted_after_hour" :value="targetedAfterHour">
-      <input type="hidden" name="target_require_lower_total_score" :value="targetRequireLowerTotalScore ? 'true' : 'false'">
-      <input type="hidden" name="target_require_lower_general_score" :value="targetRequireLowerGeneralScore ? 'true' : 'false'">
-      <input type="hidden" name="target_max_score_gap" :value="targetMaxScoreGap">
-      <input type="hidden" name="targeted_max_active_foundations" :value="targetedMaxActiveFoundations">
-      <input type="hidden" name="target_require_eta_efficiency" :value="targetRequireEtaEfficiency ? 'true' : 'false'">
-      <input type="hidden" name="targeted_compare_mission_level" :value="targetedCompareMissionLevel">
-      <input type="hidden" name="targeted_convert_mode" :value="targetedConvertMode">
-      <input type="hidden" name="targeted_convert_percent" :value="targetedConvertPercent">
       <input type="hidden" name="{{ form.final_phase_enabled.html_name }}" :value="finalPhaseEnabled ? 'true' : 'false'">
       <input type="hidden" name="{{ form.final_phase_hours.html_name }}" :value="finalPhaseHours">
       <input type="hidden" name="{{ form.final_phase_mission_level.html_name }}" :value="finalPhaseMissionLevel">
+      <input type="hidden" name="{{ form.final_phase_convert_percent.html_name }}" :value="finalPhasePercent">
+      <input type="hidden" name="{{ form.place_control.html_name }}" :value="placeControl ? 'true' : 'false'">
+      <input type="hidden" name="{{ form.place_goal.html_name }}" :value="placeGoal">
+      <input type="hidden" name="{{ form.hunt_enabled.html_name }}" :value="huntEnabled ? 'true' : 'false'">
+      <input type="hidden" name="{{ form.hunt_direct.html_name }}" :value="huntDirect ? 'true' : 'false'">
+      <input type="hidden" name="{{ form.hunt_colonies.html_name }}" :value="huntColonies">
+      <input type="hidden" name="{{ form.hunt_fortress_level.html_name }}" :value="huntLevel">
 
       {# Cidade — padrão de cards do sistema #}
       <div class="card !p-4">
@@ -335,7 +305,8 @@
       {# Conversão de pontos #}
       <div class="card !p-4">
         <label class="form-label text-xs mb-2 block"><i class="bi bi-arrow-repeat text-sea mr-1"></i>Converter pontos de captura em tripulação?</label>
-        <div class="space-y-1.5">
+        <div x-show="placeControl" class="pz-note"><i class="bi bi-list-ol text-sea"></i> Só o que passa do lugar no ranking</div>
+        <div x-show="!placeControl" class="space-y-1.5">
           <template x-for="opt in convertOptions" :key="opt.val">
             <label class="flex items-center gap-3 rounded-lg border px-3 py-2 cursor-pointer transition-all"
                    :class="convertMode === opt.val ? 'border-[var(--ik-sea)] bg-[rgba(79,134,185,0.05)]' : 'border-[var(--ik-line)] hover:border-[var(--ik-sea)]/40'"
@@ -355,12 +326,12 @@
             </label>
           </template>
         </div>
-        <div x-show="convertMode === 'percent'" class="mt-2 flex items-center gap-2">
+        <div x-show="!placeControl && convertMode === 'percent'" class="mt-2 flex items-center gap-2">
           <label class="text-xs font-semibold text-ink flex-shrink-0">Percentual:</label>
           <input type="number" min="1" max="100" x-model.number="convertPercent" class="form-input !py-1 !text-xs w-20" placeholder="100">
           <span class="text-xs text-muted">% dos pontos acumulados</span>
         </div>
-        <div x-show="convertMode === 'threshold'" class="mt-2 flex items-center gap-2">
+        <div x-show="!placeControl && convertMode === 'threshold'" class="mt-2 flex items-center gap-2">
           <label class="text-xs font-semibold text-ink flex-shrink-0">Mínimo de pontos:</label>
           <input type="number" min="1" x-model.number="convertThreshold" class="form-input !py-1 !text-xs w-28" placeholder="500">
         </div>
@@ -372,7 +343,6 @@
           <div>
             <label class="form-label text-xs block"><i class="bi bi-hourglass-split text-sea mr-1"></i>Fase final do ranking</label>
             <div class="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-muted">
-              <span><i class="bi bi-piggy-bank"></i> acumula pontos de captura</span>
               <span x-show="rankingLeftSeconds" class="inline-flex items-center gap-1 rounded-full px-2 py-0.5" style="background: var(--b-4f86b9-100, rgba(79,134,185,0.10)); color: var(--ik-sea);">
                 <i class="bi bi-flag-fill text-[9px]"></i> ranking vira em <b x-text="rankingLeftLabel()"></b>
               </span>
@@ -407,11 +377,20 @@
           <div class="grid gap-2" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));">
             <div class="rounded-xl border px-3 py-2" style="border-color: var(--ik-line);">
               <div class="text-[10px] uppercase tracking-wide text-muted">Antes</div>
-              <div class="text-xs font-semibold text-ink mt-0.5"><i class="bi bi-people-fill text-sea"></i> <span x-text="(convertOptions.find(o => o.val === convertMode) || {}).label"></span></div>
+              <div class="text-xs font-semibold text-ink mt-0.5"><i class="bi bi-people-fill text-sea"></i> <span x-text="beforeText()"></span></div>
             </div>
             <div class="rounded-xl border px-3 py-2" style="border-color: var(--l-c99c4e-550, rgba(201,156,78,0.55)); background: var(--b-c99c4e-70, rgba(201,156,78,0.07));">
               <div class="text-[10px] uppercase tracking-wide text-muted">Fase final <span x-show="rankingLeftSeconds" x-text="'· ' + finalStartsLabel()"></span></div>
-              <div class="text-xs font-semibold text-ink mt-0.5"><i class="bi bi-piggy-bank-fill" style="color: var(--ik-gold-dark);"></i> Acumular pontos</div>
+              <div class="text-xs font-semibold text-ink mt-0.5"><i class="bi bi-piggy-bank-fill" style="color: var(--ik-gold-dark);"></i> <span x-text="finalText()"></span></div>
+            </div>
+          </div>
+          <div>
+            <label class="form-label text-[11px] mb-1 block">Converter dos pontos guardados</label>
+            <div class="pz-seg" role="group" aria-label="Parte dos pontos a converter na fase final">
+              <template x-for="p in [0, 25, 50, 75, 100]" :key="'fc-' + p">
+                <button type="button" :aria-pressed="finalPhasePercent === p" @click="finalPhasePercent = p"><b x-text="p === 0 ? 'Nada' : p === 100 ? 'Tudo' : p + '%'"></b></button>
+              </template>
+              <label class="pz-own"><input type="number" min="0" max="100" x-model.number="finalPhasePercent" aria-label="Outra porcentagem"><span>%</span></label>
             </div>
           </div>
           <div>
@@ -427,134 +406,98 @@
         </div>
       </div>
 
+      {# N-441: lugar no ranking #}
       <div class="card !p-4 space-y-3">
         <div class="flex items-center justify-between gap-3">
-          <div>
-            <label class="form-label text-xs block"><i class="bi bi-bullseye text-sea mr-1"></i>Ciclo especial por ranking</label>
-            <p class="text-[10px] text-muted mt-1">Prepara o fluxo de colonizar perto do alvo, atacar e abandonar a colônia depois.</p>
-          </div>
-          <button type="button" role="switch" :aria-checked="enableTargetedCycle"
+          <label class="form-label text-xs block"><i class="bi bi-list-ol text-sea mr-1"></i>Lugar no ranking</label>
+          <button type="button" role="switch" :aria-checked="placeControl"
                   class="flex items-center gap-2 select-none text-xs text-muted"
-                  @click="enableTargetedCycle = !enableTargetedCycle">
-            <span :class="enableTargetedCycle ? 'text-ink font-semibold' : ''">Ativo</span>
+                  @click="placeControl = !placeControl">
+            <span :class="placeControl ? 'text-ink font-semibold' : ''">Ativo</span>
             <span class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out"
-                  :class="enableTargetedCycle ? 'bg-[var(--ik-sea)]' : 'bg-gray-300'">
+                  :class="placeControl ? 'bg-[var(--ik-sea)]' : 'bg-gray-300'">
               <span class="pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow ring-0 transition-transform duration-200 ease-in-out"
-                    :style="enableTargetedCycle ? 'transform:translateX(20px)' : 'transform:translateX(0)'"></span>
+                    :style="placeControl ? 'transform:translateX(20px)' : 'transform:translateX(0)'"></span>
             </span>
           </button>
         </div>
-
-        <div x-show="enableTargetedCycle" class="grid gap-3 md:grid-cols-3">
-          <div>
-            <label class="form-label text-[11px] mb-1 block">A cada X dias</label>
-            <input type="number" min="1" max="90" x-model.number="targetedIntervalDays" class="form-input !py-1.5 !text-xs w-full">
-          </div>
-          <div>
-            <label class="form-label text-[11px] mb-1 block">Depois das</label>
-            <input type="number" min="0" max="23" x-model.number="targetedAfterHour" class="form-input !py-1.5 !text-xs w-full">
-          </div>
-          <div>
-            <label class="form-label text-[11px] mb-1 block">Distância no ranking</label>
-            <input type="number" min="1" max="25" x-model.number="targetMaxScoreGap" class="form-input !py-1.5 !text-xs w-full">
-          </div>
-          <div>
-            <label class="form-label text-[11px] mb-1 block">Fundações simultâneas</label>
-            <input type="number" min="1" max="5" x-model.number="targetedMaxActiveFoundations" class="form-input !py-1.5 !text-xs w-full">
-          </div>
-          <div>
-            <label class="form-label text-[11px] mb-1 block">Comparar com missão</label>
-            <select x-model.number="targetedCompareMissionLevel" class="form-select !py-1.5 !text-xs w-full">
-              <template x-for="mission in missions" :key="'cmp-' + mission.buildingLevel">
-                <option :value="mission.buildingLevel" x-text="'Nv ' + mission.buildingLevel + ' · ' + mission.durationLabel + ' · ' + mission.capturePoints + ' pts'"></option>
-              </template>
-            </select>
-          </div>
-        </div>
-
-        <div x-show="enableTargetedCycle" class="grid gap-2 md:grid-cols-2">
-          <label class="flex items-center gap-2 rounded-lg border px-3 py-2 cursor-pointer transition-all"
-                 :class="targetRequireLowerTotalScore ? 'border-[var(--ik-sea)] bg-[rgba(79,134,185,0.05)]' : 'border-[var(--ik-line)]'">
-            <input type="checkbox" class="sr-only" x-model="targetRequireLowerTotalScore">
-            <span class="inline-flex h-4 w-4 items-center justify-center rounded border"
-                  :class="targetRequireLowerTotalScore ? 'border-[var(--ik-sea)] bg-[var(--ik-sea)] text-white' : 'border-[var(--ik-line)] text-transparent'">
-              <i class="bi bi-check text-[10px]"></i>
-            </span>
-            <span class="text-xs text-ink">Somente alvos com menos pontos gerais</span>
-          </label>
-          <label class="flex items-center gap-2 rounded-lg border px-3 py-2 cursor-pointer transition-all"
-                 :class="targetRequireLowerGeneralScore ? 'border-[var(--ik-sea)] bg-[rgba(79,134,185,0.05)]' : 'border-[var(--ik-line)]'">
-            <input type="checkbox" class="sr-only" x-model="targetRequireLowerGeneralScore">
-            <span class="inline-flex h-4 w-4 items-center justify-center rounded border"
-                  :class="targetRequireLowerGeneralScore ? 'border-[var(--ik-sea)] bg-[var(--ik-sea)] text-white' : 'border-[var(--ik-line)] text-transparent'">
-              <i class="bi bi-check text-[10px]"></i>
-            </span>
-            <span class="text-xs text-ink">Somente alvos com menos pontos de generais</span>
-          </label>
-          <label class="flex items-center gap-2 rounded-lg border px-3 py-2 cursor-pointer transition-all md:col-span-2"
-                 :class="targetRequireEtaEfficiency ? 'border-[var(--ik-sea)] bg-[rgba(79,134,185,0.05)]' : 'border-[var(--ik-line)]'">
-            <input type="checkbox" class="sr-only" x-model="targetRequireEtaEfficiency">
-            <span class="inline-flex h-4 w-4 items-center justify-center rounded border"
-                  :class="targetRequireEtaEfficiency ? 'border-[var(--ik-sea)] bg-[var(--ik-sea)] text-white' : 'border-[var(--ik-line)] text-transparent'">
-              <i class="bi bi-check text-[10px]"></i>
-            </span>
-            <span class="text-xs text-ink">Só iniciar se a colônia for mais rápida que a missão de referência, ou se o ganho compensar essa missão</span>
-          </label>
-        </div>
-
-        <div x-show="enableTargetedCycle" class="rounded-[16px] border px-3 py-3"
-             style="border-color: var(--l-4f86b9-180, rgba(79,134,185,0.18)); background: linear-gradient(180deg, var(--b-4f86b9-60, rgba(79,134,185,0.06)), var(--b-ffffff-920, rgba(255,255,255,0.92)));">
-          <div class="text-xs font-semibold text-ink mb-2">Conversão do ganho do assalto especial</div>
-          <div class="space-y-1.5">
-            <template x-for="opt in targetedConvertOptions" :key="'tc-' + opt.val">
-              <label class="flex items-center gap-3 rounded-lg border px-3 py-2 cursor-pointer transition-all"
-                     :class="targetedConvertMode === opt.val ? 'border-[var(--ik-sea)] bg-[rgba(79,134,185,0.05)]' : 'border-[var(--ik-line)] hover:border-[var(--ik-sea)]/40'"
-                     @click.prevent="targetedConvertMode = opt.val">
-                <div class="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0"
-                     :class="targetedConvertMode === opt.val ? 'bg-[var(--ik-sea)] text-white' : 'bg-[var(--ik-sand)] text-muted'">
-                  <i class="bi text-[10px]" :class="opt.icon"></i>
-                </div>
-                <div class="min-w-0 flex-1">
-                  <div class="text-xs font-semibold text-ink" x-text="opt.label"></div>
-                  <div class="text-[10px] text-muted" x-text="opt.desc"></div>
-                </div>
-              </label>
+        <div x-show="placeControl" class="space-y-2">
+          <div class="pz-seg" role="group" aria-label="Lugar no ranking">
+            <button type="button" :aria-pressed="placeGoal === 0" @click="placeGoal = 0"><b>Automático</b><small>espalha as contas</small></button>
+            <template x-for="g in [5, 15, 25, 35, 45]" :key="'g-' + g">
+              <button type="button" :aria-pressed="placeGoal === g" @click="placeGoal = g"><b x-text="g + 'º'"></b><small x-text="'vê ' + (g - 4) + ' a ' + (g + 5)"></small></button>
             </template>
           </div>
-          <div x-show="targetedConvertMode === 'percent'" class="mt-2 flex items-center gap-2">
-            <label class="text-xs font-semibold text-ink flex-shrink-0">Percentual:</label>
-            <input type="number" min="1" max="100" x-model.number="targetedConvertPercent" class="form-input !py-1 !text-xs w-20" placeholder="100">
-            <span class="text-xs text-muted">% do ganho do assalto especial</span>
-          </div>
+          <div class="pz-strip" aria-hidden="true"><template x-for="n in 50" :key="'s-' + n"><i :class="n === placeGoal ? 'me' : inSight(n) ? 'on' : ''"></i></template></div>
         </div>
+      </div>
 
-        <div class="rounded-[16px] border px-3 py-3" style="border-color: var(--l-4f86b9-180, rgba(79,134,185,0.18)); background: linear-gradient(180deg, var(--b-4f86b9-60, rgba(79,134,185,0.06)), var(--b-ffffff-920, rgba(255,255,255,0.92)));">
-          <div class="flex items-center justify-between gap-2">
-            <div class="text-xs font-semibold text-ink">Ranking salvo da fortaleza</div>
-            {% if piracy_highscore_preview.updated_at %}
-            <div class="text-[10px] text-muted">ranking recente</div>
-            {% endif %}
-          </div>
-          {% if piracy_highscore_preview.entries %}
-          <div class="mt-2 flex gap-2 overflow-x-auto pb-1">
-            {% for entry in piracy_highscore_preview.entries|slice:":9" %}
-            <div class="min-w-[150px] rounded-xl border px-2.5 py-2"
-                 style="border-color: var(--l-4f86b9-120, rgba(79,134,185,0.12)); background: var(--b-ffffff-780, rgba(255,255,255,0.78));">
-              <div class="flex items-center justify-between gap-2">
-                <div class="text-[11px] font-semibold text-ink">#{{ entry.place }}</div>
-                <div class="text-[10px] font-bold" style="color: var(--ik-sea);">{{ entry.score }}</div>
+      {# N-441: ciclo especial de roubo #}
+      <div class="card !p-4 space-y-3">
+        <div class="flex items-center justify-between gap-3">
+          <label class="form-label text-xs block"><i class="bi bi-bullseye text-sea mr-1"></i>Ciclo especial de roubo</label>
+          <button type="button" role="switch" :aria-checked="huntEnabled"
+                  class="flex items-center gap-2 select-none text-xs text-muted"
+                  @click="toggleHunt()">
+            <span :class="huntEnabled ? 'text-ink font-semibold' : ''">Ativo</span>
+            <span class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out"
+                  :class="huntEnabled ? 'bg-[var(--ik-sea)]' : 'bg-gray-300'">
+              <span class="pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow ring-0 transition-transform duration-200 ease-in-out"
+                    :style="huntEnabled ? 'transform:translateX(20px)' : 'transform:translateX(0)'"></span>
+            </span>
+          </button>
+        </div>
+        <div x-show="huntEnabled" class="space-y-3">
+          <div class="pz-from">
+            <button type="button" class="pz-src" role="switch" :aria-checked="huntDirect" :aria-pressed="huntDirect" @click="huntDirect = !huntDirect">
+              <i class="bi bi-bank2"></i><span><b>Da fortaleza da cidade</b><small x-text="huntDirect ? 'alvos ao alcance' : 'desligado'"></small></span>
+            </button>
+            <div class="pz-src" :aria-pressed="huntColonies > 0">
+              <i class="bi bi-flag-fill"></i><span><b>De colônias temporárias</b><small x-text="huntColonies === 0 ? 'desligado' : huntColonies === 9 ? 'todas as vagas livres' : huntColonies + ' ao mesmo tempo'"></small></span>
+              <div class="pz-seg" role="group" aria-label="Colônias ao mesmo tempo">
+                <template x-for="n in [0, 1, 2, 3, 9]" :key="'hc-' + n"><button type="button" :aria-pressed="huntColonies === n" @click="huntColonies = n"><b x-text="n === 9 ? 'Todas' : n"></b></button></template>
               </div>
-              <div class="mt-1 truncate text-[11px] font-semibold text-ink">{{ entry.player_name }}</div>
-              <div class="text-[10px] text-muted">cidade {{ entry.target_city_id }}</div>
             </div>
-            {% endfor %}
           </div>
-          {% else %}
-          <div class="mt-2 text-[11px] text-muted">O runner vai registrar o ranking ao vivo na próxima leitura da fortaleza.</div>
-          {% endif %}
+          <div class="pz-nums">
+            <label class="pz-num"><span><i class="bi bi-gem"></i> Alvo a partir de</span>
+              <span class="pz-val"><input type="number" name="{{ form.hunt_min_points.html_name }}" min="1000" max="200000" step="1" x-model.number="huntMinPoints"><em>pontos</em></span></label>
+            <label class="pz-num"><span><i class="bi bi-people-fill"></i> Sair com</span>
+              <span class="pz-val"><input type="number" name="{{ form.hunt_crew.html_name }}" min="0" max="50000" step="1" x-model.number="huntCrew"><em>tripulação</em></span></label>
+            <div class="pz-num" x-show="huntColonies > 0"><span><i class="bi bi-building-up"></i> Fortaleza da colônia</span>
+              <div class="pz-seg" role="group" aria-label="Nível da fortaleza da colônia"><template x-for="n in [1, 2]" :key="'hl-' + n"><button type="button" :aria-pressed="huntLevel === n" @click="huntLevel = n"><b x-text="'nv ' + n"></b></button></template></div></div>
+          </div>
+          <div class="pz-nums">
+            <label class="pz-num"><span><i class="bi bi-eye"></i> Visto 1 vez: chegar em até</span>
+              <span class="pz-val"><input type="number" name="{{ form.hunt_new_hours.html_name }}" min="1" max="12" step="1" x-model.number="huntNewHours"><em>h da lista</em></span></label>
+            <label class="pz-num"><span><i class="bi bi-graph-up-arrow"></i> Vem juntando: chegar em até</span>
+              <span class="pz-val"><input type="number" name="{{ form.hunt_steady_hours.html_name }}" min="1" max="48" step="1" x-model.number="huntSteadyHours"><em>h da lista</em></span></label>
+            <label class="pz-num" :class="huntColonies > 0 ? '' : 'pz-dim'"><span><i class="bi bi-signpost-split"></i> Viagem da colônia até</span>
+              <span class="pz-val"><input type="number" name="{{ form.hunt_travel_hours.html_name }}" min="1" max="48" step="1" x-model.number="huntTravelHours"><em>h</em></span></label>
+          </div>
         </div>
       </div>
 
     </div>
+    <style>
+      .pz-note { padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--ik-line); font-size: 12px; font-weight: 600; color: var(--ik-ink); }
+      .pz-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+      .pz-seg button { flex: 1 1 auto; min-width: 46px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--ik-line); background: var(--ik-paper); text-align: center; line-height: 1.25; color: var(--ik-muted); }
+      .pz-seg button b { display: block; font-size: 12px; color: var(--ik-ink); } .pz-seg button small { font-size: 10px; white-space: nowrap; }
+      .pz-seg button[aria-pressed=true] { border-color: var(--ik-sea); box-shadow: 0 0 0 1px var(--ik-sea) inset; } .pz-seg button[aria-pressed=true] b { color: var(--ik-sea); }
+      .pz-own { display: flex; align-items: center; gap: 4px; padding: 0 10px; border: 1px solid var(--ik-line); border-radius: 10px; font-size: 12px; color: var(--ik-muted); }
+      .pz-own input { width: 44px; border: 0; background: transparent; text-align: right; font-size: 12px; font-weight: 700; color: var(--ik-ink); padding: 5px 0; }
+      .pz-strip { display: grid; grid-template-columns: repeat(50, minmax(0, 1fr)); gap: 2px; }
+      .pz-strip i { height: 14px; border-radius: 3px; background: var(--ik-line); opacity: .5; } .pz-strip i.on { background: var(--on-sea, var(--ik-sea)); opacity: .55; } .pz-strip i.me { background: var(--on-gold, var(--ik-gold)); opacity: 1; }
+      .pz-from, .pz-nums { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+      .pz-src { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--ik-line); background: var(--ik-paper); text-align: left; }
+      .pz-src > i { font-size: 17px; color: var(--ik-muted); } .pz-src > span { flex: 1; min-width: 130px; } .pz-src b { display: block; font-size: 12px; color: var(--ik-ink); } .pz-src small { font-size: 11px; color: var(--ik-muted); }
+      .pz-src[aria-pressed=true] { border-color: var(--ik-sea); } .pz-src[aria-pressed=true] > i { color: var(--ik-sea); }
+      .pz-src .pz-seg { flex: 1 1 100%; } .pz-src .pz-seg button { min-width: 38px; }
+      .pz-num { display: grid; gap: 5px; align-content: space-between; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--ik-line); font-size: 11px; color: var(--ik-muted); }
+      .pz-num > span:first-child i { color: var(--ik-sea); } .pz-dim { opacity: .45; }
+      .pz-val { display: flex; align-items: baseline; gap: 6px; } .pz-val em { font-style: normal; white-space: nowrap; }
+      .pz-val input { width: 78px; min-width: 0; padding: 2px 0; border: 0; border-bottom: 1px dashed var(--ik-line); background: transparent; font-size: 17px; font-weight: 700; color: var(--ik-ink); font-variant-numeric: tabular-nums; }
+      .pz-val input:focus, .pz-own input:focus { outline: none; border-bottom: 1px solid var(--ik-sea); }
+    </style>
     {% endif %}
-

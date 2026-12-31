@@ -175,7 +175,6 @@ def overview(server_id: str) -> dict:
             "read_at": datetime.fromtimestamp(read_at, tz=datetime_timezone.utc) if read_at else None,
             "crew_converted": inputs.get("total_crew_converted"), "missions": inputs.get("total_missions_started"),
             "final_phase": bool(inputs.get("piracy_final_phase_active")),
-            "special": (inputs.get("_targeted_phase") or ""), "special_target": inputs.get("_targeted_target_player_name") or "",
             "job": job, "pirates": pirates, "captchas": captchas.get(ga.pk, 0),
             "role": roles.get(ga.pk, ""),
         })

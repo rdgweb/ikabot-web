@@ -141,3 +141,109 @@ class PiracyRoute(UUIDTimestampModel):
     @property
     def target_name(self) -> str:
         return self.target.name if self.target_id else (self.outside.player_name if self.outside_id else "?")
+
+
+class PiracyRank(models.Model):
+    """N-441: one player in one daily list of the capture points ranking. Each account only sees the ten places around
+    its own, so the list of the day is what all the accounts of the organization saw, put together."""
+
+    objects = OrgScopedManager()
+
+    organization = models.ForeignKey("orgs.Organization", on_delete=models.CASCADE, related_name="piracy_ranks")
+    server_id = models.CharField(max_length=32)
+    list_at = models.DateTimeField()                 # when the game published the list (once a day)
+    round_ends = models.DateTimeField()              # when the points go back to zero
+    avatar_id = models.CharField(max_length=32)
+    player_name = models.CharField(max_length=128, blank=True, default="")
+    city_id = models.CharField(max_length=32, blank=True, default="")       # the town of the fortress
+    island_id = models.CharField(max_length=32, blank=True, default="")
+    place = models.PositiveIntegerField()
+    score = models.PositiveIntegerField()
+    read_by = models.ForeignKey("accounts.GameAccount", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    read_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ["-list_at", "place"]
+        constraints = [models.UniqueConstraint(fields=["organization", "server_id", "list_at", "avatar_id"],
+                                               name="piracy_rank_once")]
+        indexes = [models.Index(fields=["organization", "server_id", "round_ends"], name="piracy_rank_round_idx")]
+
+    def __str__(self):
+        return f"#{self.place} {self.player_name} ({self.list_at:%d/%m})"
+
+
+class PiracyColony(UUIDTimestampModel):
+    """N-441: a temporary colony of the special cycle, from the order to found it until it is abandoned."""
+
+    objects = OrgScopedManager()
+
+    SAILING, BUILDING, READY, LEAVING, DONE, FAILED = "sailing", "building", "ready", "leaving", "done", "failed"
+    STATUS_CHOICES = [(SAILING, "Navegando"), (BUILDING, "Construindo"), (READY, "Pronta"), (LEAVING, "Saindo"),
+                      (DONE, "Encerrada"), (FAILED, "Não saiu")]
+    OPEN = (SAILING, BUILDING, READY, LEAVING)
+
+    game_account = models.ForeignKey("accounts.GameAccount", on_delete=models.CASCADE, related_name="piracy_colonies")
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=SAILING, db_index=True)
+    avatar_id = models.CharField(max_length=32)                                  # whom it was founded for
+    player_name = models.CharField(max_length=128, blank=True, default="")
+    target_city_id = models.CharField(max_length=32, blank=True, default="")
+    target_island_id = models.CharField(max_length=32, blank=True, default="")
+    points = models.PositiveIntegerField(default=0)                              # what the ranking said when it was chosen
+    island_id = models.CharField(max_length=32, blank=True, default="")
+    position = models.PositiveSmallIntegerField(default=0)
+    x = models.PositiveSmallIntegerField(default=0)
+    y = models.PositiveSmallIntegerField(default=0)
+    known_towns = models.JSONField(default=list, blank=True)                     # the account's towns before it: never abandoned
+    town_id = models.CharField(max_length=32, blank=True, default="")
+    wanted_level = models.PositiveSmallIntegerField(default=1)
+    level = models.PositiveSmallIntegerField(default=0)
+    arrives_at = models.DateTimeField(null=True, blank=True)
+    next_at = models.DateTimeField(null=True, blank=True)                        # when there is something to look at again
+    moved_at = models.DateTimeField(null=True, blank=True)                       # the last time its fortress went up
+    ready_at = models.DateTimeField(null=True, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    message = models.CharField(max_length=255, blank=True, default="")
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.game_account_id} [{self.x}:{self.y}] {self.status}"
+
+
+class PiracyRaid(UUIDTimestampModel):
+    """N-441: one raid on a player of the ranking, from the fortress or from a temporary colony, and what it brought."""
+
+    objects = OrgScopedManager()
+
+    SENT, WON, LOST, REFUSED = "sent", "won", "lost", "refused"
+    STATUS_CHOICES = [(SENT, "No mar"), (WON, "Trouxe pontos"), (LOST, "Voltou vazio"), (REFUSED, "Não saiu")]
+
+    game_account = models.ForeignKey("accounts.GameAccount", on_delete=models.CASCADE, related_name="piracy_raids")
+    colony = models.ForeignKey(PiracyColony, on_delete=models.SET_NULL, null=True, blank=True, related_name="raids")
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=SENT, db_index=True)
+    avatar_id = models.CharField(max_length=32)
+    player_name = models.CharField(max_length=128, blank=True, default="")
+    city_id = models.CharField(max_length=32, blank=True, default="")
+    island_id = models.CharField(max_length=32, blank=True, default="")
+    points = models.PositiveIntegerField(default=0)                              # what the ranking said
+    list_at = models.DateTimeField(null=True, blank=True)                        # in which list
+    distance = models.FloatField(default=0)
+    reason = models.CharField(max_length=120, blank=True, default="")            # why this one
+    crew = models.PositiveIntegerField(default=0)
+    points_before = models.PositiveIntegerField(default=0)
+    converting = models.PositiveIntegerField(default=0)                          # points that leave while the raid is away
+    points_after = models.PositiveIntegerField(null=True, blank=True)
+    gained = models.IntegerField(null=True, blank=True)
+    code = models.SmallIntegerField(null=True, blank=True)                       # the mark of the fortress on the island screen
+    sent_at = models.DateTimeField()
+    lands_at = models.DateTimeField(null=True, blank=True)
+    back_at = models.DateTimeField(null=True, blank=True)
+    message = models.CharField(max_length=255, blank=True, default="")
+
+    class Meta:
+        ordering = ["-sent_at"]
+        indexes = [models.Index(fields=["game_account", "sent_at"], name="piracy_raid_account_idx")]
+
+    def __str__(self):
+        return f"{self.game_account_id} -> {self.player_name} ({self.status})"

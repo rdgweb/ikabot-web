@@ -1138,7 +1138,7 @@
       <div class="text-lg font-bold text-ink">{{ piracy_display.ranking_left_human }}</div>
       <div class="text-[10px] text-muted">{{ piracy_display.ranking_ends_at|date:"d/m H:i" }}</div>
       {% if piracy_display.final_phase_active %}
-      <div class="mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold" style="background: var(--b-c99c4e-180, rgba(201,156,78,.18)); color: var(--ik-gold-dark);"><i class="bi bi-piggy-bank-fill"></i> acumulando pontos</div>
+      <div class="mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold" style="background: var(--b-c99c4e-180, rgba(201,156,78,.18)); color: var(--ik-gold-dark);"><i class="bi bi-piggy-bank-fill"></i> {% if piracy_display.final_phase_percent >= 100 %}convertendo tudo{% elif piracy_display.final_phase_percent %}convertendo {{ piracy_display.final_phase_percent }}%{% else %}acumulando pontos{% endif %}</div>
       {% elif piracy_display.final_phase_enabled %}
       <div class="mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px]" style="background: var(--ik-sand-light); color: var(--ik-muted);"><i class="bi bi-hourglass-split"></i> fase final em {{ piracy_display.final_phase_in_human }}</div>
       {% endif %}
@@ -1159,7 +1159,7 @@
       {% endif %}
       <div class="mt-1.5 flex items-center gap-1 text-[10px] text-muted">
         <i class="bi bi-arrow-repeat"></i>
-        {% if piracy_display.plan %}<span>Plano do mês · {{ piracy_display.plan.role }}: {{ piracy_display.plan.text }}</span>{% else %}<span>{{ piracy_display.convert_mode_label }}{% if piracy_display.convert_mode_label == "Converter percentual" %} · {{ piracy_display.convert_percent }}%{% elif piracy_display.convert_mode_label == "Converter por limite" %} · {{ piracy_display.convert_threshold|intcomma }} pts{% endif %}</span>{% endif %}
+        {% if piracy_display.plan %}<span>Plano do mês · {{ piracy_display.plan.role }}: {{ piracy_display.plan.text }}</span>{% else %}{% if piracy_display.hunt.place %}<span>Converte o que passa do {{ piracy_display.hunt.place.goal }}º lugar</span>{% else %}<span>{{ piracy_display.convert_mode_label }}{% if piracy_display.convert_mode_label == "Converter percentual" %} · {{ piracy_display.convert_percent }}%{% elif piracy_display.convert_mode_label == "Converter por limite" %} · {{ piracy_display.convert_threshold|intcomma }} pts{% endif %}</span>{% endif %}{% endif %}
       </div>
     </div>
   </div>
@@ -1198,60 +1198,29 @@
       {% endfor %}
     </div>
   </div>
+  {% endif %}
 
-  {# ── Ciclo especial ── #}
-  {% if piracy_display.enable_targeted_cycle or piracy_display.highscore_self.place %}
-  <div class="rounded-xl border border-[var(--ik-line)] px-3 py-3" style="border-color: var(--l-4f86b9-220, rgba(79,134,185,0.22)); background: linear-gradient(180deg, var(--b-4f86b9-40, rgba(79,134,185,0.04)), transparent);">
-    <div class="flex items-start justify-between gap-4">
-      {# Sua posição #}
-      {% if piracy_display.highscore_self.place or piracy_display.highscore_self.score %}
-      <div class="flex-shrink-0">
-        <div class="text-[10px] uppercase tracking-wide text-muted mb-1">Sua posição</div>
-        <div class="flex items-baseline gap-2">
-          <span class="text-xl font-bold text-ink">#{{ piracy_display.highscore_self.place|default:"—" }}</span>
-          <span class="text-sm font-bold" style="color:var(--ik-sea);">{{ piracy_display.highscore_self.score|default:0|intcomma }}</span>
-          <span class="text-[10px] text-muted">pts</span>
-        </div>
-        {% if piracy_display.highscore_self.player_name %}
-        <div class="text-[11px] text-muted mt-0.5">{{ piracy_display.highscore_self.player_name }}</div>
-        {% endif %}
+  {# ── N-441: lugar no ranking e ciclo especial ── #}
+  {% with h=piracy_display.hunt %}{% if h.place or h.show %}
+  <div class="rounded-xl border border-[var(--ik-line)] px-3 py-3" style="display: grid; gap: 12px;">
+    {% if h.place %}
+    <div style="display: grid; gap: 6px;">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 text-xs text-muted">
+        <span><i class="bi bi-list-ol text-sea"></i> Lugar no ranking <b class="text-ink" style="font-size: 15px;">{{ h.place.goal }}º</b> · vê do {{ h.place.from }}º ao {{ h.place.to }}º</span>
+        <span>{% if h.place.state == 'climb' %}{% if h.place.want %}faltam <b class="text-ink">{{ h.place.missing|intcomma }}</b> de {{ h.place.want|intcomma }}{% else %}subindo{% endif %}{% elif h.place.state == 'above' %}<b class="text-ink">{{ h.place.over|intcomma }}</b> a mais vira tripulação{% else %}<b class="text-ink">no lugar</b> · {{ h.place.points|intcomma }} de {{ h.place.want|intcomma }}{% endif %}</span>
       </div>
-      {% endif %}
-
-      {# Config do ciclo especial #}
-      {% if piracy_display.enable_targeted_cycle %}
-      <div class="flex-1 min-w-0">
-        <div class="text-[10px] uppercase tracking-wide text-muted mb-2">Ciclo especial ativo</div>
-        <div class="flex flex-wrap gap-2">
-          <span class="inline-flex items-center gap-1 rounded-full border border-[var(--ik-line)] bg-white px-2.5 py-1 text-[10px] text-ink">
-            <i class="bi bi-calendar-event text-[9px] text-muted"></i>
-            {{ piracy_display.targeted_interval_days }}d após {{ piracy_display.targeted_after_hour }}h
-          </span>
-          <span class="inline-flex items-center gap-1 rounded-full border border-[var(--ik-line)] bg-white px-2.5 py-1 text-[10px] text-ink">
-            <i class="bi bi-arrows-angle-expand text-[9px] text-muted"></i>
-            gap máx. {{ piracy_display.target_max_score_gap }}
-          </span>
-          <span class="inline-flex items-center gap-1 rounded-full border border-[var(--ik-line)] bg-white px-2.5 py-1 text-[10px] text-ink">
-            <i class="bi bi-diagram-3 text-[9px] text-muted"></i>
-            {{ piracy_display.targeted_max_active_foundations }} fundação{% if piracy_display.targeted_max_active_foundations != 1 %}ões{% endif %}
-          </span>
-          {% if piracy_display.target_require_lower_total_score or piracy_display.target_require_lower_general_score %}
-          <span class="inline-flex items-center gap-1 rounded-full border border-[var(--ik-line)] bg-white px-2.5 py-1 text-[10px] text-ink">
-            <i class="bi bi-funnel text-[9px] text-muted"></i>
-            {% if piracy_display.target_require_lower_total_score %}gerais{% endif %}{% if piracy_display.target_require_lower_total_score and piracy_display.target_require_lower_general_score %} + {% endif %}{% if piracy_display.target_require_lower_general_score %}generais{% endif %}
-          </span>
-          {% endif %}
-        </div>
-      </div>
-      {% else %}
-      <div class="flex-1 flex items-center">
-        <span class="text-[11px] text-muted">Ciclo especial desativado.</span>
-      </div>
-      {% endif %}
+      <div style="height: 6px; border-radius: 3px; background: var(--ik-line); overflow: hidden;"><div style="height: 100%; width: {{ h.place.pct }}%; background: var(--on-gold, var(--ik-gold));"></div></div>
     </div>
+    {% endif %}
+    {% if h.show %}
+    <div class="flex flex-wrap items-baseline justify-between gap-2 text-xs text-muted">
+      <span><i class="bi bi-bullseye text-sea"></i> <b class="text-ink">Ciclo especial de roubo</b>{% if not h.options.hunt_enabled %} · desligado{% endif %}</span>
+      {% if h.back %}<span><b class="text-ink">{{ h.won }}</b> de {{ h.back }} assaltos · <b class="text-ink">+{{ h.gained|intcomma }}</b> pontos na rodada</span>{% elif not h.colonies and not h.raids %}<span>esperando um alvo</span>{% endif %}
+    </div>
+    {% include "piracy/partials/hunt_log.html" %}
+    {% endif %}
   </div>
-  {% endif %}
-  {% endif %}
+  {% endif %}{% endwith %}
 </div>
 {% endif %}
 

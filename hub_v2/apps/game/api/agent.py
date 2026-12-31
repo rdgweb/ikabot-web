@@ -447,6 +447,14 @@ class PatchSnapshotBaseView(APIView):
             snapshot.save(update_fields=["base_snapshot", "updated_at"])
             bump_dashboard_cache_version()
 
+        if isinstance(normalized_patch.get("piracy_highscore"), dict):
+            # N-441: the ranking of the day, kept apart from the snapshot (which only has the last reading)
+            from apps.piracy import ranking
+            try:
+                ranking.record(snapshot.game_account, normalized_patch["piracy_highscore"])
+            except Exception:
+                logger.exception("Piracy ranking not kept: ga=%s", game_account_id)
+
         logger.info("Snapshot base patched: ga=%s keys=%s", game_account_id, sorted(normalized_patch.keys()))
         return Response({"ok": True, "patched": True, "base_snapshot": normalized_patch})
 

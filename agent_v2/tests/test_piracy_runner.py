@@ -51,7 +51,7 @@ def _load_piracy_runner_module():
     runners_pkg.base = base_mod
 
     misc_mod = types.ModuleType("runners.misc")
-    for _helper in ("detect_founded_city", "fetch_city_payload", "fetch_owned_cities"):
+    for _helper in ("fetch_city_payload", "fetch_owned_cities"):
         setattr(misc_mod, _helper, lambda *args, **kwargs: None)
     runners_pkg.misc = misc_mod
 
@@ -153,32 +153,6 @@ class CaptchaBackoffTests(unittest.TestCase):
         self.assertEqual(PIRACY_MODULE._captcha_backoff_seconds(None), 300)
 
 
-class ColonyRoomTests(unittest.TestCase):
-    """The special cycle colonizes next to the target: with every town slot of the palace taken the game has no
-    colonize form, so the cycle waits and the missions go on (LordDarkness: 10 towns, palace 9)."""
-
-    def _runner(self, snapshot):
-        runner = PiracyMissionRunner.__new__(PiracyMissionRunner)
-        runner.hub = types.SimpleNamespace(get_snapshot=lambda game_account_id: snapshot)
-        return runner
-
-    def test_palace_level_holds_one_town_more(self):
-        towns = [{"id": i, "buildings": [{"building": "palaceColony", "level": 9}]} for i in range(9)]
-        towns.append({"id": 99, "buildings": [{"building": "palace", "level": 9}]})
-        self.assertEqual(self._runner({"cities": towns})._colony_room("ga"), (10, 10))
-        self.assertEqual(self._runner({"cities": towns[1:]})._colony_room("ga"), (9, 10))
-        self.assertIsNone(self._runner({})._colony_room("ga"))
-
-    def test_retry_after_keeps_the_cycle_off(self):
-        import time as _time
-
-        runner = PiracyMissionRunner.__new__(PiracyMissionRunner)
-        base = {"enable_targeted_cycle": True, "targeted_after_hour": 0}
-        self.assertTrue(runner._targeted_cycle_due(base))
-        self.assertFalse(runner._targeted_cycle_due({**base, "targeted_retry_after": int(_time.time()) + 3600}))
-        self.assertTrue(runner._targeted_cycle_due({**base, "targeted_retry_after": int(_time.time()) - 1}))
-
-
 class MonthPlanTests(unittest.TestCase):
     """N-211: the month's plan — the hub's route comes first (outside the ranking too), the same lobby is never
     raided, and every outcome goes back to the hub."""
@@ -192,37 +166,17 @@ class MonthPlanTests(unittest.TestCase):
         )
         runner.get_agent_config = lambda: config or {"accounts": []}
         runner.log = lambda jid, level, text: self.logs.append((level, text))
-        runner._find_colony_spot = lambda client, target_city_id: {"island_id": "9", "position": 3, "coord_x": 1, "coord_y": 2}
         return runner
 
     def _route(self, **extra):
         return {"route_id": "r1", "target_game_account_id": "ga-target", "raider_lobby": "L1", "target_lobby": "L2",
                 "stage": 1, "week": 1, "player_name": "Alvo", "target_city_id": "123", "target_island_id": "45", **extra}
 
-    def test_the_plan_route_becomes_the_target_without_the_ranking(self):
-        runner = self._runner()
-        entry, spot = runner._planned_pair("j", object(), self._route(), "ga-raider")
-        self.assertEqual((entry["target_city_id"], entry["_route_id"], entry["_route_keep"]), ("123", "r1", True))
-        self.assertEqual(spot["island_id"], "9")
-        self.assertEqual(self.reports, [])
-        entry, _spot = runner._planned_pair("j", object(), self._route(stage=2), "ga-champion")
-        self.assertFalse(entry["_route_keep"])                       # the champion follows its job's conversion
-
     def test_same_lobby_is_refused_by_the_hub_ids_or_the_agent_config(self):
-        runner = self._runner()
-        self.assertIsNone(runner._planned_pair("j", object(), self._route(target_lobby="L1"), "ga-raider"))
-        self.assertEqual(self.reports[-1][1:], ("failed", "mesmo lobby"))
+        self.assertTrue(self._runner()._same_lobby("ga-raider", self._route(target_lobby="L1")))
+        self.assertFalse(self._runner()._same_lobby("ga-raider", self._route()))
         config = {"accounts": [{"game_accounts": [{"id": "ga-raider"}, {"id": "ga-target"}]}]}
-        runner = self._runner(config=config)
-        self.assertIsNone(runner._planned_pair("j", object(), self._route(), "ga-raider"))
-        self.assertEqual(self.reports[-1][1], "failed")
-
-    def test_no_colony_spot_or_city_is_reported(self):
-        runner = self._runner()
-        runner._find_colony_spot = lambda client, target_city_id: None
-        self.assertIsNone(runner._planned_pair("j", object(), self._route(), "ga-raider"))
-        self.assertEqual(self.reports[-1][1], "failed")
-        self.assertIsNone(runner._planned_pair("j", object(), self._route(target_city_id=""), "ga-raider"))
+        self.assertTrue(self._runner(config=config)._same_lobby("ga-raider", self._route()))
 
     def test_plan_next_survives_the_hub(self):
         runner = self._runner(next_payload={"route": self._route(), "hold": True, "share_percent": 10, "share_every_hours": 24})
@@ -316,21 +270,6 @@ class DirectRaidConfirmTests(unittest.TestCase):
         self.assertIsNone(runner._direct_raid("j", client, "77", {"target_city_id": "1", "target_island_id": "2"}))
 
 
-class NoPlanColonyTests(unittest.TestCase):
-    """N-211 (22/11): out of the fortress's reach, the plan founds no temporary colony for now: the route goes back to
-    the hub as failed (the hub draws someone else)."""
-
-    def test_out_of_reach_founds_no_colony(self):
-        runner = PiracyMissionRunner.__new__(PiracyMissionRunner)
-        runner.log = lambda *a, **k: None
-        reported = []
-        runner._report_route = lambda jid, route_id, status, message="": reported.append((route_id, status, message))
-        runner._planned_pair = lambda *a, **k: self.fail("no colony while PLAN_COLONY is off")
-        self.assertFalse(PIRACY_MODULE.PLAN_COLONY)
-        self.assertIsNone(runner._out_of_reach("j", object(), {"route_id": "r1", "player_name": "Alvo"}, "ga"))
-        self.assertEqual(reported, [("r1", "failed", "fora do alcance da fortaleza")])
-
-
 class ColonyGoneTests(unittest.TestCase):
     """N-211 (22/11): the temporary colony abandoned by hand: the job no longer tries to abandon a town that is gone."""
 
@@ -407,18 +346,6 @@ class CrewBonusConvertTests(unittest.TestCase):
 
     def test_the_conversion_time(self):
         self.assertEqual(PiracyMissionRunner._conversion_seconds({"conversion_time_base": 60, "conversion_time_per_unit": 3}, 100), 360)
-
-
-class ClearTargetedStateTests(unittest.TestCase):
-    """N-218 (23/11): the hub merges the rescheduled inputs: the special cycle's keys go empty, not left out."""
-
-    def test_keys_go_empty(self):
-        cleaned = PIRACY_MODULE._clear_targeted_state({"_targeted_phase": "wait_abandon", "_targeted_temp_city_id": 96517,
-                                                       "mission_level": 7})
-        self.assertEqual(cleaned, {"_targeted_phase": None, "_targeted_temp_city_id": None, "mission_level": 7})
-        merged = {"_targeted_phase": "wait_abandon", "_targeted_temp_city_id": 96517}
-        merged.update(cleaned)                                           # what the hub does with them
-        self.assertFalse(str(merged.get("_targeted_phase") or "").strip())
 
 
 class PeriodSwitchTests(unittest.TestCase):
@@ -527,7 +454,7 @@ class ConvertCheckedTests(unittest.TestCase):
         self.assertIn("não entrou", runner.logs[-1][1])
         game = types.SimpleNamespace(convert_piracy_points=lambda city_id, crew: {},
                                      get_piracy_state=lambda city_id: {"capture_points": 25962})
-        self.assertEqual(runner._convert_checked("j", game, "1", 1790, 25962, 10, {}), 0)
+        self.assertEqual(runner._convert_checked("j", game, "1", 1790, 25962, 10, {}), 1790)   # N-441: they leave when it ends
 
 
 class SentSecondsTests(unittest.TestCase):
@@ -561,3 +488,238 @@ class CrewPlanNextTests(unittest.TestCase):
         # 3% a day over a 1 h mission is 0,125% of 40.000 = 50 points = 5 crew
         runner._share_convert("j", client, "1", {"conversion_factor": 10}, 40000, 3 * 3600 / 86400)
         self.assertEqual(converted, [5])
+
+
+class _Game:
+    """The part of the game the special cycle touches: towns, islands, the fortress of the colony and the raids."""
+
+    def __init__(self):
+        self.towns, self.calls, self.refuse = ["101"], [], ""
+        self.fortress = {"level": 0, "going": 0}
+        self.islands = {"4495": [{"position": 1, "id": "9200", "owner_id": "700", "type": "city", "actions": {"piracy_raid": 1}},
+                                 {"position": 4, "id": "0", "type": "empty"}, {"position": 17, "type": "empty"}]}
+        self.eta, self.free, self.busy = 3600, 40, {}
+
+    def get_piracy_state(self, city):
+        return {"time_remaining": self.busy.get(str(city), 0)}
+
+    def city(self):
+        busy = self.fortress["going"]
+        return {"position": [{}] * 17 + [{"building": "pirateFortress", "level": self.fortress["level"]} if self.fortress["level"] or busy else {}],
+                "underConstruction": 17 if busy else -1, "endUpgradeTime": int(PIRACY_MODULE.time.time()) + busy}
+
+    def fetch_island_by_id(self, island_id):
+        return {"cities": self.islands.get(str(island_id), [])}
+
+    def fetch_island_by_city_id(self, city_id):
+        return {"cities": next((i for i in self.islands.values() if any(str(c.get("id")) == str(city_id) for c in i)), [])}
+
+    def get_colonization_preview(self, **kw):
+        return {"loading_time_seconds": 60, "travel_time_seconds": self.eta, "transporters": self.free, "capacity_per_transport": 500}
+
+    def __getattr__(self, name):
+        def call(*args, **kw):
+            self.calls.append((name, args, kw))
+            if self.refuse:
+                raise RuntimeError(self.refuse)
+            if name == "start_colonization":
+                self.islands["4495"][1].update(id="555", type="city")
+                self.towns.append("555")
+            if name in ("build", "upgrade"):
+                self.fortress["going"] = 600
+            if name == "abandon_colony":
+                self.towns.remove(str(args[0]))
+            if name == "start_piracy_raid":
+                return {"ok": True, "time_remaining": 600, **kw}
+            return {}
+        return call
+
+    def did(self, name):
+        return [c for c in self.calls if c[0] == name]
+
+
+class SpecialCycleTests(unittest.TestCase):
+    """N-441: the hub decides, the runner checks the game before each order and tells what it did."""
+
+    ORDER = {"do": "found", "avatar_id": "700", "player_name": "Tebas", "points": 29000, "target_city_id": "9200", "target_island_id": "4495",
+             "spots": [{"island_id": "1", "x": 1, "y": 1, "level": 2}, {"island_id": "4495", "x": 10, "y": 10, "level": 1}], "travel_hours": 12}
+    COLONY = {"colony_id": "c1", "town_id": "555", "island_id": "4495", "position": 4, "known_towns": ["101"], "player_name": "Tebas"}
+
+    def setUp(self):
+        self.game, self.told, self.logs = _Game(), [], []
+        runner = self.runner = PiracyMissionRunner.__new__(PiracyMissionRunner)
+        runner.log = lambda jid, level, text: self.logs.append((level, text))
+        runner.is_network_error = lambda exc: False
+        runner.ships_held = lambda jid, ga, free=None: 0
+        runner.hub = types.SimpleNamespace(piracy_report=self.report)
+        for name, fake in (("fetch_owned_cities", lambda client: [{"id": t} for t in client.towns]),
+                           ("fetch_city_payload", lambda client, town: client.city())):
+            self.addCleanup(setattr, PIRACY_MODULE, name, getattr(PIRACY_MODULE, name))
+            setattr(PIRACY_MODULE, name, fake)
+
+    def report(self, ga, job, data):
+        self.told.append(data)
+        return {"ok": True, "colony_id": "c1"}
+
+    def order(self, **order):
+        return self.runner._colony_order("j", self.game, "ga", "101", order)
+
+    def test_founds_only_after_the_hub_has_the_towns_that_were_there(self):
+        self.assertTrue(self.order(**self.ORDER))
+        self.assertEqual({k: self.told[0][k] for k in ("what", "known_towns", "position", "island_id", "level", "seconds")},
+                         {"what": "founding", "known_towns": ["101"], "position": 4, "island_id": "4495", "level": 1, "seconds": 3660})
+        self.assertEqual(self.game.did("start_colonization")[0][2]["resources"], {"wood": 700, "marble": 400})
+        self.game = _Game()
+        self.runner.hub.piracy_report = lambda *a: (_ for _ in ()).throw(RuntimeError("hub fora"))
+        self.assertFalse(self.order(**self.ORDER))
+        self.assertEqual(self.game.did("start_colonization"), [])
+
+    def test_what_stops_a_founding_is_told(self):
+        slot = self.game.islands["4495"][0]
+        for change, undo, why in (
+                (lambda: slot.update(state="vacation"), lambda: slot.pop("state"), "férias"),
+                (lambda: slot.update(owner_id="9"), lambda: slot.update(owner_id="700"), "dono"),
+                (lambda: setattr(self.game, "eta", 50 * 3600), lambda: setattr(self.game, "eta", 3600), "viagem"),
+                (lambda: setattr(self.game, "free", 4), lambda: setattr(self.game, "free", 40), "barcos"),
+                (lambda: self.game.islands["4495"][1].update(type="city"), lambda: self.game.islands["4495"][1].update(type="empty"), "vaga")):
+            change()
+            self.assertFalse(self.order(**self.ORDER))
+            self.assertEqual(self.told[-1]["what"], "not_founded")
+            self.assertIn(why, self.told[-1]["message"])
+            undo()
+        self.assertFalse(self.order(**{**self.ORDER, "before": 1}))
+        self.assertIn("rodada", self.told[-1]["message"])
+        self.assertEqual(self.game.calls, [])
+
+    def test_the_colony_is_the_town_in_that_place_and_no_other(self):
+        look = {"do": "look", **self.COLONY}
+        self.game.towns.append("777")                          # a colony of mine founded elsewhere meanwhile
+        self.assertFalse(self.order(**look))
+        self.game.islands["4495"][1].update(id="888", type="city")          # somebody else took the place
+        self.assertFalse(self.order(**look))
+        self.assertEqual(self.told, [])
+        self.game.islands["4495"][1].update(id="555")
+        self.game.towns.append("555")
+        self.assertTrue(self.order(**look))
+        self.assertEqual(self.told, [{"what": "founded", "colony_id": "c1", "town_id": "555"}])
+
+    def test_the_fortress_goes_up_level_by_level(self):
+        order = {"do": "fortress", "level": 2, **self.COLONY}
+        self.order(**order)
+        self.assertEqual((self.told[-1]["level"], self.told[-1]["seconds"] > 590, len(self.game.did("build"))), (0, True, 1))
+        self.game.fortress.update(level=1, going=0)
+        self.order(**order)
+        self.assertEqual((self.told[-1]["level"], self.told[-1]["seconds"] > 590, len(self.game.did("upgrade"))), (1, True, 1))
+        self.game.fortress.update(level=2, going=0)
+        self.order(**order)
+        self.assertEqual((self.told[-1]["level"], self.told[-1]["seconds"], len(self.game.did("upgrade"))), (2, 0, 1))
+        self.game.fortress.update(level=1)
+        self.game.refuse = "falta madeira"
+        self.order(**order)
+        self.assertEqual(self.told[-1]["message"], "falta madeira")
+
+    def test_only_the_temporary_colony_is_abandoned(self):
+        self.game.islands["4495"][1].update(id="555", type="city")
+        self.game.towns = ["101", "555"]
+        leave = {"do": "abandon", **self.COLONY}
+        for wrong in ({"town_id": "101"}, {"known_towns": []}, {"known_towns": ["555"]}, {"town_id": ""}, {"position": 9}, {"town_id": "0"}):
+            self.assertFalse(self.order(**{**leave, **wrong}), wrong)
+        self.assertEqual((self.game.did("abandon_colony"), self.told), ([], []))
+        self.assertTrue(self.order(**leave))
+        self.assertEqual((self.game.towns, self.told[-1]["what"]), (["101"], "gone"))
+        self.assertTrue(self.order(**leave))                   # gone already, by hand: only told
+        self.assertEqual(len(self.game.did("abandon_colony")), 1)
+
+    RAID = {"source_city_id": "555", "target_city_id": "9200", "target_island_id": "4495", "avatar_id": "700", "player_name": "Tebas",
+            "points": 29000, "distance": 0.0, "reason": "vem juntando", "colony_id": "c1", "list_at": "2026-12-20T17:00:00+00:00"}
+
+    def raid(self, sink=None):
+        return self.runner._hunt_raid("j", self.game, "ga", dict(self.RAID), {"capture_points": 20000, "complete_crew_points": 2500},
+                                      {} if sink is None else sink)
+
+    def test_the_raid_is_checked_sent_and_told(self):
+        sink = {"_hunt_convert_points": 500}
+        self.assertEqual(self.raid(sink), 600)
+        self.assertEqual({k: self.told[0][k] for k in ("what", "sent", "seconds", "points_before", "crew", "converting", "code", "avatar_id")},
+                         {"what": "raid", "sent": True, "seconds": 600, "points_before": 20000, "crew": 2500, "converting": 500, "code": 1,
+                          "avatar_id": "700"})
+        self.assertAlmostEqual(sink["_hunt_raid_until"], PIRACY_MODULE.time.time() + 600, delta=5)
+
+    def test_a_raid_that_does_not_leave_is_told_and_the_missions_go_on(self):
+        self.game.islands["4495"][0]["state"] = "umod"
+        self.assertEqual(self.raid(), 0)
+        self.assertEqual((self.told[-1]["sent"], self.told[-1]["message"], self.game.calls), (False, "entrou em férias", []))
+        self.game.islands["4495"][0].pop("state")
+        self.runner.interaction_gate = lambda *a, **k: {"permanent": True}
+        self.assertEqual((self.raid(), self.told[-1]["message"]), (0, "amigo ou conta ligada"))
+        self.runner.interaction_gate = lambda *a, **k: {"permanent": False}
+        before = len(self.told)
+        self.assertEqual((self.raid(), len(self.told)), (0, before))           # another character is on it: later
+        self.runner.interaction_gate = lambda *a, **k: None
+        self.runner._direct_raid = lambda *a: None
+        self.game.islands["4495"][0]["actions"] = {"piracy_raid": 6}
+        self.assertEqual((self.raid(), self.told[-1]["message"], self.told[-1]["code"]), (0, "fora do alcance da fortaleza", 6))
+
+    def step(self, answers, **inputs):
+        asked, sink = [], {}
+        answers = iter(answers)
+        self.runner.hub.piracy_step = lambda ga, job, state: asked.append(state) or next(answers)
+        state = {"capture_points": 20000, "complete_crew_points": 2500, "fortress_level": 17, "time_remaining": 0}
+        out = self.runner._hunt_step("j", self.game, "ga", "101", state, inputs, sink, None, 1000)
+        return out, sink, asked
+
+    def test_the_hub_is_asked_again_after_each_change(self):
+        out, sink, asked = self.step([{"orders": [self.ORDER]}, {"orders": [], "wake_at": 99, "place": {"goal": 25, "want": 37000, "state": "climb"}}])
+        self.assertEqual((len(asked), out["wake_at"], sink["piracy_place"]["goal"]), (2, 99, 25))
+        self.assertIn("25º (37.000 pontos), juntando pontos", self.logs[-1][1])
+
+    def test_the_ship_of_a_colony_and_a_conversion_under_way_are_said(self):
+        _out, sink, asked = self.step([{}], _hunt_raid_until=1600, _hunt_convert_points=700, _hunt_convert_until=1500)
+        self.assertEqual((asked[0]["ship_left"], asked[0]["raid_left"], asked[0]["converting"], sink["_hunt_convert_points"]), (0, 600, 700, 700))
+        _out, sink, asked = self.step([{}], _hunt_raid_until=900, _hunt_convert_points=700, _hunt_convert_until=900)
+        self.assertEqual((asked[0]["raid_left"], asked[0]["converting"], sink["_hunt_convert_points"], sink["_hunt_raid_until"]), (0, 0, 0, 0))
+
+    def test_what_the_missions_brought_is_not_told_as_the_raid(self):
+        _out, sink, asked = self.step([{}], _hunt_earned=707, _hunt_mission_points=1131)
+        self.assertEqual((asked[0]["earned"], sink["_hunt_earned"], sink["_hunt_mission_points"]), (1838, 1838, 0))
+        sink = {"_hunt_earned": 707}
+        self.raid(sink)
+        self.assertEqual(sink["_hunt_earned"], 0)
+
+    def test_a_colony_whose_ship_is_away_waits(self):
+        self.game.busy["555"] = 300
+        self.assertEqual((self.raid(), self.told, self.game.did("start_piracy_raid")), (0, [], []))
+        self.assertIn("ainda não está livre", self.logs[-1][1])
+
+    def test_without_the_hub_nothing_is_ordered(self):
+        self.runner.hub.piracy_step = lambda *a: (_ for _ in ()).throw(RuntimeError("404"))
+        out = self.runner._hunt_step("j", self.game, "ga", "101", {}, {}, {}, None, 1000)
+        self.assertEqual((out["unreachable"], self.logs), (True, []))          # both off: not even a warning
+
+    def test_a_lot_at_a_time(self):
+        state = {"conversion_factor": 10, "conversion_time_base": 156, "conversion_time_per_unit": 7, "fortress_level": 17}
+        asked = []
+        self.runner._convert_checked = lambda jid, client, city, crew, *a: asked.append(crew) or crew
+        sink = {"total_crew_converted": 5}
+        self.assertEqual(self.runner._convert_some("j", self.game, "1", 40000, 60000, state, 1000, 7, sink), 234)
+        self.assertEqual((sink["_hunt_convert_points"], sink["_hunt_convert_until"], sink["total_crew_converted"]), (2340, 1000 + 156 + 1638, 239))
+        self.assertEqual(self.runner._convert_some("j", self.game, "1", 40000, 60000, state, 1000, 7, sink), 0)     # one at a time
+        self.assertEqual(self.runner._convert_some("j", self.game, "1", 40000, 60000, state, 1000, 13, {}), (14400 - 156) // 7)
+        self.assertEqual(self.runner._convert_some("j", self.game, "1", 500, 60000, state, 1000, 7, {}), 50)
+        self.assertEqual(self.runner._convert_some("j", self.game, "1", 500, 60000, state, 1000, 7, {"_hunt_raid_until": 1500}), 0)
+
+    def test_the_final_share_is_taken_once_and_of_what_comes_after(self):
+        inputs, sink = {"final_phase_convert_percent": 50}, {}
+        self.assertEqual(self.runner._final_convert(inputs, 40000, 7200, 1000, sink), 20000)
+        after = {**inputs, **sink, "_final_left": 0, "last_capture_points": 20000, "last_time_remaining": 1800}
+        self.assertEqual(self.runner._final_convert(after, 20700, 5400, 2800, {}), 350)
+        ended = {**after, "_final_left": 100, "_hunt_convert_points": 2500, "_hunt_convert_until": 2000}
+        self.assertEqual(self.runner._final_convert(ended, 18200, 5400, 2800, {}), 450)
+        self.assertEqual(self.runner._final_convert({}, 40000, 7200, 1000, {}), 0)            # nothing chosen: all are kept
+
+    def test_back_earlier_when_a_colony_needs_it(self):
+        now = int(PIRACY_MODULE.time.time())
+        self.assertEqual(self.runner._until(5000, {}), 5000)
+        self.assertAlmostEqual(self.runner._until(5000, {"wake_at": now + 600}), 630, delta=2)
+        self.assertEqual(self.runner._until(5000, {"wake_at": now - 50}), 60)
+        self.assertEqual(self.runner._until(300, {"wake_at": now + 600}), 300)
