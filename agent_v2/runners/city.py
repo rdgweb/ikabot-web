@@ -48,12 +48,9 @@ BUILDING_ALIASES = {
     "carpentering": "carpentering",
     "vineyard": "vineyard",
 }
-# Buildings the game allows at most one of per city. Used only to decide when a
-# "new"-mode construction step may be matched against a building found anywhere in
-# the city rather than strictly at its own preferred_position — see N-56.
-SINGLE_INSTANCE_BUILDINGS = {
-    "chronosForge", "marineChartArchive", "pirateFortress", "blackMarket",
-}
+# The only buildings a city may have more than one of. A "new" step of any other building is matched against the
+# one found anywhere in the city, not only at its own preferred_position — see N-56 and N-444.
+MULTI_INSTANCE_BUILDINGS = {"warehouse", "dump", "port"}
 MIN_RECHECK_SECONDS = 5 * 60
 TRANSPORT_RECHECK_SECONDS = 30 * 60
 # N-350: an order to buy from other players (Mercado geral) is at least this much
@@ -523,6 +520,20 @@ def _find_empty_position(city: dict[str, Any], *, allowed_types: set[str] | None
             empties.append(_to_int(item.get("position"), -1))
     empties = [pos for pos in empties if pos >= 0 and pos not in locked]
     return min(empties, key=_slot_order) if empties else None
+
+
+def _free_positions(city: dict[str, Any], step: dict[str, Any]) -> list[int]:
+    """The empty slots of the city where the step's building could go."""
+    allowed = set(step.get("slot_types") or [])
+    locked = _locked_positions(city)
+    return [pos for item in city.get("buildings") or []
+            if str(item.get("building") or "").strip() == "empty"
+            and (not allowed or str(item.get("type") or "").strip() in allowed | {""})
+            and (pos := _to_int(item.get("position"), -1)) >= 0 and pos not in locked]
+
+
+def _slot_key(step: dict[str, Any]) -> str:
+    return f"{step['city_id']}:{step['building_id']}"
 
 
 def _snapshot_time(raw: Any) -> datetime | None:
@@ -1216,6 +1227,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
         if not plan_steps:
             return RunnerResult(success=False, data={"error": "missing_plan"})
 
+        inputs = {**inputs, **self._check_step_marks(jid, inputs, cities, plan_steps)}
         skipped_step_indices: list[int] = list(inputs.get("skipped_step_indices") or [])
         blocked_step_indices: list[int] = list(inputs.get("blocked_step_indices") or [])
         ignored_step_indices = sorted(set(skipped_step_indices + blocked_step_indices))
@@ -1432,10 +1444,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                 reschedule_inputs["last_transport_dispatched_at"] = int(time.time())
             if reschedule_context:
                 reschedule_inputs.update(reschedule_context)
-            if skipped_step_indices:
-                reschedule_inputs["skipped_step_indices"] = skipped_step_indices
-            if blocked_step_indices:
-                reschedule_inputs["blocked_step_indices"] = blocked_step_indices
+            reschedule_inputs.update(self._step_marks(skipped_step_indices, blocked_step_indices))
             return RunnerResult(
                 success=True,
                 reschedule_seconds=next_wait,
@@ -1467,6 +1476,22 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                     logger.debug("buildingAdvisor: %d cidades com obra ativa", len(advisor_active))
                 except Exception as adv_exc:
                     logger.debug("buildingAdvisor falhou, usando fallback por cidade: %s", adv_exc)
+
+            def _work_finished(pending, city, name, from_level, level) -> None:
+                """The city is free: go on with its next step in this same cycle. What finished may be another building
+                than `pending` (the next in line), so it says nothing about `pending` being done (N-444)."""
+                self.log(jid, "info", f"[{_city_name(city)}] Obra concluída: {name} Lv {from_level} → {level}")
+                promoted = self._pick_pending_step_for_city(
+                    cities, plan_steps, pending["city_id"], str(inputs.get("queue_strategy") or "fifo"),
+                    _skipped_step_indices + _blocked_step_indices)
+                if promoted is None:
+                    return
+                self.log(jid, "info", f"[{_city_name(city)}] Promovendo proxima etapa no mesmo ciclo: "
+                                      f"{promoted['building_name']} Lv {promoted['next_level']}")
+                try:
+                    _queue_pending_candidate(promoted)
+                except RuntimeError:
+                    pass
 
             for pending, city, upgrading in busy_pending:
                 city_id_int = _to_int(pending["city_id"])
@@ -1503,10 +1528,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                                     )
                                     live_level = _to_int(live_state.get("level"), 0)
                                     if live_level > upgrading_level:
-                                        self.log(
-                                            jid, "info",
-                                            f"[{_city_name(city)}] Obra concluída: {upgrading_display} Lv {upgrading_level} → {live_level}",
-                                        )
+                                        _work_finished(pending, city, upgrading_display, upgrading_level, live_level)
                                         continue
                                     self.log(
                                         jid, "warn",
@@ -1562,33 +1584,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                             )
                             live_level = _to_int(live_state.get("level"), 0)
                             if live_level > upgrading_level:
-                                target_level = _to_int(pending.get("target_level"), 0)
-                                reached_target = target_level > 0 and live_level >= target_level
-                                if reached_target:
-                                    completed_idx = _to_int(pending.get("index"), 0)
-                                    if completed_idx not in _skipped_step_indices:
-                                        _skipped_step_indices.append(completed_idx)
-                                self.log(
-                                    jid, "info",
-                                    f"[{_city_name(city)}] Obra concluída: {upgrading_display} Lv {upgrading_level} → {live_level}",
-                                )
-                                promoted = self._pick_pending_step_for_city(
-                                    cities,
-                                    plan_steps,
-                                    pending["city_id"],
-                                    str(inputs.get("queue_strategy") or "fifo"),
-                                    _skipped_step_indices + _blocked_step_indices,
-                                )
-                                if promoted is not None:
-                                    self.log(
-                                        jid,
-                                        "info",
-                                        f"[{_city_name(city)}] Promovendo proxima etapa no mesmo ciclo: {promoted['building_name']} Lv {promoted['next_level']}",
-                                    )
-                                    try:
-                                        _queue_pending_candidate(promoted)
-                                    except RuntimeError:
-                                        pass
+                                _work_finished(pending, city, upgrading_display, upgrading_level, live_level)
                                 continue
                             self.log(
                                 jid, "warn",
@@ -2116,6 +2112,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                         blocked_idx = _to_int(pending.get("index"), 0)
                         if blocked_idx not in _blocked_step_indices:
                             _blocked_step_indices.append(blocked_idx)
+                        self._blocked_slots[_slot_key(pending)] = _free_positions(city, pending)
                         self.log(
                             jid,
                             "warn",
@@ -2130,6 +2127,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                                 "error": err,
                             }
                         )
+                        _promote_next_pending_candidate(pending, [*_skipped_step_indices, *_blocked_step_indices])
                         continue
                     step_failures.append(
                         {
@@ -2193,10 +2191,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                 _ri_no_start: dict[str, Any] = {"unconfirmed_steps": _unconfirmed}
                 if prefetched:
                     _ri_no_start["last_transport_dispatched_at"] = int(time.time())
-                if _skipped_step_indices:
-                    _ri_no_start["skipped_step_indices"] = _skipped_step_indices
-                if _blocked_step_indices:
-                    _ri_no_start["blocked_step_indices"] = _blocked_step_indices
+                _ri_no_start.update(self._step_marks(_skipped_step_indices, _blocked_step_indices))
                 return RunnerResult(
                     success=True,
                     reschedule_seconds=next_wait,
@@ -2222,10 +2217,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
             _ri_started: dict[str, Any] = {"last_builds_started_at": now_ts, "unconfirmed_steps": _unconfirmed}
             if prefetched:
                 _ri_started["last_transport_dispatched_at"] = int(now_ts)
-            if _skipped_step_indices:
-                _ri_started["skipped_step_indices"] = _skipped_step_indices
-            if _blocked_step_indices:
-                _ri_started["blocked_step_indices"] = _blocked_step_indices
+            _ri_started.update(self._step_marks(_skipped_step_indices, _blocked_step_indices))
             return RunnerResult(
                 success=True,
                 reschedule_seconds=next_wait,
@@ -2239,6 +2231,62 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                 return retry
             self.log(jid, "error", f"Plano de construcao falhou: {exc}")
             return RunnerResult(success=False, data={"error": str(exc)})
+
+    def _check_step_marks(self, jid: str, inputs: dict[str, Any], cities: list[dict[str, Any]],
+                          plan_steps: list[dict[str, Any]]) -> dict[str, Any]:
+        """N-444: a step marked done or without a slot is checked against the city; the game's level is what counts.
+
+        Back to the queue: a building that stands below its target; a new building marked done that is not in the
+        city; a step that had no slot and now has one it was not refused on."""
+        skipped = [_to_int(i, 0) for i in inputs.get("skipped_step_indices") or []]
+        blocked = [_to_int(i, 0) for i in inputs.get("blocked_step_indices") or []]
+        self._had_step_marks = bool(skipped or blocked)
+        self._blocked_slots = {str(key): list(value) for key, value in dict(inputs.get("blocked_slots") or {}).items()
+                               if isinstance(value, (list, tuple))}
+        back: list[str] = []
+        for step in plan_steps:
+            index = _to_int(step.get("index"), 0)
+            city = _find_city(cities, step["city_id"]) if index in skipped or index in blocked else None
+            if city is None:
+                continue
+            level, position, _entry = self._resolve_step_state(city, step)
+            if level >= _to_int(step.get("target_level"), 0):
+                continue
+            built = position is not None and level > 0
+            new = step["mode"] == "new" and not built
+            single = not _building_ids_to_match(step["building_id"]) & MULTI_INSTANCE_BUILDINGS
+            keep = True
+            if index in skipped and (built or (new and single)):
+                skipped = [i for i in skipped if i != index]
+                keep = False
+            if index in blocked:
+                free = set(_free_positions(city, step)) - {_to_int(p, -1) for p in self._blocked_slots.get(_slot_key(step), [])}
+                keep = not (built or (new and free))
+                if not keep:
+                    blocked = [i for i in blocked if i != index]
+                    self._blocked_slots.pop(_slot_key(step), None)
+            elif not keep and new and not _free_positions(city, step):
+                blocked.append(index)                          # not done, but there is nowhere to build it
+                keep = True
+            if not keep:
+                back.append(f"{_city_name(city)}: {step['building_name']} Lv {level}/{step['target_level']}")
+        if back:
+            shown = " | ".join(back[:12]) + (f" | e mais {len(back) - 12}" if len(back) > 12 else "")
+            self.log(jid, "info", f"Etapas que voltaram para a fila ({len(back)}): {shown}")
+        return {"skipped_step_indices": skipped, "blocked_step_indices": blocked}
+
+    def _step_marks(self, skipped: list[int], blocked: list[int]) -> dict[str, Any]:
+        """What the next cycle has to know about the steps; an emptied list is sent too, or the hub keeps the old one."""
+        had = getattr(self, "_had_step_marks", False)
+        out: dict[str, Any] = {}
+        if skipped or had:
+            out["skipped_step_indices"] = skipped
+        if blocked or had:
+            out["blocked_step_indices"] = blocked
+        slots = getattr(self, "_blocked_slots", None)
+        if slots:
+            out["blocked_slots"] = slots
+        return out
 
     def _retry_after_transient_failure(
         self,
@@ -2264,10 +2312,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
         self.log(jid, "warn", f"Plano de construcao interrompido ({type(exc).__name__}: {exc}); "
                               f"nova tentativa em {delay // 60} min")
         retry_inputs: dict[str, Any] = {"unconfirmed_steps": unconfirmed}
-        if skipped:
-            retry_inputs["skipped_step_indices"] = skipped
-        if blocked:
-            retry_inputs["blocked_step_indices"] = blocked
+        retry_inputs.update(self._step_marks(skipped, blocked))
         return RunnerResult(success=False, reschedule_seconds=delay, reschedule_inputs=retry_inputs,
                             data={"error": str(exc), "transient": True})
 
@@ -2315,12 +2360,13 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
             if slot_entry and str(slot_entry.get("building") or "").strip() in _building_ids_to_match(step["building_id"]):
                 return _to_int(slot_entry.get("level"), 0), _to_int(slot_entry.get("position"), 0), slot_entry
             # The preferred_position slot doesn't show this building (empty, or a stale
-            # snapshot). Only fall back to searching the whole city for buildings the
-            # game allows at most one of per city (e.g. chronosForge) — for buildings
-            # Ikariam lets you build several of (warehouse, dump, resource buildings...),
-            # matching a different, unrelated instance elsewhere would make a "new"
-            # step at an actually-empty slot look already done. See N-56.
-            if _building_ids_to_match(step["building_id"]) & SINGLE_INSTANCE_BUILDINGS:
+            # snapshot, or taken by another building of the plan). Only fall back to searching
+            # the whole city for buildings the game allows at most one of per city — for the ones
+            # Ikariam lets you build several of (warehouse, dump, port), matching a different,
+            # unrelated instance elsewhere would make a "new" step at an actually-empty slot look
+            # already done. See N-56. N-444: any other building built on another slot was not
+            # recognised and stayed at level 1.
+            if not _building_ids_to_match(step["building_id"]) & MULTI_INSTANCE_BUILDINGS:
                 current_level, position = _find_building(city, step["building_id"])
                 current_entry = _get_building_entry(city, step["building_id"])
                 if position is not None:

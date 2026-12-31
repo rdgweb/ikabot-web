@@ -439,6 +439,9 @@ class RescheduleJobView(APIView):
             patch = serializer.validated_data.get("inputs")
 
             existing = _normalize_json_object(job.inputs_json)
+            if job.action_code == 1002:
+                from apps.jobs.services.plan_marks import agent_patch
+                patch = agent_patch(existing, patch)      # N-444: the plan may have changed while the agent worked
             destination = None
             if job.action_code == 1008 and patch and patch.get("_advance_raid") is True:
                 from apps.worldintel.services.raid_queue import advance, next_workflow

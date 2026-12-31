@@ -25,7 +25,11 @@ def _load_city_runner_module():
     base_mod = types.ModuleType("runners.base")
 
     class BaseRunner:
-        pass
+        def is_snapshot_stale(self, *_args, **_kwargs):
+            return False
+
+        def ships_held(self, *_args, **_kwargs):      # N-378
+            return 0
 
     class RunnerResult:
         def __init__(self, *args, **kwargs):
@@ -361,7 +365,8 @@ class ConstructionQueueStrategyTests(unittest.TestCase):
 class ConstructionRunnerExecutionTests(unittest.TestCase):
     def _runner_with_snapshot(self, snapshot):
         runner = ConstructionPlanRunner.__new__(ConstructionPlanRunner)
-        runner.hub = pytypes.SimpleNamespace()
+        runner.hub = pytypes.SimpleNamespace(patch_snapshot_building=lambda **_kwargs: None,
+                                             patch_snapshot_resources=lambda **_kwargs: None)
         runner.sessions = None
         runner._config_cache = None
         runner._config_cache_at = 0.0
@@ -369,7 +374,7 @@ class ConstructionRunnerExecutionTests(unittest.TestCase):
         refresh_calls = []
         runner.log = lambda jid, level, msg: runner_logs.append((jid, level, msg))
         runner._get_snapshot = lambda jid, ga_id: snapshot
-        runner._ensure_status_refresh = lambda jid: refresh_calls.append(jid)
+        runner._ensure_status_refresh = lambda jid, _ga_id=None: refresh_calls.append(jid)
         runner.get_snapshot_stale_seconds = lambda: 999999
         runner.get_agent_config = lambda: {}
         runner._get_open_construction_support = lambda jid: {}
@@ -630,6 +635,72 @@ class ConstructionRunnerExecutionTests(unittest.TestCase):
         self.assertEqual(result.data["status"], "started_parallel")
         self.assertEqual(result.data["started"][0]["building_id"], "architect")
         self.assertNotIn("skipped_step_indices", result.kwargs["reschedule_inputs"])
+
+    def _finish_work(self, buildings, steps, live, *, advisor=None, builds=None, marks=None):
+        """One cycle of a city whose work the snapshot still shows and the game says is over."""
+        def row(level):
+            return {"level": level, "adjusted_seconds": 100, "base_seconds": 100, "costs": {"wood": 1, "marble": 1}}
+
+        runner = self._runner_with_snapshot({"updated_at": datetime.now(timezone.utc).isoformat(), "cities": [
+            {"id": "1", "name": "Addio", "wood": 100000, "wine": 0, "marble": 100000, "crystal": 0, "sulfur": 0,
+             "resource_production_per_hour": 0, "tradegood_production_per_hour": 0, "buildings": buildings}]})
+        runner.resolve_credentials = lambda *_a, **_k: {}
+        runner.save_game_client = lambda *_a, **_k: None
+        runner._format_step_debug = lambda **_k: "debug"
+        runner._collect_live_step_debug = lambda **_k: {
+            "live_stock": {"wood": 100000, "wine": 0, "marble": 100000, "glas": 0, "sulfur": 0}, "live_costs": None,
+            "live_missing": {}, "button_state": {"button_found": True, "button_enabled": True}, "debug_line": ""}
+        calls = []
+        client = pytypes.SimpleNamespace(_server_url="", _action_request="ar", upgrade=lambda **kw: calls.append(kw) or {},
+                                         _request=lambda *_a, **_k: pytypes.SimpleNamespace(text="", status_code=200))
+        runner._get_client = lambda job: (client, "ga-1")
+        stand_ins = {"_get_active_constructions_via_advisor": lambda *_a, **_k: advisor or {},
+                     "_live_city_building_state": lambda *_a, **_k: live,
+                     "_confirm_building_state": lambda *_a, **_k: {
+                         "is_upgrading": True, "construction_end_at": int(datetime.now(timezone.utc).timestamp()) + 600}}
+        before = {name: getattr(CITY_MODULE, name) for name in stand_ins}
+        for name, stand_in in stand_ins.items():
+            setattr(CITY_MODULE, name, stand_in)
+        try:
+            result = runner.execute({"job_id": "j", "account_id": "a", "game_account_id": "ga-1", "inputs": {
+                "queue_strategy": "fifo", "auto_transport": False, **(marks or {}), "construction_plan_steps": [
+                    {"city_id": "1", "city_name": "Addio", "level_rows": [row(n) for n in range(1, 31)], **step} for step in steps]}})
+        finally:
+            for name, original in before.items():
+                setattr(CITY_MODULE, name, original)
+        self.assertTrue(result.success, result.data)
+        return result, calls, [message for _jid, _level, message in runner._runner_logs]
+
+    def test_a_finished_work_never_marks_another_building_as_done(self):
+        """N-444: the wall reached 25 and the next in line was the museum, 3 of 10: it was marked done and never built."""
+        buildings = [{"building": "wall", "level": 24, "position": 14, "is_upgrading": True},
+                     {"building": "museum", "level": 3, "position": 19}]
+        steps = [{"index": 28, "building_id": "museum", "building_name": "Museu", "building_position": 19, "mode": "upgrade", "target_level": 10}]
+        live = {"position": 14, "building": "wall", "level": 25, "is_upgrading": False}
+        for advisor in (None, {"2": {}}):          # nothing building anywhere, and only another city building
+            with self.subTest(advisor=advisor):
+                result, calls, _logs = self._finish_work([dict(b) for b in buildings], steps, live, advisor=advisor)
+                self.assertEqual([item["building_id"] for item in result.data["started"]], ["museum"])
+                self.assertEqual(len(calls), 1)
+                self.assertFalse(result.reschedule_inputs.get("skipped_step_indices"))
+
+    def test_a_step_without_a_slot_gives_way_in_the_same_cycle(self):
+        buildings = [{"building": "wall", "level": 24, "position": 14}, {"building": "museum", "level": 3, "position": 19}]
+        steps = [{"index": 1, "building_id": "temple", "building_name": "Templo", "preferred_position": 19, "mode": "new", "target_level": 5, "slot_types": ["land"]},
+                 {"index": 2, "building_id": "museum", "building_name": "Museu", "building_position": 19, "mode": "upgrade", "target_level": 10}]
+        result, _calls, _logs = self._finish_work(buildings, steps, {})
+        self.assertEqual([item["building_id"] for item in result.data["started"]], ["museum"])
+        self.assertEqual(result.reschedule_inputs["blocked_step_indices"], [1])
+
+    def test_wrong_marks_are_taken_back_and_the_priority_is_built(self):
+        buildings = [{"building": "pirateFortress", "level": 1, "position": 17}, {"building": "wall", "level": 13, "position": 14}]
+        steps = [{"index": 7, "building_id": "wall", "building_name": "Muralha", "building_position": 14, "mode": "upgrade", "target_level": 20},
+                 {"index": 39, "building_id": "pirateFortress", "building_name": "Fortaleza", "building_position": 17, "mode": "upgrade",
+                  "target_level": 17, "priority_order": 1, "priority_level": 17}]
+        result, _calls, logs = self._finish_work(buildings, steps, {}, marks={"blocked_step_indices": [39], "skipped_step_indices": [7]})
+        self.assertEqual([item["building_id"] for item in result.data["started"]], ["pirateFortress"])
+        self.assertEqual((result.reschedule_inputs["blocked_step_indices"], result.reschedule_inputs["skipped_step_indices"]), ([], []))
+        self.assertTrue(any("voltaram para a fila (2)" in line for line in logs))
 
     def test_handle_missing_resources_requests_internal_market_for_target_city(self):
         runner = ConstructionPlanRunner.__new__(ConstructionPlanRunner)

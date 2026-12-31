@@ -31,6 +31,7 @@ from ..filters import JobFilter, WorkflowFilter
 from ..models import ConstructionResourceReservation, Job, JobLog, Workflow, WorkflowRun
 from ..services import workflow_status
 from ..services.log_format import LogContext, build_entries, fix_accents, human_duration, level_counts
+from ..services.construction_preview import plan_building_entry
 from ..services.dispatch import dispatch_job
 from ..services.workflows import create_job_with_workflow, ensure_workflow_for_job, workflow_type_info
 
@@ -2039,7 +2040,7 @@ class JobListView(FilterSortListView):
     @staticmethod
     def _snapshot_current_levels(job):
         """Niveis atuais e ESTOQUE reais por cidade, do snapshot do jogo.
-        Retorna {city_id: {"_pos": {pos: lvl}, "_bid": {bid: lvl}, "stock": {wood,wine,marble,glas,sulfur}}}.
+        Retorna {city_id: {"city": cidade do snapshot, "stock": {wood,wine,marble,glas,sulfur}}}.
         Usado para marcar concluidos e para prever o proximo como o runner (estoque ao vivo)."""
         out: dict[str, dict] = {}
         if not job.game_account_id:
@@ -2053,18 +2054,6 @@ class JobListView(FilterSortListView):
                 if not isinstance(c, dict):
                     continue
                 cid = str(c.get("id") or "")
-                pos_map: dict[str, int] = {}
-                bid_map: dict[str, int] = {}
-                for b in c.get("buildings") or []:
-                    if not isinstance(b, dict):
-                        continue
-                    bid = str(b.get("building") or "")
-                    if not bid or bid == "empty":
-                        continue
-                    lvl = _to_int(b.get("level"), 0)
-                    pos_map[str(b.get("position"))] = lvl
-                    if lvl > bid_map.get(bid, -1):
-                        bid_map[bid] = lvl
                 # estoque atual (chaves iguais as dos itens de custo do display)
                 stock = {
                     "wood": _to_int(c.get("wood"), 0),
@@ -2073,7 +2062,7 @@ class JobListView(FilterSortListView):
                     "crystal": _to_int(c.get("crystal"), 0),
                     "sulfur": _to_int(c.get("sulfur"), 0),
                 }
-                out[cid] = {"_pos": pos_map, "_bid": bid_map, "stock": stock}
+                out[cid] = {"city": c, "stock": stock}
         except Exception:
             pass
         return out
@@ -2603,15 +2592,12 @@ class JobListView(FilterSortListView):
             has_level_queue = len(level_queue) > 1
             last_to_level = level_queue[-1]["to_level"] if level_queue else target_level
 
-            # Nivel atual REAL desta obra (snapshot): por posicao, senao por edificio.
-            _cid = str(step.get("city_id") or "")
-            _pos_key = str(step.get("building_position") or step.get("preferred_position") or "").strip()
-            _cl = current_levels.get(_cid) or {}
+            # Nivel atual REAL desta obra (snapshot). N-444: so do proprio edificio, nunca o do que ocupou o terreno.
+            _cl = current_levels.get(str(step.get("city_id") or "")) or {}
             snapshot_level = None
-            if _pos_key and _pos_key in (_cl.get("_pos") or {}):
-                snapshot_level = _cl["_pos"][_pos_key]
-            elif building_id and building_id in (_cl.get("_bid") or {}):
-                snapshot_level = _cl["_bid"][building_id]
+            if _cl.get("city"):
+                _entry = plan_building_entry(_cl["city"], step)
+                snapshot_level = _to_int(_entry.get("level"), 0) if _entry else 0
 
             # Marca como concluidos todos os niveis ja atingidos no jogo.
             if snapshot_level is not None:
@@ -2622,9 +2608,10 @@ class JobListView(FilterSortListView):
                         lrow["is_current"] = False
 
             # Determine step status
-            if idx in skipped_indices or (snapshot_level is not None and target_level > 0 and snapshot_level >= target_level):
+            # N-444: a marca do agente so vale quando o jogo nao diz o contrario
+            if (snapshot_level >= target_level > 0) if snapshot_level else idx in skipped_indices:
                 step_status = "done"
-            elif idx in blocked_indices:
+            elif idx in blocked_indices and not snapshot_level:
                 step_status = "blocked"
             elif idx in active_step_data:
                 step_status = "active"

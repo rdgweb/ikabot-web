@@ -20,6 +20,7 @@ from pathlib import Path
 
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.http import HttpResponse, JsonResponse
 from django.template.loader import render_to_string
 from django.utils import timezone
@@ -35,6 +36,7 @@ from core.contracts import ACTION_CATALOG, get_actions_for_ui
 from ..forms import JobCreateForm
 from ..models import ConstructionResourceReservation, Job
 from ..services.eligibility import enabled_game_accounts
+from ..services.plan_marks import lock_plan_job, renumber_steps
 from ..services.workflows import collect_created_jobs, create_job_with_workflow
 from ..services.construction_preview import (
     IKA_TOOLS_URL,
@@ -885,23 +887,6 @@ def _plan_step_identity(step):
         str(step.get("building_position") or step.get("preferred_position") or ""),
         str(step.get("target_level") or ""),
     )
-
-
-def _remap_step_marks(inputs, old_to_new):
-    """N-185: the numbers the agent keeps (skipped, blocked, paused steps) follow their steps to the new numbering."""
-    for key in ("skipped_step_indices", "blocked_step_indices"):
-        old = inputs.get(key)
-        if not isinstance(old, list):
-            continue
-        inputs[key] = sorted({old_to_new[_safe_int(i)] for i in old if _safe_int(i) in old_to_new})
-    paused = inputs.get("unconfirmed_steps")
-    if isinstance(paused, dict):
-        moved = {}
-        for mark, value in paused.items():
-            city_id, _, index = str(mark).rpartition(":")
-            if _safe_int(index) in old_to_new:
-                moved[f"{city_id}:{old_to_new[_safe_int(index)]}"] = value
-        inputs["unconfirmed_steps"] = moved
 
 
 def _construction_plan_job(job):
@@ -4082,8 +4067,10 @@ class JobSubmitView(LoginRequiredMixin, View):
         resp["HX-Trigger"] = trigger_data
         return resp
 
+    @transaction.atomic
     def _merge_construction_plan(self, request, existing_job, ga, new_steps, action_meta):
         """Append new_steps to an existing active construction plan job."""
+        existing_job = lock_plan_job(existing_job)
         try:
             existing_inputs = json.loads(existing_job.inputs_json or "{}")
         except Exception:
@@ -4120,7 +4107,7 @@ class JobSubmitView(LoginRequiredMixin, View):
             old = step.pop("_old_index", None)
             if old is not None:
                 old_to_new[_safe_int(old)] = _safe_int(step.get("index"), position) or position
-        _remap_step_marks(existing_inputs, old_to_new)
+        renumber_steps(existing_inputs, old_to_new, running=existing_job.status == "running")
         existing_inputs["construction_plan_json"] = merged_plan
         existing_inputs["construction_plan_steps"] = _merged_preview
         existing_inputs["construction_summary"] = {

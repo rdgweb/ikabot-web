@@ -75,6 +75,8 @@ REDUCER_BUILDINGS = {
     "glas": "optician",
     "sulfur": "fireworker",
 }
+# the only buildings a city may have more than one of
+MULTI_INSTANCE_BUILDINGS = {"warehouse", "dump", "port"}
 BUILDING_ALIASES = {
     "governorsResidence": "palaceColony",
     "palaceColony": "governorsResidence",
@@ -871,18 +873,24 @@ def build_external_supply(game_account, plan_preview: ConstructionPlanPreview, e
 RESERVATION_WINDOW_LEVELS = 2   # the same two levels the agent already brings resources for
 
 
-def _plan_building_entry(city: dict[str, Any], step: dict[str, Any]) -> dict[str, Any] | None:
-    """The building of the step in the city snapshot (by its slot, or by type when the step has none)."""
-    position = step.get("preferred_position") if str(step.get("mode") or "upgrade") == "new" else step.get("building_position")
+def plan_building_entry(city: dict[str, Any], step: dict[str, Any]) -> dict[str, Any] | None:
+    """The building of the step in the city snapshot (by its slot, or by type when the step has none).
+
+    N-444: a new building may have gone up on another slot than the planned one; of the ones a city has only one of,
+    the one that stands there is the step's."""
+    new = str(step.get("mode") or "upgrade") == "new"
+    position = step.get("preferred_position") if new else step.get("building_position")
+    elsewhere = None
     wanted_ids = _building_ids_to_match(_canonical_building_id(str(step.get("building_id") or "")))
     for item in city.get("buildings") or []:
         raw = str(item.get("building") or "").strip()
         if raw not in wanted_ids and _canonical_building_id(raw) not in wanted_ids:
             continue
         if position not in (None, "") and _parse_int(item.get("position"), -2) != _parse_int(position, -1):
+            elsewhere = elsewhere or item
             continue
         return item
-    return None
+    return elsewhere if new and not wanted_ids & MULTI_INSTANCE_BUILDINGS else None
 
 
 def _ordered_city_steps(steps: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
@@ -917,7 +925,7 @@ def construction_window(steps: list[dict[str, Any]], cities: list[dict[str, Any]
         parts: list[list[Any]] = []
         taken = 0
         for step in city_steps:
-            entry = _plan_building_entry(city, step) if city else None
+            entry = plan_building_entry(city, step) if city else None
             current = _parse_int(entry.get("level")) if entry else _parse_int(step.get("from_level"))
             upgrading = bool(entry and (entry.get("is_upgrading") or entry.get("isBusy")))
             first = current + (2 if upgrading else 1)

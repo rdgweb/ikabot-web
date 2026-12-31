@@ -155,6 +155,7 @@ def _resume_orphaned_loop(locked: Job, *, now, elapsed_seconds: int) -> str | No
     inputs = _parse_inputs(locked.inputs_json)
     # parameters edited while the job ran (N-13) apply to the next cycle, as in a reschedule
     pending_patch = inputs.pop("__pending_patch", None)
+    inputs.pop("_plan_renumbered", None)      # N-444: the lost agent sends nothing; the stored marks already follow
     if isinstance(pending_patch, dict) and pending_patch:
         inputs.update(pending_patch)
 
