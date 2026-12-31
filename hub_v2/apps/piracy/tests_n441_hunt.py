@@ -172,22 +172,49 @@ class RaidTests(HuntBase):
 
     def test_what_the_raid_brought_is_recorded(self):
         self.list(20, self.NEAR)
-        self.tell("raid", sent=True, avatar_id="600", seconds=1200, points_before=20000, converting=500, crew=2500, code=1)
+        self.tell("raid", sent=True, avatar_id="600", seconds=1200, legs=2, points_before=20000, converting=500, crew=2500, code=1)
         self.assertEqual(self.step(NOW + timedelta(minutes=5), ship_left=900)["raid"], None)
         self.assertEqual(PiracyRaid.objects.get().status, "sent")
         self.step(NOW + timedelta(minutes=25), points=49500)
         raid = PiracyRaid.objects.get()
         self.assertEqual((raid.status, raid.gained, raid.points_after, raid.code), ("won", 30000, 49500, 1))
         self.assertEqual((raid.lands_at - raid.sent_at).total_seconds(), 600)
-        self.tell("raid", sent=True, avatar_id="600", seconds=1200, points_before=20000)
+        self.tell("raid", sent=True, avatar_id="600", seconds=1200, legs=2, points_before=20000)
         self.step(NOW + timedelta(hours=1))
         self.assertEqual(PiracyRaid.objects.latest("created_at").status, "lost")
         # a conversion that has not ended yet did not take its points
-        self.tell("raid", sent=True, avatar_id="600", seconds=600, points_before=20000, converting=5000)
+        self.tell("raid", sent=True, avatar_id="600", seconds=600, legs=2, points_before=20000, converting=5000)
         self.step(NOW + timedelta(minutes=30), points=20000, converting=5000)
         self.assertEqual(PiracyRaid.objects.latest("created_at").status, "lost")
         self.tell("raid", sent=False, avatar_id="600", message="recusado")
         self.assertEqual(PiracyRaid.objects.latest("created_at").status, "refused")
+
+    def test_the_win_is_known_when_it_lands_and_the_ship_is_still_out(self):
+        """N-445: the points come in at the landing; the way back takes as long again."""
+        self.tell("raid", sent=True, avatar_id="600", player_name="Vizinho", seconds=3600, points_before=20000)      # only the way there
+        raid = PiracyRaid.objects.get()
+        self.assertEqual(((raid.lands_at - NOW).total_seconds(), (raid.back_at - NOW).total_seconds()), (3600, 7200))
+        out = self.step(NOW + timedelta(minutes=30), ship_left=5400)
+        self.assertEqual(out["wake_at"], int((NOW + timedelta(minutes=61)).timestamp()))
+        self.step(NOW + timedelta(minutes=62), ship_left=3500)
+        raid.refresh_from_db()
+        self.assertEqual((raid.status, raid.gained), ("sent", None))           # no points yet: not empty before it is back
+        self.list(20, self.NEAR)
+        out = self.step(NOW + timedelta(minutes=63), ship_left=3400, points=43507)
+        raid.refresh_from_db()
+        self.assertEqual((raid.status, raid.gained, out["raid"], out["convert"]), ("won", 23507, None, 0))
+        self.step(NOW + timedelta(minutes=125), points=43507)
+        raid.refresh_from_db()
+        self.assertEqual((raid.status, raid.gained, PiracyRaid.objects.count()), ("won", 23507, 1))
+
+    def test_the_colony_waits_for_its_ship_after_the_win(self):
+        colony = PiracyColony.objects.create(game_account=self.ga, status=PiracyColony.LEAVING, avatar_id="600", town_id="555", island_id="5000",
+                                             position=4, known_towns=["101"])
+        self.tell("raid", sent=True, colony_id=str(colony.pk), avatar_id="600", seconds=2400, legs=2, points_before=20000)
+        self.assertEqual((PiracyRaid.objects.get().back_at - NOW).total_seconds(), 2400)
+        self.assertEqual(self.step(NOW + timedelta(minutes=22), ship_left=1000, points=43507)["orders"], [])
+        self.assertEqual(PiracyRaid.objects.get().status, "won")
+        self.assertEqual([o["do"] for o in self.step(NOW + timedelta(minutes=41), points=43507)["orders"]], ["abandon"])
 
     def test_without_the_crew_it_converts_first_and_keeps_the_bonus(self):
         self.list(20, self.NEAR)
@@ -456,6 +483,16 @@ class ColonyTests(HuntBase):
     def founds(self, now=NOW):
         out = self.step(now)
         return [o["avatar_id"] for o in out["orders"] if o["do"] == "found"], out["wake_at"]
+
+    def test_the_island_of_the_target_comes_first(self):
+        """N-445: the one beside it is nearer to home and as good for the fortress, but the ship takes twice as long."""
+        self.list(20, self.FAR)
+        beside = WorldDumpIsland.objects.create(dump=self.dump, island_id="4400", x=9, y=10, resource_type=1, city_count=0)
+        WorldDumpCity.objects.create(dump=self.dump, island=beside, position=2, game_city_id="", type="empty")
+        spots = lambda: [s["island_id"] for o in self.step()["orders"] if o["do"] == "found" for s in o["spots"]]
+        self.assertEqual(spots()[:2], ["4495", "4400"])
+        WorldDumpCity._base_manager.filter(island__island_id="4495", type="empty").delete()
+        self.assertEqual(spots()[0], "4400")                                    # full: the one beside it
 
     def test_what_is_wrong_with_one_player_does_not_stop_the_next(self):
         self.list(20, self.FAR, (20, 60000, "Heitor", 501, "9001", "4494"))

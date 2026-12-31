@@ -594,6 +594,13 @@ def change_current_city(client, city_id: int | str) -> str:
     return refreshed
 
 
+def open_city(client, city_id: int | str) -> bool:
+    """Opens the city in the session and looks which one the game has open: orders without a form of their own leave from
+    that one, whatever city the request names."""
+    change_current_city(client, city_id)
+    return _extract_current_city_id(client.session.get(client._server_url, timeout=30).text) == str(city_id)
+
+
 def prepare_transport(
     client,
     *,

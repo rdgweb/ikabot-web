@@ -548,6 +548,8 @@ class SpecialCycleTests(unittest.TestCase):
         runner.log = lambda jid, level, text: self.logs.append((level, text))
         runner.is_network_error = lambda exc: False
         runner.ships_held = lambda jid, ga, free=None, for_colony=False: 0
+        self.opened = []
+        runner._open_city = lambda jid, client, city: self.opened.append(city) or True
         runner.hub = types.SimpleNamespace(piracy_report=self.report)
         for name, fake in (("fetch_owned_cities", lambda client: [{"id": t} for t in client.towns]),
                            ("fetch_city_payload", lambda client, town: client.city())):
@@ -695,17 +697,49 @@ class SpecialCycleTests(unittest.TestCase):
     RAID = {"source_city_id": "555", "target_city_id": "9200", "target_island_id": "4495", "avatar_id": "700", "player_name": "Tebas",
             "points": 29000, "distance": 0.0, "reason": "vem juntando", "colony_id": "c1", "list_at": "2026-12-20T17:00:00+00:00"}
 
-    def raid(self, sink=None):
-        return self.runner._hunt_raid("j", self.game, "ga", dict(self.RAID), {"capture_points": 20000, "complete_crew_points": 2500},
+    def raid(self, sink=None, source="555"):
+        return self.runner._hunt_raid("j", self.game, "ga", {**self.RAID, "source_city_id": source},
+                                      {"capture_points": 20000, "complete_crew_points": 2500, "city_id": "101"},
                                       {} if sink is None else sink)
 
     def test_the_raid_is_checked_sent_and_told(self):
         sink = {"_hunt_convert_points": 500}
-        self.assertEqual(self.raid(sink), 600)
+        self.assertEqual(self.raid(sink), 600)                                 # the game counts the way there: back when it lands
         self.assertEqual({k: self.told[0][k] for k in ("what", "sent", "seconds", "points_before", "crew", "converting", "code", "avatar_id")},
-                         {"what": "raid", "sent": True, "seconds": 600, "points_before": 20000, "crew": 2500, "converting": 500, "code": 1,
+                         {"what": "raid", "sent": True, "seconds": 1200, "points_before": 20000, "crew": 2500, "converting": 500, "code": 1,
                           "avatar_id": "700"})
-        self.assertAlmostEqual(sink["_hunt_raid_until"], PIRACY_MODULE.time.time() + 600, delta=5)
+        self.assertEqual(self.told[0]["legs"], 2)
+        self.assertAlmostEqual(sink["_hunt_raid_until"], PIRACY_MODULE.time.time() + 1200, delta=5)
+        self.assertEqual((self.opened, sink["_hunt_home"], sink["_hunt_raid_lands"]), (["555", "101"], "", 0))
+
+    def test_the_raid_only_leaves_with_its_city_open(self):
+        """N-445: the first raid of a colony left from the town, three hours away instead of twenty minutes."""
+        steps = []
+        self.runner._open_city = lambda jid, client, city: steps.append(city) or city != "555"
+        sink = {}
+        self.assertEqual((self.raid(sink), self.told, self.game.did("start_piracy_raid")), (0, [], []))
+        self.assertEqual((steps, sink["_hunt_home"]), (["555", "101"], ""))    # and the town is open again for the mission
+        self.runner._open_city = lambda jid, client, city: city == "555"
+        self.assertEqual((self.raid(sink), sink["_hunt_home"]), (600, "101"))  # the town did not open: the next cycle does it first
+
+        def broken(jid, client, city):
+            if city == "101":
+                raise RuntimeError("rede")
+            return True
+
+        self.runner._open_city, self.told, sink = broken, [], {}
+        self.assertEqual((self.raid(sink), self.told[0]["sent"], sink["_hunt_home"]), (600, True, "101"))   # told all the same
+
+    def test_a_raid_from_the_town_leaves_the_town_open(self):
+        sink = {}
+        self.raid(sink, source="101")
+        self.assertEqual((self.opened, sink["_hunt_home"]), (["101"], ""))
+        self.assertAlmostEqual(sink["_hunt_raid_lands"], PIRACY_MODULE.time.time() + 600, delta=5)
+        # after the landing the game says it: a ship that did not come back is not waited for
+        _out, _sink, asked = self.step([{}], _hunt_raid_until=2000, _hunt_raid_lands=800)
+        self.assertEqual(asked[0]["ship_left"], 0)
+        _out, _sink, asked = self.step([{}], _hunt_raid_until=2000, _hunt_raid_lands=950)
+        self.assertEqual(asked[0]["ship_left"], 1000)
 
     def test_a_raid_that_does_not_leave_is_told_and_the_missions_go_on(self):
         self.game.islands["4495"][0]["state"] = "umod"

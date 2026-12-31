@@ -345,8 +345,8 @@ def pick_raid(field: Field, game_account, chosen: dict, bases: list[dict]) -> di
 
 
 def pick_colony(field: Field, game_account, chosen: dict, home: tuple[int, int], home_level: int, but=()) -> dict | None:
-    """Whom to found a colony for, and the islands to try: where the smallest fortress is enough, then the ones with more
-    targets around, then the ones nearest to home."""
+    """Whom to found a colony for, and the islands to try: the target's own, then where the smallest fortress is enough,
+    then the ones with more targets around, then the ones nearest to home."""
     from apps.worldintel.models import WorldDumpCity, WorldDumpIsland
 
     if field.dump is None or not field.ends or field.ends - field.now < ONE_MORE_RAID:
@@ -374,9 +374,9 @@ def pick_colony(field: Field, game_account, chosen: dict, home: tuple[int, int],
             island_id, x, y = around[pk]
             level = max(1, math.ceil(math.dist((x, y), spot)))
             others = sum(1 for item in rows if item[2] is not row and math.dist(item[3], (x, y)) <= top)
-            spots.append((level, -others, math.dist((x, y), home), {"island_id": island_id, "x": x, "y": y, "level": top}))
+            spots.append(((x, y) != tuple(spot), level, -others, math.dist((x, y), home), {"island_id": island_id, "x": x, "y": y, "level": top}))
         if spots and field.aim(row.avatar_id, game_account.pk):
-            return {"row": row, "spots": [s[3] for s in sorted(spots, key=lambda s: s[:3])[:SPOTS]]}
+            return {"row": row, "spots": [s[4] for s in sorted(spots, key=lambda s: s[:4])[:SPOTS]]}
     return None
 
 
@@ -417,15 +417,17 @@ def loot_left(game_account, crew_total: int) -> int:
 
 def settle(game_account, points: int, ship_left: int, now, converting: int = 0, percent: int = 0, crew_total: int = 0,
            chosen: dict | None = None) -> PiracyRaid | None:
-    """The raid still away (None when there is none); one that came back is closed with what it brought (the points of a
-    conversion leave only when it ends) and how much of it becomes crew."""
-    away = None
+    """The raid whose ship is still away (None when there is none). The points come in when it lands, so one that won is
+    closed then, with what it brought (the points of a conversion leave only when it ends) and how much of it becomes crew;
+    one without points only when the ship is back."""
+    away = PiracyRaid._base_manager.filter(game_account=game_account, status=PiracyRaid.WON, back_at__gt=now).first() if ship_left > 0 else None
     for raid in PiracyRaid._base_manager.filter(game_account=game_account, status=PiracyRaid.SENT):
+        gained = points - raid.points_before + raid.converting - converting
         if ship_left > 0 and (raid.back_at is None or raid.back_at > now - timedelta(minutes=5)):
             away = raid
-            continue
-        raid.points_after = points
-        raid.gained = points - raid.points_before + raid.converting - converting
+            if raid.lands_at is None or raid.lands_at > now or gained < LEAST:
+                continue
+        raid.points_after, raid.gained = points, gained
         raid.status = PiracyRaid.WON if raid.gained >= LEAST else PiracyRaid.LOST
         if raid.status == PiracyRaid.WON:
             raid.to_convert = loot_left(game_account, crew_total) + raid.gained * percent // 100 // FACTOR * FACTOR
@@ -519,6 +521,8 @@ def step(game_account, job, state: dict, now=None) -> dict:
                           and (away is None or away.colony_id != c.pk)]
         out["orders"] = [o for o in out["orders"] if o["do"] != "fortress"]
     moments = _wait(out, waiting, now) + _workers_back(out, loans, waiting, now)
+    if away and away.lands_at and away.lands_at > now:
+        moments.append(away.lands_at + timedelta(minutes=1))         # what it brought is known then
     if away or converting:
         out["convert"] = 0                                           # what the raid brings is told by the points
     moments += [c.arrives_at if c.status == PiracyColony.SAILING else c.next_at for c in colonies if c.status in (PiracyColony.SAILING, PiracyColony.BUILDING)]
@@ -736,6 +740,8 @@ def report(game_account, data: dict, now=None) -> dict:
         return {"ok": True, "left": sum(_number(i["taken"]) for i in items)}
     if what == "raid":
         round_trip, sent = _number(data.get("seconds")), bool(data.get("sent"))
+        if not data.get("legs"):
+            round_trip *= 2                                          # an agent before 0.20.2 tells only the way there
         code = data.get("code")
         raid = PiracyRaid._base_manager.create(
             game_account=game_account, colony=colony, status=PiracyRaid.SENT if sent else PiracyRaid.REFUSED,
@@ -848,7 +854,7 @@ def upcoming(game_account, inputs: dict, now) -> dict:
         return {"why": "esperando a primeira lista da rodada"}
     chosen, crew, points = options(inputs), _number(inputs.get("last_complete_crew_points")), _number(inputs.get("last_capture_points"))
     colonies = list(PiracyColony._base_manager.filter(game_account=game_account, status__in=PiracyColony.OPEN).order_by("created_at"))
-    away = PiracyRaid._base_manager.filter(game_account=game_account, status=PiracyRaid.SENT, back_at__gt=now).first()
+    away = PiracyRaid._base_manager.filter(game_account=game_account, status__in=(PiracyRaid.SENT, PiracyRaid.WON), back_at__gt=now).first()
     until = _number(inputs.get("last_state_updated_at")) + _number(inputs.get("last_time_remaining"))
     free = max(now, datetime.fromtimestamp(until, now.tzinfo)) if until else now
     free = max(free, away.back_at) if away else free

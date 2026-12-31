@@ -287,6 +287,21 @@ class PiracyMissionRunner(BaseRunner):
             return {**raid, "ok": True, "time_remaining": left}
         return None
 
+    def _open_city(self, jid: str, client, city_id: str) -> bool:
+        """The game sends a raid from the city open in the session, whatever the order names (N-445)."""
+        from services.resource_transport import open_city
+
+        try:
+            if open_city(client, city_id):
+                return True
+            why = "o jogo ficou em outra"
+        except Exception as exc:
+            if self.is_network_error(exc):
+                raise
+            why = str(exc)
+        self.log(jid, "warn", f"A cidade {city_id} não abriu: {why}")
+        return False
+
     @staticmethod
     def _bonus(points: int, plan: dict[str, Any]) -> int:
         """N-218: the crew strength the capture points held add (the game's total strength has it); 0 unknown."""
@@ -436,7 +451,10 @@ class PiracyMissionRunner(BaseRunner):
         state_inputs.update(_hunt_convert_points=converting,
                             _hunt_convert_until=_to_int(inputs.get("_hunt_convert_until"), 0) if converting else 0)
         # one mission at a time for the whole account, and a raid is one: the raid of a colony may not show in the fortress of the town
-        ship_left = max(_to_int(state.get("time_remaining"), 0), _to_int(inputs.get("_hunt_raid_until"), 0) - now)
+        until, lands = _to_int(inputs.get("_hunt_raid_until"), 0), _to_int(inputs.get("_hunt_raid_lands"), 0)
+        if lands and now > lands + 120:
+            until = 0                                           # from the town itself: after the landing the game tells it right
+        ship_left = max(_to_int(state.get("time_remaining"), 0), until - now)
         asked = {"points": _to_int(state.get("capture_points"), 0), "crew": _to_int(state.get("complete_crew_points"), 0),
                  "converting": converting, "ship_left": ship_left, "fortress_level": _to_int(state.get("fortress_level"), 0),
                  "city_id": str(city_id), "final_phase": final_left is not None}
@@ -704,21 +722,38 @@ class PiracyMissionRunner(BaseRunner):
 
     def _hunt_raid(self, jid: str, client, game_account_id: str, raid: dict[str, Any], state: dict[str, Any],
                    state_inputs: dict[str, Any]) -> int:
-        """Sends the raid the hub chose; seconds until the ship is back, 0 when it did not leave (the missions go on)."""
+        """Sends the raid the hub chose; seconds until it lands, 0 when it did not leave (the missions go on). Whatever
+        happens, the town is opened again after that: the missions leave from it."""
+        try:
+            return self._send_hunt_raid(jid, client, game_account_id, raid, state, state_inputs)
+        finally:
+            if state_inputs.get("_hunt_home"):
+                try:
+                    if self._open_city(jid, client, state_inputs["_hunt_home"]):
+                        state_inputs["_hunt_home"] = ""
+                except Exception as exc:                        # the raid that left is already told: the next cycle opens it
+                    self.log(jid, "warn", f"A cidade principal não abriu de novo: {exc}")
+
+    def _send_hunt_raid(self, jid: str, client, game_account_id: str, raid: dict[str, Any], state: dict[str, Any],
+                        state_inputs: dict[str, Any]) -> int:
         name, target = raid.get("player_name") or "?", str(raid.get("target_city_id") or "")
         slot, trouble = self._target_now(client, raid)
         actions = slot.get("actions")
         code = _to_int(actions.get("piracy_raid"), 0) if isinstance(actions, dict) else 0
         told = {**raid, "crew": _to_int(state.get("complete_crew_points"), 0), "points_before": _to_int(state.get("capture_points"), 0),
                 "converting": _to_int(state_inputs.get("_hunt_convert_points"), 0), "code": code}
-        sent = None
+        sent, source = None, str(raid.get("source_city_id") or "")
+        home = str(state.get("city_id") or "")
         if not trouble:
             blocked = self.interaction_gate(jid, game_account_id, city_id=target, attack=True)
             if blocked and not blocked.get("permanent"):
                 return 0                                        # another character is dealing with that player: later
             trouble = "amigo ou conta ligada" if blocked else ""
         if not trouble:
-            sent = self._direct_raid(jid, client, str(raid.get("source_city_id") or ""), raid)
+            state_inputs["_hunt_home"] = home if home != source else ""
+            if not self._open_city(jid, client, source):
+                return 0                                        # nothing against the player: it is tried again
+            sent = self._direct_raid(jid, client, source, raid)
             if sent and sent.get("ip_sharing_refused"):
                 self.interaction_refused(jid, game_account_id, sent.get("message", ""), city_id=target)
                 sent, trouble = None, "partilha de IP"
@@ -727,13 +762,15 @@ class PiracyMissionRunner(BaseRunner):
             self.log(jid, "info", f"Assalto em {name} não saiu: {trouble}")
             self._tell(jid, game_account_id, "raid", **told, sent=False, message=trouble)
             return 0
-        left = _to_int(sent.get("time_remaining"), 0) or int(max(10, 20 * float(raid.get("distance") or 0)) * 60)
-        state_inputs.update(_hunt_raid_until=int(time.time()) + left, last_time_remaining=left)
-        self.interaction_sent(jid, game_account_id, "piracy", city_id=target, until_ts=int(time.time()) + left + 600)
-        self._tell(jid, game_account_id, "raid", **told, sent=True, seconds=left)
-        self.log(jid, "info", f"Assalto em {name} ({_to_int(raid.get('points')):,} pontos, {raid.get('reason')}); volta em ".replace(",", ".", 1)
-                              + f"{left // 60} min")
-        return left
+        # the game counts one leg at a time: right after it leaves, only the way there (N-445)
+        one_way, now = _to_int(sent.get("time_remaining"), 0) or int(max(10, 10 * float(raid.get("distance") or 0)) * 60), int(time.time())
+        state_inputs.update(_hunt_raid_until=now + 2 * one_way, _hunt_raid_lands=now + one_way if home == source else 0,
+                            last_time_remaining=2 * one_way)
+        self.interaction_sent(jid, game_account_id, "piracy", city_id=target, until_ts=now + 2 * one_way + 600)
+        self._tell(jid, game_account_id, "raid", **told, sent=True, seconds=2 * one_way, legs=2)
+        self.log(jid, "info", f"Assalto em {name} ({_to_int(raid.get('points')):,} pontos, {raid.get('reason')}) ".replace(",", ".", 1)
+                              + f"{'da colônia' if raid.get('colony_id') else 'da cidade'}; chega em {one_way // 60} min, volta em {2 * one_way // 60} min")
+        return one_way
 
     def _final_convert(self, inputs: dict[str, Any], points: int, final_left: int, now: int, state_inputs: dict[str, Any]) -> int:
         """The last hours of the round: the chosen share of the points held when they began, and of what comes after."""
@@ -858,10 +895,13 @@ class PiracyMissionRunner(BaseRunner):
                 data={"error": "credentials_missing"},
             )
 
+        _state_inputs: dict[str, Any] = {}
         try:
             client = self.get_or_login_game_client(jid, aid, game_account_id, creds)
 
             # Step 1: get current piracy state
+            # the last raid left from a colony and the town did not open again
+            lost_home = bool(inputs.get("_hunt_home")) and not self._open_city(jid, client, str(city_id))
             self.log(jid, "info", f"Lendo estado da fortaleza pirata na cidade {city_id}")
             state = client.get_piracy_state(city_id)
             highscore_state = self._collect_highscore_state(jid, client, city_id, game_account_id)
@@ -882,6 +922,7 @@ class PiracyMissionRunner(BaseRunner):
                 "last_fortress_level": fortress_level,
                 "last_time_remaining": time_remaining,
                 "last_state_updated_at": int(time.time()),
+                "_hunt_home": str(city_id) if lost_home else "",
                 **highscore_state,
             }
             now_ts = int(time.time())
@@ -1053,6 +1094,10 @@ class PiracyMissionRunner(BaseRunner):
                     return RunnerResult(success=True, reschedule_seconds=blocked["wait_seconds"],
                                         reschedule_inputs={**inputs, **_state_inputs},
                                         data={"status": "plan_interaction_wait", "route": str(route.get("route_id") or "")})
+                if not self._open_city(jid, client, str(city_id)):
+                    self.save_game_client(game_account_id, client)
+                    return RunnerResult(success=True, reschedule_seconds=ERROR_RESCHEDULE, reschedule_inputs={**inputs, **_state_inputs},
+                                        data={"status": "plan_city_closed", "route": str(route.get("route_id") or "")})
                 raid = self._direct_raid(jid, client, city_id, route)
                 if raid is not None and raid.get("ip_sharing_refused"):
                     wait = self.interaction_refused(jid, game_account_id, raid.get("message", ""),
@@ -1062,15 +1107,14 @@ class PiracyMissionRunner(BaseRunner):
                                         data={"status": "plan_interaction_wait", "route": str(route.get("route_id") or "")})
                 if raid is not None:
                     self.interaction_sent(jid, game_account_id, "piracy", city_id=str(route.get("target_city_id") or ""),
-                                          until_ts=int(time.time()) + _to_int(raid.get("time_remaining"), 0) + 600
+                                          until_ts=int(time.time()) + 2 * _to_int(raid.get("time_remaining"), 0) + 600
                                           if _to_int(raid.get("time_remaining"), 0) else None)
                     route_id = str(route.get("route_id") or "")
-                    # N-263: the ship lands about halfway through the time it takes to come back
-                    self._report_route(jid, route_id, "sent", "assalto direto da fortaleza",
-                                       seconds=_to_int(raid.get("time_remaining"), 0) // 2)
+                    # N-445: what the game counts right after it leaves is the way there
+                    self._report_route(jid, route_id, "sent", "assalto direto da fortaleza", seconds=_to_int(raid.get("time_remaining"), 0))
                     self.log(jid, "info", f"Plano do mês: assalto em {route.get('player_name') or route.get('target_name') or '?'} saiu da fortaleza")
                     self.save_game_client(game_account_id, client)
-                    wait = max(FORTRESS_RECHECK, _to_int(raid.get("time_remaining"), 0) + MISSION_BUFFER)
+                    wait = max(FORTRESS_RECHECK, 2 * _to_int(raid.get("time_remaining"), 0) + MISSION_BUFFER)
                     return RunnerResult(
                         success=True,
                         reschedule_seconds=wait,
@@ -1085,10 +1129,11 @@ class PiracyMissionRunner(BaseRunner):
             # plan, when there is one, comes first)
             if not (plan["hold"] or plan["convert_all"]):
                 if hunt.get("raid"):
-                    left = self._hunt_raid(jid, client, game_account_id, hunt["raid"], state, _state_inputs)
-                    if left:
+                    lands = self._hunt_raid(jid, client, game_account_id, hunt["raid"], {**state, "city_id": city_id}, _state_inputs)
+                    if lands:
                         self.save_game_client(game_account_id, client)
-                        return RunnerResult(success=True, reschedule_seconds=self._until(left + MISSION_BUFFER, hunt),
+                        # back when it lands: the points come in then, and the ship takes as long to return
+                        return RunnerResult(success=True, reschedule_seconds=self._until(lands + 90, hunt),
                                             reschedule_inputs=_state_inputs, data={"status": "raid_sent"})
                 to_convert = _to_int(hunt.get("convert"), 0)
                 if hunt.get("place") or to_convert or (hunt.get("unreachable") and _to_bool(inputs.get("place_control"))):
@@ -1302,6 +1347,7 @@ class PiracyMissionRunner(BaseRunner):
             return RunnerResult(
                 success=False,
                 reschedule_seconds=ERROR_RESCHEDULE,
+                **({"reschedule_inputs": {"_hunt_home": _state_inputs["_hunt_home"]}} if _state_inputs.get("_hunt_home") else {}),
                 data={"error": str(exc)},
             )
 
