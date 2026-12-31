@@ -98,7 +98,7 @@ class AbandonTests(unittest.TestCase):
         result = abandon_city.AbandonColonyAction(client).execute(city_id=77, game_account_id="ga")
         self.assertEqual(client.hub.images, [PNG])
         self.assertEqual(len(client.gets), 1)                                    # only the window, no captcha address
-        self.assertEqual((result["ok"], result["captcha_solution"]), (True, "ABCD"))
+        self.assertEqual((result["ok"], result["challenge_id"]), (True, 5))
         self.assertEqual((client.session.posted[0]["captcha"], client.session.posted[0]["action"]), ("ABCD", "DeleteColony"))
 
     def test_the_hub_learns_whether_the_game_took_the_letters(self):
@@ -111,7 +111,7 @@ class AbandonTests(unittest.TestCase):
             else:
                 with self.assertRaises(abandon_city.CaptchaRefused):
                     abandon_city.AbandonColonyAction(client).execute(city_id=77)
-            self.assertEqual(told, [(5, accepted)])
+            self.assertEqual(told, [] if accepted else [(5, False)])
 
     def test_by_address_the_png_is_fetched_and_sent(self):
         client = _Client(BY_ADDRESS)

@@ -6,6 +6,7 @@ import logging
 from datetime import timedelta
 
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
@@ -47,14 +48,19 @@ class CaptchaConfigView(LoginRequiredMixin, TemplateView):
         now = timezone.now()
         last_24h = now - timedelta(hours=24)
         challenges_24h = CaptchaChallenge.objects.filter(created_at__gte=last_24h)
-        ctx["stats"] = {
-            "total_24h": challenges_24h.count(),
-            "solved_24h": challenges_24h.filter(status="solved").count(),
-            "failed_24h": challenges_24h.filter(status="failed").count(),
-            "expired_24h": challenges_24h.filter(status="expired").count(),
-            "not_needed_24h": challenges_24h.filter(status="not_needed").count(),   # N-164
-            "pending_now": ctx["pending"].count(),
-        }
+        stats = challenges_24h.aggregate(
+            total_24h=Count("pk"),
+            solved_24h=Count("pk", filter=Q(status="solved")),
+            failed_24h=Count("pk", filter=Q(status="failed")),
+            accepted_24h=Count("pk", filter=Q(status="solved", extra_data__accepted=True)),
+            refused_24h=Count("pk", filter=Q(status="failed") & (
+                Q(extra_data__accepted=False) | Q(error="Resposta recusada pelo jogo"))),
+            expired_24h=Count("pk", filter=Q(status="expired")),
+            not_needed_24h=Count("pk", filter=Q(status="not_needed")),
+        )
+        stats["unconfirmed_24h"] = stats["solved_24h"] - stats["accepted_24h"]
+        stats["technical_24h"] = stats["failed_24h"] - stats["refused_24h"]
+        ctx["stats"] = {**stats, "pending_now": ctx["pending"].count()}
 
         # Recent history
         ctx["history"] = CaptchaChallenge.objects.exclude(

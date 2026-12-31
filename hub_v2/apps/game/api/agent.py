@@ -1143,7 +1143,12 @@ class CaptchaChallengeResultView(APIView):
         challenge = CaptchaChallenge._base_manager.filter(pk=pk).first()
         if challenge is None:
             return Response({"error": "Desafio nao encontrado."}, status=status.HTTP_404_NOT_FOUND)
-        accepted = str(request.data.get("accepted")).lower() in ("1", "true", "yes")
+        if challenge.node_id != request._request.agent_node.pk:
+            return Response({"error": "Desafio não encontrado."}, status=status.HTTP_404_NOT_FOUND)
+        value = str(request.data.get("accepted")).lower()
+        if value not in ("1", "true", "yes", "0", "false", "no"):
+            return Response({"error": "Resultado obrigatório."}, status=status.HTTP_400_BAD_REQUEST)
+        accepted = value in ("1", "true", "yes")
         challenge.extra_data = {**(challenge.extra_data or {}), "accepted": accepted}      # N-450: the game's word, for the history
         if accepted:
             challenge.status = "solved"

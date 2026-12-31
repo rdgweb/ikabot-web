@@ -4,6 +4,7 @@ from unittest import mock
 
 from django.test import TestCase, override_settings
 
+from apps.accounts.models import Node
 from apps.captcha.models import CaptchaChallenge
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 40
@@ -20,12 +21,16 @@ def _b64(raw: bytes) -> str:
 class CaptchaImageValidationTests(TestCase):
     """The agent captcha endpoints only take real images (N-83)."""
 
+    def setUp(self):
+        self.node = Node.objects.create(name="captcha-test", transport="https")
+
     def _post(self, path: str, payload: dict):
         return self.client.post(
             path,
             data=json.dumps(payload),
             content_type="application/json",
             HTTP_X_AGENT_TOKEN="test-agent-token",
+            HTTP_X_AGENT_NODE_ID=str(self.node.pk),
         )
 
     @mock.patch("apps.game.api.agent.http_requests.post")

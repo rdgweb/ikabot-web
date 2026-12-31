@@ -38,6 +38,11 @@ class CaptchaReportingTests(unittest.TestCase):
                          _capture_response(ship_in_port=False, captcha=False, time_remaining=1800)], ["abcde"])
         self.assertEqual(hub.results, [(71, True)])
 
+    def test_an_idle_ship_without_a_new_challenge_is_unconfirmed(self):
+        hub = self._run([_capture_response(ship_in_port=True, captcha=True),
+                         _capture_response(ship_in_port=True, captcha=False)], ["abcde"])
+        self.assertEqual(hub.results, [])
+
     def test_a_refused_answer_is_reported_as_refused(self):
         hub = self._run([_capture_response(ship_in_port=True, captcha=True),
                          _capture_response(ship_in_port=True, captcha=True),       # captcha again: wrong answer

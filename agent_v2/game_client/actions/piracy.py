@@ -354,14 +354,14 @@ class PiracyMissionAction(BaseAction):
             if answered is None:
                 break
             data = answered
-            # N-164: the game took the answer when the ship left or no captcha came back
+            # Only a departure or a new challenge confirms the outcome.
             js_after = _extract_js_params(data)
             left = int(js_after.get("ongoingMissionTimeRemaining") or 0) > 0 or (
                 js_after.get("showPirateFortressShip") is not None and str(js_after.get("showPirateFortressShip")) != "1")
-            accepted = left or not _response_has_captcha_signal(resp_text, data)
+            refused = _response_has_captcha_signal(resp_text, data)
             challenge_id = getattr(self, "_challenge_id", None)
-            if challenge_id:
-                self._report(lambda hub: hub.report_captcha_result(challenge_id, accepted))
+            if challenge_id and (left or refused):
+                self._report(lambda hub: hub.report_captcha_result(challenge_id, left))
 
         # Parse final result
         js_final = _extract_js_params(data)

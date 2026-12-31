@@ -180,10 +180,10 @@ class AbandonColonyAction(BaseAction):
         )
         self.client._last_request_time = time.time()
         html = resp.text
-        refused = "captchaImage" in html and "DeleteColony" in html
-        if challenge.get("challenge_id"):
+        refused = ("captchaImage" in html and "DeleteColony" in html) or "palavra digitada estava incorreta" in html.lower()
+        if refused and challenge.get("challenge_id"):
             try:
-                self.client.hub.report_captcha_result(challenge["challenge_id"], not refused)
+                self.client.hub.report_captcha_result(challenge["challenge_id"], False)
             except Exception as exc:  # noqa: BLE001 - only the captcha history misses it
                 logger.debug("Abandon: captcha report failed: %s", exc)
         if refused:
@@ -191,5 +191,5 @@ class AbandonColonyAction(BaseAction):
         return {
             "ok": True,
             "city_id": str(city_id),
-            "captcha_solution": solution,
+            "challenge_id": challenge.get("challenge_id"),
         }

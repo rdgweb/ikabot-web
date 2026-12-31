@@ -45,16 +45,24 @@
           <p class="text-[10px] text-muted uppercase tracking-wide">Total</p>
         </div>
         <div class="text-center p-3 bg-[var(--ik-sand-light)] rounded-lg">
-          <p class="text-2xl font-bold text-[var(--ik-good)]">{{ stats.solved_24h }}</p>
-          <p class="text-[10px] text-muted uppercase tracking-wide">Resolvidos</p>
+          <p class="text-2xl font-bold text-[var(--ik-good)]">{{ stats.accepted_24h }}</p>
+          <p class="text-[10px] text-muted uppercase tracking-wide">Aceitos pelo jogo</p>
         </div>
         <div class="text-center p-3 bg-[var(--ik-sand-light)] rounded-lg">
-          <p class="text-2xl font-bold text-[var(--ik-bad)]">{{ stats.failed_24h }}</p>
-          <p class="text-[10px] text-muted uppercase tracking-wide">Falharam</p>
+          <p class="text-2xl font-bold text-[var(--ik-bad)]">{{ stats.refused_24h }}</p>
+          <p class="text-[10px] text-muted uppercase tracking-wide">Recusados pelo jogo</p>
         </div>
         <div class="text-center p-3 bg-[var(--ik-sand-light)] rounded-lg">
           <p class="text-2xl font-bold text-[var(--ik-warn)]">{{ stats.expired_24h }}</p>
           <p class="text-[10px] text-muted uppercase tracking-wide">Expirados</p>
+        </div>
+        <div class="text-center p-3 bg-[var(--ik-sand-light)] rounded-lg">
+          <p class="text-2xl font-bold text-ink">{{ stats.unconfirmed_24h }}</p>
+          <p class="text-[10px] text-muted uppercase tracking-wide">Sem confirmação</p>
+        </div>
+        <div class="text-center p-3 bg-[var(--ik-sand-light)] rounded-lg">
+          <p class="text-2xl font-bold text-[var(--ik-bad)]">{{ stats.technical_24h }}</p>
+          <p class="text-[10px] text-muted uppercase tracking-wide">Falhas técnicas</p>
         </div>
         {# N-164: the game showed a captcha but let the action through (pirate ship left anyway) #}
         <div class="col-span-2 text-center p-3 bg-[var(--ik-sand-light)] rounded-lg">
@@ -62,7 +70,7 @@
           <p class="text-[10px] text-muted uppercase tracking-wide">Apareceram sem bloquear</p>
         </div>
       </div>
-      <p class="mt-2 text-[10px] text-muted">Resolvido = o jogo aceitou a resposta; Falharam = sem resposta ou resposta recusada pelo jogo.</p>
+      <p class="mt-2 text-[10px] text-muted">Respostas enviadas ficam sem confirmação até o agente verificar o resultado no jogo.</p>
 
       {% if stats.pending_now > 0 %}
       <div class="mt-4 p-3 border border-[var(--ik-warn)] bg-[var(--ik-warn)]/10 rounded-lg text-center">

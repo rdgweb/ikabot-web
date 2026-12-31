@@ -281,7 +281,7 @@ class AbandonColonyRunnerTests(unittest.TestCase):
 
         original_fetch_owned_cities = MISC_MODULE.fetch_owned_cities
         try:
-            MISC_MODULE.fetch_owned_cities = lambda _client: []
+            MISC_MODULE.fetch_owned_cities = lambda _client: [{"id": 101}]
             result = runner.execute(
                 {
                     "job_id": "j1",
@@ -312,7 +312,7 @@ class AbandonAskTests(unittest.TestCase):
     CYCLE = {"city_id": "555", "piracy_colony": "c1", "island_id": "4495", "position": 4, "known_towns": ["101"]}
 
     def run_it(self, answers, inputs=None, towns=("101", "555"), spot="555"):
-        self.asked, self.told, self.logs = [], [], []
+        self.asked, self.told, self.logs, self.results = [], [], [], []
         client, answers = _ClientStub(), list(answers)
 
         def abandon(city_id, *, game_account_id="", captcha_timeout_sec=120, ask_person=False):
@@ -320,7 +320,7 @@ class AbandonAskTests(unittest.TestCase):
             answer = answers.pop(0)
             if answer:
                 raise answer("x")
-            return {"ok": True, "captcha_solution": "AB12"}
+            return {"ok": True, "challenge_id": 42}
         client.abandon_colony = abandon
         client.fetch_island_by_id = lambda island: {"cities": [{"position": 4, "id": spot}]}
         runner = AbandonColonyRunner()
@@ -330,28 +330,54 @@ class AbandonAskTests(unittest.TestCase):
         runner.get_or_login_game_client = lambda *_a, **_k: client
         runner.is_network_error = lambda exc: False
         runner.hub = types.SimpleNamespace(piracy_report=lambda ga, job, data: self.told.append(data) or {"ok": True})
+        runner.hub.report_captcha_result = lambda pk, ok: self.results.append((pk, ok))
         original = MISC_MODULE.fetch_owned_cities
-        MISC_MODULE.fetch_owned_cities = lambda _client: [{"id": t, "name": "Polis"} for t in towns]
+        MISC_MODULE.fetch_owned_cities = lambda _client: towns() if callable(towns) else [{"id": t, "name": "Polis"} for t in towns]
         try:
             return runner.execute({"job_id": "j", "account_id": "a", "game_account_id": "g", "inputs": inputs or {"city_id": "555"}})
         finally:
             MISC_MODULE.fetch_owned_cities = original
 
-    def test_a_refusal_goes_to_the_person_with_more_time(self):
+    def test_confirmation_requires_a_full_list(self):
         result = self.run_it([CaptchaRefused, CaptchaRefused, None])
-        self.assertEqual(self.asked, [(False, 120), (True, 300), (True, 300)])
+        self.assertEqual(self.asked, [(False, 120)] * 3)
         self.assertEqual(result.data["status"], "abandon_requested")
+        self.assertEqual(self.results, [])
+        for towns in ((), ("101", "555")):
+            self.run_it([], result.reschedule_inputs, towns=towns)
+            self.assertEqual((self.asked, self.results, self.told), ([], [], []))
+        self.run_it([], result.reschedule_inputs, towns=("101",))
+        self.assertEqual(self.results, [(42, True)])
 
-    def test_a_person_sees_three_images_at_most(self):
-        result = self.run_it([CaptchaRefused] * 9)
-        self.assertEqual([a[0] for a in self.asked], [False, True, True, True])
-        self.assertEqual((result.success, result.data["error"]), (False, "captcha_not_accepted"))
+    def test_current_city_alone_is_not_proof_of_removal(self):
+        inputs = {**self.CYCLE, "_phase": "wait_removed", "_abandon_challenge_id": 42}
+        result = self.run_it([], inputs, towns=lambda: MISC_MODULE._parse_related_cities("currentCityId: 101"))
+        self.assertEqual(result.data["status"], "waiting_removal")
+        self.assertEqual((self.results, self.told, self.asked), ([], [], []))
 
-    def test_the_cycle_asks_the_person_again_later(self):
-        result = self.run_it([CaptchaRefused, CaptchaUnanswered], self.CYCLE)
-        self.assertEqual((result.success, result.reschedule_seconds, result.reschedule_inputs["_ask_person"]), (True, 7200, True))
-        self.run_it([None], result.reschedule_inputs)
-        self.assertEqual(self.asked, [(True, 300)])
+    def test_person_fallback_preserves_the_special_cycle(self):
+        result = self.run_it([CaptchaUnanswered], {**self.CYCLE, "_ask_person": True})
+        self.assertEqual((self.asked, result.reschedule_seconds), ([(True, 300)], 7200))
+        result = self.run_it([CaptchaRefused] * 3, {"city_id": "555", "_ask_person": True})
+        self.assertEqual((len(self.asked), result.success), (3, False))
+
+    def test_both_jobs_retry_then_request_help(self):
+        for inputs in (self.CYCLE, {"city_id": "555"}):
+            for cycle in range(1, 4):
+                result = self.run_it([CaptchaRefused] * 4, inputs)
+                self.assertEqual(self.asked, [(False, 120)] * 3)
+                self.assertEqual(result.reschedule_seconds, 300)
+                inputs = result.reschedule_inputs
+                self.assertEqual(inputs["_ask_person"], cycle == 3)
+            self.run_it([None], inputs)
+            self.assertEqual(self.asked, [(True, 300)])
+
+    def test_no_immediate_repeat_on_timeout_or_missing_town(self):
+        result = self.run_it([CaptchaUnanswered], self.CYCLE)
+        self.assertEqual((len(self.asked), result.reschedule_seconds), (1, 300))
+        towns = iter([[{"id": "101"}, {"id": "555"}], [{"id": "101"}]])
+        self.run_it([CaptchaRefused], self.CYCLE, towns=lambda: next(towns))
+        self.assertEqual((len(self.asked), len(self.told)), (1, 1))
 
     def test_only_the_colony_in_its_place_is_abandoned(self):
         for wrong, spot in (({"known_towns": []}, "555"), ({"known_towns": ["555"]}, "555"), ({"position": 9}, "555"), ({}, "556")):

@@ -32,7 +32,9 @@ FOUNDING_BUFFER_SECONDS = 45
 FOUNDING_POLL_SECONDS = 60
 ABANDON_POLL_SECONDS = 30
 ABANDON_PREVIEW_RETRY_SECONDS = 60
-ABANDON_PERSON_TRIES = 3                         # N-450: images shown to the person in one go
+ABANDON_TRIES = 3
+ABANDON_AUTO_ROUNDS = 3
+ABANDON_RETRY_SECONDS = 300
 ABANDON_PERSON_SECONDS = 300
 ABANDON_ASK_AGAIN_SECONDS = 2 * 3600
 
@@ -50,7 +52,7 @@ def _parse_related_cities(html: str) -> list[dict[str, Any]]:
         current_match = re.search(r'currentCityId["\s:=]+(\d+)', html)
         if not current_match:
             return []
-        return [{"id": int(current_match.group(1)), "name": "", "coords": ""}]
+        return [{"id": int(current_match.group(1)), "name": "", "coords": "", "_partial": True}]
 
     raw = match.group(1)
     clean = raw.replace('\\"', '"').replace("\\\\'", "'").replace("\\\\", "\\")
@@ -119,16 +121,6 @@ def detect_founded_city(
 def fetch_city_payload(client, city_id: int | str) -> dict[str, Any]:
     html = client._request("GET", client._server_url, params={"view": "city", "cityId": str(city_id)}, timeout=30).text
     return extract_city_data(html)
-
-
-def find_owned_city(client, city_id: int | str) -> dict[str, Any] | None:
-    wanted = str(_to_int(city_id))
-    if not wanted:
-        return None
-    for item in fetch_owned_cities(client):
-        if str(_to_int(item.get("id"))) == wanted:
-            return item
-    return None
 
 
 def _visual_colony_position(position: int | str) -> int:
@@ -310,28 +302,6 @@ class AbandonColonyRunner(BaseRunner):
             self.log(jid, "warn", f"O hub não registrou a saída da colônia: {exc}")
         return RunnerResult(success=True, data={"status": "abandoned", "city_id": str(city_id), "city_name": inputs.get("city_name") or ""})
 
-    def _submit(self, jid: str, client, game_account_id: str, inputs: dict[str, Any], city_id: Any) -> dict[str, Any] | None:
-        """The answer of the game, or None when the letters did not come or were refused."""
-        person, shown = bool(inputs.get("_ask_person")), 0
-        while True:
-            shown += person
-            try:
-                more = {"ask_person": True, "captcha_timeout_sec": ABANDON_PERSON_SECONDS} if person else {
-                    "captcha_timeout_sec": _to_int(inputs.get("captcha_timeout_sec"), 120)}
-                return client.abandon_colony(city_id, game_account_id=game_account_id, **more)
-            except Exception as exc:
-                kind = type(exc).__name__
-                if kind == "CaptchaUnanswered":
-                    self.log(jid, "warn", "Colônia não abandonada: as letras da imagem não chegaram a tempo")
-                    return None
-                if kind != "CaptchaRefused":
-                    raise
-                if shown >= ABANDON_PERSON_TRIES:
-                    self.log(jid, "warn", f"Colônia não abandonada: o jogo recusou as letras {shown} vezes")
-                    return None
-                self.log(jid, "warn", "O jogo recusou as letras: uma imagem nova vai para você responder")
-                person = True
-
     def execute(self, job: dict[str, Any]) -> RunnerResult:
         jid = job["job_id"]
         aid = job["account_id"]
@@ -350,65 +320,86 @@ class AbandonColonyRunner(BaseRunner):
 
         try:
             client = self.get_or_login_game_client(jid, aid, ga_id, creds)
-            owned_city = find_owned_city(client, city_id)
-            if phase == "wait_removed":
-                if owned_city:
+            person = bool(inputs.get("_ask_person"))
+            rounds = _to_int(inputs.get("_abandon_rounds"), 0)
+            for attempt in range(1, ABANDON_TRIES + 1):
+                towns = fetch_owned_cities(client)
+                complete = bool(towns) and not towns[0].get("_partial")
+                owned_city = next((t for t in towns if str(t.get("id")) == str(city_id)), None)
+                if phase == "wait_removed":
                     self.save_game_client(ga_id or aid, client)
-                    self.log(jid, "info", f"Cidade {city_id} ainda existe; mantendo polling de abandono")
+                    if complete and not owned_city:
+                        challenge = inputs.get("_abandon_challenge_id")
+                        if challenge:
+                            try:
+                                self.hub.report_captcha_result(challenge, True)
+                            except Exception as exc:
+                                self.log(jid, "warn", f"Falha ao registrar a confirmação do captcha: {exc}")
+                        return self._gone(jid, ga_id, inputs, city_id)
+                    self.log(jid, "info", f"Aguardando confirmação da saída da cidade {city_id}")
                     return RunnerResult(
-                        success=True,
-                        reschedule_seconds=ABANDON_POLL_SECONDS,
+                        success=True, reschedule_seconds=ABANDON_POLL_SECONDS,
                         reschedule_inputs={**inputs, "_phase": "wait_removed"},
                         data={"status": "waiting_removal", "city_id": str(city_id), "city_name": inputs.get("city_name") or ""},
                     )
 
-                self.save_game_client(ga_id or aid, client)
-                return self._gone(jid, ga_id, inputs, city_id)
-
-            if not owned_city:
-                if inputs.get("piracy_colony") and fetch_owned_cities(client):
+                if not owned_city:
+                    if complete and inputs.get("piracy_colony"):
+                        self.save_game_client(ga_id or aid, client)
+                        return self._gone(jid, ga_id, inputs, city_id)
+                    return RunnerResult(success=False, data={"error": "city_not_owned_or_not_found", "city_id": str(city_id)})
+                if inputs.get("piracy_colony") and not self._is_temporary(client, inputs):
+                    self.log(jid, "error", f"SEGURANÇA: posição da colônia {city_id} não confirmada. Abandono bloqueado.")
+                    return RunnerResult(success=False, data={"error": "not_the_temporary_colony", "city_id": str(city_id)})
+                try:
+                    # The action loads a new form and image on every call.
+                    options = {"ask_person": True, "captcha_timeout_sec": ABANDON_PERSON_SECONDS} if person else {
+                        "captcha_timeout_sec": _to_int(inputs.get("captcha_timeout_sec"), 120)}
+                    result = client.abandon_colony(city_id, game_account_id=ga_id, **options)
+                    break
+                except Exception as exc:
+                    if "Abandon colony form not found" in str(exc):
+                        self.save_game_client(ga_id or aid, client)
+                        return RunnerResult(
+                            success=True, reschedule_seconds=ABANDON_PREVIEW_RETRY_SECONDS,
+                            reschedule_inputs={**inputs, "_phase": "start"},
+                            data={"status": "waiting_abandon_preview", "city_id": str(city_id)},
+                        )
+                    kind = type(exc).__name__
+                    if kind == "CaptchaRefused":
+                        self.log(jid, "warn", f"Captcha recusado pelo jogo ({attempt}/{ABANDON_TRIES})")
+                        if attempt < ABANDON_TRIES:
+                            continue
+                    elif kind == "CaptchaUnanswered":
+                        self.log(jid, "warn", "Sem resposta para o captcha no prazo")
+                    else:
+                        raise
                     self.save_game_client(ga_id or aid, client)
-                    return self._gone(jid, ga_id, inputs, city_id)               # by hand, before this job
-                return RunnerResult(success=False, data={"error": "city_not_owned_or_not_found", "city_id": str(city_id)})
-            if inputs.get("piracy_colony") and not self._is_temporary(client, inputs):
-                self.log(jid, "error", f"SEGURANÇA: a cidade {city_id} não está no lugar da colônia temporária; abandono bloqueado")
-                return RunnerResult(success=False, data={"error": "not_the_temporary_colony", "city_id": str(city_id)})
-            try:
-                preview = client.get_abandon_colony_preview(city_id)
-            except Exception as exc:
-                if "Abandon colony form not found" in str(exc):
-                    self.save_game_client(ga_id or aid, client)
-                    self.log(jid, "info", f"Tela de abandono ainda nao esta pronta para {city_id}; reagendando")
+                    if person and not inputs.get("piracy_colony"):
+                        return RunnerResult(success=False, data={"error": "captcha_not_accepted", "city_id": str(city_id)})
+                    rounds += int(not person)
+                    ask_next = person or rounds >= ABANDON_AUTO_ROUNDS
+                    delay = ABANDON_ASK_AGAIN_SECONDS if person else ABANDON_RETRY_SECONDS
+                    mode = "com ajuda manual" if ask_next else "automática"
+                    self.log(jid, "warn", f"Próxima tentativa {mode} em {delay // 60} min")
                     return RunnerResult(
-                        success=True,
-                        reschedule_seconds=ABANDON_PREVIEW_RETRY_SECONDS,
-                        reschedule_inputs={**inputs, "_phase": "start"},
-                        data={"status": "waiting_abandon_preview", "city_id": str(city_id), "city_name": inputs.get("city_name") or owned_city.get("name") or ""},
+                        success=True, reschedule_seconds=delay,
+                        reschedule_inputs={**inputs, "_phase": "start", "_abandon_rounds": rounds, "_ask_person": ask_next},
+                        data={"status": "waiting_letters", "city_id": str(city_id), "city_name": inputs.get("city_name") or ""},
                     )
-                raise
-
-            result = self._submit(jid, client, ga_id, inputs, city_id)
             self.save_game_client(ga_id or aid, client)
-            if result is None:
-                if not inputs.get("piracy_colony"):
-                    return RunnerResult(success=False, data={"error": "captcha_not_accepted", "city_id": str(city_id)})
-                return RunnerResult(                                              # the cycle waits: the person is asked again later
-                    success=True, reschedule_seconds=ABANDON_ASK_AGAIN_SECONDS,
-                    reschedule_inputs={**inputs, "_phase": "start", "_ask_person": True},
-                    data={"status": "waiting_letters", "city_id": str(city_id), "city_name": inputs.get("city_name") or ""},
-                )
             city_name = str(inputs.get("city_name") or owned_city.get("name") or city_id)
             self.log(jid, "info", f"Pedido de abandono enviado para {city_name} ({city_id})")
             return RunnerResult(
                 success=True,
                 reschedule_seconds=ABANDON_POLL_SECONDS,
-                reschedule_inputs={**inputs, "_phase": "wait_removed", "city_name": city_name},
+                reschedule_inputs={**inputs, "_phase": "wait_removed", "city_name": city_name,
+                                   "_abandon_challenge_id": result.get("challenge_id")},
                 data={
                     "status": "abandon_requested",
                     "city_id": str(city_id),
                     "city_name": city_name,
-                    "captcha_solution": result.get("captcha_solution") or "",
-                    "has_captcha": bool(preview.get("captcha_src") or preview.get("captcha_embedded")),
+                    "has_captcha": True,
                 },
             )
         except Exception as exc:
