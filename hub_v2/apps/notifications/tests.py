@@ -209,6 +209,48 @@ class DestinationTests(Base):
         n.refresh_from_db()
         self.assertIsNotNone(n.read_at)
 
+    def _opens(self, notice):
+        self.client.force_login(self.user)
+        return self.client.get(f"/avisos/{notice.pk}/abrir/")["Location"]
+
+    def _job(self, status="scheduled", action_code=17, game_account=None):
+        from apps.jobs.models import Job
+
+        return Job.objects.create(account=self.account, game_account=game_account or self.ga, node=self.account.node,
+                                  action_code=action_code, status=status, inputs_json="{}", timeout_sec=60)
+
+    def _notice(self, kind, url, body=""):
+        return Notification.objects.create(user=self.user, organization=self.org, category="jogo", kind=kind, title="Aviso", body=body, url=url)
+
+    def test_the_piracy_cycle_opens_the_job_of_the_account(self):
+        """N-447: these notices opened the Pirataria page, which is switched off: a 404."""
+        first = self._job()
+        services.from_game_event("piracy_cycle", game_account=self.ga, account=self.account, title="Colônia fundada", body="[85:58]")
+        told = Notification.objects.get(user=self.user, kind="piracy_cycle")
+        self.assertEqual(told.url, f"/jobs/{first.pk}/")
+        self.assertEqual(self._opens(told), f"/jobs/{first.pk}/")
+        self.assertEqual(self.client.get(f"/jobs/{first.pk}/").status_code, 200)
+        first.status = "success"
+        first.save()
+        self.assertEqual(self._opens(told), f"/jobs/{first.pk}/")                   # stopped: the last one it had
+        now = self._job()
+        other = GameAccount.objects.create(account=self.account, lobby_account_id=2, server_id="s1-br", server_language="br",
+                                           server_number=1, name="Outra")
+        self._job(game_account=other)
+        self.assertEqual(self._opens(told), f"/jobs/{now.pk}/")
+        old = self._notice("piracy_cycle", "/pirataria/", "Greed · [85:58]")
+        self.assertEqual(self._opens(old), f"/jobs/{now.pk}/")
+        lost = self._notice("piracy_cycle", "/pirataria/", "Sumida")
+        self.assertEqual(self._opens(lost), f"/avisos/{lost.pk}/")
+
+    def test_a_job_the_cleanup_took_shows_the_notice(self):
+        job = self._job(status="failed", action_code=1)
+        kept, gone = self._notice("job_failed", f"/jobs/{job.pk}/"), self._notice("job_failed", "/jobs/11111111-2222-3333-4444-555555555555/")
+        self.assertEqual(self._opens(kept), f"/jobs/{job.pk}/")
+        self.assertEqual(self._opens(gone), f"/avisos/{gone.pk}/")
+        self.assertEqual(self.client.get(f"/avisos/{gone.pk}/").status_code, 200)
+        self.assertEqual(self._opens(self._notice("job_failed", "/jobs/")), "/jobs/")
+
     def test_a_notice_with_nowhere_to_go_opens_itself(self):
         n = Notification.objects.create(user=self.user, organization=self.org, category="jogo", kind="game_other",
                                         title="Algo aconteceu", body="O texto inteiro do aviso.", url="")

@@ -8,6 +8,7 @@ keeps its own switches on the Telegram page.
 from __future__ import annotations
 
 import logging
+import re
 import threading
 from datetime import timedelta
 
@@ -19,6 +20,7 @@ from . import catalog
 
 logger = logging.getLogger("notifications")
 
+JOB_PAGE = re.compile(r"/jobs/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})/")
 GROUP_WINDOW = timedelta(hours=12)       # the same thing again, while unread, adds to the notice instead of a new one
 
 
@@ -90,8 +92,6 @@ def _keep(Notification, user, *, kind, category, title, body, url, organization,
 
 def _join_islands(same, title, body, url) -> tuple[str, str, str]:
     """N-440: changes on several islands in one notice name all of them, and the map opens since the first."""
-    import re
-
     islands = list(dict.fromkeys(re.findall(r"\[\d{1,3}:\d{1,3}\]", f"{title} {same.title} {same.body}")))
     since = re.search(r"&since=\d+", same.url or "")
     if since and "&since=" in url:
@@ -162,13 +162,40 @@ def _address(kind: str, *, job=None, title: str = "", extra: dict | None = None,
             return found
     if kind == "combat_report" and extra.get("report_id"):
         return f"/combat/{extra['report_id']}/"
+    if job is None and kind == "piracy_cycle" and game_account is not None:
+        job = _piracy_job(game_account_id=game_account.pk)
     if job is not None:
         return f"/jobs/{job.pk}/"
     return catalog.destination(kind)     # checked again when opened: a page the person cannot see is skipped
 
 
+def _piracy_job(**whose):
+    """N-447: the piracy job that runs or will run, where the card of the special cycle is."""
+    from apps.jobs.models import Job
+
+    return (Job.objects.filter(action_code=17, status__in=("queued", "running", "scheduled"), **whose)
+            .order_by("-created_at").first())
+
+
+def _job_address(notice) -> str:
+    """N-447: a job the clean-up already took has no page: "" (the notice itself is shown). The piracy cycle opens the
+    job of today, not the one of the day of the notice; the ones kept before this only have the account's name."""
+    from apps.jobs.models import Job
+
+    found = JOB_PAGE.match(notice.url)
+    job = Job.objects.filter(pk=found[1]).first() if found else None
+    if notice.kind == "piracy_cycle":
+        name = notice.body.split(" · ")[0].strip()
+        whose = ({"game_account_id": job.game_account_id} if job else
+                 {"game_account__name": name, "game_account__account__organization_id": notice.organization_id})
+        job = _piracy_job(**whose) or job
+    return f"/jobs/{job.pk}/" if job else ""
+
+
 def current_address(notice) -> str:
     """N-440: an island notice from before the map listed the changes opens it as the new ones do."""
+    if notice.kind == "piracy_cycle" or JOB_PAGE.match(notice.url):
+        return _job_address(notice)
     if notice.kind != "island_monitor" or not notice.url.startswith("/intel/islands/?q="):
         return notice.url
     from apps.worldintel.models import IslandChange

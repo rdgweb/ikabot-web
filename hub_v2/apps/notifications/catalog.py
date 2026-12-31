@@ -93,7 +93,7 @@ DESTINATIONS = {
     "daily_summary": "/game/", "combat_report": "/combat/", "island_monitor": "/intel/islands/",
     "diplomacy_message": "/diplomacy/", "ip_crossing": "/diplomacy/ip-sharing/", "proxy_change": ("/proxy/", "/organizacao/proxies/"),
     "captcha": "/captcha/pending/", "update": "/avisos/novidades/", "billing": "/organizacao/plano/",
-    "raid_ended": "/intel/targets/", "piracy_cycle": "/pirataria/", "login": "/conta/", "account_change": "/conta/", "job_failed": "/jobs/", "job_done": "/jobs/",
+    "raid_ended": "/intel/targets/", "piracy_cycle": "/jobs/", "login": "/conta/", "account_change": "/conta/", "job_failed": "/jobs/", "job_done": "/jobs/",
 }
 
 
