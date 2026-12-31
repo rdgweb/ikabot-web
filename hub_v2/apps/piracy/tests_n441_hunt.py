@@ -178,10 +178,6 @@ class RaidTests(HuntBase):
         self.tell("raid", sent=True, avatar_id="600", seconds=1200, points_before=20000)
         self.step(NOW + timedelta(hours=1))
         self.assertEqual(PiracyRaid.objects.latest("created_at").status, "lost")
-        # the town's missions went on meanwhile: what they brought is not the raid's
-        self.tell("raid", sent=True, avatar_id="600", seconds=1200, points_before=20000)
-        self.step(NOW + timedelta(hours=1), points=20707, earned=707)
-        self.assertEqual(PiracyRaid.objects.latest("created_at").status, "lost")
         # a conversion that has not ended yet did not take its points
         self.tell("raid", sent=True, avatar_id="600", seconds=600, points_before=20000, converting=5000)
         self.step(NOW + timedelta(minutes=30), points=20000, converting=5000)
@@ -201,7 +197,7 @@ class RaidTests(HuntBase):
         self.list(20, self.NEAR)
         self.assertEqual(self.step()["free_at"], int((moment(21, 17) + hunt.LIST_READY).timestamp()))
         self.set(hunt_direct=False)
-        self.assertEqual(self.step()["free_at"], 0)                           # a colony has a ship of its own
+        self.assertEqual(self.step()["free_at"], 0)
 
     def test_place_control_alone_converts_the_surplus(self):
         self.set(hunt_enabled=False, place_control=True)
@@ -225,7 +221,9 @@ class ColonyTests(HuntBase):
         self.list(20, self.FAR)
         colony = self.found()
         self.assertEqual((colony.status, colony.wanted_level, colony.island_id, colony.known_towns), ("sailing", 2, "4495", ["101"]))
-        self.assertEqual(self.step()["orders"], [])                              # the palace has no room for another one
+        out = self.step()
+        self.assertEqual(out["orders"], [])                                      # the palace has no room for another one
+        self.assertEqual(out["free_at"], int((colony.arrives_at + hunt.FORTRESS_TIME).timestamp()))
         later = NOW + timedelta(hours=1, minutes=1)
         self.assertEqual([o["do"] for o in self.step(later)["orders"]], ["look"])
         self.assertFalse(self.tell("founded", later, colony_id=self.colony_id, town_id="101")["ok"])       # a town of mine is never it
@@ -239,8 +237,7 @@ class ColonyTests(HuntBase):
         raid = self.step(ready)["raid"]
         self.assertEqual((raid["source_city_id"], raid["colony_id"], raid["target_city_id"]), ("555", self.colony_id, "9200"))
         self.tell("raid", ready, sent=True, seconds=600, points_before=20000, **raid)
-        out = self.step(ready + timedelta(minutes=2), raid_left=480)
-        self.assertEqual(out["wake_at"], int((ready + timedelta(minutes=10)).timestamp()))
+        out = self.step(ready + timedelta(minutes=2), ship_left=480)
         self.assertEqual((out["raid"], out["orders"]), (None, []))               # never leaves with the raid still out
         done = ready + timedelta(minutes=11)
         out = self.step(done, points=49000)
@@ -254,13 +251,12 @@ class ColonyTests(HuntBase):
         self.tell("founded", at, colony_id=self.colony_id, town_id="555")
         self.tell("fortress", at, colony_id=self.colony_id, level=2)
 
-    def test_the_colony_raids_with_the_ship_of_the_town_on_a_mission(self):
+    def test_one_mission_at_a_time_the_colony_waits_for_the_one_of_the_town(self):
         self.list(20, self.FAR)
         self.ready(NOW)
-        self.assertEqual(self.step(ship_left=900)["raid"]["source_city_id"], "555")
-        self.list(20, self.NEAR, self.FAR)
-        PiracyColony._base_manager.all().delete()
-        self.assertIsNone(self.step(ship_left=900)["raid"])                       # the town's own ship is away
+        out = self.step(ship_left=900)
+        self.assertEqual((out["raid"], out["orders"]), (None, []))
+        self.assertEqual(self.step()["raid"]["source_city_id"], "555")
 
     def test_out_of_sight_is_not_a_fall(self):
         self.list(20, self.FAR)

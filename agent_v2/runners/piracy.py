@@ -34,7 +34,6 @@ _MISSION_DURATIONS: dict[int, int] = {
     15: 28800,
     17: 57600,
 }
-_MISSION_POINTS: dict[int, int] = {1: 115, 3: 276, 5: 442, 7: 707, 9: 1131, 11: 1810, 13: 2896, 15: 4634, 17: 7414}
 CAPTCHA_RESCHEDULE = 5 * 60       # 5 min — best-effort captcha handling
 CAPTCHA_MAX_RESCHEDULE = 60 * 60  # 1 h — ceiling of the back-off when captchas keep failing
 ERROR_RESCHEDULE = 10 * 60        # 10 min — generic error back-off
@@ -435,14 +434,10 @@ class PiracyMissionRunner(BaseRunner):
         converting = _to_int(inputs.get("_hunt_convert_points"), 0) if _to_int(inputs.get("_hunt_convert_until"), 0) > now else 0
         state_inputs.update(_hunt_convert_points=converting,
                             _hunt_convert_until=_to_int(inputs.get("_hunt_convert_until"), 0) if converting else 0)
-        # the raid of a colony takes the ship of the colony: the town's may be in port, or away on a mission of its own
-        ship_left, raid_left = _to_int(state.get("time_remaining"), 0), max(0, _to_int(inputs.get("_hunt_raid_until"), 0) - now)
-        earned, coming = _to_int(inputs.get("_hunt_earned"), 0), _to_int(inputs.get("_hunt_mission_points"), 0)
-        if coming and not ship_left:
-            earned, coming = earned + coming, 0
-        state_inputs.update(_hunt_earned=earned, _hunt_mission_points=coming, _hunt_raid_until=now + raid_left if raid_left else 0)
+        # one mission at a time for the whole account, and a raid is one: the raid of a colony may not show in the fortress of the town
+        ship_left = max(_to_int(state.get("time_remaining"), 0), _to_int(inputs.get("_hunt_raid_until"), 0) - now)
         asked = {"points": _to_int(state.get("capture_points"), 0), "crew": _to_int(state.get("complete_crew_points"), 0),
-                 "converting": converting, "ship_left": ship_left, "raid_left": raid_left, "earned": earned, "fortress_level": _to_int(state.get("fortress_level"), 0),
+                 "converting": converting, "ship_left": ship_left, "fortress_level": _to_int(state.get("fortress_level"), 0),
                  "city_id": str(city_id), "final_phase": final_left is not None}
         hunt: dict[str, Any] = {}
         for _turn in range(5):
@@ -451,7 +446,7 @@ class PiracyMissionRunner(BaseRunner):
             except Exception as exc:
                 if _to_bool(inputs.get("place_control")) or _to_bool(inputs.get("hunt_enabled")):
                     self.log(jid, "warn", f"Ciclo especial: o hub não respondeu ({exc})")
-                return {"unreachable": True}
+                return {"unreachable": True, "ship_left": ship_left}
             changed = False
             for order in hunt.get("orders") or []:
                 try:
@@ -470,7 +465,7 @@ class PiracyMissionRunner(BaseRunner):
             self.log(jid, "info", f"Lugar no ranking: {place.get('goal')}º{want}, {text}")
         elif inputs.get("piracy_place"):
             state_inputs["piracy_place"] = None
-        return hunt
+        return {**hunt, "ship_left": ship_left}
 
     def _colony_order(self, jid: str, client, game_account_id: str, city_id: str, order: dict[str, Any]) -> bool:
         """One order about a temporary colony; True when something changed (the hub is asked again)."""
@@ -631,9 +626,6 @@ class PiracyMissionRunner(BaseRunner):
                    state_inputs: dict[str, Any]) -> int:
         """Sends the raid the hub chose; seconds until the ship is back, 0 when it did not leave (the missions go on)."""
         name, target = raid.get("player_name") or "?", str(raid.get("target_city_id") or "")
-        if raid.get("colony_id") and _to_int(client.get_piracy_state(str(raid.get("source_city_id") or "")).get("time_remaining"), 0):
-            self.log(jid, "info", f"Assalto em {name} espera: o navio da colônia ainda não está livre")
-            return 0
         slot, trouble = self._target_now(client, raid)
         actions = slot.get("actions")
         code = _to_int(actions.get("piracy_raid"), 0) if isinstance(actions, dict) else 0
@@ -656,9 +648,7 @@ class PiracyMissionRunner(BaseRunner):
             self._tell(jid, game_account_id, "raid", **told, sent=False, message=trouble)
             return 0
         left = _to_int(sent.get("time_remaining"), 0) or int(max(10, 20 * float(raid.get("distance") or 0)) * 60)
-        state_inputs.update(_hunt_raid_until=int(time.time()) + left, _hunt_earned=0)
-        if not raid.get("colony_id"):
-            state_inputs["last_time_remaining"] = left
+        state_inputs.update(_hunt_raid_until=int(time.time()) + left, last_time_remaining=left)
         self.interaction_sent(jid, game_account_id, "piracy", city_id=target, until_ts=int(time.time()) + left + 600)
         self._tell(jid, game_account_id, "raid", **told, sent=True, seconds=left)
         self.log(jid, "info", f"Assalto em {name} ({_to_int(raid.get('points')):,} pontos, {raid.get('reason')}); volta em ".replace(",", ".", 1)
@@ -684,7 +674,7 @@ class PiracyMissionRunner(BaseRunner):
         """Converts up to `wanted` points, no more than what ends while the next mission is out: the points only leave
         when the conversion ends, so a small lot at a time is safe sooner."""
         factor = max(1, _to_int(state.get("conversion_factor"), 10))
-        if wanted < factor or max(_to_int(state_inputs.get(k), 0) for k in ("_hunt_convert_until", "_hunt_raid_until")) > now:
+        if wanted < factor or _to_int(state_inputs.get("_hunt_convert_until"), 0) > now:
             return 0
         run = _MISSION_DURATIONS.get(_fitting_level(mission_level, max(1, _to_int(state.get("fortress_level"), 1)), None) or 1, 1800)
         each = max(1, _to_int(state.get("conversion_time_per_unit"), 0) or 7)
@@ -836,13 +826,12 @@ class PiracyMissionRunner(BaseRunner):
 
             # N-441: the place in the ranking and the special cycle — the colonies are looked after with the ship out too
             hunt = self._hunt_step(jid, client, game_account_id, city_id, state, inputs, _state_inputs, final_left, now_ts)
-            if time_remaining > 0 and (hunt.get("raid") or {}).get("colony_id"):
-                # the ship of the town is on a mission, the one of the colony may leave (the month's plan comes first)
-                plan = self._plan_next(game_account_id, complete_crew_points, capture_points)
-                if not (plan["hold"] or plan["convert_all"]):
-                    left = self._hunt_raid(jid, client, game_account_id, hunt["raid"], state, _state_inputs)
-                    if left:
-                        hunt["wake_at"] = min(x for x in (_to_int(hunt.get("wake_at"), 0), int(time.time()) + left) if x)
+            if hunt.get("ship_left", 0) > time_remaining:
+                wait = self._until(hunt["ship_left"] + MISSION_BUFFER, hunt)
+                self.log(jid, "info", f"Assalto da colônia em andamento, volta em {hunt['ship_left']}s; nenhuma missão até lá")
+                self.save_game_client(game_account_id, client)
+                return RunnerResult(success=True, reschedule_seconds=wait, reschedule_inputs={**_state_inputs, "last_time_remaining": hunt["ship_left"]},
+                                    data={"status": "raid_out"})
 
             # Step 2: mission already active — wait for it
             if time_remaining > 0:
@@ -1018,23 +1007,15 @@ class PiracyMissionRunner(BaseRunner):
                 if hunt.get("raid"):
                     left = self._hunt_raid(jid, client, game_account_id, hunt["raid"], state, _state_inputs)
                     if left:
-                        busy = left
-                        if hunt["raid"].get("colony_id"):
-                            hunt["wake_at"] = min(x for x in (_to_int(hunt.get("wake_at"), 0), int(time.time()) + left) if x)
-                            busy = _to_int(client.get_piracy_state(city_id).get("time_remaining"), 0)
-                        if busy:
-                            self.save_game_client(game_account_id, client)
-                            return RunnerResult(success=True, reschedule_seconds=self._until(busy + MISSION_BUFFER, hunt),
-                                                reschedule_inputs=_state_inputs, data={"status": "raid_sent"})
-                        self.log(jid, "info", "O navio da cidade está livre: segue em missão durante o assalto")
+                        self.save_game_client(game_account_id, client)
+                        return RunnerResult(success=True, reschedule_seconds=self._until(left + MISSION_BUFFER, hunt),
+                                            reschedule_inputs=_state_inputs, data={"status": "raid_sent"})
                 to_convert = _to_int(hunt.get("convert"), 0)
                 if hunt.get("place") or to_convert or (hunt.get("unreachable") and _to_bool(inputs.get("place_control"))):
                     convert_mode = "never"
                 if final_left is not None:
                     to_convert = self._final_convert(inputs, capture_points, final_left, now_ts, _state_inputs)
                 self._convert_some(jid, client, city_id, to_convert, capture_points, state, now_ts, mission_level, _state_inputs)
-                if _to_int(_state_inputs.get("_hunt_raid_until"), 0) > now_ts:
-                    convert_mode = "never"                       # what the raid brings is told by the points
 
             # Step 3: ship in port — optionally convert, then start new mission
             # a) convert capture points to crew based on mode
@@ -1136,7 +1117,13 @@ class PiracyMissionRunner(BaseRunner):
             free_at = _to_int(hunt.get("free_at"), 0)
             if now_ts < free_at < now_ts + _MISSION_DURATIONS.get(effective_level, 0):
                 fit = _fitting_level(effective_level, fortress_level, free_at - now_ts)
-                if fit and fit != effective_level:
+                if fit is None:
+                    wait = max(60, free_at - now_ts + 10)
+                    self.log(jid, "info", f"Sem missão agora, para o assalto poder sair (volto em {wait}s)")
+                    self.save_game_client(game_account_id, client)
+                    return RunnerResult(success=True, reschedule_seconds=wait, reschedule_inputs={**inputs, **_state_inputs},
+                                        data={"status": "waiting_raid"})
+                if fit != effective_level:
                     self.log(jid, "info", f"Missão nível {fit}, para o navio estar livre às {datetime.fromtimestamp(free_at, TARGETED_TZ):%H:%M}")
                     effective_level = fit
 
@@ -1205,7 +1192,6 @@ class PiracyMissionRunner(BaseRunner):
                 reschedule_inputs={
                     **_state_inputs,
                     "last_time_remaining": new_time_remaining,
-                    "_hunt_mission_points": _MISSION_POINTS.get(effective_level, 0),
                     "total_missions_started": _total_missions,
                     "total_crew_converted": _total_crew_converted,
                     "captcha_fail_streak": 0,

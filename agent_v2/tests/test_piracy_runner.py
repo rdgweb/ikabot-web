@@ -498,10 +498,7 @@ class _Game:
         self.fortress = {"level": 0, "going": 0}
         self.islands = {"4495": [{"position": 1, "id": "9200", "owner_id": "700", "type": "city", "actions": {"piracy_raid": 1}},
                                  {"position": 4, "id": "0", "type": "empty"}, {"position": 17, "type": "empty"}]}
-        self.eta, self.free, self.busy = 3600, 40, {}
-
-    def get_piracy_state(self, city):
-        return {"time_remaining": self.busy.get(str(city), 0)}
+        self.eta, self.free = 3600, 40
 
     def city(self):
         busy = self.fortress["going"]
@@ -675,21 +672,9 @@ class SpecialCycleTests(unittest.TestCase):
 
     def test_the_ship_of_a_colony_and_a_conversion_under_way_are_said(self):
         _out, sink, asked = self.step([{}], _hunt_raid_until=1600, _hunt_convert_points=700, _hunt_convert_until=1500)
-        self.assertEqual((asked[0]["ship_left"], asked[0]["raid_left"], asked[0]["converting"], sink["_hunt_convert_points"]), (0, 600, 700, 700))
+        self.assertEqual((asked[0]["ship_left"], asked[0]["converting"], sink["_hunt_convert_points"]), (600, 700, 700))
         _out, sink, asked = self.step([{}], _hunt_raid_until=900, _hunt_convert_points=700, _hunt_convert_until=900)
-        self.assertEqual((asked[0]["raid_left"], asked[0]["converting"], sink["_hunt_convert_points"], sink["_hunt_raid_until"]), (0, 0, 0, 0))
-
-    def test_what_the_missions_brought_is_not_told_as_the_raid(self):
-        _out, sink, asked = self.step([{}], _hunt_earned=707, _hunt_mission_points=1131)
-        self.assertEqual((asked[0]["earned"], sink["_hunt_earned"], sink["_hunt_mission_points"]), (1838, 1838, 0))
-        sink = {"_hunt_earned": 707}
-        self.raid(sink)
-        self.assertEqual(sink["_hunt_earned"], 0)
-
-    def test_a_colony_whose_ship_is_away_waits(self):
-        self.game.busy["555"] = 300
-        self.assertEqual((self.raid(), self.told, self.game.did("start_piracy_raid")), (0, [], []))
-        self.assertIn("ainda não está livre", self.logs[-1][1])
+        self.assertEqual((asked[0]["ship_left"], asked[0]["converting"], sink["_hunt_convert_points"]), (0, 0, 0))
 
     def test_without_the_hub_nothing_is_ordered(self):
         self.runner.hub.piracy_step = lambda *a: (_ for _ in ()).throw(RuntimeError("404"))
@@ -706,7 +691,6 @@ class SpecialCycleTests(unittest.TestCase):
         self.assertEqual(self.runner._convert_some("j", self.game, "1", 40000, 60000, state, 1000, 7, sink), 0)     # one at a time
         self.assertEqual(self.runner._convert_some("j", self.game, "1", 40000, 60000, state, 1000, 13, {}), (14400 - 156) // 7)
         self.assertEqual(self.runner._convert_some("j", self.game, "1", 500, 60000, state, 1000, 7, {}), 50)
-        self.assertEqual(self.runner._convert_some("j", self.game, "1", 500, 60000, state, 1000, 7, {"_hunt_raid_until": 1500}), 0)
 
     def test_the_final_share_is_taken_once_and_of_what_comes_after(self):
         inputs, sink = {"final_phase_convert_percent": 50}, {}

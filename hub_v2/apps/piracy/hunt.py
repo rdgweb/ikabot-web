@@ -35,6 +35,7 @@ FOUND_BEFORE_END = timedelta(hours=36)        # so close to the end of the round
 COLONY_WAIT = timedelta(hours=26)             # a colony ready and still without a raid waits for one more list
 COLONY_LOST = timedelta(hours=12)             # the settlers should be there by now
 FOUND_AGAIN = timedelta(hours=6)              # after a colony that did not leave
+FORTRESS_TIME = timedelta(minutes=5)          # from the arrival of the settlers to a fortress of level 2, with the visits
 STUCK = timedelta(hours=1)                    # the fortress of the colony stopped going up
 LOOK_AGAIN = timedelta(minutes=10)
 AIMED_SECONDS = 10 * 60                       # from the order until the agent says that the raid left
@@ -317,16 +318,16 @@ def _place(colony) -> dict:
             "known_towns": colony.known_towns, "player_name": colony.player_name}
 
 
-def settle(game_account, points: int, ship_left: int, now, raid_left: int = 0, earned: int = 0, converting: int = 0) -> PiracyRaid | None:
-    """The raid still away (None when there is none); one that came back is closed with what it brought. `earned`: what
-    the missions brought meanwhile (the ship of the town may go on while the one of a colony raids)."""
+def settle(game_account, points: int, ship_left: int, now, converting: int = 0) -> PiracyRaid | None:
+    """The raid still away (None when there is none); one that came back is closed with what it brought (the points of a
+    conversion leave only when it ends)."""
     away = None
     for raid in PiracyRaid._base_manager.filter(game_account=game_account, status=PiracyRaid.SENT):
-        if (raid_left if raid.colony_id else max(ship_left, raid_left)) > 0 and (raid.back_at is None or raid.back_at > now - timedelta(minutes=5)):
+        if ship_left > 0 and (raid.back_at is None or raid.back_at > now - timedelta(minutes=5)):
             away = raid
             continue
         raid.points_after = points
-        raid.gained = points - raid.points_before + raid.converting - converting - earned
+        raid.gained = points - raid.points_before + raid.converting - converting
         raid.status = PiracyRaid.WON if raid.gained >= LEAST else PiracyRaid.LOST
         raid.save(update_fields=["points_after", "gained", "status", "updated_at"])
     return away
@@ -353,8 +354,8 @@ def colony_orders(colonies, away, over: bool, now) -> list[dict]:
 @transaction.atomic
 def step(game_account, job, state: dict, now=None) -> dict:
     """What the job does now. `state` is what the agent has just read in the game: points, crew (with the bonus of the
-    points held), converting (points on their way to crew), ship_left (s, the ship of the town), raid_left (s, the last
-    raid), earned (points of the missions that ended since that raid left), fortress_level, city_id, final_phase."""
+    points held), converting (points on their way to crew), ship_left (s, the mission or the raid that is out: the
+    account has one at a time), fortress_level, city_id, final_phase."""
     from apps.orgs.models import Organization
 
     now = now or timezone.now()
@@ -362,7 +363,7 @@ def step(game_account, job, state: dict, now=None) -> dict:
     chosen = options(job_inputs(job))
     points, crew, converting = _number(state.get("points")), _number(state.get("crew")), _number(state.get("converting"))
     out = {"place": None, "hunt": chosen["hunt_enabled"], "orders": [], "raid": None, "convert": 0, "weak": False, "free_at": 0, "wake_at": 0}
-    away = settle(game_account, points, _number(state.get("ship_left")), now, _number(state.get("raid_left")), _number(state.get("earned")), converting)
+    away = settle(game_account, points, _number(state.get("ship_left")), now, converting)
     colonies = list(PiracyColony._base_manager.filter(game_account=game_account, status__in=PiracyColony.OPEN).order_by("created_at"))
     if not (chosen["place_control"] or chosen["hunt_enabled"] or colonies):
         return out
@@ -386,10 +387,6 @@ def step(game_account, job, state: dict, now=None) -> dict:
     if away or converting:
         out["convert"] = 0                                           # what the raid brings is told by the points
     moments = [c.arrives_at if c.status == PiracyColony.SAILING else c.next_at for c in colonies if c.status in (PiracyColony.SAILING, PiracyColony.BUILDING)]
-    if away and colonies:
-        moments.append(away.back_at)                                 # its colony raids again or is left, whatever the town's ship does
-    if field.list_at and any(c.status == PiracyColony.READY for c in colonies):
-        moments.append(field.list_at + timedelta(days=1) + LIST_READY)
     out["wake_at"] = min((int(m.timestamp()) for m in moments if m and m > now), default=0)
     return out
 
@@ -406,9 +403,9 @@ def _hunt(out: dict, game_account, chosen: dict, state: dict, field: Field, colo
         # what a raid asks for comes before the place, but never takes the points below the bonus
         out["convert"] = max(out["convert"], min(lacking, can) * FACTOR)
     ready = [c for c in colonies if c.status == PiracyColony.READY]
-    if not away:
+    if not away and not _number(state.get("ship_left")):
         bases = [{"city": c.town_id, "level": c.level, "x": c.x, "y": c.y, "colony": c} for c in ready]
-        if chosen["hunt_direct"] and home and level and not _number(state.get("ship_left")):
+        if chosen["hunt_direct"] and home and level:
             bases.append({"city": str(home["id"]), "level": level, "x": _number(home["x"]), "y": _number(home["y"]), "colony": None})
         found = None if lacking else pick_raid(field, game_account, chosen, bases)
         if found:
@@ -424,8 +421,12 @@ def _hunt(out: dict, game_account, chosen: dict, state: dict, field: Field, colo
                 if late or not lacking:
                     out["orders"].append(_leave(colony, "ninguém mais por perto" if not late else "esperou uma lista e não teve alvo"))
     coming = field.list_at + timedelta(days=1) + LIST_READY
-    if chosen["hunt_direct"] and now < coming < field.ends:
-        out["free_at"] = int(coming.timestamp())                     # only the raid from the town takes the ship of the town
+    # a raid counts as a mission: the town has none out when one is about to leave, from there or from a colony
+    moments = [c.arrives_at + FORTRESS_TIME for c in colonies if c.status == PiracyColony.SAILING and c.arrives_at]
+    moments += [c.next_at for c in colonies if c.status == PiracyColony.BUILDING and c.next_at]
+    if (chosen["hunt_direct"] or ready) and coming < field.ends:
+        moments.append(coming)
+    out["free_at"] = min((int(m.timestamp()) for m in moments if m > now), default=0)
     live = [c for c in colonies if c.status in PiracyColony.OPEN]
     slots = chosen["hunt_colonies"] if chosen["hunt_colonies"] < ALL_SLOTS else 99
     if final or not home or len(live) >= slots or crew + can < chosen["hunt_crew"]:
