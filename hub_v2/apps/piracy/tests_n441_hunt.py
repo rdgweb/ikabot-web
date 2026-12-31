@@ -538,6 +538,18 @@ class ColonyTests(HuntBase):
         out = self.step(ship_left=9000)
         self.assertEqual(([(o["do"], o["avatar_id"]) for o in out["orders"]], out["raid"]), ([("found", "700")], None))
 
+    def test_a_raid_asked_from_the_colony_that_left_from_the_town_does_not_hold_it(self):
+        """The record said Polis, two islands away; the ship took three hours, so it had left from Duma."""
+        self.list(20, self.FAR)
+        self.set(hunt_direct=False)
+        old = self._polis()
+        for seconds, orders in ((2400, []), (22500, [("abandon", "555")])):
+            PiracyRaid.objects.all().delete()
+            self.tell("raid", sent=True, avatar_id="999", colony_id=str(old.pk), distance=2.0, seconds=seconds, legs=2, points_before=20000)
+            self.assertEqual(PiracyRaid.objects.get().colony_id, old.pk)
+            out = self.step(NOW + timedelta(minutes=1), ship_left=seconds - 60)
+            self.assertEqual([(o["do"], o["town_id"]) for o in out["orders"] if o["do"] == "abandon"], orders)
+
     def test_one_leaves_while_another_raids_and_the_one_that_raids_waits_for_its_ship(self):
         self.list(20, self.FAR)
         self.set(hunt_direct=False)
@@ -710,12 +722,13 @@ class PageTests(HuntBase):
             "final_phase_enabled": "true", "final_phase_hours": "72", "final_phase_mission_level": "0", "final_phase_convert_percent": "50",
             "place_control": "true", "place_goal": "25", "hunt_enabled": "true", "hunt_direct": "false", "hunt_colonies": "9",
             "hunt_fortress_level": "2", "hunt_min_points": "20000", "hunt_crew": "0", "hunt_new_hours": "3", "hunt_steady_hours": "10",
-            "hunt_travel_hours": "8", "hunt_convert": "0", "hunt_tries": "6", "hunt_rest_days": "5"})
+            "hunt_travel_hours": "8", "hunt_convert": "0", "hunt_tries": "6", "hunt_rest_days": "5",
+            "prize_athena": "true", "prize_hours": "8"})
         saved = hunt.job_inputs(Job._base_manager.get(action_code=17))
         self.assertEqual({k: saved[k] for k in hunt.DEFAULTS}, {
             "place_control": True, "place_goal": 25, "hunt_enabled": True, "hunt_direct": False, "hunt_colonies": 9, "hunt_fortress_level": 2,
             "hunt_min_points": 20000, "hunt_crew": 0, "hunt_new_hours": 3, "hunt_steady_hours": 10, "hunt_travel_hours": 8,
-            "hunt_convert": 0, "hunt_tries": 6, "hunt_rest_days": 5})
+            "hunt_convert": 0, "hunt_tries": 6, "hunt_rest_days": 5, "prize_athena": True, "prize_hours": 8})
         self.assertEqual((saved["final_phase_enabled"], saved["final_phase_convert_percent"]), (True, 50))
         self.assertFalse([k for k in saved if "targeted" in k])
 

@@ -9,6 +9,7 @@ from django.db import close_old_connections
 from django.utils import timezone
 
 from apps.billing.service_mail import deliver, trial_notices
+from apps.piracy import prize
 from apps.settings_app import maintenance, operations
 from apps.users.models import AccountProtection
 from apps.users.privacy import erase_due
@@ -37,7 +38,7 @@ def cycle():
     if not cache.add("service:cycle", 1, 55):
         return
     cache.set("service:worker", True, 300)
-    tasks = [maintenance.tick, operations.check_monitors, cleanup]
+    tasks = [maintenance.tick, operations.check_monitors, cleanup, prize.tick]
     if cache.add("service:trial", 1, 900):
         tasks.append(trial_notices)
     tasks.append(deliver)

@@ -1,0 +1,39 @@
+{% load static hub_tags humanize %}
+{# N-449: prêmio esperado no fim da rodada; p = prize.view #}
+<style>
+  .pr-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 14px; }
+  .pr-top b { font-size: 20px; color: var(--ik-ink); font-variant-numeric: tabular-nums; }
+  .pr-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 99px; border: 1px solid var(--ik-line); font-size: 11px; color: var(--ik-ink); }
+  .pr-grid { display: grid; gap: 14px 22px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+  .pr-res { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 2px 8px; align-items: center; font-size: 12px; color: var(--ik-muted); }
+  .pr-res + .pr-res { margin-top: 9px; } .pr-res img { width: 20px; grid-row: span 2; } .pr-res p { display: flex; justify-content: space-between; gap: 8px; margin: 0; font-variant-numeric: tabular-nums; }
+  .pr-res p b, .pr-town b { color: var(--ik-ink); } .pr-plus { color: var(--ik-good); font-weight: 700; }
+  .pr-bar { display: flex; gap: 2px; height: 7px; } .pr-bar i { display: block; height: 100%; border-radius: 3px; background: var(--on-sea, var(--ik-sea)); } .pr-bar i + i { background: var(--on-gold, var(--ik-gold)); }
+  .pr-town { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; font-size: 12px; color: var(--ik-muted); border-top: 1px solid var(--ik-line); font-variant-numeric: tabular-nums; } .pr-town:first-of-type { border-top: 0; }
+  .pr-cap { font-size: 11px; font-weight: 600; color: var(--ik-muted); margin: 0 0 6px; }
+</style>
+<div class="rounded-xl border border-[var(--ik-line)] px-3 py-3 mb-3" style="display: grid; gap: 12px;">
+  <div class="pr-top">
+    <span class="text-xs text-muted"><i class="bi bi-trophy-fill text-sea"></i> Prêmio esperado em {{ p.ends|date:"d/m H:i" }}<br><b>{{ p.total|intcomma }}</b></span>
+    <span style="display: flex; flex-wrap: wrap; gap: 6px;">
+      <span class="pr-chip">{{ p.place }}º lugar · {{ p.percent }}%</span>
+      {% if p.on %}{% if p.state == "active" %}<span class="pr-chip"><i class="bi bi-stars text-sea"></i> Atena ativada</span>{% elif p.state == "asked" %}<span class="pr-chip"><i class="bi bi-stars text-sea"></i> Atena pedida</span>{% elif p.athena %}<span class="pr-chip"><i class="bi bi-stars text-sea"></i> Atena {{ p.starts|date:"d/m H:i" }}{% if p.kept %} · guardada{% endif %}</span>{% endif %}{% endif %}
+    </span>
+  </div>
+  <div class="pr-grid">
+    <div>
+      <p class="pr-cap">Tem + prêmio = fica</p>
+      {% for r in p.rows %}
+      <div class="pr-res"><img src="{% static 'game/resources/icon_' %}{% if r.key == 'crystal' %}glass{% else %}{{ r.key }}{% endif %}.png" alt="{{ r.name }}">
+        <p><span>{{ r.have|intcomma }} <span class="pr-plus">+{{ r.prize|intcomma }}</span></span><b>{{ r.after|intcomma }}</b></p>
+        <div class="pr-bar"><i style="width: {{ r.had_pct|stringformat:'.1f' }}%"></i><i style="width: {{ r.prize_pct|stringformat:'.1f' }}%"></i></div></div>
+      {% endfor %}
+    </div>
+    <div>
+      <p class="pr-cap">De cada recurso, por cidade</p>
+      {% for c in p.cities %}<div class="pr-town"><span>{{ c.name }}</span><b>{{ c.each|intcomma }}</b></div>{% endfor %}
+      <div class="pr-town"><span>{% if p.lost %}<i class="bi bi-exclamation-triangle-fill" style="color: var(--ik-bad);"></i> Não cabe{% else %}<i class="bi bi-check-circle-fill" style="color: var(--ik-good);"></i> Cabe tudo{% endif %}</span>{% if p.lost %}<b>{{ p.lost|intcomma }}</b>{% endif %}</div>
+      {% if p.colonies %}<div class="pr-town"><span>Lucro, menos {{ p.colonies }} colônia{{ p.colonies|pluralize }}</span><b>{{ p.profit|intcomma }}</b></div>{% endif %}
+    </div>
+  </div>
+</div>

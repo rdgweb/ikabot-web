@@ -1370,11 +1370,13 @@ def _piracy_context(ga, all_cities: list, snapshot=None) -> dict:
     if not isinstance(piracy_highscore, dict):
         piracy_highscore = {}
 
+    from apps.piracy.prize import athena_of
     from apps.piracy.services import town_room
 
     return {
         "piracy_missions": missions,
-        "piracy_room": {"free": town_room(all_cities)},             # N-442: a colony needs a free town slot
+        "piracy_room": {"free": town_room(all_cities),              # N-442: a colony needs a free town slot
+                        "athena": bool(athena_of(all_cities)) if all_cities else None},   # N-449
         "piracy_cities": piracy_cities,
         "piracy_highscore_preview": piracy_highscore,
         "piracy_ranking_clock": {"time_left": int(piracy_highscore.get("time_left") or 0),
@@ -2298,6 +2300,7 @@ def _custom_field_names(action_code: int) -> list[str]:
             "final_phase_enabled", "final_phase_hours", "final_phase_mission_level", "final_phase_convert_percent",
             "place_control", "place_goal", "hunt_enabled", "hunt_direct", "hunt_colonies", "hunt_fortress_level", "hunt_min_points",
             "hunt_crew", "hunt_new_hours", "hunt_steady_hours", "hunt_travel_hours", "hunt_convert", "hunt_tries", "hunt_rest_days",
+            "prize_athena", "prize_hours",
         ]
     if int(action_code) == 820:
         return [

@@ -114,7 +114,7 @@ EVENT_TYPES = [
     {
         "key": "piracy_cycle",
         "label": "Ciclo de pirataria",
-        "description": "Colônia fundada ou abandonada e o que cada roubo de pontos trouxe.",
+        "description": "Colônia fundada ou abandonada, o que cada roubo de pontos trouxe e o prêmio do fim da rodada.",
         "category": "operational",
         "icon": "bi-crosshair",
         "field": "notify_piracy_cycle",

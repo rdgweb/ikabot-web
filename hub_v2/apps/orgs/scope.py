@@ -99,6 +99,7 @@ SCOPES: dict[str, tuple[str, str, bool]] = {
     "piracy.PiracyRoute": ("raider", "game_account", False),
     "piracy.PiracyColony": ("game_account", "game_account", False),             # N-441
     "piracy.PiracyRaid": ("game_account", "game_account", False),
+    "piracy.PiracyPrize": ("game_account", "game_account", False),              # N-449
     "generals_bank.GeneralsBankProducer": ("producer_game_account", "game_account", False),
     "generals_bank.GeneralsBankCycleTask": ("producer_game_account", "game_account", False),
     "generals_bank.GeneralsBankCycle": ("bank_config__bank_game_account", "game_account", False),

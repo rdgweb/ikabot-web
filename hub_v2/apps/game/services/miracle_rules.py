@@ -169,9 +169,22 @@ def on_attack_alert(game_account, metadata: dict) -> list[str]:
     asked = []
     for miracle in available_miracles(game_account):
         if miracle["name"] in DEFENSE_MIRACLES:
+            if miracle["name"] == "Templo de Atena" and kept_for_prize(game_account):
+                continue
             if activate(game_account, miracle["city_id"], reason=f"ataque chegando em {metadata.get('target_city') or city_id}"):
                 asked.append(miracle["name"])
     return asked
+
+
+def kept_for_prize(game_account) -> bool:
+    """N-449: Athena takes days to be ready again, and the end of the piracy round is near."""
+    from apps.piracy.prize import keeps_athena
+
+    try:
+        return keeps_athena(game_account)
+    except Exception:  # noqa: BLE001 — in doubt, the defense goes first
+        logger.warning("Could not tell whether Athena is kept for the prize", exc_info=True)
+        return False
 
 
 def defense_buttons(game_account, asked: list[str]) -> list[dict]:
@@ -181,7 +194,10 @@ def defense_buttons(game_account, asked: list[str]) -> list[dict]:
         if miracle["name"] not in DEFENSE_MIRACLES + COLOSSUS:
             continue
         label = SHORT_NAMES.get(miracle["name"], miracle["name"])
-        buttons.append({"text": f"✨ {label}{' (pedido)' if miracle['name'] in asked else ''}",
+        note = " (pedido)" if miracle["name"] in asked else ""
+        if not note and miracle["name"] == "Templo de Atena" and kept_for_prize(game_account):
+            note = " (guardada p/ prêmio)"
+        buttons.append({"text": f"✨ {label}{note}",
                         "callback_data": f"miracle:{miracle['city_id']}:{game_account.pk}"})
     return buttons
 

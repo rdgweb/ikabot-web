@@ -2023,6 +2023,7 @@ class JobListView(FilterSortListView):
             "convert_threshold": _to_int(inputs.get("convert_threshold"), 0),
             "final_phase_percent": _to_int(inputs.get("final_phase_convert_percent"), 0),
             "hunt": cls._piracy_hunt(job, inputs),
+            "prize": cls._piracy_prize(job, inputs),
             "highscore_entries": highscore_entries[:10],
             "highscore_self": highscore_self,
             "highscore_time_left": _to_int(inputs.get("piracy_highscore_time_left"), 0),
@@ -2036,6 +2037,13 @@ class JobListView(FilterSortListView):
         from apps.piracy.hunt import account_view
 
         return account_view(job.game_account, inputs) if getattr(job, "game_account_id", None) else None
+
+    @staticmethod
+    def _piracy_prize(job, inputs):
+        """N-449: what this job's account would receive at the end of the round, with the place it has."""
+        from apps.piracy.prize import view
+
+        return view(job.game_account, inputs) if getattr(job, "game_account_id", None) else None
 
     @staticmethod
     def _snapshot_current_levels(job):

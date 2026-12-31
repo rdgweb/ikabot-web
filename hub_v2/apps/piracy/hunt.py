@@ -50,12 +50,13 @@ SPOTS, TRIED = 5, 12
 ALL_SLOTS = 9
 DEFAULTS = {"place_control": False, "place_goal": 0, "hunt_enabled": False, "hunt_direct": False, "hunt_colonies": ALL_SLOTS,
             "hunt_fortress_level": 2, "hunt_min_points": 20000, "hunt_new_hours": 12, "hunt_steady_hours": 18,
-            "hunt_travel_hours": 18, "hunt_crew": 1800, "hunt_convert": 100, "hunt_tries": 4, "hunt_rest_days": 3}
+            "hunt_travel_hours": 18, "hunt_crew": 1800, "hunt_convert": 100, "hunt_tries": 4, "hunt_rest_days": 3,
+            "prize_athena": False, "prize_hours": 6}                                   # N-449: apps/piracy/prize.py
 # level 2 takes 1,546 wood and 818 marble and some 2 minutes; a new town stores 2,500, and level 3 would take 3,363 wood
 LIMITS = {"place_goal": (0, 100), "hunt_colonies": (0, ALL_SLOTS), "hunt_fortress_level": (1, 2),
           "hunt_min_points": (1000, 200000), "hunt_new_hours": (1, 48), "hunt_steady_hours": (1, 48),
           "hunt_travel_hours": (1, 48), "hunt_crew": (0, 50000), "hunt_convert": (0, 100), "hunt_tries": (1, 20),
-          "hunt_rest_days": (1, 30)}
+          "hunt_rest_days": (1, 30), "prize_hours": (2, 20)}                         # Athena lasts one day
 
 
 def options(inputs: dict) -> dict:
@@ -418,6 +419,16 @@ def loot_left(game_account, crew_total: int) -> int:
     return max(0, raid.to_convert - (crew_total - raid.crew_total) * FACTOR)
 
 
+def _colony_out(raid):
+    """The colony that waits for the ship of this raid. A trip much longer than the way from there left from the town,
+    whatever was asked for: the colony has nothing out."""
+    if raid is None or raid.colony_id is None:
+        return None
+    if raid.lands_at and raid.lands_at - raid.sent_at > 2 * one_way(raid.distance) + timedelta(minutes=10):
+        return None
+    return raid.colony_id
+
+
 def settle(game_account, points: int, ship_left: int, now, converting: int = 0, percent: int = 0, crew_total: int = 0,
            chosen: dict | None = None) -> PiracyRaid | None:
     """The raid whose ship is still away (None when there is none). The points come in when it lands, so one that won is
@@ -473,7 +484,7 @@ def colony_orders(colonies, away, over: bool, now) -> list[dict]:
                 _close(colony, PiracyColony.FAILED, "a colônia não apareceu no jogo", now)
             elif colony.arrives_at is None or now >= colony.arrives_at:
                 orders.append({"do": "look", **_place(colony)})
-        elif away is not None and away.colony_id == colony.pk:
+        elif _colony_out(away) == colony.pk:
             continue                                          # its raid is still out
         elif colony.status == PiracyColony.LEAVING or over:
             orders.append(_leave(colony, "a rodada acabou"))
@@ -521,7 +532,7 @@ def step(game_account, job, state: dict, now=None) -> dict:
         _hunt(out, game_account, chosen, state, field, colonies, away, final, kept, crew)
     elif not chosen["hunt_enabled"]:
         out["orders"] += [_leave(c, "ciclo especial desligado") for c in colonies if c.status in (PiracyColony.BUILDING, PiracyColony.READY)
-                          and (away is None or away.colony_id != c.pk)]
+                          and _colony_out(away) != c.pk]
         out["orders"] = [o for o in out["orders"] if o["do"] != "fortress"]
     moments = _wait(out, waiting, now) + _workers_back(out, loans, waiting, now) + _still_moving(out, game_account, now)
     if away and away.lands_at and away.lands_at > now:
@@ -610,7 +621,7 @@ def _hunt(out: dict, game_account, chosen: dict, state: dict, field: Field, colo
         out["convert"] = max(out["convert"], min(lacking, can) * FACTOR)
     ready = [c for c in colonies if c.status == PiracyColony.READY]
     base_of = {c.pk: {"city": c.town_id, "level": c.level, "x": c.x, "y": c.y, "colony": c} for c in ready}
-    raiding = away.colony_id if away else None                       # the colony whose raid is out, or about to leave
+    raiding = _colony_out(away)                                      # the colony whose raid is out, or about to leave
     if not away and not _number(state.get("ship_left")):
         bases = list(base_of.values())
         if chosen["hunt_direct"] and home and level:

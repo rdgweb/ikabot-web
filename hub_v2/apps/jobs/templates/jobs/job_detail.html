@@ -1200,6 +1200,8 @@
   </div>
   {% endif %}
 
+  {% if piracy_display.prize %}{% include "piracy/partials/prize.html" with p=piracy_display.prize %}{% endif %}
+
   {# ── N-441: lugar no ranking e ciclo especial ── #}
   {% with h=piracy_display.hunt %}{% if h.place or h.show %}
   <div class="rounded-xl border border-[var(--ik-line)] px-3 py-3" style="display: grid; gap: 12px;">

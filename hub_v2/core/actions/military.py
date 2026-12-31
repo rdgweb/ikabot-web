@@ -458,6 +458,10 @@ ACTIONS = {
              "min": 1, "max": 20},
             {"key": "hunt_rest_days", "type": FIELD_INT, "label": "Ciclo especial — dias sem atacar esse jogador", "required": False, "default": 3,
              "min": 1, "max": 30},
+            # N-449: prêmio da rodada (apps/piracy/prize.py)
+            {"key": "prize_athena", "type": FIELD_BOOL, "label": "Prêmio da rodada — ativar Atena no fim", "required": False, "default": False},
+            {"key": "prize_hours", "type": FIELD_INT, "label": "Prêmio da rodada — ativar nas últimas (horas)", "required": False, "default": 6,
+             "min": 2, "max": 20},
         ],
     },
     15: {

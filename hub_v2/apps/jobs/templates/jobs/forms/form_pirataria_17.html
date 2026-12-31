@@ -19,7 +19,7 @@
         convertMode: 'all', convertPercent: 100, convertThreshold: 500,
         placeControl: false, placeGoal: 0,
         huntEnabled: false, huntDirect: false, huntColonies: 9, huntLevel: 2,
-        huntMinPoints: 20000, huntCrew: 1800, huntNewHours: 12, huntSteadyHours: 18, huntTravelHours: 18, huntConvert: 100, huntTries: 4, huntRest: 3,
+        huntMinPoints: 20000, huntCrew: 1800, huntNewHours: 12, huntSteadyHours: 18, huntTravelHours: 18, huntConvert: 100, huntTries: 4, huntRest: 3, prizeAthena: false, prizeHours: 6, hasAthena: null,
         finalPhaseEnabled: false, finalPhaseHours: 72, finalPhaseMissionLevel: 0, finalPhasePercent: 0,
         rankingLeftSeconds: 0, freeSlots: null,
         convertOptions: [
@@ -55,6 +55,7 @@
             this.rankingLeftSeconds = Math.max(0, ranking.time_left - (Date.now() / 1000 - ranking.updated_at));
           }
           this.freeSlots = JSON.parse(document.getElementById('piracy-room')?.textContent || '{}').free ?? null;
+          this.hasAthena = JSON.parse(document.getElementById('piracy-room')?.textContent || '{}').athena ?? null;
           if (cityId) { this.selectedCityId = String(cityId); }
           else if (this.cities.length) { this.selectedCityId = String(this.cities[0].id); }
         },
@@ -121,7 +122,8 @@
              huntMinPoints: {{ form.hunt_min_points.value|default:20000 }}, huntCrew: {{ form.hunt_crew.value|default:0 }},
              huntNewHours: {{ form.hunt_new_hours.value|default:12 }}, huntSteadyHours: {{ form.hunt_steady_hours.value|default:18 }},
              huntTravelHours: {{ form.hunt_travel_hours.value|default:18 }}, huntConvert: ('{{ form.hunt_convert.value|default_if_none:''|escapejs }}' || 100) * 1,
-             huntTries: {{ form.hunt_tries.value|default:4 }}, huntRest: {{ form.hunt_rest_days.value|default:3 }} })">
+             huntTries: {{ form.hunt_tries.value|default:4 }}, huntRest: {{ form.hunt_rest_days.value|default:3 }},
+             prizeAthena: {{ form.prize_athena.value|yesno:'true,false,false' }}, prizeHours: {{ form.prize_hours.value|default:6 }} })">
 
       <input type="hidden" name="{{ form.city_id.html_name }}" x-model="selectedCityId">
       <input type="hidden" name="{{ form.mission_level.html_name }}" :value="selectedMissionLevel">
@@ -142,6 +144,7 @@
       <input type="hidden" name="{{ form.final_phase_convert_percent.html_name }}" :value="finalPhasePercent">
       <input type="hidden" name="{{ form.place_control.html_name }}" :value="placeControl ? 'true' : 'false'">
       <input type="hidden" name="{{ form.place_goal.html_name }}" :value="placeGoal">
+      <input type="hidden" name="{{ form.prize_athena.html_name }}" :value="prizeAthena ? 'true' : 'false'">
       <input type="hidden" name="{{ form.hunt_enabled.html_name }}" :value="huntEnabled ? 'true' : 'false'">
       <input type="hidden" name="{{ form.hunt_direct.html_name }}" :value="huntDirect ? 'true' : 'false'">
       <input type="hidden" name="{{ form.hunt_colonies.html_name }}" :value="huntColonies">
@@ -414,6 +417,32 @@
               </template>
             </select>
           </div>
+        </div>
+      </div>
+
+      {# N-449: prêmio da rodada #}
+      <div class="card !p-4 space-y-3">
+        <div class="flex items-center justify-between gap-3">
+          <label class="form-label text-xs block"><i class="bi bi-trophy-fill text-sea mr-1"></i>Prêmio da rodada</label>
+          <button type="button" role="switch" :aria-checked="prizeAthena"
+                  class="flex items-center gap-2 select-none text-xs text-muted"
+                  @click="prizeAthena = !prizeAthena">
+            <span :class="prizeAthena ? 'text-ink font-semibold' : ''">Ativo</span>
+            <span class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out"
+                  :class="prizeAthena ? 'bg-[var(--ik-sea)]' : 'bg-gray-300'">
+              <span class="pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow ring-0 transition-transform duration-200 ease-in-out"
+                    :style="prizeAthena ? 'transform:translateX(20px)' : 'transform:translateX(0)'"></span>
+            </span>
+          </button>
+        </div>
+        <div x-show="prizeAthena" class="pz-ask">
+          <section>
+            <label class="pz-row"><span>Nas últimas<small>se a conta estiver entre os 50</small></span>
+              <span class="pz-val"><input type="number" name="{{ form.prize_hours.html_name }}" min="2" max="20" step="1" x-model.number="prizeHours"><em>h da rodada</em></span></label>
+            <div class="pz-row"><span><i class="bi bi-telegram text-sea"></i> Aviso com o prêmio e o saldo esperado</span></div>
+            <div class="pz-row" x-show="hasAthena !== false"><span><i class="bi bi-stars text-sea"></i> Ativa o Templo de Atena<small>guardado até lá, mesmo com ataque chegando</small></span></div>
+            <div class="pz-warn" x-show="hasAthena === false"><i class="bi bi-exclamation-triangle-fill"></i> Esta conta não tem Templo de Atena: só o aviso.</div>
+          </section>
         </div>
       </div>
 

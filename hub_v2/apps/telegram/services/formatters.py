@@ -14,7 +14,15 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-def format_message(event_key: str, game_account=None, **kwargs) -> str:
+def format_message(event_key: str, game_account=None, *, table: str = "", after: str = "", **kwargs) -> str:
+    """The text of the notice; N-449: `table` goes below it with its columns aligned, and `after` below the table."""
+    text = _format(event_key, game_account, **kwargs)
+    if table:
+        text += f"\n\n<pre>{html.escape(table)}</pre>"
+    return text + ("\n" + html.escape(after) if after else "")
+
+
+def _format(event_key: str, game_account=None, **kwargs) -> str:
     """
     Format a notification message for a given event type.
 

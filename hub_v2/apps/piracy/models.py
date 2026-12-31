@@ -254,3 +254,33 @@ class PiracyRaid(UUIDTimestampModel):
 
     def __str__(self):
         return f"{self.game_account_id} -> {self.player_name} ({self.status})"
+
+
+class PiracyPrize(UUIDTimestampModel):
+    """N-449: the prize of one round for one account: the Temple of Athena, what was expected and what came."""
+
+    objects = OrgScopedManager()
+
+    NONE, ASKED, ACTIVE, FAILED, BUSY, MISSING = "", "asked", "active", "failed", "busy", "missing"
+    ATHENA_CHOICES = [(ASKED, "Pedida"), (ACTIVE, "Ativada"), (FAILED, "Falhou"), (BUSY, "Regenerando"), (MISSING, "Sem templo")]
+
+    game_account = models.ForeignKey("accounts.GameAccount", on_delete=models.CASCADE, related_name="piracy_prizes")
+    round_ends = models.DateTimeField()
+    place = models.PositiveIntegerField(default=0)
+    points = models.PositiveIntegerField(default=0)
+    athena = models.CharField(max_length=10, choices=ATHENA_CHOICES, blank=True, default=NONE)
+    asked_at = models.DateTimeField(null=True, blank=True)
+    job_id = models.UUIDField(null=True, blank=True)                             # the job that activates it
+    told_at = models.DateTimeField(null=True, blank=True)                        # when the notice of the last hours went out
+    expected = models.JSONField(default=dict, blank=True)                        # {city id: of each resource}
+    received = models.JSONField(default=dict, blank=True)                        # {city id: {"each", "exact"}}
+    closed_at = models.DateTimeField(null=True, blank=True)
+    ambrosia = models.PositiveIntegerField(null=True, blank=True)                # the last balance seen
+    ambrosia_gained = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["-round_ends"]
+        constraints = [models.UniqueConstraint(fields=["game_account", "round_ends"], name="piracy_prize_once")]
+
+    def __str__(self):
+        return f"{self.game_account_id} {self.round_ends:%d/%m} {self.place}"
