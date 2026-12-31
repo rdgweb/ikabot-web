@@ -89,6 +89,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         # the plan still costs until the end (information only, not held)
         plan_steps_by_ga: dict[str, list] = {}
         plan_root_by_ga: dict[str, str] = {}
+        plan_window_by_ga: dict[str, dict] = {}
         if game_account_ids:
             for ga_id, raw_inputs, plan_pk, plan_root in (
                     Job.objects.filter(game_account_id__in=game_account_ids, action_code=1002,
@@ -97,12 +98,14 @@ class DashboardView(LoginRequiredMixin, TemplateView):
                 if str(ga_id) in plan_steps_by_ga:
                     continue
                 try:
-                    steps = json.loads(raw_inputs or "{}").get("construction_plan_steps")
+                    plan_inputs = json.loads(raw_inputs or "{}")
+                    steps = plan_inputs.get("construction_plan_steps")
                 except (TypeError, ValueError, AttributeError):
                     steps = None
                 if isinstance(steps, list) and steps:
                     plan_steps_by_ga[str(ga_id)] = steps
                     plan_root_by_ga[str(ga_id)] = str(plan_root or plan_pk)
+                    plan_window_by_ga[str(ga_id)] = plan_inputs.get("window_steps")
         # N-313: what each plan sent and hasn't arrived yet, per city
         try:
             plan_transit = plan_support_in_transit(list(plan_root_by_ga.values()))
@@ -144,7 +147,8 @@ class DashboardView(LoginRequiredMixin, TemplateView):
                 else:
                     city_list = []
                 try:
-                    ga_plan = construction_window(plan_steps_by_ga.get(str(ga.pk)) or [], city_list)
+                    ga_plan = construction_window(plan_steps_by_ga.get(str(ga.pk)) or [], city_list,
+                                                  told=plan_window_by_ga.get(str(ga.pk)))
                 except Exception:   # a malformed plan must not take the panel down
                     logger.exception("construction window failed for %s", ga.pk)
                     ga_plan = {}

@@ -2188,7 +2188,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                 next_wait = min(
                     [int(reason.get("wait_seconds") or MIN_RECHECK_SECONDS) for reason in new_waits] or [MIN_RECHECK_SECONDS]
                 )
-                _ri_no_start: dict[str, Any] = {"unconfirmed_steps": _unconfirmed}
+                _ri_no_start: dict[str, Any] = {"unconfirmed_steps": _unconfirmed, "window_steps": getattr(self, "_window_steps", {})}
                 if prefetched:
                     _ri_no_start["last_transport_dispatched_at"] = int(time.time())
                 _ri_no_start.update(self._step_marks(_skipped_step_indices, _blocked_step_indices))
@@ -2214,7 +2214,8 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                 "info",
                 f"{len(started)} obra(s) iniciada(s) neste ciclo; proximo check em {next_wait}s",
             )
-            _ri_started: dict[str, Any] = {"last_builds_started_at": now_ts, "unconfirmed_steps": _unconfirmed}
+            _ri_started: dict[str, Any] = {"last_builds_started_at": now_ts, "unconfirmed_steps": _unconfirmed,
+                                           "window_steps": getattr(self, "_window_steps", {})}
             if prefetched:
                 _ri_started["last_transport_dispatched_at"] = int(now_ts)
             _ri_started.update(self._step_marks(_skipped_step_indices, _blocked_step_indices))
@@ -2795,7 +2796,11 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
 
         if not city_candidates:
             return None
+        return cls._first_of(_find_city(cities, city_id), city_candidates, queue_strategy, cities)
 
+    @classmethod
+    def _first_of(cls, city, city_candidates: list[dict[str, Any]], queue_strategy: str, cities) -> dict[str, Any]:
+        """The step a city builds first, of the ones that still have a level to build."""
         # Priorizado pelo usuario (painel): vem antes de qualquer estrategia.
         # Until a prioritized step reaches its level the city builds nothing else, even when
         # another step could start sooner; with several, the lowest order goes first.
@@ -2812,7 +2817,6 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
 
         strategy = str(queue_strategy or "fifo").strip().lower()
         if strategy in ("eta_first", "smart"):
-            city = _find_city(cities, city_id)
             city_candidates = sorted(
                 city_candidates,
                 key=lambda step: cls._pending_step_score(city, step, strategy, cities),
@@ -4383,40 +4387,39 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
         after it, and it runs into the next step when this one ends."""
         strategy, ignored = getattr(self, "_reservation_queue", ("fifo", []))
         ignored_set = {_to_int(value, 0) for value in ignored or []}
-        city_steps = [
-            step for step in plan_steps
-            if str(step.get("city_id") or "").strip() == city_id and _to_int(step.get("index"), 0) not in ignored_set
-        ]
-        city_steps.sort(key=lambda step: (
-            0 if _to_int(step.get("priority_order"), 0) > 0 else 1,
-            _to_int(step.get("priority_order"), 0),
-            _to_int(step.get("index"), 0),
-        ))
-        first = self._pick_pending_step_for_city(cities, plan_steps, city_id, strategy, sorted(ignored_set))
-        if first is not None:
-            first_index = _to_int(first.get("index"), 0)
-            city_steps.sort(key=lambda step: 0 if _to_int(step.get("index"), 0) == first_index else 1)
-
+        city_steps = sorted((step for step in plan_steps if str(step.get("city_id") or "").strip() == city_id
+                             and _to_int(step.get("index"), 0) not in ignored_set), key=lambda step: _to_int(step.get("index"), 0))
+        states = [(step, *self._resolve_step_state(city, step)) for step in city_steps]
+        # N-446: each level is chosen as the plan will choose it once the one before is built: a priority counts up to
+        # its level, and what comes after may be another building
+        shadow, reached = dict(city), {}
         window: list[tuple[dict[str, Any], int, dict[str, int]]] = []
-        for step in city_steps:
-            current_level, _, current_entry = self._resolve_step_state(city, step)
-            target_level = _to_int(step.get("target_level"), 0) or current_level + 1
-            if current_level >= target_level:
-                continue
-            upgrading = bool(current_entry and current_entry.get("is_upgrading"))
-            first_level = current_level + (2 if upgrading else 1)
-            for level in range(max(1, first_level), target_level + 1):
-                if len(window) >= RESERVATION_WINDOW_LEVELS:
-                    return window
-                override = cost_overrides.get((city_id, _to_int(step.get("index"), 0)))
-                if override and level == current_level + 1:
-                    costs = self._normalize_costs(override)
-                else:
-                    level_row = self._find_level_row(step, level)
-                    if level_row is None:
+        while len(window) < RESERVATION_WINDOW_LEVELS:
+            pending = {}
+            for step, current_level, position, entry in states:
+                index = _to_int(step.get("index"), 0)
+                key = position if entry else f"step {index}"
+                level = reached.get(key, current_level + (1 if entry and entry.get("is_upgrading") else 0))
+                target_level = _to_int(step.get("target_level"), 0) or current_level + 1
+                override = cost_overrides.get((city_id, index))
+                for wanted in range(max(1, level + 1), target_level + 1):
+                    row = self._find_level_row(step, wanted)
+                    if override and wanted == current_level + 1:
+                        costs = self._normalize_costs(override)
+                    elif row is not None:
+                        costs = self._normalize_costs(row.get("costs") or {})
+                    else:
                         continue
-                    costs = self._normalize_costs(level_row.get("costs") or {})
-                window.append((step, level, costs))
+                    pending[index] = ({**step, "current_level": level, "next_level": wanted}, step, key, wanted, costs)
+                    break
+            if not pending:
+                break
+            chosen = self._first_of(shadow, [item[0] for item in pending.values()], strategy, cities)
+            _pending, step, key, wanted, costs = pending[_to_int(chosen.get("index"), 0)]
+            window.append((step, wanted, costs))
+            reached[key] = wanted
+            left = {name: max(0, amount - costs.get(name, 0)) for name, amount in _city_stock(shadow).items()}
+            shadow.update({("crystal" if name == "glas" else name): amount for name, amount in left.items()})
         return window
 
     def _build_live_construction_reservations(
@@ -4433,6 +4436,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
         support_by_city = support_by_city or {}
         cost_overrides = cost_overrides or {}
         reservations: dict[str, dict[str, dict[str, int]]] = {}
+        self._window_steps = {}          # N-446: for the hub, which tells the same two levels in the panel
 
         city_ids: list[str] = []
         for step in plan_steps:
@@ -4447,6 +4451,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
             window = self._construction_window_levels(
                 cities=cities, city=city, city_id=city_id, plan_steps=plan_steps, cost_overrides=cost_overrides,
             )
+            self._window_steps[city_id] = [[_to_int(step.get("index"), 0), level] for step, level, _costs in window]
             if not window:
                 continue
             need = {key: 0 for key in RESOURCE_KEYS}

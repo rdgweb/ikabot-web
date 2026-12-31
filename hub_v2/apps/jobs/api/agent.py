@@ -1046,10 +1046,11 @@ class ConstructionReservationSyncView(APIView):
         try:
             from apps.jobs.services.construction_preview import _snapshot_cities, construction_window
 
-            steps = json.loads(plan_job.inputs_json or "{}").get("construction_plan_steps") or []
+            inputs = json.loads(plan_job.inputs_json or "{}")
+            steps = inputs.get("construction_plan_steps") or []
             if not plan_job.game_account_id or not steps:
                 return None
-            window = construction_window(steps, _snapshot_cities(plan_job.game_account)).get(str(city_id))
+            window = construction_window(steps, _snapshot_cities(plan_job.game_account), told=inputs.get("window_steps")).get(str(city_id))
             return dict(window["cost"]) if window else None
         except Exception:
             return None

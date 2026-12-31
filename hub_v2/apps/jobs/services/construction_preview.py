@@ -893,8 +893,7 @@ def plan_building_entry(city: dict[str, Any], step: dict[str, Any]) -> dict[str,
     return elsewhere if new and not wanted_ids & MULTI_INSTANCE_BUILDINGS else None
 
 
-def _ordered_city_steps(steps: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
-    """Each city's steps in the order the plan builds them: the prioritized ones first, then the plan order."""
+def _city_steps(steps: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
     by_city: dict[str, list[dict[str, Any]]] = {}
     for step in steps or []:
         if not isinstance(step, dict) or step.get("done"):
@@ -902,52 +901,60 @@ def _ordered_city_steps(steps: list[dict[str, Any]]) -> dict[str, list[dict[str,
         city_id = str(step.get("city_id") or "").strip()
         if city_id:
             by_city.setdefault(city_id, []).append(step)
-    for city_steps in by_city.values():
-        city_steps.sort(key=lambda step: (0 if _parse_int(step.get("priority_order")) > 0 else 1,
-                                          _parse_int(step.get("priority_order")), _parse_int(step.get("index"))))
     return by_city
 
 
+def _levels_to_build(city: dict[str, Any], city_steps: list[dict[str, Any]], told: Any) -> list[tuple[str, int, dict]]:
+    """[(building name, level, costs)] of every level the plan still pays in the city, in the order it builds them.
+
+    N-446: a step put first is first only up to the level chosen for it. The rest goes as the agent said in its last cycle
+    (`told`: [[step, level]], it weighs time and resources), then in the order of the plan."""
+    ranks = {(_parse_int(item[0]), _parse_int(item[1])): rank for rank, item in enumerate(told or [])
+             if isinstance(item, (list, tuple)) and len(item) == 2} if isinstance(told, (list, tuple)) else {}
+    found = []
+    for step in city_steps:
+        entry = plan_building_entry(city, step) if city else None
+        current = _parse_int(entry.get("level")) if entry else _parse_int(step.get("from_level"))
+        upgrading = bool(entry and (entry.get("is_upgrading") or entry.get("isBusy")))
+        target, index, order = (_parse_int(step.get(key)) for key in ("target_level", "index", "priority_order"))
+        until = (_parse_int(step.get("priority_level")) or target) if order > 0 else 0
+        name = str(step.get("building_name") or step.get("building_id") or "")
+        rows = {_parse_int(row.get("level")): row for row in step.get("level_rows") or [] if isinstance(row, dict)}
+        for level in range(current + (2 if upgrading else 1), target + 1):
+            if level in rows:
+                key = (0, order, index, level) if level <= until else (1, ranks.get((index, level), len(ranks)), index, level)
+                found.append((key, name, level, rows[level].get("costs") or {}))
+    return [item[1:] for item in sorted(found, key=lambda item: item[0])]
+
+
 def construction_window(steps: list[dict[str, Any]], cities: list[dict[str, Any]],
-                        levels: int = RESERVATION_WINDOW_LEVELS) -> dict[str, dict[str, Any]]:
+                        levels: int = RESERVATION_WINDOW_LEVELS, told: Any = None) -> dict[str, dict[str, Any]]:
     """{city_id: {"cost", "remaining", "parts", "city_name"}} for the plan steps against the cities' snapshot.
 
     `cost`: the next `levels` levels the plan will build in the city (a level being built now is already
     paid, so it starts after it; it may run into the next step). `remaining`: every level still to pay
-    until the end of the plan. `parts`: [(building name, first level, last level)] of the window.
+    until the end of the plan. `parts`: [(building name, first level, last level)] of the window. `told`:
+    {city_id: [[step, level]]}, the `window_steps` the agent leaves in the plan's inputs.
     """
+    told = told if isinstance(told, dict) else {}
     city_by_id = {str(city.get("id")): city for city in cities or [] if isinstance(city, dict)}
     out: dict[str, dict[str, Any]] = {}
-    for city_id, city_steps in _ordered_city_steps(steps).items():
+    for city_id, city_steps in _city_steps(steps).items():
         city = city_by_id.get(city_id) or {}
         cost = {key: 0 for key in RESOURCE_KEYS}
         remaining = {key: 0 for key in RESOURCE_KEYS}
         parts: list[list[Any]] = []
-        taken = 0
-        for step in city_steps:
-            entry = plan_building_entry(city, step) if city else None
-            current = _parse_int(entry.get("level")) if entry else _parse_int(step.get("from_level"))
-            upgrading = bool(entry and (entry.get("is_upgrading") or entry.get("isBusy")))
-            first = current + (2 if upgrading else 1)
-            target = _parse_int(step.get("target_level"))
-            rows = {_parse_int(row.get("level")): row for row in step.get("level_rows") or [] if isinstance(row, dict)}
-            for level in range(first, target + 1):
-                row = rows.get(level)
-                if row is None:
-                    continue
-                costs = row.get("costs") or {}
-                for key in RESOURCE_KEYS:
-                    amount = max(_parse_int(costs.get(key)), 0)
-                    remaining[key] += amount
-                    if taken < levels:
-                        cost[key] += amount
+        for taken, (name, level, costs) in enumerate(_levels_to_build(city, city_steps, told.get(city_id))):
+            for key in RESOURCE_KEYS:
+                amount = max(_parse_int(costs.get(key)), 0)
+                remaining[key] += amount
                 if taken < levels:
-                    taken += 1
-                    name = str(step.get("building_name") or step.get("building_id") or "")
-                    if parts and parts[-1][0] == name and parts[-1][2] == level - 1:
-                        parts[-1][2] = level
-                    else:
-                        parts.append([name, level, level])
+                    cost[key] += amount
+            if taken < levels:
+                if parts and parts[-1][0] == name and parts[-1][2] == level - 1:
+                    parts[-1][2] = level
+                else:
+                    parts.append([name, level, level])
         if any(cost.values()) or any(remaining.values()):
             out[city_id] = {"cost": cost, "remaining": remaining, "parts": parts,
                             "city_name": str(city.get("name") or city_steps[0].get("city_name") or city_id)}
@@ -955,11 +962,8 @@ def construction_window(steps: list[dict[str, Any]], cities: list[dict[str, Any]
 
 
 def window_label(parts: list[list[Any]]) -> str:
-    """"Santuário 22→23" (levels being paid for), "Santuário 30 · Armazém 12" across steps."""
-    bits = []
-    for name, first, last in parts or []:
-        bits.append(f"{name} {first}" if first == last else f"{name} {first}→{last}")
-    return " · ".join(bits)
+    """From the level it will have to the one being paid for: "Santuário 21→23", "Santuário 29→30 · Armazém novo→1"."""
+    return " · ".join(f"{name} {first - 1 if first > 1 else 'novo'}→{last}" for name, first, last in parts or [])
 
 
 def window_reservations(steps: list[dict[str, Any]], cities: list[dict[str, Any]],

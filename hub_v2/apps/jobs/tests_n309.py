@@ -36,12 +36,31 @@ class WindowTests(TestCase):
         window = cp.construction_window(PLAN, [_city(20, upgrading=True)])["1"]
         self.assertEqual(window["parts"], [["Santuário", 22, 23]])
         self.assertEqual(window["cost"]["wood"], 22_000 + 23_000)
-        self.assertEqual(cp.window_label(window["parts"]), "Santuário 22→23")
+        self.assertEqual(cp.window_label(window["parts"]), "Santuário 21→23")
         self.assertEqual(window["remaining"]["wood"], sum(1000 * level for level in range(22, 31)) + 1100 + 1200)
 
     def test_the_window_runs_into_the_next_step(self):
         window = cp.construction_window(PLAN, [_city(29)])["1"]
-        self.assertEqual(cp.window_label(window["parts"]), "Santuário 30 · Armazém 11")
+        self.assertEqual(cp.window_label(window["parts"]), "Santuário 29→30 · Armazém 10→11")
+
+    def test_a_priority_counts_only_up_to_its_level(self):
+        """N-446: Carcereiro's palace, put first up to 6, showed "6→7" with what both levels lack."""
+        plan = [PLAN[0], {**PLAN[1], "priority_order": 1, "priority_level": 11}]
+        window = cp.construction_window(plan, [_city(20)])["1"]
+        self.assertEqual(cp.window_label(window["parts"]), "Armazém 10→11 · Santuário 20→21")
+        self.assertEqual(window["cost"]["wood"], 1100 + 21_000)
+        self.assertEqual(cp.window_label(cp.construction_window([PLAN[0], {**plan[1], "priority_level": 12}], [_city(20)])["1"]["parts"]),
+                         "Armazém 10→12")
+
+    def test_what_comes_after_is_what_the_agent_said(self):
+        told = {"1": [[2, 11], [1, 21]]}
+        self.assertEqual(cp.window_label(cp.construction_window(PLAN, [_city(20)], told=told)["1"]["parts"]),
+                         "Armazém 10→11 · Santuário 20→21")
+        self.assertEqual(cp.window_label(cp.construction_window(PLAN, [_city(20)], told={"1": "x"})["1"]["parts"]), "Santuário 20→22")
+        # the priority changed after that cycle: it counts at once
+        plan = [{**PLAN[0], "priority_order": 1, "priority_level": 22}, PLAN[1]]
+        self.assertEqual(cp.window_label(cp.construction_window(plan, [_city(20)], told=told)["1"]["parts"]), "Santuário 20→22")
+        self.assertEqual(cp.window_label([["Museu", 1, 2]]), "Museu novo→2")
 
     def test_reservations_count_the_stock_once(self):
         held = cp.window_reservations(PLAN, [_city(20, upgrading=True)])["1"]
@@ -78,7 +97,7 @@ class PlanJobTests(TestCase):
                                                            reserved_local_amount=local, shortfall_amount=short)
         self.client.force_login(self.user)
         html = self.client.get("/game/").content.decode()
-        self.assertIn("construction_label: 'Santuário 22→23'", html)
+        self.assertIn("construction_label: 'Santuário 21→23'", html)
         self.assertIn("construction_plan_remaining: ", html)
         self.assertIn("construction_reserved_shortfall: 175", html)      # crystal ("glas") now reaches the panel
         self.assertIn("Restante do plano:", html)

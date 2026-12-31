@@ -48,6 +48,30 @@ class ReservationWindowTests(unittest.TestCase):
         self.assertEqual(self._levels(_city(29), _plan()), [("shrineOfOlympus", 30), ("warehouse", 11)])
         self.assertEqual(self._levels(_city(29, upgrading=True), _plan()), [("warehouse", 11), ("warehouse", 12)])
 
+    def test_a_priority_counts_only_up_to_its_level(self):
+        """N-446: the palace put first up to 6 held, and asked the other cities for, its level 7 too."""
+        def plan(until):
+            rows = _plan()
+            rows[1].update(priority_order=1, priority_level=until)
+            return rows
+        self.assertEqual(self._levels(_city(20), plan(11)), [("warehouse", 11), ("shrineOfOlympus", 21)])
+        self.assertEqual(self._levels(_city(20), plan(12)), [("warehouse", 11), ("warehouse", 12)])
+        going = _city(20)
+        going["buildings"][1]["is_upgrading"] = True                            # already paid: the priority is over
+        self.assertEqual(self._levels(going, plan(11)), [("shrineOfOlympus", 21), ("shrineOfOlympus", 22)])
+
+    def test_what_comes_after_is_what_the_plan_would_choose(self):
+        self.runner._reservation_queue = ("smart", [])
+        plan = _plan()
+        plan[0].update(priority_order=1, priority_level=21)
+        plan.append({"index": 3, "city_id": "1", "building_id": "museum", "building_name": "Museu", "building_position": 7, "mode": "new",
+                     "preferred_position": 7, "target_level": 3, "level_rows": _rows(1, 3, wood=10)})
+        self.assertEqual(self._levels(_city(20), plan), [("shrineOfOlympus", 21), ("museum", 1)])
+        self.runner._reservation_queue = ("fifo", [3])                          # without a slot: not that one
+        self.assertEqual(self._levels(_city(20), plan), [("shrineOfOlympus", 21), ("shrineOfOlympus", 22)])
+        self.runner._build_live_construction_reservations(cities=[_city(20)], plan_steps=plan)
+        self.assertEqual(self.runner._window_steps, {"1": [[1, 21], [1, 22]]})
+
     def test_a_city_with_nothing_left_holds_nothing(self):
         city = _city(30)
         city["buildings"][1]["level"] = 12

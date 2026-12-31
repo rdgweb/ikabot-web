@@ -32,6 +32,7 @@ def remap_step_marks(inputs: dict, old_to_new: dict) -> None:
 def renumber_steps(inputs: dict, old_to_new: dict, *, running: bool) -> None:
     """The plan got new numbers: the stored marks follow now, and the ones a running agent will send follow later."""
     remap_step_marks(inputs, old_to_new)
+    inputs.pop("window_steps", None)             # N-446: told again at the end of the next cycle
     pending = inputs.get("__pending_patch")
     if isinstance(pending, dict):                # an edit made earlier in this cycle holds the plan as it was then
         for key in PLAN_KEYS:
@@ -50,7 +51,7 @@ def agent_patch(existing: dict, patch: dict | None) -> dict | None:
     renumbered = existing.pop(RENUMBERED, None)
     if not isinstance(renumbered, dict) or not renumbered or not patch:
         return patch
-    patch = {key: value for key, value in patch.items() if key not in PLAN_KEYS and key != RENUMBERED}
+    patch = {key: value for key, value in patch.items() if key not in PLAN_KEYS and key not in (RENUMBERED, "window_steps")}
     remap_step_marks(patch, {_si(old): _si(new) for old, new in renumbered.items()})
     return patch
 
