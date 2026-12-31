@@ -148,9 +148,49 @@ class FriendsView(LoginRequiredMixin, View):
         data = inbox.friends(request.organization, account=account, state=state, text=text)
         ctx = {**data, "accounts": accounts, "worlds": inbox.worlds(accounts), "account": account, "state": state, "text": text, "active": "friends",
                "filters": [("", "Todos", data["counts"]["all"]), ("online", "Online", data["counts"]["online"]), ("inactive", "Inativos", data["counts"]["inactive"]),
-                           ("vacation", "Férias", data["counts"]["vacation"])], "reading": inbox.reading(), "can_manage": _can_manage(request)}
-        part = data_in.get("lista") and request.headers.get("HX-Request") == "true"
+                           ("vacation", "Férias", data["counts"]["vacation"]), ("added", "Adicionados", data["counts"]["added"])], "reading": inbox.reading(), "can_manage": _can_manage(request)}
+        part = ctx["part"] = data_in.get("lista") and request.headers.get("HX-Request") == "true"
         return render(request, "diplomacy/partials/friend_cards.html" if part else "diplomacy/friends.html", ctx)
+
+
+class FriendAddView(LoginRequiredMixin, View):
+    """N-452: friends put here by hand, not in the game. GET finds the players of the world; POST adds or removes."""
+
+    def _server(self, data):
+        servers = [w["server"] for w in inbox.worlds(list(_accounts()))]
+        return data.get("mundo") if data.get("mundo") in servers else (servers or [""])[0]
+
+    def get(self, request):
+        server = self._server(request.GET)
+        found = inbox.search_people(request.organization, server, request.GET.get("nome", "")[:2000])
+        return render(request, "diplomacy/partials/friend_found.html", {
+            **found, "server": server, "new": [p for p in found["people"] if not p["friend"]]})
+
+    def post(self, request):
+        from apps.worldintel.models import PlayerMark, WorldDumpPlayer
+        from apps.worldintel.services.marks import add_friends
+        from apps.worldintel.services.shared_map import newest
+        from apps.worldintel.views import targets_changed
+
+        if not _can_manage(request) or request.organization is None:
+            raise PermissionDenied
+        if request.POST.get("remover"):
+            mark = get_object_or_404(PlayerMark._base_manager, pk=request.POST["remover"], organization=request.organization,
+                                     kind=PlayerMark.KIND_FRIEND)
+            name = mark.owner_name
+            mark.delete()
+            message = f"{name} saiu dos amigos adicionados."
+        else:
+            server = self._server(request.POST)
+            dump = newest(request.organization, server)
+            players = list(WorldDumpPlayer._base_manager.filter(dump=dump, owner_id__in=request.POST.getlist("jogador")[:60])
+                           .exclude(owner_id="").values_list("owner_id", "owner_name")) if dump else []
+            if not players:
+                return _toast(HttpResponse(status=400), "Jogador não encontrado neste mundo.", "warning")
+            add_friends(request.organization, server, players, request.user.get_username())
+            message = f"{players[0][1]} adicionado." if len(players) == 1 else f"{len(players)} amigos adicionados."
+        targets_changed(request.organization)
+        return _toast(FriendsView().page(request, {"lista": "1"}), message, friendsChanged=True)
 
 
 class IPSharingView(LoginRequiredMixin, View):

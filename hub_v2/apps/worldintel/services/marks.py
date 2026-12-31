@@ -44,7 +44,8 @@ def is_marked(owner_id, owner_name, marks: tuple[set[str], set[str]]) -> bool:
 
 
 def friends(organization, server_id: str) -> tuple[set[str], set[str]]:
-    """N-412: (player ids, names casefolded) of the friends of any character of the organization in that world."""
+    """N-412: (player ids, names casefolded) of the friends of any character of the organization in that world, and
+    N-452: of the ones added by hand in Diplomacia > Amigos."""
     from apps.diplomacy.models import FriendsSnapshot
 
     ids, names = set(), set()
@@ -54,6 +55,8 @@ def friends(organization, server_id: str) -> tuple[set[str], set[str]]:
             for f in shot or ():
                 ids.add(str(f.get("id") or ""))
                 names.add(_norm(f.get("name")))
+    added = marked(organization, server_id, "friend")
+    ids, names = ids | added[0], names | added[1]
     return ids - {""}, names - {""}
 
 
@@ -61,6 +64,19 @@ def off_limits(organization, server_id: str) -> tuple[set[str], set[str]]:
     """Who is never a target: a possible multi account and, N-412, a friend."""
     multi, mates = marked(organization, server_id, "multi"), friends(organization, server_id)
     return multi[0] | mates[0], multi[1] | mates[1]
+
+
+def add_friends(organization, server_id: str, players, user: str = "") -> int:
+    """N-452: the players (id, name) become friends of the organization; returns how many were not yet."""
+    from apps.worldintel.models import PlayerMark
+
+    here, new = marks_of(organization, server_id, PlayerMark.KIND_FRIEND), 0
+    for owner_id, owner_name in players:
+        if not is_marked(owner_id, owner_name, marked(organization, server_id, PlayerMark.KIND_FRIEND)):
+            here.create(organization=organization, server_id=server_id, kind=PlayerMark.KIND_FRIEND, owner_id=str(owner_id or ""),
+                        owner_name=str(owner_name).strip()[:128], created_by=str(user or "")[:150])
+            new += 1
+    return new
 
 
 def friend_target(game_account, *, city_id="", owner_id="", owner_name="") -> str:

@@ -151,7 +151,7 @@
           <span class="pr-mv {% if p.climb > 0 %}up{% elif p.climb < 0 %}down{% endif %}" {% if p.last %}data-tip="{{ p.last.list_at|date:'d/m' }} · {{ p.last.place }}º|{{ p.last.score|intcomma }} pontos"{% endif %}>{% if not p.last %}1ª vez{% elif p.climb > 0 %}<i class="bi bi-caret-up-fill"></i>{{ p.climb }}{% elif p.climb < 0 %}<i class="bi bi-caret-down-fill"></i>{{ p.climb|cut:"-" }}{% else %}={% endif %}</span>
           <span class="pr-who">
             <a href="{% url 'worldintel:player-detail' %}?owner_id={{ p.row.avatar_id }}&owner_name={{ p.name|urlencode }}&dump={{ selected_dump.pk }}">{{ p.name }}</a>
-            <small>{% if p.ally %}[{{ p.ally }}] {% endif %}{% if p.spot %}<a href="{{ p.map }}" style="display:inline">{{ p.town }} [{{ p.spot.0 }}:{{ p.spot.1 }}]</a>{% endif %}{% if p.vacation %} · férias{% endif %}</small>
+            <small>{% if p.allied %}<i class="bi bi-shield-fill" title="Aliança de uma conta sua: ela não ataca"></i> {% endif %}{% if p.ally %}[{{ p.ally }}] {% endif %}{% if p.spot %}<a href="{{ p.map }}" style="display:inline">{{ p.town }} [{{ p.spot.0 }}:{{ p.spot.1 }}]</a>{% endif %}{% if p.vacation %} · férias{% endif %}</small>
           </span>
           <div class="pr-pts">
             <p>{{ p.score|intcomma }}{% if p.last %}<span>{% if p.gain > 0 %}+{% endif %}{{ p.gain|intcomma }}{% if p.stale %} desde {{ p.last.list_at|date:"d/m" }}{% endif %}</span>{% endif %}</p>

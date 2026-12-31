@@ -28,6 +28,7 @@ FULL_PAGE = 10                      # the game's box shows this many messages; w
 GAME_KEEPS = timedelta(days=7)      # and it erases what is older than this
 PAGE = 40
 ONLINE, OFFLINE, INACTIVE, VACATION, BANNED = "online", "offline", "inactive", "vacation", "banned"
+ADDED = "added"                     # N-452: a friend put here by hand, whom no character has in the game
 
 _ANSWERS = (("aceit", "accepted"), ("acept", "accepted"), ("accept", "accepted"), ("rejeit", "refused"), ("recus", "refused"),
             ("rechaz", "refused"), ("reject", "refused"), ("declin", "refused"), ("retir", "withdrawn"), ("withdr", "withdrawn"),
@@ -370,17 +371,25 @@ def friends(organization, account: str = "", state: str = "", text: str = "") ->
                 last = int(f.get("last_click") or 0)
                 p.update(name=f.get("name") or "", ally=f.get("ally") or "", state=_friend_state(f), read_at=shot.read_at,
                          last_click=datetime.fromtimestamp(last, utc.utc) if last else None)
+    for mark in _added(organization, {ga.server_id for ga in accounts}):
+        p = next((p for key, p in people.items() if key[0] == mark.server_id and (key[1] == mark.owner_id
+                  or p["name"].casefold() == mark.owner_name.casefold())), None)
+        if p is None:                                                # not a friend in the game: nothing says if it is online
+            p = people[(mark.server_id, mark.owner_id or f"+{mark.pk}")] = {
+                "id": mark.owner_id, "server": mark.server_id, "of": [], "read_at": None, "name": mark.owner_name, "ally": "",
+                "state": ADDED, "last_click": None}
+        p["added"] = mark.pk
     partners = _partners()
     for p in people.values():
         p["own"] = (p["server"], p["name"].casefold()) in own
         p["sharing"] = partners.get((p["server"], p["name"].casefold()), [])
-    everyone = [p for p in people.values() if not account or p["server"] == account or any(str(ga.pk) == account for ga in p["of"])]
+    everyone = [p for p in people.values() if not account or p["server"] == account or (p.get("added") and not p["of"] and account in {str(ga.pk) for ga in accounts if ga.server_id == p["server"]}) or any(str(ga.pk) == account for ga in p["of"])]
     counts = {s: sum(p["state"] == s for p in everyone) for s in (ONLINE, OFFLINE, INACTIVE, VACATION, BANNED)}
     _places(everyone)
-    counts["all"] = len(everyone)
-    shown = [p for p in everyone if (not state or p["state"] == state)
+    counts["all"], counts[ADDED] = len(everyone), sum(bool(p.get("added")) for p in everyone)
+    shown = [p for p in everyone if (not state or p["state"] == state or (state == ADDED and p.get("added")))
              and (not text or _plain(text) in _plain(f"{p['name']} {p['ally']}"))]
-    rank = {ONLINE: 0, OFFLINE: 1, VACATION: 2, INACTIVE: 3, BANNED: 4}
+    rank = {ONLINE: 0, OFFLINE: 1, VACATION: 2, ADDED: 3, INACTIVE: 4, BANNED: 5}
     shown.sort(key=lambda p: (rank[p["state"]], -(p["last_click"].timestamp() if p["last_click"] else 0), p["name"].casefold()))
     # a player exists in one world only: the same name in two worlds is two people
     blocks = [{"server": server, "friends": [p for p in shown if p["server"] == server]} for server in [w["server"] for w in worlds(accounts)] if any(p["server"] == server for p in shown)]
@@ -416,6 +425,46 @@ def _places(people: list[dict]) -> None:
         if dump:
             for c in WorldDumpCity.objects.filter(dump=dump, owner_id__in=list(here)).select_related("island").order_by("-level"):
                 here[c.owner_id]["cities"].append({"name": c.name, "x": c.island.x, "y": c.island.y, "level": c.level})
+                if here[c.owner_id]["state"] == ADDED:
+                    here[c.owner_id]["ally"] = c.ally_tag
+
+
+def _added(organization, servers) -> list:
+    from apps.worldintel.models import PlayerMark
+
+    if organization is None:
+        return []
+    return list(PlayerMark._base_manager.filter(organization=organization, kind=PlayerMark.KIND_FRIEND, server_id__in=servers))
+
+
+def search_people(organization, server: str, text: str, limit: int = 8) -> dict:
+    """N-452: who can be added by hand. One name (or a part of it), or several whole names parted by comma or line:
+    {"people", "missing": names nobody has, "ours": the organization's own accounts, "several"}."""
+    from apps.worldintel.models import WorldDumpPlayer
+    from apps.worldintel.services.marks import friends as all_friends, is_marked
+    from apps.worldintel.services.shared_map import newest
+
+    names = [n.strip() for n in text.replace("\n", ",").split(",") if n.strip()][:60]
+    dump = newest(organization, server) if names else None
+    if dump is None:
+        return {"people": [], "missing": names, "several": len(names) > 1}
+    rows = WorldDumpPlayer._base_manager.filter(dump=dump).exclude(owner_id="").order_by("owner_name")
+    if len(names) > 1:
+        wanted = Q()
+        for n in names:
+            wanted |= Q(owner_name__iexact=n)
+        rows = list(rows.filter(wanted))
+        there = {r.owner_name.casefold() for r in rows}
+        missing = [n for n in names if n.casefold() not in there]
+    else:
+        rows, missing = list(rows.filter(owner_name__icontains=names[0])[:limit + 20]) if len(names[0]) > 1 else [], []
+        rows.sort(key=lambda r: (r.owner_name.casefold() != names[0].casefold(), r.owner_name.casefold()))
+    mates = all_friends(organization, server)
+    own = {n.casefold() for n in GameAccount._base_manager.filter(account__organization=organization, server_id=server).values_list("name", flat=True)}
+    people = [{"id": r.owner_id, "name": r.owner_name, "ally": r.ally_tag, "friend": is_marked(r.owner_id, r.owner_name, mates)}
+              for r in rows if r.owner_name.casefold() not in own]
+    return {"people": people if len(names) > 1 else people[:limit], "missing": missing, "several": len(names) > 1,
+            "ours": [r.owner_name for r in rows if r.owner_name.casefold() in own]}
 
 
 # ---- reading now -----------------------------------------------------------------------------------------------------

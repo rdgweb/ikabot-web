@@ -141,18 +141,19 @@ def _world(dump, rows, near: bool = True) -> tuple[dict, dict, dict]:
     return spots, towns, near
 
 
-def _alliances(dump, organization, server_id: str) -> set[str]:
-    """Tags of the alliances the organization's characters belong to."""
+def alliance_of(dump, organization, server_id: str) -> dict:
+    """{character id: the tag of its alliance ("" for none)}; a character that the map does not show is left out."""
     from apps.jobs.services.eligibility import enabled_game_accounts
     from apps.accounts.models import GameAccount
     from apps.worldintel.models import WorldDumpCity
 
     if dump is None:
-        return set()
-    names = list(GameAccount._base_manager.filter(enabled_game_accounts(), account__organization=organization,
-                                                  server_id=server_id).values_list("name", flat=True))
-    return set(WorldDumpCity._base_manager.filter(dump=dump, owner_name__in=names)
-               .exclude(ally_tag="").values_list("ally_tag", flat=True).distinct())
+        return {}
+    names = dict(GameAccount._base_manager.filter(enabled_game_accounts(), account__organization=organization,
+                                                  server_id=server_id).values_list("pk", "name"))
+    tags = {name.casefold(): tag for name, tag in WorldDumpCity._base_manager.filter(
+        dump=dump, owner_name__in=list(names.values())).values_list("owner_name", "ally_tag")}
+    return {pk: tags[name.casefold()] for pk, name in names.items() if name.casefold() in tags}
 
 
 def _own_names(organization, server_id: str) -> set[str]:
@@ -163,10 +164,11 @@ def _own_names(organization, server_id: str) -> set[str]:
 
 
 def sides(organization, server_id: str, dump, towns: dict):
-    """A function that says of a line of the list: mine, friend, multi, ally or "" (somebody that can be raided)."""
+    """A function that says of a line of the list: mine, friend, multi, ally or "" (somebody that can be raided).
+    N-452: an ally is one only for the accounts of that alliance: see alliance_of."""
     from apps.worldintel.services.marks import friends, is_marked, marked
 
-    own, allies = _own_names(organization, server_id), _alliances(dump, organization, server_id)
+    own, allies = _own_names(organization, server_id), set(alliance_of(dump, organization, server_id).values()) - {""}
     mates, multi = friends(organization, server_id), marked(organization, server_id, "multi")
 
     def side(row) -> str:
@@ -231,6 +233,7 @@ def board(organization, server_id: str, dump=None, day: str = "") -> dict:
     forts = _fortresses(organization, server_id)
     side, is_picked = sides(organization, server_id, dump, towns), picked(organization, server_id)
     peak = max((r.score for r in now_rows), default=0)
+    in_tag = {str(pk): tag for pk, tag in alliance_of(dump, organization, server_id).items()}
 
     def line(r) -> dict:
         town = towns.get(r.city_id) or {}
@@ -238,12 +241,15 @@ def board(organization, server_id: str, dump=None, day: str = "") -> dict:
         seen = players[r.avatar_id]
         before = [seen[w] for w in past if w in seen and w < r.list_at]
         last = before[-1] if before else None
-        who = side(r)
+        who, allied = side(r), False
+        if who == "ally" and any(tag != town["ally_tag"] for tag in in_tag.values()):
+            who, allied = "", True                                   # N-452: the accounts out of that alliance may go
         reach = []
         if spot and not who:
-            reach = sorted(({**f, "gap": round(math.dist(spot, (f["x"], f["y"])), 1)} for f in forts), key=lambda f: f["gap"])
+            able = [f for f in forts if not allied or in_tag.get(f["account_id"], town["ally_tag"]) != town["ally_tag"]]
+            reach = sorted(({**f, "gap": round(math.dist(spot, (f["x"], f["y"])), 1)} for f in able), key=lambda f: f["gap"])
             reach = [f for f in reach if f["gap"] <= f["level"]]
-        return {"row": r, "name": r.player_name, "place": r.place, "score": r.score, "who": who,
+        return {"row": r, "name": r.player_name, "place": r.place, "score": r.score, "who": who, "allied": allied,
                 "width": round(100 * r.score / peak, 1) if peak else 0,
                 "ally": town.get("ally_tag") or "", "town": town.get("name") or "", "vacation": town.get("state") == "vacation",
                 "spot": spot, "map": map_url("%s:%s" % spot, server_id) if spot else "", "picked": is_picked(r),

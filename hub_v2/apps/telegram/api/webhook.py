@@ -134,7 +134,7 @@ def _prepare_raid(
     from apps.worldintel.services.marks import friend_target
     mate = friend_target(ga, city_id=target_city_id)
     if mate:
-        return False, f"{mate} é seu amigo no jogo e não pode ser alvo."
+        return False, f"{mate} é seu amigo e não pode ser alvo."
 
     node = ga.account.node
     if not node:

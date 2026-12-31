@@ -355,6 +355,7 @@ class WorldPlayerDetailView(WorldIntelBaseView):
                                                                owner_name__iexact=first.owner_name)} if organization else {}
         ctx["mark_multi"] = marks.get(PlayerMark.KIND_MULTI)
         ctx["mark_pirate"] = marks.get(PlayerMark.KIND_PIRATE)
+        ctx["mark_friend"] = marks.get(PlayerMark.KIND_FRIEND)
         from .services.marks import friends, is_marked
         ctx["is_friend"] = is_marked(first.owner_id, first.owner_name, friends(organization, server_id))
         from apps.diplomacy.sharing import player_partners
@@ -675,11 +676,13 @@ class PlayerMarkToggleView(WorldIntelBaseView):
         kind = str(request.POST.get("kind") or "")
         owner_name = str(request.POST.get("owner_name") or "").strip()
         organization = getattr(request, "organization", None)
-        if dump is None or not dump.game_account or kind not in (PlayerMark.KIND_MULTI, PlayerMark.KIND_PIRATE) or not owner_name or organization is None:
+        if dump is None or not dump.game_account or kind not in (PlayerMark.KIND_MULTI, PlayerMark.KIND_PIRATE, PlayerMark.KIND_FRIEND) or not owner_name or organization is None:
             raise Http404
         toggle(organization, dump.game_account.server_id, kind, owner_id=str(request.POST.get("owner_id") or ""),
                owner_name=owner_name, user=request.user.get_username(),
                main_owner_name=str(request.POST.get("main_owner_name") or ""), note=str(request.POST.get("note") or ""))
+        if kind == PlayerMark.KIND_FRIEND:
+            targets_changed(organization)
         back = str(request.POST.get("next") or "")
         if not url_has_allowed_host_and_scheme(back, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
             back = reverse("worldintel:players")

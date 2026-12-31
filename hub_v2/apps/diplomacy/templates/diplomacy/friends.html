@@ -5,7 +5,22 @@
 {% block content %}
 {# N-412: the friends of every character, one small piece per player; a click opens the rest #}
 {% include "diplomacy/_head.html" %}
+<style>
+  .fa-box { padding: 12px 16px; border-bottom: 1px solid var(--ik-line); }
+  .fa-in { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .fa-in .filter-input { flex: 1 1 200px; min-width: 0; margin: 0; }
+  .fa-found { display: flex; flex-wrap: wrap; gap: 8px; } .fa-found:not(:empty) { padding-top: 10px; }
+  .fa-p { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 5px 11px; border: 1px solid var(--ik-line); border-radius: 999px; font-size: 13px; color: var(--ik-ink); background: transparent; }
+  button.fa-p:hover { border-color: var(--ik-sea); } button.fa-p i { color: var(--ik-sea); } .fa-p.is { opacity: .65; } .fa-p small { color: var(--ik-muted); }
+  .fa-no { width: 100%; font-size: 12px; color: var(--ik-muted); }
+</style>
 <div class="dm-card">
+  {% if can_manage %}<div class="fa-box" x-data="{ open: false }" x-show="open" x-cloak @friend-add.window="open = !open; if (open) $nextTick(() => $refs.name.focus())">
+    <form class="fa-in" id="fa-form" onsubmit="return false" hx-get="{% url 'diplomacy:friend-add' %}" hx-target="#fa-found" hx-swap="innerHTML" hx-trigger="input changed delay:350ms from:find input[name=nome]{% if worlds|length > 1 %}, change from:find select{% endif %}, submit, friendsChanged from:body" hx-push-url="false">
+      {% if worlds|length > 1 %}<select name="mundo" class="filter-select" style="width:auto;margin:0" aria-label="Mundo">{% for w in worlds %}<option value="{{ w.server }}">{% firstof w.server|world_name w.server %}</option>{% endfor %}</select>{% endif %}
+      <input type="search" x-ref="name" class="filter-input" name="nome" placeholder="Nome, ou vários separados por vírgula" aria-label="Jogador" autocomplete="off">
+    </form>
+    <div class="fa-found" id="fa-found"></div>
+  </div>{% endif %}
   <form class="dm-bar" id="dm-who" hx-get="{% url 'diplomacy:friends' %}" hx-target="#dm-people" hx-swap="outerHTML" hx-trigger="change, submit, input changed delay:350ms from:find input[name=q]" hx-push-url="false">
     <input type="hidden" name="lista" value="1">
     <div class="dm-pills">{% for key, label, n in filters %}<label class="{% if state == key %}on{% endif %}" onclick="for (const c of this.parentNode.children) c.classList.toggle('on', c === this)"><input type="radio" name="situacao" value="{{ key }}"{% if state == key %} checked{% endif %}>{{ label }}{% if n %}<span class="dm-n">{{ n }}</span>{% endif %}</label>{% endfor %}</div>

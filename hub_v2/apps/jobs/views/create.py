@@ -3354,7 +3354,7 @@ class JobSubmitView(LoginRequiredMixin, View):
             mate = friend_target(ga, city_id=request.POST.get("target_city_id") or "", owner_id=request.POST.get("target_owner_id") or "",
                                  owner_name=request.POST.get("target_owner") or "")
             if mate:
-                return self._error(f"{escape(mate)} é seu amigo no jogo e não pode ser alvo.")
+                return self._error(f"{escape(mate)} é seu amigo e não pode ser alvo.")
 
         cities = _get_cities(ga)
         construction_cities = _construction_city_data(cities)

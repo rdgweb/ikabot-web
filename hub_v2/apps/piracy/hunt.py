@@ -188,6 +188,7 @@ class Field:
         self.dump = _newest_map(organization, server_id) if rows else None
         self.spots, self.towns, _near = ranking._world(self.dump, [seen[-1] for seen in self.players.values()], near=False)
         self.who = ranking.sides(organization, server_id, self.dump, self.towns) if rows else (lambda _row: "")
+        self.tags = ranking.alliance_of(self.dump, organization, server_id) if rows else {}
         self.picked = ranking.picked(organization, server_id) if rows else (lambda _row: False)
         mine = {"game_account__account__organization": organization, "game_account__server_id": server_id}
         # when each player was last raided by one of the accounts: what a list older than that says of it no longer holds
@@ -220,8 +221,14 @@ class Field:
             return "new"
         return "fell" if row.score < before[-1].score * FELL else "steady"
 
+    def spared(self, row, game_account_id) -> bool:
+        """Somebody this account does not raid. N-452: an ally is spared by the accounts of that alliance alone (and by one
+        whose alliance is not known)."""
+        who, tag = self.who(row), (self.towns.get(row.city_id) or {}).get("ally_tag")
+        return bool(who) and not (who == "ally" and self.tags.get(game_account_id, tag) != tag)
+
     def allowed(self, row, game_account_id, minimum: int) -> bool:
-        return bool(row.city_id and row.island_id and row.score >= minimum and not self.who(row)
+        return bool(row.city_id and row.island_id and row.score >= minimum and not self.spared(row, game_account_id)
                     and (self.towns.get(row.city_id) or {}).get("state") != "vacation" and self.spot(row)
                     and not (row.avatar_id in self.raided and self.raided[row.avatar_id] >= row.list_at)
                     and self.held.get(row.avatar_id, game_account_id) == game_account_id)

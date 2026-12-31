@@ -144,6 +144,21 @@
       </div>
       {% endif %}
     </form>
+    {% if mark_friend or not is_friend %}<form method="post" action="{% url 'worldintel:player-mark' %}" class="card !p-4">
+      {% csrf_token %}
+      <input type="hidden" name="dump" value="{{ selected_dump.pk }}">
+      <input type="hidden" name="kind" value="friend">
+      <input type="hidden" name="owner_id" value="{{ player.owner_id }}">
+      <input type="hidden" name="owner_name" value="{{ player.owner_name }}">
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div class="text-[10px] uppercase tracking-wide text-muted">Amigo</div>
+          <div class="text-sm font-semibold text-ink">{% if mark_friend %}<i class="bi bi-heart-fill" style="color:var(--ik-good)"></i> Nunca é alvo{% else %}Não{% endif %}</div>
+        </div>
+        <button type="submit" class="btn btn-sm {% if mark_friend %}btn-secondary{% else %}btn-primary{% endif %} flex-shrink-0">{% if mark_friend %}Remover{% else %}<i class="bi bi-heart"></i> Adicionar{% endif %}</button>
+      </div>
+    </form>{% endif %}
     {% if mark_pirate or not is_friend %}<form method="post" action="{% url 'worldintel:player-mark' %}" class="card !p-4"
           style="{% if mark_pirate %}border-color: var(--l-c99c4e-600, rgba(201,156,78,.6)); background: var(--b-c99c4e-70, rgba(201,156,78,.07));{% endif %}">
       {% csrf_token %}
