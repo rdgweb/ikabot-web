@@ -114,15 +114,17 @@ class BaseRunner:
                 f"{'; livre por volta de ' + hhmm if hhmm else ''}")
 
     def interaction_gate(self, job_id: str, ga_id: str, *, city_id: Any = "", player_id: Any = "",
-                         attack: bool = False) -> dict | None:
+                         attack: bool = False, allies: bool = False) -> dict | None:
         """None when this character may deal with the player now; otherwise the verdict, with "wait_seconds"
-        and "permanent" (a player this character shares IP with or, when `attack`, a friend: never). A hub error lets the job go on."""
+        and "permanent" (a player this character shares IP with or, when `attack`, a friend or,
+        with `allies`, somebody of its own alliance: never). A hub error lets the job go on."""
         key = str(city_id or player_id or "").strip()
         if not key or not ga_id:
             return None
         verdicts = self.hub.interaction_check(ga_id, city_ids=[key] if city_id else [],
                                               player_ids=[key] if not city_id else [],
-                                              **({"attack": True} if attack else {}))
+                                              **({"attack": True} if attack else {}),
+                                              **({"allies": True} if allies else {}))
         verdict = verdicts.get(key) if isinstance(verdicts, dict) else None
         if not verdict or verdict.get("ok", True):
             return None

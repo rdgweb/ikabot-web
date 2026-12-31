@@ -44,6 +44,7 @@ COLONY_GOODS = {1: {"wood": 700, "marble": 400}, 2: {"wood": 1800, "marble": 100
 COLONY_CITIZENS = 40
 FORTRESS_POSITION = 17
 FORTRESS_RECHECK = 60
+PROTECTED = "amigo, aliado ou conta ligada"
 RAIDABLE = 1                     # the island's mark of a fortress this account can raid; 6: it has one, out of reach
 CONVERT_LEAST_CREW = 200         # a conversion of this crew ends before a mission of half an hour
 TARGETED_TZ = ZoneInfo("America/Cuiaba")
@@ -563,7 +564,10 @@ class PiracyMissionRunner(BaseRunner):
             answer = self._tell(jid, game_account_id, "not_founded", **told, message=why, scope=scope, **more)
             return scope == "target" and bool(answer.get("ok"))
 
-        _slot, trouble = self._target_now(client, order)
+        _slot, trouble = self._target_now(client, game_account_id, order)
+        if not trouble:
+            blocked = self.interaction_gate(jid, game_account_id, city_id=str(order.get("target_city_id") or ""), attack=True, allies=True)
+            trouble = PROTECTED if blocked and blocked.get("permanent") else ""
         if trouble:
             return refuse(trouble)
         spot, position = None, 0
@@ -700,11 +704,13 @@ class PiracyMissionRunner(BaseRunner):
         self.log(jid, "info", f"Colônia perto de {order.get('player_name') or '?'}: o abandono está no job Abandonar Colônia")
         return False
 
-    @staticmethod
-    def _target_now(client, target: dict[str, Any]) -> tuple[dict[str, Any], str]:
-        """(the town in the island read now, why it can no longer be raided)."""
+    def _target_now(self, client, game_account_id: str, target: dict[str, Any]) -> tuple[dict[str, Any], str]:
+        """(the town in the island read now, why it can no longer be raided). The hub keeps the island: what it says next
+        of the player goes by the alliance of this moment (N-455), as with the spies and the raids."""
         wanted = str(target.get("target_city_id") or "")
         island = client.fetch_island_by_city_id(wanted) or {}
+        if island.get("cities"):
+            self.hub.refresh_island(game_account_id, island)
         slot = next((c for c in island.get("cities") or [] if str(c.get("id") or "") == wanted), None)
         if slot is None:
             return {}, "a cidade não está mais na ilha"
@@ -732,7 +738,7 @@ class PiracyMissionRunner(BaseRunner):
     def _send_hunt_raid(self, jid: str, client, game_account_id: str, raid: dict[str, Any], state: dict[str, Any],
                         state_inputs: dict[str, Any]) -> int:
         name, target = raid.get("player_name") or "?", str(raid.get("target_city_id") or "")
-        slot, trouble = self._target_now(client, raid)
+        slot, trouble = self._target_now(client, game_account_id, raid)
         actions = slot.get("actions")
         code = _to_int(actions.get("piracy_raid"), 0) if isinstance(actions, dict) else 0
         told = {**raid, "crew": _to_int(state.get("complete_crew_points"), 0), "points_before": _to_int(state.get("capture_points"), 0),
@@ -740,10 +746,10 @@ class PiracyMissionRunner(BaseRunner):
         sent, source = None, str(raid.get("source_city_id") or "")
         home = str(state.get("city_id") or "")
         if not trouble:
-            blocked = self.interaction_gate(jid, game_account_id, city_id=target, attack=True)
+            blocked = self.interaction_gate(jid, game_account_id, city_id=target, attack=True, allies=True)
             if blocked and not blocked.get("permanent"):
                 return 0                                        # another character is dealing with that player: later
-            trouble = "amigo ou conta ligada" if blocked else ""
+            trouble = PROTECTED if blocked else ""
         if not trouble:
             state_inputs["_hunt_home"] = home if home != source else ""
             if not self._open_city(jid, client, source):

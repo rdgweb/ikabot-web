@@ -550,7 +550,8 @@ class SpecialCycleTests(unittest.TestCase):
         runner.ships_held = lambda jid, ga, free=None, for_colony=False: 0
         self.opened = []
         runner._open_city = lambda jid, client, city: self.opened.append(city) or True
-        runner.hub = types.SimpleNamespace(piracy_report=self.report)
+        self.kept = []
+        runner.hub = types.SimpleNamespace(piracy_report=self.report, refresh_island=lambda ga, island: self.kept.append((ga, island)))
         for name, fake in (("fetch_owned_cities", lambda client: [{"id": t} for t in client.towns]),
                            ("fetch_city_payload", lambda client, town: client.city())):
             self.addCleanup(setattr, PIRACY_MODULE, name, getattr(PIRACY_MODULE, name))
@@ -748,7 +749,7 @@ class SpecialCycleTests(unittest.TestCase):
         self.assertEqual((self.told[-1]["sent"], self.told[-1]["message"], self.game.calls), (False, "entrou em férias", []))
         self.game.islands["4495"][0].pop("state")
         self.runner.interaction_gate = lambda *a, **k: {"permanent": True}
-        self.assertEqual((self.raid(), self.told[-1]["message"]), (0, "amigo ou conta ligada"))
+        self.assertEqual((self.raid(), self.told[-1]["message"]), (0, "amigo, aliado ou conta ligada"))
         self.runner.interaction_gate = lambda *a, **k: {"permanent": False}
         before = len(self.told)
         self.assertEqual((self.raid(), len(self.told)), (0, before))           # another character is on it: later
@@ -756,6 +757,17 @@ class SpecialCycleTests(unittest.TestCase):
         self.runner._direct_raid = lambda *a: None
         self.game.islands["4495"][0]["actions"] = {"piracy_raid": 6}
         self.assertEqual((self.raid(), self.told[-1]["message"], self.told[-1]["code"]), (0, "fora do alcance da fortaleza", 6))
+
+    def test_the_hub_hears_of_the_island_before_it_is_asked_about_the_player(self):
+        """N-455: who joined an alliance after the map was read is protected all the same, from a raid and from a colony."""
+        asked = []
+        self.runner.interaction_gate = lambda jid, ga, **kw: asked.append((len(self.kept), kw)) or {"permanent": True}
+        self.assertEqual((self.raid(), self.game.calls, self.kept[0][0]), (0, [], "ga"))
+        self.assertEqual(self.kept[0][1]["cities"][0]["id"], "9200")
+        self.assertTrue(self.order(**self.ORDER))                              # not this player: the next one may be
+        self.assertEqual((self.told[-1]["what"], self.told[-1]["message"]), ("not_founded", "amigo, aliado ou conta ligada"))
+        self.assertEqual(asked, [(1, {"city_id": "9200", "attack": True, "allies": True}), (2, {"city_id": "9200", "attack": True, "allies": True})])
+        self.assertEqual(self.game.did("start_colonization"), [])
 
     def step(self, answers, **inputs):
         asked, sink = [], {}

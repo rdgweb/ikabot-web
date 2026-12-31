@@ -867,13 +867,15 @@ class HubClient:
             return {}
 
     # ── N-377: interactions with other players (IP sharing rule) ─────────────
-    def interaction_check(self, game_account_id: str, *, city_ids=(), player_ids=(), attack: bool = False) -> dict:
+    def interaction_check(self, game_account_id: str, *, city_ids=(), player_ids=(), attack: bool = False,
+                          allies: bool = False) -> dict:
         """{key: verdict} -- verdict {ok, code, reason, by, until, player_id, player}. Empty on a hub error
         (the caller goes on: the worst case is a refusal of the game, which is handled)."""
         try:
             resp = self._post("/api/agent/interactions/check", {
                 "game_account_id": game_account_id, "city_ids": [str(c) for c in city_ids if c],
-                "player_ids": [str(p) for p in player_ids if p], **({"purpose": "attack"} if attack else {})})
+                "player_ids": [str(p) for p in player_ids if p], **({"purpose": "attack"} if attack else {}),
+                **({"allies": True} if allies else {})})
             return dict((resp or {}).get("verdicts") or {})
         except Exception:
             return {}

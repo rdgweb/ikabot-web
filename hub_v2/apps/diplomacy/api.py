@@ -249,7 +249,7 @@ class DiplomacyMessagesSaveView(APIView):
 class InteractionView(APIView):
     """N-377: before dealing with another player, when it starts, and when the game refuses.
 
-    POST /api/agent/interactions/check/    {game_account_id, city_ids: [..] | player_ids: [..]}  -> {verdicts: {key: {...}}}
+    POST /api/agent/interactions/check/    {game_account_id, city_ids: [..] | player_ids: [..], purpose, allies}  -> {verdicts: {key: {...}}}
     POST /api/agent/interactions/record/   {game_account_id, kind, city_id | player_id, name, job_id, until}  (movement sent)
     POST /api/agent/interactions/refused/  {game_account_id, city_id | player_id, name, message, job_id}
     POST /api/agent/interactions/pick/     {game_account_ids: [..], city_id | player_id}  -> {game_account_ids: [..]}
@@ -292,7 +292,8 @@ class InteractionView(APIView):
         if op == "check":
             cities = [str(i) for i in (data.get("city_ids") or ([city] if city else []))][:500]
             players = [str(i) for i in (data.get("player_ids") or ([player] if player else []))][:500]
-            verdicts = interactions.check_many(ga, players=players, cities=cities, attack=data.get("purpose") == "attack")
+            verdicts = interactions.check_many(ga, players=players, cities=cities, attack=data.get("purpose") == "attack",
+                                               allies=bool(data.get("allies")))
             return Response({"verdicts": {k: v.as_dict() for k, v in verdicts.items()}})
         if op == "record":
             kind = data.get("kind") if data.get("kind") in dict(PlayerInteraction.KINDS) else PlayerInteraction.OTHER

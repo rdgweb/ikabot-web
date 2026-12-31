@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone as datetime_timezone
 from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 from .models import PiracyRank
 
@@ -142,9 +143,11 @@ def _world(dump, rows, near: bool = True) -> tuple[dict, dict, dict]:
 
 
 def alliance_of(dump, organization, server_id: str) -> dict:
-    """{character id: the tag of its alliance ("" for none)}; a character that the map does not show is left out."""
+    """{character id: the tag of its alliance ("" for none)}; a character that the map does not show is left out.
+    N-455: what the character itself read after that map comes first."""
     from apps.jobs.services.eligibility import enabled_game_accounts
     from apps.accounts.models import GameAccount
+    from apps.game.models import AccountSnapshot
     from apps.worldintel.models import WorldDumpCity
 
     if dump is None:
@@ -153,7 +156,13 @@ def alliance_of(dump, organization, server_id: str) -> dict:
                                                   server_id=server_id).values_list("pk", "name"))
     tags = {name.casefold(): tag for name, tag in WorldDumpCity._base_manager.filter(
         dump=dump, owner_name__in=list(names.values())).values_list("owner_name", "ally_tag")}
-    return {pk: tags[name.casefold()] for pk, name in names.items() if name.casefold() in tags}
+    out = {pk: tags[name.casefold()] for pk, name in names.items() if name.casefold() in tags}
+    for pk, base in AccountSnapshot._base_manager.filter(game_account__in=list(names)).values_list("game_account_id", "base_snapshot"):
+        read = (base or {}).get("alliance") if isinstance(base, dict) else None
+        at = parse_datetime(str(read.get("updated_at") or "")) if isinstance(read, dict) and "tag" in read else None
+        if at and timezone.is_aware(at) and at > dump.captured_at:
+            out[pk] = str(read["tag"] or "")
+    return out
 
 
 def _own_names(organization, server_id: str) -> set[str]:

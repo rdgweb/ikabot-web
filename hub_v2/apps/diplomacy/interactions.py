@@ -181,9 +181,23 @@ def seen_links(accounts) -> list[dict]:
     return out
 
 
-def check_many(ga, *, players=(), cities=(), now=None, attack=False) -> dict[str, Verdict]:
+def _allied(ga, city_ids) -> set[str]:
+    """The cities, of those given, that the newest map shows in the alliance of this character."""
+    from apps.piracy.ranking import alliance_of
+    from apps.worldintel.models import WorldDumpCity
+    from apps.worldintel.services.shared_map import newest
+
+    organization = ga.account.organization
+    dump = newest(organization, ga.server_id)
+    tag = alliance_of(dump, organization, ga.server_id).get(ga.pk)
+    return set(WorldDumpCity._base_manager.filter(dump=dump, ally_tag=tag, game_city_id__in=list(city_ids))
+               .values_list("game_city_id", flat=True)) if tag else set()
+
+
+def check_many(ga, *, players=(), cities=(), now=None, attack=False, allies=False) -> dict[str, Verdict]:
     """One verdict per key given (player id or city id). `attack` (raid, spies, piracy): a friend is refused (N-412);
-    trading with a friend or stationing troops there stays allowed."""
+    trading with a friend or stationing troops there stays allowed. `allies` (piracy, N-455): so is a city of the
+    alliance this character is in."""
     from apps.accounts.models import GameAccount
     from .models import PlayerInteraction
 
@@ -230,6 +244,7 @@ def check_many(ga, *, players=(), cities=(), now=None, attack=False) -> dict[str
     if attack:
         from apps.worldintel.services.marks import friends
         mates = friends(ga.account.organization, ga.server_id)[0]
+    own_alliance = _allied(ga, city_keys) if allies else set()
     for key, player in key_player.items():
         if not player:
             continue
@@ -239,6 +254,8 @@ def check_many(ga, *, players=(), cities=(), now=None, attack=False) -> dict[str
             out[key] = Verdict(False, "same_group", "Partilha de IP com este jogador", player_id=player, player=names.get(player, ""))
         elif player in mates:
             out[key] = Verdict(False, "friend", "Este jogador é seu amigo", player_id=player, player=names.get(player, ""))
+        elif key in own_alliance:
+            out[key] = Verdict(False, "friend", "Este jogador é da aliança desta conta", player_id=player, player=names.get(player, ""))
         elif player in busy:
             v = busy[player]
             out[key] = Verdict(False, v.code, v.reason, v.by, v.until, player, names.get(player, ""))

@@ -143,3 +143,33 @@ class AllianceByAccountTests(Base):
     def test_a_friend_is_spared_by_all(self):
         marks.add_friends(self.org, "s78-br", [("777", "Rival")])
         self.assertEqual(self.able(), [])
+
+    def test_at_the_time_of_the_attack_the_island_just_read_decides(self):
+        """N-455: the agent sends the island and asks: who joined or left an alliance since the map is told apart."""
+        def ask(ga, **more):
+            answer = self.api("/api/agent/interactions/check/", {"game_account_id": str(ga.pk), "city_ids": ["9002"], "purpose": "attack", **more})
+            return answer.json()["verdicts"]["9002"]["code"]
+
+        def read(tag):
+            cities = [{"id": "9002", "position": 2, "type": "city", "name": "C", "owner_id": "777", "owner_name": "Rival", "ally_id": "5", "ally_tag": tag, "level": 9}]
+            self.assertEqual(self.api("/api/agent/worldintel/islands/refresh/", {"game_account_id": str(self.ga.pk), "island": {
+                "island_id": "4494", "x": 86, "y": 88, "resource_type": 1, "cities": cities}}).status_code, 200)
+
+        WorldDumpCity.objects.filter(owner_name="Rival").update(ally_tag="")                # the old map: in no alliance
+        self.assertEqual((ask(self.ga, allies=True), ask(self.ga)), ("ok", "ok"))
+        WorldDumpCity.objects.create(dump=self.dump, island=WorldDumpIsland.objects.create(dump=self.dump, island_id="5000", x=1, y=1), position=1,
+                                     type="city", owner_name="Aquiles", ally_tag="VIP")
+        read("VIP")
+        self.assertEqual((ask(self.ga, allies=True), ask(self.other, allies=True), ask(self.ga)), ("friend", "ok", "ok"))
+        PlayerMark._base_manager.create(organization=self.org, server_id="s78-br", kind="friend_tag", owner_name="NOVA")
+        read("NOVA")
+        self.assertEqual((ask(self.ga), ask(self.other)), ("friend", "friend"))
+        read("OUTRA")
+        self.assertEqual(ask(self.ga, allies=True), "ok")
+
+    def test_what_the_account_read_of_itself_after_the_map_comes_first(self):
+        from apps.game.models import AccountSnapshot
+        shot = AccountSnapshot.objects.filter(game_account=self.other)
+        for hours, able in ((-5, ["Navegante"]), (5, [])):                          # before the map, after it
+            shot.update(base_snapshot={"alliance": {"tag": "VIP", "id": "5", "updated_at": (self.dump.captured_at + timedelta(hours=hours)).isoformat()}})
+            self.assertEqual(self.able(), able)
