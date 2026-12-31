@@ -547,7 +547,7 @@ class SpecialCycleTests(unittest.TestCase):
         runner = self.runner = PiracyMissionRunner.__new__(PiracyMissionRunner)
         runner.log = lambda jid, level, text: self.logs.append((level, text))
         runner.is_network_error = lambda exc: False
-        runner.ships_held = lambda jid, ga, free=None: 0
+        runner.ships_held = lambda jid, ga, free=None, for_colony=False: 0
         runner.hub = types.SimpleNamespace(piracy_report=self.report)
         for name, fake in (("fetch_owned_cities", lambda client: [{"id": t} for t in client.towns]),
                            ("fetch_city_payload", lambda client, town: client.city())):
@@ -580,13 +580,78 @@ class SpecialCycleTests(unittest.TestCase):
                 (lambda: setattr(self.game, "free", 4), lambda: setattr(self.game, "free", 40), "barcos"),
                 (lambda: self.game.islands["4495"][1].update(type="city"), lambda: self.game.islands["4495"][1].update(type="empty"), "vaga")):
             change()
-            self.assertFalse(self.order(**self.ORDER))
+            # what is wrong with one player: the hub is asked at once for another; ships are waited for
+            self.assertEqual(self.order(**self.ORDER), why != "barcos")
             self.assertEqual(self.told[-1]["what"], "not_founded")
+            self.assertEqual((self.told[-1]["scope"], self.told[-1].get("ships")), ("wait", 6) if why == "barcos" else ("target", None))
             self.assertIn(why, self.told[-1]["message"])
             undo()
-        self.assertFalse(self.order(**{**self.ORDER, "before": 1}))
+        self.assertTrue(self.order(**{**self.ORDER, "before": 1}))
         self.assertIn("rodada", self.told[-1]["message"])
         self.assertEqual(self.game.calls, [])
+
+    def city_of(self, citizens, wood, luxury=None, ships=40):
+        """The town the settlers leave from: the colony screen only opens with 40 free citizens."""
+        class Place:
+            def __init__(self):
+                self.jobs, self.free, self.sets = {"resource": wood, "tradegood": luxury}, citizens, []
+
+            def read(self, resource):
+                return None if self.jobs[resource] is None else {"current_workers": self.jobs[resource], "max_workers": 500, "citizens": self.free}
+
+            def set(self, resource, workers):
+                self.free += self.jobs[resource] - workers
+                self.sets.append((resource, workers))
+                self.jobs[resource] = workers
+
+        place, normal = Place(), self.game.get_colonization_preview
+
+        def preview(**kw):
+            if place.free < 40 or not ships:
+                refusal = RuntimeError("O jogo não abriu a colonização")
+                refusal.citizens, refusal.free_ships = place.free, ships
+                raise refusal
+            return normal(**kw)
+
+        self.game.get_colonization_preview = preview
+        self.runner._workers = lambda client, city_id: place
+        return place
+
+    def test_the_workers_complete_the_citizens_and_only_what_is_lacking(self):
+        place = self.city_of(citizens=15, wood=300, luxury=200)
+        self.assertTrue(self.order(**self.ORDER))
+        self.assertEqual([t["what"] for t in self.told], ["borrow", "founding"])          # the hub knows before anyone leaves
+        self.assertEqual(self.told[0]["items"], [{"resource": "resource", "before": 300, "taken": 25}])
+        self.assertEqual((place.sets, len(self.game.did("start_colonization"))), ([("resource", 275)], 1))
+        self.game, self.told = _Game(), []
+        place = self.city_of(citizens=0, wood=10, luxury=200)
+        self.assertTrue(self.order(**self.ORDER))
+        self.assertEqual(place.sets, [("resource", 0), ("tradegood", 170)])
+
+    def test_nobody_is_taken_for_nothing(self):
+        place = self.city_of(citizens=0, wood=10)
+        self.assertFalse(self.order(**self.ORDER))                              # there are not enough: waits
+        self.assertEqual((place.sets, self.told[-1]["scope"], [t["what"] for t in self.told]), ([], "wait", ["not_founded"]))
+        place = self.city_of(citizens=0, wood=300, ships=0)
+        self.assertFalse(self.order(**self.ORDER))                              # without ships nobody leaves the work
+        self.assertEqual((place.sets, self.told[-1]["ships"]), ([], 6))
+        place = self.city_of(citizens=0, wood=300)
+        self.runner.hub.piracy_report = lambda *a: (_ for _ in ()).throw(RuntimeError("hub fora"))
+        self.assertFalse(self.order(**self.ORDER))
+        self.assertEqual((place.sets, self.game.did("start_colonization")), ([], []))
+
+    def test_the_workers_go_back_as_the_citizens_do(self):
+        def back(place, taken=25, before=300):
+            self.runner._workers = lambda client, city_id: place
+            self.assertFalse(self.order(do="workers", colony_id="c1", city_id="101", items=[{"resource": "resource", "before": before, "taken": taken}]))
+            return place.sets, self.told[-1]["items"]
+
+        left = lambda n: [{"resource": "resource", "before": 300, "taken": n}]
+        self.assertEqual(back(self.city_of(citizens=0, wood=275)), ([], left(25)))
+        self.assertEqual(back(self.city_of(citizens=10, wood=275)), ([("resource", 285)], left(15)))
+        self.assertEqual(back(self.city_of(citizens=90, wood=275)), ([("resource", 300)], []))
+        self.assertEqual(back(self.city_of(citizens=90, wood=300)), ([], []))              # another job already put them back
+        self.assertEqual(back(self.city_of(citizens=90, wood=100)), ([("resource", 125)], []))      # lowered by hand: only what was taken
 
     def test_the_colony_is_the_town_in_that_place_and_no_other(self):
         look = {"do": "look", **self.COLONY}

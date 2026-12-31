@@ -16,15 +16,15 @@
   .pr-strip i.friend, .pr-strip i.multi, .pr-strip i.ally { border: 0; background: var(--ik-muted); opacity: .6; cursor: pointer; }
   .pr-scale { display: grid; grid-template-columns: repeat(5, 1fr); font-size: 11px; color: var(--ik-muted); font-variant-numeric: tabular-nums; margin-top: -8px; }
   .pr-scale span:last-child { display: flex; justify-content: space-between; }
-  .pr-mine { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; }
-  .pr-me { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 11px 14px; border-radius: 14px; border: 1px solid var(--ik-line); border-left: 4px solid var(--ik-gold); background: var(--ik-paper); }
+  .pr-mine { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 10px; }
+  .pr-me { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; align-content: start; gap: 2px 12px; padding: 11px 14px; border-radius: 14px; border: 1px solid var(--ik-line); border-left: 4px solid var(--ik-gold); background: var(--ik-paper); }
   .pr-me > b { grid-row: span 2; font-size: 22px; line-height: 1; color: var(--ik-ink); font-variant-numeric: tabular-nums; }
   .pr-me > b small { font-size: 12px; font-weight: 600; color: var(--ik-muted); }
-  .pr-me strong { font-size: 13px; color: var(--ik-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pr-me strong { grid-column: 2 / -1; font-size: 13px; color: var(--ik-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pr-me span { white-space: nowrap; font-size: 12px; color: var(--ik-muted); font-variant-numeric: tabular-nums; }
-  .pr-me .pr-trail { grid-row: 1 / span 2; grid-column: 3; }
+  .pr-me .pr-trail { grid-row: 2; grid-column: 3; width: 58px; height: 20px; }
   .pr-goal { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; margin-top: 7px; padding-top: 7px; border-top: 1px dashed var(--ik-line); font-size: 12px; color: var(--ik-muted); }
-  .pr-goal b { color: var(--ik-ink); } .pr-goal div { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: var(--ik-line); overflow: hidden; } .pr-goal div u { display: block; height: 100%; border-radius: 3px; background: var(--on-gold, var(--ik-gold)); }
+  .pr-goal b { color: var(--ik-ink); } .pr-goal small { grid-column: 1 / -1; font-size: 11.5px; font-variant-numeric: tabular-nums; } .pr-goal div { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: var(--ik-line); overflow: hidden; } .pr-goal div u { display: block; height: 100%; border-radius: 3px; background: var(--on-gold, var(--ik-gold)); }
   .pr-cover { display: grid; grid-template-columns: repeat(50, minmax(0, 1fr)); gap: 2px; margin-top: -7px; } .pr-cover i { height: 5px; border-radius: 2px; } .pr-cover i.on { background: var(--on-gold, var(--ik-gold)); opacity: .75; }
   .pr-hunt header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 9px; } .pr-hunt h3 { font-size: 15px; font-weight: 700; color: var(--ik-ink); margin-right: auto; }
   .pr-hunt header span { font-size: 12px; color: var(--ik-muted); } .pr-hunt header b { color: var(--ik-ink); font-variant-numeric: tabular-nums; }
@@ -118,7 +118,7 @@
       <b>{{ m.place }}<small>º</small></b><strong>{{ m.name }}</strong>
       <span>{{ m.score|intcomma }}{% if m.gain %} · {% if m.gain > 0 %}+{% endif %}{{ m.gain|intcomma }}{% endif %}</span>
       <div class="pr-trail">{% for t in m.trail %}<u {% if t.h %}style="height:{{ t.h }}%" data-tip="{{ t.at|date:'d/m' }} · {{ t.place }}º|{{ t.score|intcomma }} pontos"{% else %}class="no" data-tip="{{ t.at|date:'d/m' }}|sem leitura"{% endif %}></u>{% endfor %}</div>
-      {% if m.goal %}<div class="pr-goal"><span>lugar <b>{{ m.goal.goal }}º</b> · agora {{ m.goal.points|intcomma }}{% if m.goal.want %} de {{ m.goal.want|intcomma }}{% endif %}</span><span>{% if m.goal.state == 'climb' %}{% if m.goal.want %}faltam <b>{{ m.goal.missing|intcomma }}</b>{% else %}subindo{% endif %}{% elif m.goal.state == 'above' %}converte <b>{{ m.goal.over|intcomma }}</b>{% else %}<b>no lugar</b>{% endif %}</span><div><u style="width:{{ m.goal.pct }}%"></u></div></div>{% endif %}
+      {% if m.goal %}<div class="pr-goal"><span>lugar <b>{{ m.goal.goal }}º</b></span><span>{% if m.goal.state == 'climb' %}{% if m.goal.want %}faltam <b>{{ m.goal.missing|intcomma }}</b>{% else %}subindo{% endif %}{% elif m.goal.state == 'above' %}<b>{{ m.goal.over|intcomma }}</b> acima{% else %}<b>no lugar</b>{% endif %}</span><div><u style="width:{{ m.goal.pct }}%"></u></div><small>{{ m.goal.points|intcomma }} agora{% if m.goal.want %} · o lugar pede {{ m.goal.want|intcomma }}{% endif %}</small></div>{% endif %}
     </div>
     {% endfor %}
   </section>

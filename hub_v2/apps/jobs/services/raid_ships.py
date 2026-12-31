@@ -11,6 +11,8 @@ import time
 
 RAID_ACTION_CODE = 1008
 DEFAULT_PERCENT = 10
+COLONY_HOLD = 2 * 3600        # N-443: the ships kept for a colony are let go when its job stops asking for them
+COLONY_RETRY = 10 * 60
 ACTIVE = ("queued", "running", "scheduled")
 
 
@@ -49,6 +51,18 @@ def active_raids(game_account_ids) -> dict[str, list[dict]]:
     return {ga: list(by_target.values()) for ga, by_target in out.items()}
 
 
+def colony_ships(game_account_ids) -> dict[str, int]:
+    """N-443: {game account id: merchant ships that a colony of the special cycle is waiting for}."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+    from apps.piracy.models import PiracyColony
+
+    rows = PiracyColony._base_manager.filter(game_account_id__in=list(game_account_ids), status=PiracyColony.WAITING, ships__gt=0,
+                                             moved_at__gt=timezone.now() - timedelta(seconds=COLONY_HOLD))
+    return {str(ga): ships for ga, ships in rows.values_list("game_account_id", "ships")}
+
+
 def fleet_movements(movements):
     """Count own merchant transports and locate raids still at sea. Never count expired or foreign trips."""
     now = time.time()
@@ -76,8 +90,9 @@ def fleet_movements(movements):
     return transports, away
 
 
-def ship_plan(base: dict, raids: list[dict], extra_target: str = "", *, movements=None) -> dict:
-    """The split for one character: total, reserve (for the loot's shipping), share (per raid), raids."""
+def ship_plan(base: dict, raids: list[dict], extra_target: str = "", *, movements=None, colony: int = 0) -> dict:
+    """The split for one character: total, reserve (for the loot's shipping), share (per raid), raids. N-443: the ships that a
+    colony waits for come out first; a fleet smaller than that never keeps any for it."""
     base = base or {}
     raids = list(raids or [])
     if extra_target and extra_target not in {r["target"] for r in raids}:
@@ -87,15 +102,16 @@ def ship_plan(base: dict, raids: list[dict], extra_target: str = "", *, movement
     percent = raids[0].get("percent") if raids else None
     if percent is None:
         percent = DEFAULT_PERCENT
-    reserve = (total * percent + 99) // 100 if raids else 0
-    share = (total - reserve) // len(raids) if raids else 0
+    colony = colony if 0 < colony <= total else 0
+    reserve = ((total - colony) * percent + 99) // 100 if raids else 0
+    share = (total - colony - reserve) // len(raids) if raids else 0
     transports, away = fleet_movements(movements)
     # The job can be several minutes behind the actual return. Restore the quota
     # before the next distribution, even while the raid is still waiting.
     raids = [dict(r, ships_out=0) if r.get("phase") == "wait_movements" and r["target"] not in away else r
              for r in raids]
     return {"total": total, "reserve": reserve, "share": share, "raids": raids, "freighter": has_freighter,
-            "distribution_percent": percent, "transporting": transports,
+            "colony": colony, "distribution_percent": percent, "transporting": transports,
             "departure_percent": raids[0].get("departure", 90) if raids else 90,
             "free": int(base.get("free_transporters") or 0)}
 
@@ -116,23 +132,50 @@ def target_names(server_id: str, targets) -> dict[str, str]:
 
 def held_ships(game_account_id: str, exclude_job_id: str = "") -> dict:
     """The merchant ships in port that belong to a raid's part (its part less what it has at sea): no other job may
-    load them. The asking raid's own part is left out of it. {"held": n, "share", "reserve", "raids"}."""
+    load them. The asking raid's own part is left out of it. {"held": n, "share", "reserve", "raids", "colony"}; held
+    includes the ships kept for a colony."""
     from apps.game.models import AccountSnapshot
     from apps.jobs.models import Job
 
     ga_id = str(game_account_id or "")
     raids = active_raids([ga_id]).get(ga_id, []) if ga_id else []
-    if not raids:
-        return {"held": 0, "share": 0, "reserve": 0, "raids": 0}
+    colony = colony_ships([ga_id]).get(ga_id, 0) if ga_id else 0
+    if not raids and not colony:
+        return {"held": 0, "share": 0, "reserve": 0, "raids": 0, "colony": 0}
     snap = AccountSnapshot.objects.filter(game_account_id=ga_id).only("base_snapshot", "movements").first()
-    plan = ship_plan((snap.base_snapshot if snap else {}) or {}, raids, movements=snap.movements if snap else None)
+    plan = ship_plan((snap.base_snapshot if snap else {}) or {}, raids, movements=snap.movements if snap else None, colony=colony)
     own_target = ""
     if exclude_job_id:
         job = Job.objects.filter(pk=exclude_job_id, game_account_id=ga_id).only("inputs_json").first()
         own_target = str(_inputs(job.inputs_json).get("target_city_id") or "") if job else ""
     held = sum(max(0, plan["share"] - r["ships_out"]) for r in plan["raids"] if r["target"] != own_target)
-    return {"held": held, "share": plan["share"], "reserve": plan["reserve"], "raids": len(plan["raids"]),
+    return {"held": held + plan["colony"], "colony": plan["colony"], "share": plan["share"], "reserve": plan["reserve"], "raids": len(plan["raids"]),
             "total": plan["total"], "transporting": plan["transporting"]}
+
+
+def recheck_waiting_colony(ga_id, free):
+    """N-443: a fresh reading shows the ships that a colony waits for: the piracy job founds it now, not at its next turn."""
+    from datetime import timedelta
+
+    from django.db import transaction
+    from django.utils import timezone
+    from apps.jobs.models import Job, JobLog
+    from apps.piracy.models import PiracyColony
+
+    now = timezone.now()
+    colony = PiracyColony._base_manager.filter(game_account_id=ga_id, status=PiracyColony.WAITING, ships__gt=0, next_at__gt=now,
+                                               moved_at__lt=now - timedelta(seconds=COLONY_RETRY)).first()
+    if type(free) is not int or colony is None:
+        return
+    held = held_ships(ga_id)
+    if free - (held["held"] - held["colony"]) < colony.ships:
+        return
+    with transaction.atomic():
+        PiracyColony._base_manager.filter(pk=colony.pk).update(next_at=now)
+        job = Job.objects.filter(game_account_id=ga_id, action_code=17, status="scheduled", scheduled_for__gt=now + timedelta(minutes=1)
+                                 ).exclude(workflow__status__in=["paused", "cancelled"]).first()
+        if job and Job.objects.filter(pk=job.pk, status="scheduled", scheduled_for=job.scheduled_for).update(scheduled_for=now, updated_at=now):
+            JobLog.objects.create(job=job, level="info", message=f"{free} mercantes livres: a colônia que esperava barcos sai agora.")
 
 
 def recheck_waiting_raids(ga_id, free):

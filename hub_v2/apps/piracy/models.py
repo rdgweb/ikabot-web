@@ -178,8 +178,9 @@ class PiracyColony(UUIDTimestampModel):
     objects = OrgScopedManager()
 
     SAILING, BUILDING, READY, LEAVING, DONE, FAILED = "sailing", "building", "ready", "leaving", "done", "failed"
+    WAITING = "waiting"                          # N-443: not founded yet, waits for ships or citizens; one for each account
     STATUS_CHOICES = [(SAILING, "Navegando"), (BUILDING, "Construindo"), (READY, "Pronta"), (LEAVING, "Saindo"),
-                      (DONE, "Encerrada"), (FAILED, "Não saiu")]
+                      (DONE, "Encerrada"), (FAILED, "Não saiu"), (WAITING, "Esperando")]
     OPEN = (SAILING, BUILDING, READY, LEAVING)
 
     game_account = models.ForeignKey("accounts.GameAccount", on_delete=models.CASCADE, related_name="piracy_colonies")
@@ -203,6 +204,10 @@ class PiracyColony(UUIDTimestampModel):
     ready_at = models.DateTimeField(null=True, blank=True)
     closed_at = models.DateTimeField(null=True, blank=True)
     message = models.CharField(max_length=255, blank=True, default="")
+    ships = models.PositiveSmallIntegerField(default=0)                          # N-443: merchant ships kept for it while it waits
+    # the workers that left the gathering to be its settlers: {"city_id", "since", "items": [{"resource", "before", "taken"}]}
+    workers = models.JSONField(default=dict, blank=True)
+    workers_at = models.DateTimeField(null=True, blank=True)                     # when to try to put them back; empty: none to put back
 
     class Meta:
         ordering = ["-created_at"]

@@ -141,6 +141,31 @@ class HeldShipsTests(RaidShareTests):
             self.assertEqual(held_ships(str(self.greed.pk))["held"], expected)
             self.assertEqual(self.share(raid).json()["held_by_others"], 96)
 
+    def test_the_ships_of_a_colony_show_in_movements_and_stay_out_of_the_raids(self):
+        """N-443: with and without a raid going."""
+        from django.contrib.auth import get_user_model
+        from apps.game.models import AccountSnapshot
+        from apps.piracy.models import PiracyColony
+        from django.core.cache import cache
+
+        cache.clear()
+        user = get_user_model().objects.create_user("rodrigo443", password="x", is_staff=True)
+        AccountSnapshot.objects.update_or_create(game_account=self.greed, defaults={
+            "account": self.account, "base_snapshot": {"free_transporters": 60, "max_transporters": 60},
+            "movements": {"movement_details": [], "captured_at": int(timezone.now().timestamp())}})
+        PiracyColony._base_manager.create(game_account=self.greed, status="waiting", ships=9, moved_at=timezone.now(), next_at=timezone.now())
+        self.client.force_login(user)
+        html = self.client.get("/game/").content.decode()
+        self.assertIn("Mercantes reservados", html)
+        self.assertIn("Fundar colônia · 9", html)
+        self.assertNotIn("Distribuição · 0", html)
+        body = self.share(self.raid(self.greed, "70440")).json()
+        self.assertEqual((body["share"], body["reserve"], body["held_by_others"]), (45, 6, 9))
+        cache.clear()
+        html = self.client.get("/game/").content.decode()
+        self.assertIn("Fundar colônia · 9", html)
+        self.assertIn("Distribuição · 6", html)
+
     def test_the_movements_tab_shows_the_split(self):
         from django.contrib.auth import get_user_model
         from django.core.cache import cache

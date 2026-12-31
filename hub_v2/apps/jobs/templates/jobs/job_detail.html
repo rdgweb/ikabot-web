@@ -1232,6 +1232,7 @@
         <div class="flex justify-between gap-2"><span><i class="bi bi-flag-fill text-sea"></i> Próxima colônia</span><b class="text-ink">{% if n.found.waits %}{{ n.found.at|date:"H:i" }}{% else %}na próxima leitura{% endif %}</b></div>
         <div class="flex items-baseline justify-between gap-2" style="margin-top: 3px;"><b class="text-ink" style="font-size: 14px;">{{ n.found.player_name }}</b><span class="text-ink font-semibold">{{ n.found.points|intcomma }} pontos</span></div>
         <div>a {{ n.found.distance }} ilhas · viagem de {{ n.found.hours|floatformat:"-1" }} h</div>
+        {% if n.found.waiting %}<div style="margin-top: 4px; overflow-wrap: anywhere;"><i class="bi {% if n.found.kept %}bi-lock-fill{% else %}bi-hourglass-split{% endif %}"></i> {{ n.found.waiting }}{% if n.found.kept %}, reservados{% endif %}</div>{% endif %}
       </div>
       {% endif %}
     </div>

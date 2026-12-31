@@ -41,6 +41,7 @@ MISSION_BUFFER = 60               # seconds of extra buffer after mission comple
 COLLECT_INTERVAL = 8 * 3600       # 8 h — legacy collect runner interval
 # N-441: what the settlers take for the fortress of the colony (a new town stores no more than 2,500 of each)
 COLONY_GOODS = {1: {"wood": 700, "marble": 400}, 2: {"wood": 1800, "marble": 1000}}
+COLONY_CITIZENS = 40
 FORTRESS_POSITION = 17
 FORTRESS_RECHECK = 60
 RAIDABLE = 1                     # the island's mark of a fortress this account can raid; 6: it has one, out of reach
@@ -488,6 +489,8 @@ class PiracyMissionRunner(BaseRunner):
             return bool(self._tell(jid, game_account_id, "fortress", colony_id=colony_id, level=level, seconds=left, message=trouble).get("ok"))
         if what == "abandon":
             return self._leave_colony(jid, client, game_account_id, city_id, order)
+        if what == "workers":
+            self._return_workers(jid, client, game_account_id, order)
         return False
 
     @staticmethod
@@ -535,10 +538,12 @@ class PiracyMissionRunner(BaseRunner):
         name = order.get("player_name") or "?"
         told = {k: order.get(k) for k in ("avatar_id", "player_name", "points", "target_city_id", "target_island_id")}
 
-        def refuse(why: str, **more: Any) -> bool:
+        def refuse(why: str, scope: str = "target", **more: Any) -> bool:
+            """scope: "target", only this player is of no use now and the next one may be; "wait", ships or citizens that
+            are on their way back; "account", nothing leaves from here for some time."""
             self.log(jid, "info", f"Colônia perto de {name} não saiu: {why}")
-            self._tell(jid, game_account_id, "not_founded", **told, message=why, **more)
-            return False
+            answer = self._tell(jid, game_account_id, "not_founded", **told, message=why, scope=scope, **more)
+            return scope == "target" and bool(answer.get("ok"))
 
         _slot, trouble = self._target_now(client, order)
         if trouble:
@@ -555,22 +560,44 @@ class PiracyMissionRunner(BaseRunner):
             return refuse("sem vaga nas ilhas perto do alvo")
         where = {"island_id": str(spot.get("island_id") or ""), "x": _to_int(spot.get("x")), "y": _to_int(spot.get("y")),
                  "position": position, "level": max(1, min(max(COLONY_GOODS), _to_int(spot.get("level"), 1)))}
+        goods = COLONY_GOODS[where["level"]]
+
+        def ships_lacking(free: int, capacity: int = 0) -> int:
+            """The ships to wait for: none when there are enough besides those kept for the raids."""
+            needed = -(-sum(goods.values()) // (capacity or 500)) + 3
+            return needed if free - self.ships_held(jid, game_account_id, free=free, for_colony=True) < needed else 0
+
+        def look() -> dict[str, Any]:
+            return client.get_colonization_preview(source_city_id=city_id, island_id=where["island_id"], position=position)
+
         try:
-            preview = client.get_colonization_preview(source_city_id=city_id, island_id=where["island_id"], position=position)
+            preview = look()
         except Exception as exc:
             if self.is_network_error(exc):
                 raise
-            return refuse(str(exc)[:200], **where)
+            free, citizens = getattr(exc, "free_ships", None), getattr(exc, "citizens", None)
+            lacking = ships_lacking(free) if free is not None else 0
+            if lacking:
+                return refuse(f"esperando {lacking} barcos mercantes livres", "wait", ships=lacking, **where)
+            if citizens is None or citizens >= COLONY_CITIZENS:
+                return refuse(str(exc)[:200], "account", **where)
+            if not self._borrow_workers(jid, client, game_account_id, city_id, COLONY_CITIZENS - citizens):
+                return refuse(f"esperando {COLONY_CITIZENS} cidadãos livres na cidade", "wait", **where)
+            try:
+                preview = look()
+            except Exception as again:
+                if self.is_network_error(again):
+                    raise
+                return refuse(str(again)[:200], "wait", **where)
         seconds = _to_int(preview.get("loading_time_seconds"), 0) + _to_int(preview.get("travel_time_seconds"), 0)
         if seconds > _to_int(order.get("travel_hours"), 12) * 3600:
             return refuse(f"viagem de {seconds / 3600:.1f} h", **where)
         if order.get("before") and time.time() + seconds > _to_int(order["before"]):
             return refuse("não chega antes do fim da rodada", **where)
-        goods = COLONY_GOODS[where["level"]]
         free = _to_int(preview.get("transporters"), 0)
-        needed = -(-sum(goods.values()) // (_to_int(preview.get("capacity_per_transport"), 0) or 500)) + 3
-        if free and free - self.ships_held(jid, game_account_id, free=free) < needed:
-            return refuse(f"precisa de {needed} barcos mercantes livres", **where)
+        lacking = ships_lacking(free, _to_int(preview.get("capacity_per_transport"), 0)) if free else 0
+        if lacking:
+            return refuse(f"esperando {lacking} barcos mercantes livres", "wait", ships=lacking, **where)
         known = [str(item["id"]) for item in fetch_owned_cities(client) if _to_int(item.get("id"), 0) > 0]
         if not known:
             return False
@@ -589,6 +616,59 @@ class PiracyMissionRunner(BaseRunner):
         self.log(jid, "info", f"Colônia a caminho de [{where['x']}:{where['y']}], perto de {name} ({_to_int(order.get('points')):,} pontos); "
                               .replace(",", ".") + f"chega em {seconds // 60} min")
         return True
+
+    # ── N-443: citizens for the settlers, lent by those who gather ──
+
+    @staticmethod
+    def _workers(client, city_id: str):
+        from services.city_workers import CityWorkers
+
+        return CityWorkers(client, city_id)
+
+    def _borrow_workers(self, jid: str, client, game_account_id: str, city_id: str, lacking: int) -> bool:
+        """Takes from the sawmill, and then from the luxury good, only the workers that the settlers lack."""
+        place, items, left = self._workers(client, city_id), [], lacking
+        for resource in ("resource", "tradegood"):
+            now = place.read(resource) if left > 0 else None
+            take = min(left, now["current_workers"]) if now else 0
+            if take > 0:
+                items.append({"resource": resource, "before": now["current_workers"], "taken": take})
+                left -= take
+        if left > 0:
+            return False
+        # told before anyone leaves the work: whatever happens next, the hub knows what is to be put back
+        if not self._tell(jid, game_account_id, "borrow", city_id=str(city_id), items=items).get("ok"):
+            return False
+        for item in items:
+            place.read(item["resource"])
+            place.set(item["resource"], item["before"] - item["taken"])
+        self.log(jid, "info", f"{lacking} trabalhadores deixaram a coleta para completar os {COLONY_CITIZENS} cidadãos da colônia")
+        return True
+
+    def _return_workers(self, jid: str, client, game_account_id: str, order: dict[str, Any]) -> None:
+        """Puts back who was taken as the city has free citizens again, never above what there was before."""
+        place, still, back = self._workers(client, str(order.get("city_id") or "")), [], 0
+        for item in order.get("items") or []:
+            resource, before, taken = str(item.get("resource") or ""), _to_int(item.get("before"), 0), _to_int(item.get("taken"), 0)
+            if resource not in ("resource", "tradegood"):
+                continue
+            now = place.read(resource)
+            if not now:
+                still.append({"resource": resource, "before": before, "taken": taken})
+                continue
+            rest = min(taken, before - now["current_workers"])
+            give = max(0, min(rest, now["citizens"]))
+            if give:
+                place.set(resource, now["current_workers"] + give)
+                # what the game shows is what counts
+                moved = max(0, (place.read(resource) or now)["current_workers"] - now["current_workers"])
+                back, rest = back + moved, rest - moved
+            if rest > 0:
+                still.append({"resource": resource, "before": before, "taken": rest})
+        if back:
+            left = sum(i["taken"] for i in still)
+            self.log(jid, "info", f"{back} trabalhadores voltaram para a coleta" + (f", faltam {left}" if left else ""))
+        self._tell(jid, game_account_id, "workers", colony_id=str(order.get("colony_id") or ""), items=still)
 
     def _leave_colony(self, jid: str, client, game_account_id: str, city_id: str, order: dict[str, Any]) -> bool:
         """Abandons a temporary colony: only the town in the very place it was founded, never one that was there before."""

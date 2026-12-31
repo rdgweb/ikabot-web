@@ -116,8 +116,9 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         total_troops = 0
         total_ships = 0
         # N-378: the merchant ships each character's raids keep (Movimentos)
-        from apps.jobs.services.raid_ships import active_raids, ship_plan, target_names
+        from apps.jobs.services.raid_ships import active_raids, colony_ships, ship_plan, target_names
         raids_by_ga = active_raids([str(pk) for pk in game_account_ids]) if game_account_ids else {}
+        colony_by_ga = colony_ships(game_account_ids) if game_account_ids else {}
         # N-434: Poseidon in Movimentos — what is going to leave, what already left with it and what it saved
         from apps.game.services import sea_windows
         sea = sea_windows.for_panel(game_account_ids) if game_account_ids else None
@@ -383,8 +384,9 @@ class DashboardView(LoginRequiredMixin, TemplateView):
                 # and of others, e.g. a market buyer's ships) joins the routes; a job route of the same origin,
                 # resource and city is the same transport, so the reading's one stays
                 moves = account_movements(snapshot.movements if snapshot else {}, [city.get("id") for city in enriched_cities])
-                if raids_by_ga.get(str(ga.pk)):
-                    plan = ship_plan(base or {}, raids_by_ga[str(ga.pk)], movements=snapshot.movements if snapshot else None)
+                if raids_by_ga.get(str(ga.pk)) or colony_by_ga.get(str(ga.pk)):
+                    plan = ship_plan(base or {}, raids_by_ga.get(str(ga.pk)) or [], movements=snapshot.movements if snapshot else None,
+                                     colony=colony_by_ga.get(str(ga.pk), 0))
                     labels = target_names(ga.server_id, [r["target"] for r in plan["raids"]])
                     loading = {row["target"]["city_id"] for row in moves["military"] + moves["transports"]
                                if row["kind"] == "plunder" and row["tone"] == "load" and row["returning"]}
@@ -392,7 +394,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
                                      "loading": r["target"] in loading,
                                      "at_sea": min(plan["share"], r["ships_out"]) if r["ships_out"] else 0,
                                      "ships_out": r["ships_out"]} for r in plan["raids"]]
-                    plan["kept"] = plan["share"] * len(plan["raids"]) + plan["reserve"]
+                    plan["kept"] = plan["share"] * len(plan["raids"]) + plan["reserve"] + plan["colony"]
                     moves["raid_ships"] = plan
                 if sea and snapshot:
                     moves["sea"] = sea.block(ga, acct, snapshot, moves)

@@ -42,9 +42,10 @@
       <div class="min-w-0" style="flex: 1;">
         <p class="gm-stat-l">Mercantes reservados</p>
         <p class="gm-stat-v">{{ rs.kept|intcomma }}</p>
-        <div class="gm-split" title="Cada saque parte com {{ rs.departure_percent }}% da cota ou mais">{% for row in rs.rows %}<i class="{% if row.ships_out %}sea{% endif %}" style="flex: {{ row.share }};"></i>{% endfor %}{% if rs.reserve %}<i class="free" style="flex: {{ rs.reserve }};"></i>{% endif %}</div>
+        <div class="gm-split" title="Cada saque parte com {{ rs.departure_percent }}% da cota ou mais">{% for row in rs.rows %}<i class="{% if row.ships_out %}sea{% endif %}" style="flex: {{ row.share }};"></i>{% endfor %}{% if rs.colony %}<i style="flex: {{ rs.colony }};"></i>{% endif %}{% if rs.reserve %}<i class="free" style="flex: {{ rs.reserve }};"></i>{% endif %}</div>
         {% for row in rs.rows %}<p class="gm-stat-s truncate" title="Roubar {{ row.name }}">{{ row.name }} · {{ row.share|intcomma }}{% if row.loading %} · Carregando{% elif row.ships_out %} <span style="color: var(--ik-sea);">· {% if row.ships_out >= row.share %}no mar{% else %}{{ row.ships_out|intcomma }} no mar{% endif %}</span>{% endif %}</p>{% endfor %}
-        <p class="gm-stat-s">Distribuição · {{ rs.reserve|intcomma }}{% if rs.transporting %} <span style="color: var(--ik-sea);">· {{ rs.transporting|intcomma }} em transporte</span>{% endif %}</p>
+        {% if rs.colony %}<p class="gm-stat-s">Fundar colônia · {{ rs.colony|intcomma }}</p>{% endif %}
+        {% if rs.rows %}<p class="gm-stat-s">Distribuição · {{ rs.reserve|intcomma }}{% if rs.transporting %} <span style="color: var(--ik-sea);">· {{ rs.transporting|intcomma }} em transporte</span>{% endif %}</p>{% endif %}
       </div>
     </div>
     {% endwith %}{% endif %}

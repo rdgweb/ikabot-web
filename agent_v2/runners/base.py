@@ -149,9 +149,10 @@ class BaseRunner:
                                  f"Nova tentativa em {wait // 60} min.")
         return wait
 
-    def ships_held(self, job_id: str, game_account_id: str | None, exclude_job_id: str = "", *, free=None) -> int:
+    def ships_held(self, job_id: str, game_account_id: str | None, exclude_job_id: str = "", *, free=None, for_colony: bool = False) -> int:
         """N-378: merchant ships in port kept for the character's raids (each raid's part less what it has at sea).
-        Every job that loads merchant ships leaves these alone."""
+        Every job that loads merchant ships leaves these alone. N-443: also those kept for a colony of the special cycle,
+        which only the one that founds it (`for_colony`) may take."""
         if not game_account_id:
             return 0
         try:
@@ -159,17 +160,20 @@ class BaseRunner:
             held = int(plan["held"])
             if held < 0:
                 raise ValueError("invalid hold")
+            colony = min(held, max(0, int(plan.get("colony") or 0)))
+            held -= colony
             if free is not None and plan.get("raids") and not exclude_job_id:
                 # The form may already include a returning fleet that the advisor
                 # still lists at sea. Never let a transport take the windfall.
                 busy = max(0, int(plan.get("total", free)) - free)
                 in_use = min(busy, int(plan.get("transporting", 0)))
-                held = max(held, free - max(0, int(plan["reserve"]) - in_use))
+                held = max(held, free - colony - max(0, int(plan["reserve"]) - in_use))
+            held += 0 if for_colony else colony
         except Exception:
             self.log(job_id, "warn", "Reserva de mercantes indisponível. Aguardando nova consulta antes de enviar.")
             return free if free is not None else 2**31 - 1
         if held > 0 and job_id:
-            self.log(job_id, "info", f"{held} barco(s) mercante(s) reservados para roubos ficam de fora.")
+            self.log(job_id, "info", f"{held} barco(s) mercante(s) reservados ficam de fora.")
         return max(0, held)
 
     def log(self, job_id: str, level: str, msg: str) -> None:

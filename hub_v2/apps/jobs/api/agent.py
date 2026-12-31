@@ -764,7 +764,7 @@ class RaidShareView(APIView):
 
     def get(self, request, job_id):
         from apps.game.models import AccountSnapshot
-        from apps.jobs.services.raid_ships import _inputs, active_raids, ship_plan
+        from apps.jobs.services.raid_ships import _inputs, active_raids, colony_ships, ship_plan
 
         job = Job.objects.filter(pk=job_id).first()
         if job is None:
@@ -774,7 +774,7 @@ class RaidShareView(APIView):
         raids = active_raids([ga_id]).get(ga_id, []) if ga_id else []
         target = str(_inputs(job.inputs_json).get("target_city_id") or job.pk)
         plan = ship_plan((snap.base_snapshot if snap else {}) or {}, raids, extra_target=target,
-                         movements=snap.movements if snap else None)
+                         movements=snap.movements if snap else None, colony=colony_ships([ga_id]).get(ga_id, 0) if ga_id else 0)
         others = [r for r in plan["raids"] if r["target"] != target]
         return Response({"raids": len(plan["raids"]), "targets": sorted(r["target"] for r in plan["raids"]),
                          "share": plan["share"], "reserve": plan["reserve"], "total": plan["total"],
@@ -783,7 +783,7 @@ class RaidShareView(APIView):
                          "departure_percent": plan["departure_percent"],
                          "other_ships_out": sum(r["ships_out"] for r in others),
                          # the other raids' parts still in port: this one leaves them alone
-                         "held_by_others": sum(max(0, plan["share"] - r["ships_out"]) for r in others)})
+                         "held_by_others": sum(max(0, plan["share"] - r["ships_out"]) for r in others) + plan["colony"]})
 
 
 class ShipsHeldView(APIView):

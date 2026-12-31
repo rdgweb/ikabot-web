@@ -435,8 +435,8 @@ class ColonyTests(HuntBase):
         self.towns(self.ga, palace=0)
         self.assertEqual(orders(), [])
         self.towns(self.ga, palace=2)
-        self.tell("not_founded", avatar_id="700", message="sem barcos")
-        self.assertEqual(orders(), [])                                            # not again right after a refusal
+        self.tell("not_founded", avatar_id="700", message="sem vaga", scope="target")
+        self.assertEqual(orders(), [])                                            # not that player again right after a refusal
         self.assertEqual(PiracyColony.objects.get().status, "failed")
         WorldDumpCity._base_manager.filter(type="empty").delete()
         PiracyColony._base_manager.all().delete()
@@ -452,6 +452,105 @@ class ColonyTests(HuntBase):
         self.towns(self.ga, palace=3)
         order = next(o for o in self.step()["orders"] if o["do"] == "found")
         self.assertNotEqual(order["avatar_id"], PiracyColony.objects.get().avatar_id)
+
+    def founds(self, now=NOW):
+        out = self.step(now)
+        return [o["avatar_id"] for o in out["orders"] if o["do"] == "found"], out["wake_at"]
+
+    def test_what_is_wrong_with_one_player_does_not_stop_the_next(self):
+        self.list(20, self.FAR, (20, 60000, "Heitor", 501, "9001", "4494"))
+        self.set(hunt_travel_hours=48)
+        WorldDumpCity.objects.create(dump=self.dump, island=WorldDumpIsland.objects.get(island_id="4494"), position=7, game_city_id="", type="empty")
+        first = self.founds()[0][0]
+        self.tell("not_founded", avatar_id=first, message="sem vaga", scope="target")
+        self.assertEqual(self.founds()[0], [{"700": "501", "501": "700"}[first]])
+        PiracyColony._base_manager.update(arrives_at=NOW)                        # settlers that left and failed stop them all
+        self.assertEqual(self.founds()[0], [])
+
+    def test_the_ships_are_kept_until_the_colony_leaves(self):
+        from apps.jobs.models import JobLog
+        from apps.jobs.services.raid_ships import held_ships, recheck_waiting_colony
+
+        self.list(20, self.FAR)
+        AccountSnapshot._base_manager.filter(game_account=self.ga).update(base_snapshot={"max_transporters": 60, "free_transporters": 2})
+        now = timezone.now()
+        waits = lambda at=now: self.tell("not_founded", at, avatar_id="700", player_name="Tebas", points=29000, scope="wait", ships=9,
+                                         message="esperando 9 barcos mercantes livres")
+        waits()
+        self.assertEqual(self.founds(NOW), ([], int((now + hunt.WAIT_AGAIN).timestamp())))
+        PiracyColony._base_manager.update(moved_at=now)
+        self.assertEqual((held_ships(self.ga.pk)["held"], held_ships(self.ga.pk)["colony"]), (9, 9))
+        self.set(last_complete_crew_points=2500, last_capture_points=20000, last_fortress_level=3)
+        view = hunt.upcoming(self.ga, hunt.job_inputs(self.job), NOW)
+        self.assertEqual((view["found"]["waiting"], view["found"]["kept"]), ("esperando 9 barcos mercantes livres", 9))
+        # a fresh reading shows them home: the job goes now
+        Job._base_manager.filter(pk=self.job.pk).update(status="scheduled", scheduled_for=now + timedelta(hours=5))
+        recheck_waiting_colony(self.ga.pk, 30)                                  # said just now by the game: not yet
+        PiracyColony._base_manager.update(moved_at=now - timedelta(minutes=20))
+        recheck_waiting_colony(self.ga.pk, 8)
+        self.assertGreater(Job.objects.get(pk=self.job.pk).scheduled_for, now + timedelta(hours=1))
+        recheck_waiting_colony(self.ga.pk, 9)
+        self.assertLess(Job.objects.get(pk=self.job.pk).scheduled_for, now + timedelta(minutes=1))
+        self.assertEqual(JobLog.objects.filter(job=self.job).count(), 1)
+        # nobody asks for them any more, or the fleet is smaller than that: none is kept
+        PiracyColony._base_manager.update(moved_at=now - timedelta(hours=3))
+        self.assertEqual(held_ships(self.ga.pk)["held"], 0)
+        PiracyColony._base_manager.update(moved_at=now)
+        AccountSnapshot._base_manager.filter(game_account=self.ga).update(base_snapshot={"max_transporters": 5})
+        self.assertEqual(held_ships(self.ga.pk)["held"], 0)
+        # it leaves: the one that waited is the one at sea
+        self.tell("founding", avatar_id="700", player_name="Tebas", island_id="4495", position=5, x=10, y=10, level=2, seconds=3600, known_towns=["101"])
+        colony = PiracyColony.objects.get()
+        self.assertEqual((colony.status, colony.ships, held_ships(self.ga.pk)["held"]), ("sailing", 0, 0))
+
+    def test_the_ships_come_out_before_the_part_of_the_raids(self):
+        from apps.jobs.services.raid_ships import ship_plan
+
+        plan = ship_plan({"max_transporters": 60}, [{"target": "1", "ships_out": 0}], colony=9)
+        self.assertEqual((plan["colony"], plan["reserve"], plan["share"]), (9, 6, 45))
+        plan = ship_plan({"max_transporters": 60}, [{"target": "1", "ships_out": 0}])
+        self.assertEqual((plan["colony"], plan["reserve"], plan["share"]), (0, 6, 54))
+
+    def test_without_a_target_it_waits_no_more(self):
+        self.list(20, self.FAR)
+        self.tell("not_founded", avatar_id="700", scope="wait", ships=9)
+        self.set(hunt_enabled=False)
+        self.step()
+        self.assertEqual(PiracyColony.objects.get().status, "done")
+
+    def test_ships_coming_back_bring_the_next_try_forward(self):
+        soon = NOW + timedelta(minutes=12)
+        AccountSnapshot._base_manager.filter(game_account=self.ga).update(movements={"movement_details": [
+            {"is_own": True, "mission": "transport", "event_time": soon.timestamp()}, {"is_own": False, "mission": "transport", "event_time": NOW.timestamp() + 60}]})
+        self.tell("not_founded", avatar_id="700", scope="wait", ships=9)
+        self.assertEqual(PiracyColony.objects.get().next_at, soon + timedelta(minutes=1))
+        self.tell("not_founded", avatar_id="700", scope="account", message="sem ouro")
+        self.assertEqual(PiracyColony.objects.get().next_at, NOW + hunt.FOUND_AGAIN)
+
+    def test_the_workers_lent_are_put_back(self):
+        lent = lambda before, taken: [{"resource": "resource", "before": before, "taken": taken}]
+        owed = lambda now: [(o["city_id"], o["items"]) for o in self.step(now)["orders"] if o["do"] == "workers"]
+        self.list(20, self.FAR)
+        self.assertTrue(self.tell("borrow", city_id="101", items=lent(300, 25))["ok"])
+        self.assertEqual((owed(NOW), self.founds()[0]), ([], ["700"]))             # just taken: the settlers are about to leave
+        self.tell("founding", avatar_id="700", player_name="Tebas", island_id="4495", position=5, x=10, y=10, level=2, seconds=36000, known_towns=["101"])
+        self.assertEqual(owed(NOW), [])
+        later = NOW + hunt.WORKERS_AGAIN
+        self.assertEqual(owed(later), [("101", lent(300, 25))])
+        first = PiracyColony.objects.get()
+        self.tell("workers", later, colony_id=str(first.pk), items=lent(300, 15))
+        self.assertEqual(owed(later), [])
+        self.assertEqual(hunt.account_view(self.ga, hunt.job_inputs(self.job), later)["loans"], [{"name": self.ga.name, "count": 15}])
+        # another colony before they are all back: one debt, up to what there was at first
+        self.tell("borrow", later, city_id="101", items=lent(285, 40))
+        first.refresh_from_db()
+        other = PiracyColony.objects.exclude(pk=first.pk).get()
+        self.assertEqual((first.workers_at, other.workers["items"]), (None, lent(300, 55)))
+        # it did not leave: they go back at once, also with the cycle off
+        self.set(hunt_enabled=False)
+        self.assertEqual(owed(later + timedelta(minutes=1)), [("101", lent(300, 55))])
+        self.tell("workers", later, colony_id=str(other.pk), items=[])
+        self.assertEqual(owed(later + timedelta(days=1)), [])
 
     def test_the_slot_of_the_one_abandoned_serves_the_next_on_the_same_day(self):
         self.set(hunt_direct=False)

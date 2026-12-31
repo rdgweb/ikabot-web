@@ -84,6 +84,23 @@ def _extract_feedback_messages(data: Any) -> list[str]:
 COLONY_CITIZENS = 40
 
 
+def _source_state(data: Any, source_city_id: int | str) -> tuple[int | None, int | None]:
+    """(free citizens of the source city, free merchant ships) that the header of the answer shows; None when it does not."""
+    citizens = ships = None
+    for entry in data if isinstance(data, list) else []:
+        if not isinstance(entry, list) or len(entry) < 2 or entry[0] != "updateGlobalData" or not isinstance(entry[1], dict):
+            continue
+        header = entry[1].get("headerData")
+        header = header if isinstance(header, dict) else {}
+        menu, stock = header.get("cityDropdownMenu"), header.get("currentResources")
+        chosen = str(menu.get("selectedCity") or "") if isinstance(menu, dict) else ""
+        if chosen == f"city_{source_city_id}" and isinstance(stock, dict) and stock.get("citizens") is not None:
+            citizens = int(float(stock["citizens"]))
+        if header.get("freeTransporters") is not None:
+            ships = int(float(header["freeTransporters"]))
+    return citizens, ships
+
+
 def _refusal_reason(data: Any, source_city_id: int | str) -> str:
     """N-415: why the game opened the colony screen without its form: its own message, what the header shows missing in the
     source city, or the text of the screen."""
@@ -242,7 +259,9 @@ class ColonizationPreviewAction(BaseAction):
         html = _extract_colonization_html(data)
         hidden = _extract_hidden_inputs(html)
         if hidden.get("function") != "startColonization":
-            raise ActionError(f"O jogo não abriu a colonização: {_refusal_reason(data, source_city_id)}", action="colonize_preview")
+            refusal = ActionError(f"O jogo não abriu a colonização: {_refusal_reason(data, source_city_id)}", action="colonize_preview")
+            refusal.citizens, refusal.free_ships = _source_state(data, source_city_id)      # N-443: what can be waited for
+            raise refusal
 
         eta = _extract_colonization_eta_v2(html)
         return {

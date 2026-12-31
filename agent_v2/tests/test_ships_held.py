@@ -49,6 +49,16 @@ class TransportLeavesRaidShipsTests(unittest.TestCase):
     def test_freighters_are_not_raid_ships(self):
         self.assertEqual(self.plan(held_ships=96, use_freighters=True).free_transporters, 100)
 
+    def test_the_ships_of_a_colony_are_only_for_who_founds_it(self):
+        runner = mock.Mock()
+        runner.hub.get_ships_held.return_value = dict(held=9, colony=9, raids=0, total=60, reserve=0)
+        self.assertEqual(BaseRunner.ships_held(runner, "j", "ga", free=20), 9)
+        self.assertEqual(BaseRunner.ships_held(runner, "j", "ga", free=20, for_colony=True), 0)
+        # with a raid: 45 for it, 6 for the other routes, 9 for the colony
+        runner.hub.get_ships_held.return_value = dict(held=54, colony=9, raids=1, total=60, reserve=6, transporting=0)
+        self.assertEqual(BaseRunner.ships_held(runner, "j", "ga", free=60), 54)
+        self.assertEqual(BaseRunner.ships_held(runner, "j", "ga", free=60, for_colony=True), 45)
+
     def test_live_form_limits_transport_even_when_the_previous_raid_still_appears_at_sea(self):
         runner = mock.Mock()
         runner.hub.get_ships_held.return_value = dict(held=0, raids=1, total=210, reserve=21, transporting=0)

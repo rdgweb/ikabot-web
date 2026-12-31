@@ -39,6 +39,9 @@ ONE_MORE_RAID = timedelta(hours=1)            # from the arrival of a colony to 
 COLONY_WAIT = timedelta(hours=26)             # a colony ready and still without a raid waits for one more list
 COLONY_LOST = timedelta(hours=12)             # the settlers should be there by now
 FOUND_AGAIN = timedelta(hours=6)              # after a colony that did not leave
+WAIT_AGAIN = timedelta(minutes=30)            # N-443: ships or citizens lacking, unless ships are seen coming back before that
+WORKERS_AGAIN = timedelta(hours=1)            # the citizens grow back little by little
+WORKERS_LOST = timedelta(days=3)
 FORTRESS_TIME = timedelta(minutes=5)          # from the arrival of the settlers to a fortress of level 2, with the visits
 STUCK = timedelta(hours=1)                    # the fortress of the colony stopped going up
 LOOK_AGAIN = timedelta(minutes=10)
@@ -341,7 +344,7 @@ def pick_raid(field: Field, game_account, chosen: dict, bases: list[dict]) -> di
     return None
 
 
-def pick_colony(field: Field, game_account, chosen: dict, home: tuple[int, int], home_level: int) -> dict | None:
+def pick_colony(field: Field, game_account, chosen: dict, home: tuple[int, int], home_level: int, but=()) -> dict | None:
     """Whom to found a colony for, and the islands to try: where the smallest fortress is enough, then the ones with more
     targets around, then the ones nearest to home."""
     from apps.worldintel.models import WorldDumpCity, WorldDumpIsland
@@ -355,7 +358,7 @@ def pick_colony(field: Field, game_account, chosen: dict, home: tuple[int, int],
         away = math.dist(spot, home)
         hours = away * SHIP_MINUTES / 60
         late = field.now + timedelta(hours=hours) + ONE_MORE_RAID > field.ends
-        if row.avatar_id in field.held or late or hours > chosen["hunt_travel_hours"] or (chosen["hunt_direct"] and away <= home_level):
+        if row.avatar_id in field.held or row.avatar_id in but or late or hours > chosen["hunt_travel_hours"] or (chosen["hunt_direct"] and away <= home_level):
             continue
         # until the colony is ready a player seen once may well have converted
         rows.append((field.picked(row), row.score * (1 if field.trend(row) == "steady" else 0.5) / (6 + hours), row, spot))
@@ -491,7 +494,9 @@ def step(game_account, job, state: dict, now=None) -> dict:
     away = settle(game_account, points, _number(state.get("ship_left")), now, converting,
                   chosen["hunt_convert"] if chosen["hunt_enabled"] and not final else 0, crew_total, chosen)
     colonies = list(PiracyColony._base_manager.filter(game_account=game_account, status__in=PiracyColony.OPEN).order_by("created_at"))
-    if not (chosen["place_control"] or chosen["hunt_enabled"] or colonies):
+    waiting = PiracyColony._base_manager.filter(game_account=game_account, status=PiracyColony.WAITING).first()
+    loans = list(PiracyColony._base_manager.filter(game_account=game_account, workers_at__isnull=False).order_by("created_at"))
+    if not (chosen["place_control"] or chosen["hunt_enabled"] or colonies or waiting or loans):
         return out
     # one account decides at a time: two never go for the same player
     Organization._base_manager.select_for_update().filter(pk=organization.pk).values_list("pk", flat=True).first()
@@ -513,11 +518,47 @@ def step(game_account, job, state: dict, now=None) -> dict:
         out["orders"] += [_leave(c, "ciclo especial desligado") for c in colonies if c.status in (PiracyColony.BUILDING, PiracyColony.READY)
                           and (away is None or away.colony_id != c.pk)]
         out["orders"] = [o for o in out["orders"] if o["do"] != "fortress"]
+    moments = _wait(out, waiting, now) + _workers_back(out, loans, waiting, now)
     if away or converting:
         out["convert"] = 0                                           # what the raid brings is told by the points
-    moments = [c.arrives_at if c.status == PiracyColony.SAILING else c.next_at for c in colonies if c.status in (PiracyColony.SAILING, PiracyColony.BUILDING)]
+    moments += [c.arrives_at if c.status == PiracyColony.SAILING else c.next_at for c in colonies if c.status in (PiracyColony.SAILING, PiracyColony.BUILDING)]
     out["wake_at"] = min((int(m.timestamp()) for m in moments if m and m > now), default=0)
     return out
+
+
+def _wait(out: dict, waiting, now) -> list:
+    """N-443: a colony that waits for ships or citizens is only asked for again at its time; without a target it waits no more."""
+    if waiting is None:
+        return []
+    found = next((o for o in out["orders"] if o["do"] == "found"), None)
+    waiting.moved_at = now                                           # the ships stay kept while the job goes on asking
+    if found is None:
+        _close(waiting, PiracyColony.DONE, "sem alvo para a colônia", now)
+        return []
+    waiting.save(update_fields=["moved_at", "updated_at"])
+    if not waiting.next_at or waiting.next_at <= now:
+        return []
+    out["orders"].remove(found)
+    return [waiting.next_at]
+
+
+def _workers_back(out: dict, loans, waiting, now) -> list:
+    """The workers that went to complete the citizens of a colony go back to the gathering as the citizens grow back."""
+    moments = []
+    for colony in loans:
+        if waiting is not None and colony.pk == waiting.pk and waiting.status == PiracyColony.WAITING and (waiting.next_at or now) <= now:
+            continue                                                 # just taken, for the settlers about to leave
+        since = parse_datetime(str(colony.workers.get("since") or ""))
+        if not colony.workers.get("items") or not since or now - since > WORKERS_LOST:
+            colony.workers_at = None
+            colony.save(update_fields=["workers_at", "updated_at"])
+        elif colony.workers_at <= now:
+            out["orders"].append({"do": "workers", "colony_id": str(colony.pk), "city_id": colony.workers.get("city_id"),
+                                  "items": colony.workers["items"]})
+            moments.append(now + WORKERS_AGAIN)
+        else:
+            moments.append(colony.workers_at)
+    return moments
 
 
 def _saved(game_account, chosen: dict, ends) -> int:
@@ -575,8 +616,12 @@ def _hunt(out: dict, game_account, chosen: dict, state: dict, field: Field, colo
     towns = [c for c in towns if str(c.get("id")) not in gone]
     here = {str(c.get("id")) for c in towns}
     room = (town_room(towns) or 0) - sum(1 for c in live if not c.town_id or c.town_id not in here)
-    failed = PiracyColony._base_manager.filter(game_account=game_account, status=PiracyColony.FAILED, closed_at__gt=now - FOUND_AGAIN).exists()
-    found = pick_colony(field, game_account, chosen, (_number(home["x"]), _number(home["y"])), level) if room > 0 and not failed else None
+    failed = list(PiracyColony._base_manager.filter(game_account=game_account, status=PiracyColony.FAILED, closed_at__gt=now - FOUND_AGAIN)
+                  .values_list("avatar_id", "arrives_at"))
+    # N-443: what kept one from leaving for a player does not keep the others; settlers that left and failed do
+    stopped = any(arrives_at for _avatar, arrives_at in failed)
+    found = pick_colony(field, game_account, chosen, (_number(home["x"]), _number(home["y"])), level,
+                        but={avatar for avatar, _arrives in failed}) if room > 0 and not stopped else None
     if found:
         row = found["row"]
         out["orders"].append({"do": "found", "avatar_id": row.avatar_id, "player_name": row.player_name, "points": row.score,
@@ -602,22 +647,93 @@ def _colony(game_account, pk):
         return None
 
 
+def _ships_back(game_account, now):
+    """When the next merchant ships of the account are home or unloaded, as its last reading shows."""
+    from apps.game.models import AccountSnapshot
+
+    snap = AccountSnapshot._base_manager.filter(game_account=game_account).only("movements").first()
+    times = []
+    for move in ((snap.movements if snap else None) or {}).get("movement_details") or []:
+        if isinstance(move, dict) and move.get("is_own") is True and move.get("mission") in ("transport", "plunder"):
+            try:
+                times.append(float(move.get("event_time") or 0))
+            except (TypeError, ValueError):
+                continue
+    return min((datetime.fromtimestamp(t, now.tzinfo) + timedelta(minutes=1) for t in times if t > now.timestamp()), default=None)
+
+
+def _not_founded(game_account, data: dict, now) -> dict:
+    """N-443: what is wrong with the player only puts that player aside; ships and citizens are waited for, the ships kept."""
+    scope, message, ships = _text(data, "scope"), _text(data, "message", 255), _number(data.get("ships"))
+    told = {"avatar_id": _text(data, "avatar_id"), "player_name": _text(data, "player_name", 128), "target_city_id": _text(data, "target_city_id"),
+            "target_island_id": _text(data, "target_island_id"), "points": _number(data.get("points")), "island_id": _text(data, "island_id"),
+            "position": _number(data.get("position")), "x": _number(data.get("x")), "y": _number(data.get("y")), "message": message}
+    if scope == "target":
+        colony = PiracyColony._base_manager.create(game_account=game_account, status=PiracyColony.FAILED, closed_at=now, **told)
+        return {"ok": True, "colony_id": str(colony.pk)}
+    again = now + (WAIT_AGAIN if scope == "wait" else FOUND_AGAIN)
+    if ships:
+        again = max(now + timedelta(minutes=5), min(again, _ships_back(game_account, now) or again))
+    colony = PiracyColony._base_manager.filter(game_account=game_account, status=PiracyColony.WAITING).first() or PiracyColony(
+        game_account=game_account, status=PiracyColony.WAITING)
+    for key, value in {**told, "ships": min(ships, 1000), "next_at": again, "moved_at": now}.items():
+        setattr(colony, key, value)
+    colony.save()
+    return {"ok": True, "colony_id": str(colony.pk)}
+
+
+def _borrowed(game_account, data: dict, now) -> dict:
+    """The workers about to leave the gathering of a city; those still to be put back there from before join them."""
+    city_id, taken = _text(data, "city_id"), {}
+    waiting = PiracyColony._base_manager.filter(game_account=game_account, status=PiracyColony.WAITING).first() or PiracyColony(
+        game_account=game_account, status=PiracyColony.WAITING)
+    others = [c for c in PiracyColony._base_manager.filter(game_account=game_account, workers_at__isnull=False) if c.workers.get("city_id") == city_id]
+    for item in [i for c in others for i in c.workers.get("items") or []] + [i for i in data.get("items") or [] if isinstance(i, dict)]:
+        resource, before, count = str(item.get("resource") or ""), _number(item.get("before")), _number(item.get("taken"))
+        if resource in ("resource", "tradegood") and count > 0:
+            had = taken.setdefault(resource, {"resource": resource, "before": 0, "taken": 0})
+            had["before"], had["taken"] = max(had["before"], before), had["taken"] + count
+    if not city_id or not taken:
+        return {"ok": False, "error": "nothing borrowed"}
+    for colony in others:
+        if colony.pk != waiting.pk:
+            colony.workers, colony.workers_at = {}, None
+            colony.save(update_fields=["workers", "workers_at", "updated_at"])
+    waiting.workers = {"city_id": city_id, "since": now.isoformat(), "items": list(taken.values())}
+    waiting.workers_at, waiting.next_at, waiting.moved_at = now, now, now
+    waiting.save()
+    return {"ok": True, "colony_id": str(waiting.pk)}
+
+
 def report(game_account, data: dict, now=None) -> dict:
-    """The agent says what it did: founding or not_founded, founded, fortress, raid, gone or failed."""
+    """The agent says what it did: borrow, founding or not_founded, workers, founded, fortress, raid, gone or failed."""
     now = now or timezone.now()
     what, message = str(data.get("what") or ""), _text(data, "message", 255)
-    if what in ("founding", "not_founded"):
+    if what == "not_founded":
+        return _not_founded(game_account, data, now)
+    if what == "borrow":
+        return _borrowed(game_account, data, now)
+    if what == "founding":
         # said before the settlers leave: whatever happens next, the towns the account had are never abandoned
-        left = what == "founding"
-        colony = PiracyColony._base_manager.create(
-            game_account=game_account, status=PiracyColony.SAILING if left else PiracyColony.FAILED, closed_at=None if left else now,
-            avatar_id=_text(data, "avatar_id"), player_name=_text(data, "player_name", 128), target_city_id=_text(data, "target_city_id"),
-            target_island_id=_text(data, "target_island_id"), points=_number(data.get("points")), island_id=_text(data, "island_id"),
-            position=_number(data.get("position")), x=_number(data.get("x")), y=_number(data.get("y")),
-            wanted_level=max(1, _number(data.get("level"))), known_towns=[str(t) for t in data.get("known_towns") or []],
-            arrives_at=_when(data.get("seconds"), now), message=message)
+        colony = PiracyColony._base_manager.filter(game_account=game_account, status=PiracyColony.WAITING).first() or PiracyColony(game_account=game_account)
+        for key, value in {
+                "status": PiracyColony.SAILING, "avatar_id": _text(data, "avatar_id"), "player_name": _text(data, "player_name", 128),
+                "target_city_id": _text(data, "target_city_id"), "target_island_id": _text(data, "target_island_id"),
+                "points": _number(data.get("points")), "island_id": _text(data, "island_id"), "position": _number(data.get("position")),
+                "x": _number(data.get("x")), "y": _number(data.get("y")), "wanted_level": max(1, _number(data.get("level"))),
+                "known_towns": [str(t) for t in data.get("known_towns") or []], "arrives_at": _when(data.get("seconds"), now),
+                "message": message, "ships": 0, "next_at": None, "moved_at": now}.items():
+            setattr(colony, key, value)
+        colony.workers_at = now + WORKERS_AGAIN if colony.workers_at else None
+        colony.save()
         return {"ok": True, "colony_id": str(colony.pk)}
     colony = _colony(game_account, data.get("colony_id"))
+    if what == "workers" and colony is not None:
+        items = [i for i in data.get("items") or [] if isinstance(i, dict) and _number(i.get("taken")) > 0]
+        colony.workers = {**colony.workers, "items": items} if items else {}
+        colony.workers_at = now + WORKERS_AGAIN if items else None
+        colony.save(update_fields=["workers", "workers_at", "updated_at"])
+        return {"ok": True, "left": sum(_number(i["taken"]) for i in items)}
     if what == "raid":
         round_trip, sent = _number(data.get("seconds")), bool(data.get("sent"))
         code = data.get("code")
@@ -650,6 +766,7 @@ def report(game_account, data: dict, now=None) -> dict:
         elif stuck:
             colony.status, colony.message = PiracyColony.LEAVING, ("a fortaleza não subiu: " + message)[:255]
     elif what in ("gone", "failed"):
+        colony.workers_at = now if colony.workers_at and what == "failed" else colony.workers_at
         _close(colony, PiracyColony.DONE if what == "gone" else PiracyColony.FAILED, message or colony.message, now)
         _notify(game_account, f"Colônia de {colony.player_name} " + ("abandonada" if what == "gone" else "falhou"), colony.message)
         return {"ok": True, "status": colony.status}
@@ -692,7 +809,9 @@ def _log(accounts, now, dump=None, since=None) -> dict:
         raid.fought = fought(raid, seen.get(raid.avatar_id) or [])
         raid.left = max(0, int((raid.back_at - now).total_seconds())) if raid.status == PiracyRaid.SENT and raid.back_at else 0
     back = [r for r in raids if r.status in (PiracyRaid.WON, PiracyRaid.LOST)]
-    return {"colonies": colonies, "raids": raids[:LOG_SIZE], "more": raids[LOG_SIZE:], "count": len(raids),
+    loans = [{"name": c.game_account.name, "count": sum(_number(i.get("taken")) for i in c.workers.get("items") or [])}
+             for c in PiracyColony._base_manager.filter(game_account__in=accounts, workers_at__isnull=False).select_related("game_account")]
+    return {"loans": [i for i in loans if i["count"]], "colonies": colonies, "raids": raids[:LOG_SIZE], "more": raids[LOG_SIZE:], "count": len(raids),
             "won": sum(1 for r in back if r.status == PiracyRaid.WON), "back": len(back), "gained": sum(max(0, r.gained or 0) for r in back)}
 
 
@@ -751,6 +870,9 @@ def upcoming(game_account, inputs: dict, now) -> dict:
         spot = found["spots"][0]
         distance = math.dist((spot["x"], spot["y"]), (_number(home.get("x")), _number(home.get("y"))))
         found = {**found, "at": free, "waits": free > now, "distance": round(distance), "hours": round(distance * SHIP_MINUTES / 60, 1)}
+        waiting = PiracyColony._base_manager.filter(game_account=game_account, status=PiracyColony.WAITING, next_at__gt=now).first()
+        if waiting:
+            found.update(waiting=waiting.message, kept=waiting.ships, at=waiting.next_at, waits=True)
     why = ""
     if not raid and not found and not colonies and not away:
         targets = len(field.candidates(game_account.pk, chosen))
