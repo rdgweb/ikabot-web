@@ -62,7 +62,9 @@ test('dragging an island does not activate it, and cancellation releases the mou
     await touch('touchStart', [[15,10]]);
     await touch('touchMove', [[120,100]]);
     await touch('touchCancel', []);
-    assert.equal((await result()).down, false);
+    // The browser may answer before the page has handled the cancelled touch.
+    await page.waitForFunction(()=>!window.result.down, null, {timeout: 2000}).catch(()=>{});
+    assert.equal((await result()).down, false, 'the cancelled touch must release the mouse');
     assert.equal((await result()).ups, 1);
     // Some browsers emit a compatibility click after a canceled/finished gesture.
     await page.locator('#island').dispatchEvent('click');
@@ -80,6 +82,7 @@ test('second finger releases drag for native zoom; mouse input and repeated inje
     await touch('touchStart', [[80,120]]);
     await touch('touchMove', [[110,120]]);
     await touch('touchStart', [[110,120],[210,120,1]]);
+    await page.waitForFunction(()=>!window.result.down, null, {timeout: 2000}).catch(()=>{});
     assert.equal((await result()).down, false);
     assert.equal((await result()).ups, 1);
     const previous = (await result()).x;
