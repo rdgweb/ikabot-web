@@ -34,6 +34,7 @@ from .actions.island import IslandActions
 from .actions.city import BuildAction, UpgradeAction
 from .actions.cinema import CinemaAction
 from .actions.daily import DailyTasksAction
+from .actions.favor_rewards import FavorRewardsAction
 from .actions.port import PortAction
 from .actions.premium import PremiumInventoryAction, PremiumTraderAction
 from .actions.diplomacy import DiplomacyInboxAction, DiplomacySendAction
@@ -405,6 +406,14 @@ class GameClient(IslandActions):
         """Collect favor for one completed daily task."""
         action = DailyTasksAction(self)
         return action.collect_task_favor(city_id=city_id, task_id=task_id)
+
+    def get_favor_rewards(self, city_id: int) -> dict[str, Any]:
+        """The prizes the leftover favor buys, as seen from a city (N-457)."""
+        return FavorRewardsAction(self).get_state(city_id=city_id)
+
+    def redeem_favor_reward(self, city_id: int, reward_id: int) -> None:
+        """Trade favor for one prize; read the tab again to know the result."""
+        FavorRewardsAction(self).redeem(city_id=city_id, reward_id=reward_id)
 
     def get_daily_city_overview(self, city_id: int) -> dict[str, Any]:
         """Fetch city overview helpers used by daily login flows."""

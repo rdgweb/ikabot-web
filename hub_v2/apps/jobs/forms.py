@@ -66,6 +66,11 @@ class JobCreateForm(forms.Form):
 
     def clean(self):
         data = super().clean()
+        if "favor_ceiling" in self.fields and data.get("prefer"):   # N-457: Trocar Favor
+            from apps.jobs.services.favor_rewards import parse_order
+            data["prefer"] = ",".join(parse_order(data["prefer"]))
+            if not data["prefer"]:
+                self.add_error("prefer", "Escolha ao menos uma recompensa.")
         if not hasattr(self, "consultations"):
             return data
         from apps.game.alliance_sync import VIEWS

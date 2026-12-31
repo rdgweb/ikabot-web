@@ -1,0 +1,173 @@
+{% load static hub_tags %}
+
+{% if action_code == 39 %}
+{{ favor_ui|json_script:"favor-ui-data" }}
+<style>
+  .fv{border:1px solid var(--ik-line);border-radius:24px;overflow:hidden;background:var(--ik-paper);margin-bottom:20px;container-type:inline-size}
+  .fv-head{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid var(--ik-line);background:linear-gradient(120deg,color-mix(in srgb,var(--ik-gold) 16%,transparent),transparent 70%)}
+  .fv-title{display:flex;align-items:center;gap:12px;min-width:0}
+  .fv-title span{display:grid;place-items:center;width:46px;height:46px;border-radius:15px;border:1px solid color-mix(in srgb,var(--ik-gold) 40%,transparent);background:color-mix(in srgb,var(--ik-gold) 12%,transparent)}
+  .fv-title h3{font-size:19px;font-weight:700;color:var(--ik-ink);line-height:1.2}
+  .fv-bar{flex:1 1 300px;max-width:440px}
+  .fv-nums{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--ik-muted)}
+  .fv-nums b{display:block;font-size:17px;color:var(--ik-ink);font-variant-numeric:tabular-nums;line-height:1.25}
+  .fv-nums div:nth-child(2){text-align:center}.fv-nums div:last-child{text-align:right}
+  .fv-track{position:relative;display:flex;height:10px;margin-top:7px;border-radius:99px;overflow:hidden;background:color-mix(in srgb,var(--ik-line) 70%,transparent)}
+  .fv-track i{display:block;height:100%}
+  .fv-body{display:grid;gap:18px;padding:18px 20px}
+  .fv-cap{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ik-muted);margin-bottom:8px}
+  .fv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}
+  .fv-p{position:relative;display:grid;grid-template-columns:36px minmax(0,1fr);gap:2px 9px;align-items:center;min-height:58px;padding:9px 10px;text-align:left;border:1px solid var(--ik-line);border-radius:15px;background:color-mix(in srgb,var(--ik-paper) 88%,#fff 12%);transition:transform .12s,border-color .12s}
+  .fv-p:hover{transform:translateY(-1px)}
+  .fv-p.on{border-color:var(--ik-good);box-shadow:0 0 0 1px var(--ik-good);background:color-mix(in srgb,var(--ik-good) 9%,var(--ik-paper))}
+  .fv-pic{display:grid;place-items:center;width:36px;height:36px;grid-row:span 2}
+  .fv-pic img{max-width:34px;max-height:34px;object-fit:contain}
+  .fv-n{font-size:13px;font-weight:600;color:var(--ik-ink);line-height:1.2;overflow-wrap:break-word}
+  .fv-s{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:11px;color:var(--ik-muted);font-variant-numeric:tabular-nums}
+  .fv-wait{color:var(--ik-warn,#b7791f);font-weight:600}.fv-row small.fv-wait{display:block;font-size:11px}
+  .fv-cost{display:inline-flex;align-items:center;gap:3px;font-weight:600;color:var(--ik-ink)}
+  .fv-cost img{width:14px;height:14px;object-fit:contain}
+  .fv-pos{position:absolute;top:-7px;right:-5px;display:grid;place-items:center;min-width:22px;height:22px;padding:0 5px;border-radius:99px;font-size:12px;font-weight:700;color:#fff;background:var(--ik-good)}
+  .fv-side{display:grid;gap:14px;align-content:start}
+  .fv-box{border:1px solid var(--ik-line);border-radius:18px;padding:14px;background:color-mix(in srgb,var(--ik-gold) 6%,var(--ik-paper))}
+  .fv-row{display:grid;grid-template-columns:20px 34px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0}
+  .fv-row + .fv-row{border-top:1px solid var(--ik-line)}
+  .fv-row > b{font-size:14px;color:var(--ik-good);text-align:center}
+  .fv-btns{display:flex}
+  .fv-btns button{display:grid;place-items:center;width:30px;height:32px;border-radius:9px;color:var(--ik-muted)}
+  .fv-btns button:hover:not(:disabled){background:color-mix(in srgb,var(--ik-sea) 14%,transparent);color:var(--ik-ink)}
+  .fv-btns button:disabled{opacity:.25}
+  .fv-opt{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:5px 0;font-size:13px;font-weight:600;color:var(--ik-ink)}
+  .fv-opt + .fv-opt{border-top:1px solid var(--ik-line)}
+  .fv-opt small{display:block;font-size:11px;font-weight:400;color:var(--ik-muted)}
+  .fv-opt input[type=number]{width:92px;flex:none;text-align:right}
+  .fv-sw{position:relative;flex:none;width:42px;height:24px;border-radius:99px;background:color-mix(in srgb,var(--ik-muted) 45%,transparent);transition:background .15s}
+  .fv-sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
+  .fv-sw.on{background:var(--ik-good)}.fv-sw.on::after{transform:translateX(18px)}
+  .fv-next{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:13px;color:var(--ik-ink)}
+  .fv-next span{display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 5px;border-radius:99px;border:1px solid var(--ik-line);background:var(--ik-paper);font-weight:600}
+  .fv-next span img{width:22px;height:22px;object-fit:contain}
+  @container (min-width:900px){.fv-body{grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr)}}
+  @container (max-width:360px){.fv-grid{grid-template-columns:1fr 1fr}.fv-body,.fv-head{padding:14px 12px}.fv-p{grid-template-columns:28px minmax(0,1fr);gap:2px 7px;padding:8px 6px}.fv-pic{width:28px}.fv-n{font-size:12px}.fv-p .fv-n{letter-spacing:-.02em}.fv-pic img{max-width:28px}}
+</style>
+<div class="fv" x-data="{
+       ui: JSON.parse(document.getElementById('favor-ui-data').textContent),
+       order: [], lacking: {{ form.lacking_first.value|yesno:'true,false,true' }},
+       fixed: '{{ form.favor_reserve.value|default_if_none:''|escapejs }}', ceiling: '{{ form.favor_ceiling.value|default:2200|escapejs }}',
+       init() { this.order = this.ui.order.filter(k => this.prize(k)); },
+       prize(key) { return this.ui.prizes.find(p => p.key === key); },
+       toggle(key) { this.order = this.order.includes(key) ? this.order.filter(k => k !== key) : [...this.order, key]; },
+       move(i, by) { const o = [...this.order]; [o[i], o[i + by]] = [o[i + by], o[i]]; this.order = o; },
+       fmt(n) { return new Intl.NumberFormat('pt-BR').format(n || 0); },
+       wait(s) { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600); return d ? `${d}d ${h}h` : h ? `${h}h` : `${Math.max(1, Math.floor(s / 60))}min`; },
+       reserve() { if (this.fixed !== '') return Math.max(0, Number(this.fixed) || 0);
+                   return this.ui.favor >= Number(this.ceiling) ? this.ui.grace : this.ui.need; },
+       unknown() { return this.ui.shrine_unread && this.fixed === ''; },
+       kept() { return Math.min(this.ui.favor, this.reserve()); },
+       free() { return Math.max(0, this.ui.favor - this.reserve()); },
+       next() {
+         let left = this.free(); const ran = [], got = [];
+         for (;;) {
+           const usable = this.order.map(k => this.prize(k)).filter(p => !p.wait && !p.no_city && !ran.includes(p.key));
+           if (!usable.length) break;
+           let pick = usable[0].cost <= left ? usable[0] : null;
+           if (!pick && this.reserve() + left >= Number(this.ceiling)) pick = usable.find(p => p.cost <= left);
+           if (!pick) break;
+           left -= pick.cost; ran.push(pick.key); got.push({ p: pick });
+         }
+         return { got, left };
+       } }">
+  <input type="hidden" name="{{ form.prefer.html_name }}" :value="order.join(',')">
+  <input type="checkbox" name="{{ form.lacking_first.html_name }}" x-model="lacking" class="sr-only" tabindex="-1" aria-hidden="true">
+
+  <div class="fv-head">
+    <div class="fv-title">
+      <span><img src="{% static 'game/gods/favor.png' %}" alt="" style="width:28px;"></span>
+      <h3>Trocar Favor</h3>
+    </div>
+    <div class="fv-bar">
+      <div class="fv-nums">
+        <div><b x-text="unknown() ? '?' : fmt(kept())"></b>Santuário</div>
+        <div><b x-text="unknown() ? '?' : fmt(free())" style="color:var(--ik-good);"></b>Livre</div>
+        <div><b><span x-text="fmt(ui.favor)"></span><small style="font-weight:400;color:var(--ik-muted);" x-text="' / ' + fmt(ui.limit)"></small></b>Favor</div>
+      </div>
+      <div class="fv-track">
+        <i :style="`width:${unknown() ? 0 : 100 * kept() / ui.limit}%;background:var(--ik-gold)`"></i>
+        <i :style="`width:${100 * (unknown() ? ui.favor : free()) / ui.limit}%;background:${unknown() ? 'var(--ik-gold)' : 'var(--ik-good)'}`"></i>
+      </div>
+    </div>
+  </div>
+
+  <div class="fv-body">
+    <div style="display:grid;gap:16px;align-content:start;">
+      <template x-for="group in ui.groups" :key="group.key">
+        <section>
+          <div class="fv-cap" x-text="group.name"></div>
+          <div class="fv-grid">
+            <template x-for="p in ui.prizes.filter(p => p.group === group.key)" :key="p.key">
+              <button type="button" class="fv-p" :class="order.includes(p.key) && 'on'" :aria-pressed="order.includes(p.key)" @click="toggle(p.key)">
+                <span class="fv-pic"><img :src="p.image" alt=""></span>
+                <span class="fv-n" x-text="p.name"></span>
+                <span class="fv-s">
+                  <span x-show="p.amount" x-text="fmt(p.amount)"></span>
+                  <span x-show="p.wait" class="fv-wait"><i class="bi bi-hourglass-split"></i> <span x-text="wait(p.wait)"></span></span>
+                  <span x-show="p.no_city" class="fv-wait">sem cidade</span>
+                  <span class="fv-cost"><img src="{% static 'game/gods/favor.png' %}" alt="favor"><span x-text="fmt(p.cost)"></span></span>
+                </span>
+                <span class="fv-pos" x-show="order.includes(p.key)" x-text="order.indexOf(p.key) + 1"></span>
+              </button>
+            </template>
+          </div>
+        </section>
+      </template>
+    </div>
+
+    <div class="fv-side">
+      <div class="fv-box">
+        <div class="fv-cap">Sua ordem</div>
+        <p x-show="!order.length" class="text-sm text-muted">Toque nas recompensas que você quer.</p>
+        <template x-for="(key, i) in order" :key="key">
+          <div class="fv-row">
+            <b x-text="i + 1"></b>
+            <span class="fv-pic"><img :src="prize(key).image" alt=""></span>
+            <span class="fv-n"><span x-text="prize(key).name"></span><small class="fv-wait" x-show="prize(key).wait || prize(key).no_city" x-text="prize(key).no_city ? 'sem cidade' : 'volta em ' + wait(prize(key).wait)"></small></span>
+            <span class="fv-btns">
+              <button type="button" :disabled="i === 0" @click="move(i, -1)" aria-label="Subir"><i class="bi bi-chevron-up"></i></button>
+              <button type="button" :disabled="i === order.length - 1" @click="move(i, 1)" aria-label="Descer"><i class="bi bi-chevron-down"></i></button>
+              <button type="button" @click="toggle(key)" aria-label="Tirar"><i class="bi bi-x-lg"></i></button>
+            </span>
+          </div>
+        </template>
+        {% for error in form.prefer.errors %}<p class="form-error mt-2"><i class="bi bi-exclamation-circle text-[10px]"></i> {{ error }}</p>{% endfor %}
+      </div>
+
+      <div class="fv-box" x-show="order.length && !unknown()">
+        <div class="fv-cap">Com o favor de agora</div>
+        <div class="fv-next">
+          <template x-for="g in next().got" :key="g.p.key">
+            <span><img :src="g.p.image" alt=""><em style="font-style:normal;" x-text="g.p.name"></em></span>
+          </template>
+          <em style="font-style:normal;color:var(--ik-muted);" x-text="next().got.length ? 'sobra ' + fmt(next().left) : 'juntando: ' + fmt(free()) + ' livres'"></em>
+        </div>
+      </div>
+
+      <div class="fv-box">
+        <div class="fv-opt">
+          <div>O que falta passa na frente<small>entre as escolhidas</small></div>
+          <button type="button" class="fv-sw" :class="lacking && 'on'" role="switch" :aria-checked="lacking" aria-label="O que falta passa na frente" @click="lacking = !lacking"></button>
+        </div>
+        <label class="fv-opt">
+          <span>Guardar para o Santuário</span>
+          <input type="number" min="0" max="2500" name="{{ form.favor_reserve.html_name }}" x-model="fixed" class="form-input text-sm" :placeholder="ui.shrine_unread ? 'auto' : fmt(ui.need)">
+        </label>
+        <label class="fv-opt">
+          <span>Não deixar passar de</span>
+          <input type="number" min="500" max="2500" required name="{{ form.favor_ceiling.html_name }}" x-model="ceiling" class="form-input text-sm">
+        </label>
+        {% for error in form.favor_reserve.errors %}<p class="form-error mt-1">{{ error }}</p>{% endfor %}
+        {% for error in form.favor_ceiling.errors %}<p class="form-error mt-1">{{ error }}</p>{% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}

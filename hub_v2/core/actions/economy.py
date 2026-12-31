@@ -63,6 +63,25 @@ ACTIONS = {
             {"key": "fallback_interval_hours", "type": FIELD_INT, "label": "Intervalo sem horário do jogo (h)", "required": False, "min": 1, "default": 6, "help": "Usado só quando o jogo não informa quando libera a próxima recompensa."},
         ],
     },
+    39: {
+        # N-457: the favor the shrine does not need buys prizes of the daily tasks' Recompensas tab
+        "name": "Trocar Favor",
+        "name_en": "Trade favor",
+        "category": CAT_ACCOUNT,
+        "icon": "bi-gift",
+        "runner": "trade_favor",
+        "requires_game_session": True,
+        "recurring": True,
+        "long_running": True,
+        "ready": True,
+        "description": "Troca o favor que sobra do Santuário pelas recompensas escolhidas, logo depois de cada coleta das tarefas diárias.",
+        "inputs": [
+            {"key": "prefer", "type": FIELD_STR, "label": "Recompensas, em ordem", "required": True},
+            {"key": "lacking_first", "type": FIELD_BOOL, "label": "O que falta passa na frente", "required": False, "default": True},
+            {"key": "favor_reserve", "type": FIELD_INT, "label": "Guardar para o Santuário", "required": False, "min": 0, "max": 2500, "help": "Vazio = automático."},
+            {"key": "favor_ceiling", "type": FIELD_INT, "label": "Não deixar passar de", "required": True, "min": 500, "max": 2500, "default": 2200},
+        ],
+    },
     901: {
         "name": "Doação",
         "name_en": "Single donation",

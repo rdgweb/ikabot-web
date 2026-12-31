@@ -2214,6 +2214,8 @@ def _custom_field_names(action_code: int) -> list[str]:
         return ["enable"]
     if int(action_code) == 6:
         return ["city", "collect_favor", "collect_fountain", "fallback_interval_hours", "reschedule_margin_minutes", "sweep_interval_hours", "sweep_before_reset_minutes"]
+    if int(action_code) == 39:
+        return ["prefer", "lacking_first", "favor_reserve", "favor_ceiling"]
     if int(action_code) == 37:   # N-293: the Cineteatro form draws every field
         return ["city", "collect_resource", "collect_luxury", "collect_favor", "collect_ambrosia", "video_min_seconds",
                 "video_max_seconds", "pause_min_seconds", "pause_max_seconds", "next_random_minutes", "fallback_interval_hours"]
@@ -2459,6 +2461,10 @@ def _job_form_context(form, action_meta, action_code, ga, cities, request=None, 
         "ships_ui": _ships_form_context(snapshot),
         "clone_ui": _clone_city_context(cities) if int(action_code) == 1301 else {"cities": []},
     }
+    if int(action_code) == 39:
+        from apps.jobs.services.favor_rewards import form_context as favor_form_context
+
+        ctx["favor_ui"] = favor_form_context(snapshot, cities, form["prefer"].value())
     if int(action_code) == 1005:
         from apps.jobs.services.training import initial_quantities
 

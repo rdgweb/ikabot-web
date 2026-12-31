@@ -172,7 +172,7 @@ USER_TRIGGERS = frozenset({
 
 
 # N-143: one Santuário em Loop per account — a new one (form or preset) takes over the focus of the previous one
-SINGLE_LOOP_ACTIONS = frozenset({1007})
+SINGLE_LOOP_ACTIONS = frozenset({1007, 39})   # N-457: and one Trocar Favor
 ALIGN_SHRINE_ACTION = 36
 
 
@@ -416,7 +416,7 @@ _GROUPED_BY_GA_TYPE = frozenset({"donate", "donate_loop", "diplomacy", "ip_shari
 
 # Types grouped by GA only when created without a parent job (manual creation via UI).
 # When spawned by another job, these inherit the parent's workflow instead.
-_GROUPED_WHEN_NO_PARENT = frozenset({"modify_production", "activate_shrine_loop", "align_shrine"})  # N-143: one per account
+_GROUPED_WHEN_NO_PARENT = frozenset({"modify_production", "activate_shrine_loop", "align_shrine", "trade_favor"})  # N-143: one per account
 
 # Maps workflow_type → set of action codes that belong to it (for bulk linking)
 _GROUPED_ACTION_CODES: dict[str, set] = {
@@ -425,6 +425,7 @@ _GROUPED_ACTION_CODES: dict[str, set] = {
     "diplomacy": {30, 31},
     "modify_production": {23},
     "activate_shrine_loop": {1007},
+    "trade_favor": {39},
     "align_shrine": {36},
 }
 

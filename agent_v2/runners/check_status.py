@@ -522,6 +522,7 @@ class CheckStatusRunner(BaseRunner):
                     "city_count": len(cities_data),
                     "current_favor": existing_base.get("current_favor", 0),
                     "daily_login_state": existing_base.get("daily_login_state") or {},
+                    "favor_rewards": existing_base.get("favor_rewards") or {},   # N-457: read by Trocar Favor
                     "research_state": existing_base.get("research_state") or {},
                     "academy_cities": existing_base.get("academy_cities") or {},
                     "academy_updated_at": existing_base.get("academy_updated_at", ""),

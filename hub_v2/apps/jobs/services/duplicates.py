@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 ACTIVE_STATUSES = ("queued", "scheduled", "running")
 EXCLUDED_ACTIONS = {1002, 1301}                 # construction plans merge on their own
 SINGLE_JOB_LIST_ACTIONS = {3, 27, 35, 601, 602, 810}   # a city list read by one job (JobSubmitView._create_jobs)
-EXCLUSIVE_ACTIONS = {1203}                      # N-419: two at once fight over the same Workshop, so never side by side
+EXCLUSIVE_ACTIONS = {1203, 39}                  # N-419: two at once fight over the same Workshop (or favor), so never side by side
 CITY_KEYS = ("city_id", "city", "cities", "city_ids", "own_city_ids", "source_city_id", "buyer_city_id",
              "from_city", "from_city_id")
 

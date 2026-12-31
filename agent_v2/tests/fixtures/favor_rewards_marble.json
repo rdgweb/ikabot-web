@@ -1,0 +1,343 @@
+[
+[
+"updateGlobalData",
+{
+"actionRequest": "00000000000000000000000000000000",
+"backgroundData": {
+"id": "2"
+},
+"headerData": {
+"currentResources": {
+"resource": 1000.5,
+"1": 100,
+"2": 200,
+"3": 300,
+"4": 400
+}
+}
+}
+],
+[
+"changeView",
+[
+"dailyTasksRewards",
+""
+]
+],
+[
+"updateTemplateData",
+{
+"currentFavour": 1100,
+"currentRewards": {
+"14": {
+"name": "Material de construção",
+"favour": 120,
+"class": "icon40 wood",
+"rewardAmount": 10000,
+"3": true
+},
+"15": {
+"name": "Vinho",
+"favour": 150,
+"class": "icon40 wine",
+"rewardAmount": 12000,
+"3": true
+},
+"16": {
+"name": "Mármore",
+"favour": 150,
+"class": "icon40 marble",
+"rewardAmount": 12000,
+"3": true
+},
+"17": {
+"name": "Cristal",
+"favour": 150,
+"class": "icon40 glass",
+"rewardAmount": 12000,
+"3": true
+},
+"18": {
+"name": "Enxofre",
+"favour": 150,
+"class": "icon40 sulfur",
+"rewardAmount": 12000,
+"3": true
+},
+"19": {
+"name": "Ouro",
+"favour": 250,
+"class": "icon40 gold",
+"rewardAmount": 50000,
+"3": true
+},
+"20": {
+"name": "Pontos de pesquisa",
+"favour": 500,
+"class": "research_cost",
+"rewardAmount": 2500,
+"3": true
+},
+"32": {
+"name": "Gigante a Vapor",
+"favour": 450,
+"class": "icon40 steamgiant",
+"rewardAmount": 5,
+"3": true
+},
+"33": {
+"name": "Carabineiro",
+"favour": 550,
+"class": "icon40 marksman",
+"rewardAmount": 15,
+"3": true
+},
+"35": {
+"name": "Balão-Bombardeiro",
+"favour": 450,
+"class": "icon40 bombardier",
+"rewardAmount": 5,
+"3": true
+},
+"23": {
+"name": "Dia Conta Premium",
+"favour": 800,
+"class": "itemIcon small premiumAccount",
+"rewardAmount": 1,
+"3": true
+},
+"24": {
+"name": "Dia Serra a Vapor",
+"favour": 700,
+"class": "itemIcon small resourceBonus",
+"rewardAmount": 1,
+"3": true
+},
+"25": {
+"name": "Dia Prensa de Vinho a Vapor",
+"favour": 700,
+"class": "itemIcon small wineBonus",
+"rewardAmount": 1,
+"3": false
+},
+"26": {
+"name": "Dia Martelo a Vapor",
+"favour": 700,
+"class": "itemIcon small marbleBonus",
+"rewardAmount": 1,
+"3": true
+},
+"27": {
+"name": "Dia Turbina a Vapor de Enxofre",
+"favour": 700,
+"class": "itemIcon small sulfurBonus",
+"rewardAmount": 1,
+"3": true
+},
+"28": {
+"name": "Dia Broca de Cristal a Vapor",
+"favour": 700,
+"class": "itemIcon small crystalBonus",
+"rewardAmount": 1,
+"3": false
+},
+"810": {
+"name": "Dia Bênção de Pã",
+"favour": 600,
+"class": "itemIcon dailyRewardBoostPan small",
+"rewardAmount": 1,
+"3": true
+},
+"811": {
+"name": "Dia Bênção de Dionísio",
+"favour": 600,
+"class": "itemIcon dailyRewardBoostDionysus small",
+"rewardAmount": 1,
+"3": true
+},
+"812": {
+"name": "Dia Bênção de Tique",
+"favour": 600,
+"class": "itemIcon dailyRewardBoostTyche small",
+"rewardAmount": 1,
+"3": true
+},
+"813": {
+"name": "Dia Bênção de Pluto",
+"favour": 600,
+"class": "itemIcon dailyRewardBoostPlutus small",
+"rewardAmount": 1,
+"3": true
+},
+"814": {
+"name": "Dia Bênção de Teia",
+"favour": 600,
+"class": "itemIcon dailyRewardBoostTheia small",
+"rewardAmount": 1,
+"3": true
+},
+"815": {
+"name": "Dia Bênção de Hefesto",
+"favour": 600,
+"class": "itemIcon dailyRewardBoostHephaestos small",
+"rewardAmount": 1,
+"3": true
+},
+"36": {
+"name": "Dia Recibos de Ouro Aumentados",
+"favour": 1200,
+"class": "itemIcon badTaxAccountant small",
+"rewardAmount": 1,
+"3": true
+}
+},
+"rewardButton14": {
+"class": "button"
+},
+"rewardButtonTooltip14": {
+"class": "invisible"
+},
+"rewardButton15": {
+"class": "button"
+},
+"rewardButtonTooltip15": {
+"class": "invisible"
+},
+"rewardButton16": {
+"class": "button"
+},
+"rewardButtonTooltip16": {
+"class": "invisible"
+},
+"rewardButton17": {
+"class": "button"
+},
+"rewardButtonTooltip17": {
+"class": "invisible"
+},
+"rewardButton18": {
+"class": "button"
+},
+"rewardButtonTooltip18": {
+"class": "invisible"
+},
+"rewardButton19": {
+"class": "button"
+},
+"rewardButtonTooltip19": {
+"class": "invisible"
+},
+"rewardButton20": {
+"class": "button"
+},
+"rewardButtonTooltip20": {
+"class": "invisible"
+},
+"rewardButton32": {
+"class": "button"
+},
+"rewardButtonTooltip32": {
+"class": "invisible"
+},
+"rewardButton33": {
+"class": "button"
+},
+"rewardButtonTooltip33": {
+"class": "invisible"
+},
+"rewardButton35": {
+"class": "button"
+},
+"rewardButtonTooltip35": {
+"class": "invisible"
+},
+"rewardButton23": {
+"class": "button"
+},
+"rewardButtonTooltip23": {
+"class": "invisible"
+},
+"rewardButton24": {
+"class": "button"
+},
+"rewardButtonTooltip24": {
+"class": "invisible"
+},
+"rewardButton25": {
+"class": "button button_disabled"
+},
+"rewardButtonTooltip25": {
+"class": "tooltip",
+"text": "Este item não tem qualquer efeito na cidade atual."
+},
+"rewardButton26": {
+"class": "button"
+},
+"rewardButtonTooltip26": {
+"class": "invisible"
+},
+"rewardButton27": {
+"class": "button"
+},
+"rewardButtonTooltip27": {
+"class": "invisible"
+},
+"rewardButton28": {
+"class": "button button_disabled"
+},
+"rewardButtonTooltip28": {
+"class": "tooltip",
+"text": "Este item não tem qualquer efeito na cidade atual."
+},
+"rewardButton810": {
+"class": "button"
+},
+"rewardButtonTooltip810": {
+"class": "invisible"
+},
+"rewardButton811": {
+"class": "button"
+},
+"rewardButtonTooltip811": {
+"class": "invisible"
+},
+"rewardButton812": {
+"class": "button"
+},
+"rewardButtonTooltip812": {
+"class": "invisible"
+},
+"rewardButton813": {
+"class": "button"
+},
+"rewardButtonTooltip813": {
+"class": "invisible"
+},
+"rewardButton814": {
+"class": "button"
+},
+"rewardButtonTooltip814": {
+"class": "invisible"
+},
+"rewardButton815": {
+"class": "button"
+},
+"rewardButtonTooltip815": {
+"class": "invisible"
+},
+"rewardButton36": {
+"class": "button button_disabled"
+},
+"rewardButtonTooltip36": {
+"class": "tooltip",
+"text": "Você não tem favor suficiente.<br><br>Esta recompensa só voltará a estar disponível para ti mais tarde: <span id=\"cooldownEnd36\"></span>"
+},
+"cooldownEnd36": {
+"countdown": {
+"enddate": 1799293313,
+"currentdate": 1798755733
+}
+}
+}
+]
+]

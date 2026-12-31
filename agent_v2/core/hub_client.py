@@ -286,10 +286,13 @@ class HubClient:
         *,
         game_account_id: str,
         city_ids: list[str] | None = None,
+        lacking: bool = False,
     ) -> dict:
         params: dict[str, Any] = {}
         if city_ids:
             params["city_ids"] = ",".join(str(city_id).strip() for city_id in city_ids if str(city_id).strip())
+        if lacking:
+            params["lacking"] = "1"
         return self._get(f"/api/agent/game-accounts/{game_account_id}/construction-reservations", params=params)
 
     def get_login_cooldown(self, *, game_account_id: str) -> dict:

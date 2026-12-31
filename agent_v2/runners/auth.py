@@ -122,6 +122,24 @@ class DailyLoginRunner(BaseRunner):
                 return str(city.get("name") or city_id)
         return str(city_id)
 
+    def _read_favor_rewards(self, jid: str, client, snapshot: dict[str, Any] | None, city_id: int) -> dict[str, Any] | None:
+        """N-457: the account's list of prizes, once a week, so Trocar Favor opens with what the account has."""
+        known = ((snapshot or {}).get("base_snapshot") or {}).get("favor_rewards") or {}
+        try:
+            if (datetime.now(timezone.utc) - datetime.fromisoformat(str(known.get("read_at") or ""))).days < 7:
+                return None
+        except (TypeError, ValueError):
+            pass
+        if not snapshot:
+            return None
+        try:
+            from runners.favor import rewards_for_snapshot
+
+            return rewards_for_snapshot(client.get_favor_rewards(city_id))
+        except Exception as exc:
+            self.log(jid, "warn", f"Recompensas do favor nao lidas: {exc}")
+            return None
+
     def _persist_daily_state(
         self,
         *,
@@ -137,6 +155,7 @@ class DailyLoginRunner(BaseRunner):
         collected_task_ids: list[int],
         fountain_collected: bool,
         next_delay: int,
+        favor_rewards: dict[str, Any] | None = None,
     ) -> None:
         if not snapshot:
             return
@@ -165,6 +184,8 @@ class DailyLoginRunner(BaseRunner):
             }
             base_snapshot["daily_login_state"] = daily_payload
             base_snapshot["current_favor"] = daily_payload["current_favor"]
+            if favor_rewards:
+                base_snapshot["favor_rewards"] = favor_rewards
 
             for city in cities:
                 if str(city.get("id") or "") == str(bonus_city_id):
@@ -317,6 +338,7 @@ class DailyLoginRunner(BaseRunner):
                                             sweep_before_reset_minutes=sweep_before_reset_minutes,
                                             reschedule_margin_minutes=reschedule_margin_minutes)
 
+            favor_rewards = self._read_favor_rewards(jid, client, snapshot, bonus_city_id)
             self._persist_daily_state(
                 job_id=jid,
                 account_id=aid,
@@ -330,6 +352,7 @@ class DailyLoginRunner(BaseRunner):
                 collected_task_ids=collected_task_ids,
                 fountain_collected=fountain_collected,
                 next_delay=next_delay,
+                favor_rewards=favor_rewards,
             )
 
             self.save_game_session(ga_id, client)

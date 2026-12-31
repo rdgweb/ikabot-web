@@ -1019,7 +1019,11 @@ class ConstructionReservationsView(APIView):
             bucket = reservations.setdefault(city_id, {"wood": 0, "wine": 0, "marble": 0, "crystal": 0, "sulfur": 0})
             bucket["crystal"] = bucket.get("crystal", 0) + int(held["crystal"])
 
-        return Response({"ok": True, "reservations": reservations})
+        extra = {}
+        if query.get("lacking"):                               # N-457: asked by Trocar Favor only
+            from apps.jobs.services.favor_rewards import lacking
+            extra["lacking"] = lacking(game_account_id)
+        return Response({"ok": True, "reservations": reservations, **extra})
 
 
 class ConstructionReservationSyncView(APIView):

@@ -16,6 +16,7 @@ from runners import (  # noqa: F401
     black_market,
     city,
     economy,
+    favor,
     research,
     academy,
     piracy,

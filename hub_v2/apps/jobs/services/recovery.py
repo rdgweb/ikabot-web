@@ -21,6 +21,7 @@ SAFE_REQUEUE_ACTIONS = {
     6,
     10,
     38,   # N-294: a reading of the movements, nothing is sent
+    39,   # N-457: the run reads the favor again before any trade
     37,   # N-293: the cinema run reads the screen again, a reward already given is not asked twice
     11,
     18,
