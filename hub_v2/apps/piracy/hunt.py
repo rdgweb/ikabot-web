@@ -345,8 +345,8 @@ def pick_raid(field: Field, game_account, chosen: dict, bases: list[dict]) -> di
 
 
 def pick_colony(field: Field, game_account, chosen: dict, home: tuple[int, int], home_level: int, but=()) -> dict | None:
-    """Whom to found a colony for, and the islands to try: the target's own, then where the smallest fortress is enough,
-    then the ones with more targets around, then the ones nearest to home."""
+    """Whom to found a colony for, and the islands to try: the closest to the target, its own first (the ship
+    takes ten minutes for each island), then the ones with more targets around, then the ones nearest to home."""
     from apps.worldintel.models import WorldDumpCity, WorldDumpIsland
 
     if field.dump is None or not field.ends or field.ends - field.now < ONE_MORE_RAID:
@@ -372,11 +372,10 @@ def pick_colony(field: Field, game_account, chosen: dict, home: tuple[int, int],
         spots = []
         for pk in free:
             island_id, x, y = around[pk]
-            level = max(1, math.ceil(math.dist((x, y), spot)))
             others = sum(1 for item in rows if item[2] is not row and math.dist(item[3], (x, y)) <= top)
-            spots.append(((x, y) != tuple(spot), level, -others, math.dist((x, y), home), {"island_id": island_id, "x": x, "y": y, "level": top}))
+            spots.append((math.dist((x, y), spot), -others, math.dist((x, y), home), {"island_id": island_id, "x": x, "y": y, "level": top}))
         if spots and field.aim(row.avatar_id, game_account.pk):
-            return {"row": row, "spots": [s[4] for s in sorted(spots, key=lambda s: s[:4])[:SPOTS]]}
+            return {"row": row, "spots": [s[3] for s in sorted(spots, key=lambda s: s[:3])[:SPOTS]]}
     return None
 
 
@@ -600,7 +599,7 @@ def _hunt(out: dict, game_account, chosen: dict, state: dict, field: Field, colo
             for colony in ready:
                 late = now >= (colony.ready_at or now) + COLONY_WAIT
                 # nobody left there for it: the slot goes to the next one
-                if late or not lacking:
+                if (late or not lacking) and not field.looking:      # a page only shows: nothing is decided by opening it
                     out["orders"].append(_leave(colony, "ninguém mais por perto" if not late else "esperou uma lista e não teve alvo"))
     coming = field.list_at + timedelta(days=1) + LIST_READY
     # a raid counts as a mission: the town has none out when one is about to leave, from there or from a colony

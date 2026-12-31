@@ -484,13 +484,17 @@ class ColonyTests(HuntBase):
         out = self.step(now)
         return [o["avatar_id"] for o in out["orders"] if o["do"] == "found"], out["wake_at"]
 
-    def test_the_island_of_the_target_comes_first(self):
-        """N-445: the one beside it is nearer to home and as good for the fortress, but the ship takes twice as long."""
+    def test_the_closest_island_to_the_target_comes_first(self):
+        """N-445: its own, then by the real distance: one at 1.4 and one at 2 ask for the same fortress but not the same trip."""
         self.list(20, self.FAR)
+        self.set(hunt_fortress_level=2)
+        for island_id, x, y in (("4401", 8, 10), ("4402", 11, 11)):            # 2 away, nearer to home; 1.4 away, farther from it
+            isle = WorldDumpIsland.objects.create(dump=self.dump, island_id=island_id, x=x, y=y, resource_type=1, city_count=0)
+            WorldDumpCity.objects.create(dump=self.dump, island=isle, position=2, game_city_id="", type="empty")
         beside = WorldDumpIsland.objects.create(dump=self.dump, island_id="4400", x=9, y=10, resource_type=1, city_count=0)
         WorldDumpCity.objects.create(dump=self.dump, island=beside, position=2, game_city_id="", type="empty")
         spots = lambda: [s["island_id"] for o in self.step()["orders"] if o["do"] == "found" for s in o["spots"]]
-        self.assertEqual(spots()[:2], ["4495", "4400"])
+        self.assertEqual(spots()[:4], ["4495", "4400", "4402", "4401"])
         WorldDumpCity._base_manager.filter(island__island_id="4495", type="empty").delete()
         self.assertEqual(spots()[0], "4400")                                    # full: the one beside it
 
@@ -503,6 +507,17 @@ class ColonyTests(HuntBase):
         self.assertEqual(self.founds()[0], [{"700": "501", "501": "700"}[first]])
         PiracyColony._base_manager.update(arrives_at=NOW)                        # settlers that left and failed stop them all
         self.assertEqual(self.founds()[0], [])
+
+    def test_looking_at_the_page_decides_nothing(self):
+        """N-445: the card marked the colony without a target to be left, with its raid still out."""
+        self.list(20, self.NEAR)
+        self.set(hunt_direct=False, last_complete_crew_points=2500, last_capture_points=20000, last_fortress_level=3)
+        colony = PiracyColony.objects.create(game_account=self.ga, status=PiracyColony.READY, avatar_id="999", town_id="555", island_id="4495",
+                                             position=4, x=10, y=10, level=2, known_towns=["101"], ready_at=NOW)
+        hunt.upcoming(self.ga, hunt.job_inputs(self.job), NOW)
+        colony.refresh_from_db()
+        self.assertEqual(colony.status, "ready")
+        self.assertEqual([o["do"] for o in self.step()["orders"]][:1], ["abandon"])    # the job does decide it
 
     def test_the_ships_are_kept_until_the_colony_leaves(self):
         from apps.jobs.models import JobLog
