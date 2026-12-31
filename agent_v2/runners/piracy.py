@@ -45,6 +45,7 @@ COLONY_CITIZENS = 40
 FORTRESS_POSITION = 17
 FORTRESS_RECHECK = 60
 PROTECTED = "amigo, aliado ou conta ligada"
+OLD_TOKEN = "WRONG_REQUEST_ID"                  # the game: the page this order came from is no longer the current one
 RAIDABLE = 1                     # the island's mark of a fortress this account can raid; 6: it has one, out of reach
 CONVERT_LEAST_CREW = 200         # a conversion of this crew ends before a mission of half an hour
 TARGETED_TZ = ZoneInfo("America/Cuiaba")
@@ -287,6 +288,23 @@ class PiracyMissionRunner(BaseRunner):
         if left > 0:
             return {**raid, "ok": True, "time_remaining": left}
         return None
+
+    def _start_mission(self, jid: str, client, city_id: str, level: int, game_account_id: str) -> dict[str, Any]:
+        """N-456: an order just before (a colony that left) may leave the page with an old token, and the game refuses the
+        mission for that alone. The fortress is read again and, with the ship still in port, the mission is asked once more."""
+        result = client.start_piracy_mission(city_id, level, game_account_id=game_account_id)
+        if result.get("success") or OLD_TOKEN not in str(result.get("message") or ""):
+            return result
+        try:
+            away = _to_int((client.get_piracy_state(city_id) or {}).get("time_remaining"), 0)
+        except Exception as exc:
+            if self.is_network_error(exc):
+                raise
+            return result
+        if away > 0:
+            return {"success": True, "time_remaining": away, "message": ""}
+        self.log(jid, "info", "A página da fortaleza estava vencida; tentando a missão de novo")
+        return client.start_piracy_mission(city_id, level, game_account_id=game_account_id)
 
     def _open_city(self, jid: str, client, city_id: str) -> bool:
         """The game sends a raid from the city open in the session, whatever the order names (N-445)."""
@@ -1249,11 +1267,7 @@ class PiracyMissionRunner(BaseRunner):
 
             # d) start the mission
             self.log(jid, "info", f"Iniciando missão pirata nível {effective_level}")
-            result = client.start_piracy_mission(
-                city_id,
-                effective_level,
-                game_account_id=game_account_id,
-            )
+            result = self._start_mission(jid, client, city_id, effective_level, game_account_id)
 
             if not result.get("success"):
                 self.log(

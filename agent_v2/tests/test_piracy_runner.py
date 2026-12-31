@@ -490,6 +490,39 @@ class CrewPlanNextTests(unittest.TestCase):
         self.assertEqual(converted, [5])
 
 
+class OldPageTests(unittest.TestCase):
+    """N-456: the mission right after a colony left was refused for the token of the page alone."""
+    OLD, SENT = {"success": False, "time_remaining": 0, "message": "TXT_ERROR_WRONG_REQUEST_ID"}, {"success": True, "time_remaining": 1800, "message": ""}
+
+    def start(self, answers, away=0):
+        runner = PiracyMissionRunner.__new__(PiracyMissionRunner)
+        runner.log, runner.is_network_error = (lambda *a: None), (lambda exc: isinstance(exc, OSError))
+        done, answers = [], iter(answers)
+
+        def state(city_id):
+            done.append("read")
+            if isinstance(away, Exception):
+                raise away
+            return {"time_remaining": away}
+
+        client = types.SimpleNamespace(start_piracy_mission=lambda *a, **k: done.append("go") or next(answers), get_piracy_state=state)
+        return runner._start_mission("j", client, "101", 7, "ga"), done
+
+    def test_it_is_asked_once_more_with_the_page_read_again(self):
+        self.assertEqual(self.start([self.OLD, self.SENT]), (self.SENT, ["go", "read", "go"]))
+        self.assertEqual(self.start([self.OLD, self.OLD]), (self.OLD, ["go", "read", "go"]))       # and never a third time
+
+    def test_nothing_else_is_asked_again(self):
+        other = {"success": False, "message": "outro motivo"}
+        for first in (self.SENT, other):
+            self.assertEqual(self.start([first]), (first, ["go"]))
+
+    def test_a_ship_that_is_out_is_not_sent_again(self):
+        self.assertEqual(self.start([self.OLD], away=900), ({"success": True, "time_remaining": 900, "message": ""}, ["go", "read"]))
+        self.assertEqual(self.start([self.OLD], away=ValueError("x")), (self.OLD, ["go", "read"]))
+        self.assertRaises(OSError, self.start, [self.OLD], away=OSError("rede"))
+
+
 class _Game:
     """The part of the game the special cycle touches: towns, islands, the fortress of the colony and the raids."""
 
