@@ -5,6 +5,7 @@
     {{ piracy_missions|json_script:"piracy-missions-data" }}
     {{ piracy_cities|json_script:"piracy-cities-data" }}
     {{ piracy_ranking_clock|json_script:"piracy-ranking-clock" }}
+    {{ piracy_room|json_script:"piracy-room" }}
     <script>
     function piracyForm() {
       return {
@@ -17,10 +18,10 @@
         maxRandomWait: 0,
         convertMode: 'all', convertPercent: 100, convertThreshold: 500,
         placeControl: false, placeGoal: 0,
-        huntEnabled: false, huntDirect: true, huntColonies: 1, huntLevel: 2,
-        huntMinPoints: 15000, huntCrew: 1800, huntNewHours: 2, huntSteadyHours: 12, huntTravelHours: 12,
+        huntEnabled: false, huntDirect: false, huntColonies: 9, huntLevel: 2,
+        huntMinPoints: 20000, huntCrew: 1800, huntNewHours: 12, huntSteadyHours: 18, huntTravelHours: 18, huntConvert: 100, huntTries: 4, huntRest: 3,
         finalPhaseEnabled: false, finalPhaseHours: 72, finalPhaseMissionLevel: 0, finalPhasePercent: 0,
-        rankingLeftSeconds: 0,
+        rankingLeftSeconds: 0, freeSlots: null,
         convertOptions: [
           {val: 'never',     icon: 'bi-slash-circle',   label: 'Nunca converter',                  desc: 'Acumula os pontos sem converter.'},
           {val: 'all',       icon: 'bi-arrow-repeat',   label: 'Converter tudo após cada missão',  desc: 'Converte todos os pontos acumulados a cada retorno.'},
@@ -53,6 +54,7 @@
           if (ranking.time_left && ranking.updated_at) {
             this.rankingLeftSeconds = Math.max(0, ranking.time_left - (Date.now() / 1000 - ranking.updated_at));
           }
+          this.freeSlots = JSON.parse(document.getElementById('piracy-room')?.textContent || '{}').free ?? null;
           if (cityId) { this.selectedCityId = String(cityId); }
           else if (this.cities.length) { this.selectedCityId = String(this.cities[0].id); }
         },
@@ -66,7 +68,15 @@
         selectNightMission(level) { this.nightMissionLevel = level; },
         setConvertMode(val) { this.convertMode = val; },
         toggleHunt() { this.huntEnabled = !this.huntEnabled; if (this.huntEnabled) this.placeControl = true; },
-        inSight(n) { return this.placeGoal > 0 && n >= this.placeGoal - 4 && n <= this.placeGoal + 5; },
+        goals() { return this.placeGoal > 0 ? [this.placeGoal] : [5, 15, 25, 35, 45]; },
+        inSight(n) { return this.goals().some(g => n >= g - 4 && n <= g + 5); },
+        num(n) { return (Number(n) || 0).toLocaleString('pt-BR'); },
+        clock(h) { h = 13 + (Number(h) || 0); return String(h % 24).padStart(2, '0') + ':00'; },
+        clockDay(h) { const d = Math.floor((13 + (Number(h) || 0)) / 24); return d === 0 ? 'no mesmo dia' : d === 1 ? 'do dia seguinte' : 'de ' + d + ' dias depois'; },
+        loot() { return Math.max(0, Math.min(100, this.huntConvert || 0)); },
+        span() { return Math.max(this.huntNewHours || 0, this.huntSteadyHours || 0) > 24 ? 48 : 24; },
+        ticks() { const k = this.span() / 4; return [0, k, 2 * k, 3 * k, 4 * k]; },
+        islands(h) { return Math.floor((Number(h) || 0) * 3); },
         finalText() { return this.finalPhasePercent >= 100 ? 'Converter tudo' : this.finalPhasePercent > 0 ? 'Converter ' + this.finalPhasePercent + '% e guardar o resto' : 'Guardar todos os pontos'; },
         beforeText() { return this.placeControl ? 'Converter o que passa do lugar' : (this.convertOptions.find(o => o.val === this.convertMode) || {}).label; },
         hoursLabel(h) { h = Math.round(h); return h >= 48 && h % 24 === 0 ? (h / 24) + ' dias' : h + ' h'; },
@@ -106,11 +116,12 @@
            {{ form.final_phase_mission_level.value|default:0 }}, {
              finalPhasePercent: {{ form.final_phase_convert_percent.value|default:0 }},
              placeControl: {{ form.place_control.value|yesno:'true,false,false' }}, placeGoal: {{ form.place_goal.value|default:0 }},
-             huntEnabled: {{ form.hunt_enabled.value|yesno:'true,false,false' }}, huntDirect: {{ form.hunt_direct.value|yesno:'true,false,true' }},
+             huntEnabled: {{ form.hunt_enabled.value|yesno:'true,false,false' }}, huntDirect: {{ form.hunt_direct.value|yesno:'true,false,false' }},
              huntColonies: {{ form.hunt_colonies.value|default:0 }}, huntLevel: {{ form.hunt_fortress_level.value|default:2 }},
-             huntMinPoints: {{ form.hunt_min_points.value|default:15000 }}, huntCrew: {{ form.hunt_crew.value|default:0 }},
-             huntNewHours: {{ form.hunt_new_hours.value|default:2 }}, huntSteadyHours: {{ form.hunt_steady_hours.value|default:12 }},
-             huntTravelHours: {{ form.hunt_travel_hours.value|default:12 }} })">
+             huntMinPoints: {{ form.hunt_min_points.value|default:20000 }}, huntCrew: {{ form.hunt_crew.value|default:0 }},
+             huntNewHours: {{ form.hunt_new_hours.value|default:12 }}, huntSteadyHours: {{ form.hunt_steady_hours.value|default:18 }},
+             huntTravelHours: {{ form.hunt_travel_hours.value|default:18 }}, huntConvert: ('{{ form.hunt_convert.value|default_if_none:''|escapejs }}' || 100) * 1,
+             huntTries: {{ form.hunt_tries.value|default:4 }}, huntRest: {{ form.hunt_rest_days.value|default:3 }} })">
 
       <input type="hidden" name="{{ form.city_id.html_name }}" x-model="selectedCityId">
       <input type="hidden" name="{{ form.mission_level.html_name }}" :value="selectedMissionLevel">
@@ -421,14 +432,18 @@
             </span>
           </button>
         </div>
-        <div x-show="placeControl" class="space-y-2">
-          <div class="pz-seg" role="group" aria-label="Lugar no ranking">
-            <button type="button" :aria-pressed="placeGoal === 0" @click="placeGoal = 0"><b>Automático</b><small>espalha as contas</small></button>
+        <div x-show="placeControl" class="space-y-3">
+          <div class="pz-seg pz-goal" role="group" aria-label="Lugar no ranking">
+            <button type="button" :aria-pressed="placeGoal === 0" @click="placeGoal = 0"><b>Automático</b><small>uma conta em cada faixa</small></button>
             <template x-for="g in [5, 15, 25, 35, 45]" :key="'g-' + g">
-              <button type="button" :aria-pressed="placeGoal === g" @click="placeGoal = g"><b x-text="g + 'º'"></b><small x-text="'vê ' + (g - 4) + ' a ' + (g + 5)"></small></button>
+              <button type="button" :aria-pressed="placeGoal === g" @click="placeGoal = g"><b><span class="pz-w">Ficar em </span><span x-text="g + 'º'"></span></b><small><span class="pz-w">enxerga do </span><span x-text="(g - 4) + 'º ao ' + (g + 5) + 'º'"></span></small></button>
             </template>
           </div>
-          <div class="pz-strip" aria-hidden="true"><template x-for="n in 50" :key="'s-' + n"><i :class="n === placeGoal ? 'me' : inSight(n) ? 'on' : ''"></i></template></div>
+          <div aria-hidden="true">
+            <div class="pz-strip"><template x-for="n in 50" :key="'s-' + n"><i :class="goals().includes(n) ? 'me' : inSight(n) ? 'on' : ''"></i></template></div>
+            <div class="pz-ends"><span>1º</span><span>25º</span><span>50º</span></div>
+          </div>
+          <div class="pz-key"><span><i class="me"></i> <span x-text="placeGoal ? 'a conta fica aqui' : 'suas contas ficam aqui'"></span></span><span><i class="on"></i> <span x-text="placeGoal ? 'quem ela enxerga para roubar' : 'quem elas enxergam para roubar'"></span></span></div>
         </div>
       </div>
 
@@ -448,32 +463,77 @@
           </button>
         </div>
         <div x-show="huntEnabled" class="space-y-3">
-          <div class="pz-from">
-            <button type="button" class="pz-src" role="switch" :aria-checked="huntDirect" :aria-pressed="huntDirect" @click="huntDirect = !huntDirect">
-              <i class="bi bi-bank2"></i><span><b>Da fortaleza da cidade</b><small x-text="huntDirect ? 'alvos ao alcance' : 'desligado'"></small></span>
-            </button>
-            <div class="pz-src" :aria-pressed="huntColonies > 0">
-              <i class="bi bi-flag-fill"></i><span><b>De colônias temporárias</b><small x-text="huntColonies === 0 ? 'desligado' : huntColonies === 9 ? 'todas as vagas livres' : huntColonies + ' ao mesmo tempo'"></small></span>
-              <div class="pz-seg" role="group" aria-label="Colônias ao mesmo tempo">
-                <template x-for="n in [0, 1, 2, 3, 9]" :key="'hc-' + n"><button type="button" :aria-pressed="huntColonies === n" @click="huntColonies = n"><b x-text="n === 9 ? 'Todas' : n"></b></button></template>
-              </div>
+          <ol class="pz-flow" aria-label="Como o ciclo funciona">
+            <li><em><i class="bi bi-list-ol"></i></em><b>13:00</b><small>sai a lista</small></li>
+            <li><em><img src="{% static 'game/buildings/townhall.png' %}" alt=""></em><b>Escolhe o alvo</b><small x-text="num(huntMinPoints) + ' pontos ou mais'"></small></li>
+            <li x-show="huntColonies > 0"><em><img src="{% static 'game/buildings/port.png' %}" alt=""></em><b>Funda perto</b><small x-text="'viagem de até ' + (huntTravelHours || 0) + ' h'"></small></li>
+            <li x-show="huntColonies > 0"><em><img src="{% static 'game/buildings/piratefortress.png' %}" alt=""></em><b x-text="'Fortaleza nv ' + huntLevel"></b><small x-text="'alcança ' + huntLevel + (huntLevel > 1 ? ' ilhas' : ' ilha')"></small></li>
+            <li><em><i class="bi bi-crosshair"></i></em><b>Rouba</b><small x-text="'com ' + num(huntCrew) + ' de tripulação'"></small></li>
+            <li><em><i class="bi bi-people-fill"></i></em><b x-text="loot() ? 'Converte ' + loot() + '%' : 'Guarda tudo'"></b><small>do que trouxe</small></li>
+            <li x-show="huntColonies > 0"><em><i class="bi bi-arrow-repeat"></i></em><b>Abandona</b><small>e vai ao próximo</small></li>
+          </ol>
+
+          <div class="pz-ask">
+            <div class="pz-side">
+            <section>
+              <h4><i class="bi bi-person-bounding-box"></i> Quem roubar</h4>
+              <label class="pz-row"><span>Alvo com pelo menos</span>
+                <span class="pz-val"><input type="number" name="{{ form.hunt_min_points.html_name }}" min="1000" max="200000" step="1" x-model.number="huntMinPoints"><em>pontos</em></span></label>
+              <label class="pz-row"><span>Só sai se eu tiver</span>
+                <span class="pz-val"><input type="number" name="{{ form.hunt_crew.html_name }}" min="0" max="50000" step="1" x-model.number="huntCrew"><em>de tripulação</em></span></label>
+              <label class="pz-row"><span>Desistir de um jogador após<small>roubos seguidos sem resultado</small></span>
+                <span class="pz-val"><input type="number" name="{{ form.hunt_tries.html_name }}" min="1" max="20" step="1" x-model.number="huntTries"><em>roubos</em></span></label>
+              <label class="pz-row"><span>Voltar a ele depois de</span>
+                <span class="pz-val"><input type="number" name="{{ form.hunt_rest_days.html_name }}" min="1" max="30" step="1" x-model.number="huntRest"><em x-text="huntRest === 1 ? 'dia' : 'dias'"></em></span></label>
+            </section>
+
+            <section>
+              <h4><i class="bi bi-clock-history"></i> Roubar até que horas</h4>
+              <label class="pz-row"><span><b>Alvo novo</b><small>apareceu só na última lista</small></span>
+                <span class="pz-val"><input type="number" name="{{ form.hunt_new_hours.html_name }}" min="1" max="48" step="1" x-model.number="huntNewHours"><em>h</em></span></label>
+              <div class="pz-time"><i :style="'width:' + Math.min(100, (huntNewHours || 0) * 100 / span()) + '%'"></i></div>
+              <div class="pz-until">até <b x-text="clock(huntNewHours)"></b> <span x-text="clockDay(huntNewHours)"></span></div>
+              <label class="pz-row"><span><b>Alvo que vem juntando</b><small>já apareceu antes e não perdeu pontos</small></span>
+                <span class="pz-val"><input type="number" name="{{ form.hunt_steady_hours.html_name }}" min="1" max="48" step="1" x-model.number="huntSteadyHours"><em>h</em></span></label>
+              <div class="pz-time"><i :style="'width:' + Math.min(100, (huntSteadyHours || 0) * 100 / span()) + '%'"></i></div>
+              <div class="pz-until">até <b x-text="clock(huntSteadyHours)"></b> <span x-text="clockDay(huntSteadyHours)"></span></div>
+              <div class="pz-ends" aria-hidden="true"><template x-for="t in ticks()" :key="'t-' + t"><span x-text="clock(t)"></span></template></div>
+            </section>
             </div>
-          </div>
-          <div class="pz-nums">
-            <label class="pz-num"><span><i class="bi bi-gem"></i> Alvo a partir de</span>
-              <span class="pz-val"><input type="number" name="{{ form.hunt_min_points.html_name }}" min="1000" max="200000" step="1" x-model.number="huntMinPoints"><em>pontos</em></span></label>
-            <label class="pz-num"><span><i class="bi bi-people-fill"></i> Sair com</span>
-              <span class="pz-val"><input type="number" name="{{ form.hunt_crew.html_name }}" min="0" max="50000" step="1" x-model.number="huntCrew"><em>tripulação</em></span></label>
-            <div class="pz-num" x-show="huntColonies > 0"><span><i class="bi bi-building-up"></i> Fortaleza da colônia</span>
-              <div class="pz-seg" role="group" aria-label="Nível da fortaleza da colônia"><template x-for="n in [1, 2]" :key="'hl-' + n"><button type="button" :aria-pressed="huntLevel === n" @click="huntLevel = n"><b x-text="'nv ' + n"></b></button></template></div></div>
-          </div>
-          <div class="pz-nums">
-            <label class="pz-num"><span><i class="bi bi-eye"></i> Visto 1 vez: chegar em até</span>
-              <span class="pz-val"><input type="number" name="{{ form.hunt_new_hours.html_name }}" min="1" max="12" step="1" x-model.number="huntNewHours"><em>h da lista</em></span></label>
-            <label class="pz-num"><span><i class="bi bi-graph-up-arrow"></i> Vem juntando: chegar em até</span>
-              <span class="pz-val"><input type="number" name="{{ form.hunt_steady_hours.html_name }}" min="1" max="48" step="1" x-model.number="huntSteadyHours"><em>h da lista</em></span></label>
-            <label class="pz-num" :class="huntColonies > 0 ? '' : 'pz-dim'"><span><i class="bi bi-signpost-split"></i> Viagem da colônia até</span>
-              <span class="pz-val"><input type="number" name="{{ form.hunt_travel_hours.html_name }}" min="1" max="48" step="1" x-model.number="huntTravelHours"><em>h</em></span></label>
+            <div class="pz-side">
+            <section>
+              <h4><i class="bi bi-signpost-split"></i> De onde roubar</h4>
+              <div class="pz-way" :class="huntColonies > 0 ? 'on' : ''">
+                <div class="pz-row"><span><b>Colônia perto do alvo<template x-if="freeSlots !== null"><span class="pz-free" :class="freeSlots ? '' : 'none'" x-text="freeSlots === 0 ? 'sem vaga livre' : freeSlots === 1 ? '1 vaga livre' : freeSlots + ' vagas livres'"></span></template></b><small x-text="huntColonies === 0 ? 'desligado' : huntColonies === 9 ? 'uma em cada vaga livre do palácio' : huntColonies === 1 ? 'uma por vez' : 'até ' + huntColonies + ' ao mesmo tempo'"></small></span></div>
+                <div class="pz-seg" role="group" aria-label="Colônias ao mesmo tempo">
+                  <template x-for="n in [0, 1, 2, 3, 9]" :key="'hc-' + n"><button type="button" :aria-pressed="huntColonies === n" @click="huntColonies = n"><b x-text="n === 9 ? 'Todas' : n === 0 ? 'Não' : n"></b></button></template>
+                </div>
+                <div x-show="huntColonies > 0" class="pz-in">
+                  <label class="pz-row"><span>Viagem de até<small x-text="'uns ' + islands(huntTravelHours) + ' ilhas de distância'"></small></span>
+                    <span class="pz-val"><input type="number" name="{{ form.hunt_travel_hours.html_name }}" min="1" max="48" step="1" x-model.number="huntTravelHours"><em>h</em></span></label>
+                  <div class="pz-row"><span>Fortaleza da colônia</span>
+                    <div class="pz-seg" role="group" aria-label="Nível da fortaleza da colônia"><template x-for="n in [1, 2]" :key="'hl-' + n"><button type="button" :aria-pressed="huntLevel === n" @click="huntLevel = n"><b x-text="'Nível ' + n"></b></button></template></div></div>
+                </div>
+              </div>
+              <button type="button" class="pz-way pz-row" :class="huntDirect ? 'on' : ''" role="switch" :aria-checked="huntDirect" @click="huntDirect = !huntDirect">
+                <span><b>Direto da minha cidade</b><small x-text="!huntDirect ? 'desligado' : fortressLevel() ? 'alvos a até ' + fortressLevel() + ' ilhas' : 'alvos ao alcance da fortaleza'"></small></span>
+                <i class="bi" :class="huntDirect ? 'bi-toggle-on' : 'bi-toggle-off'"></i>
+              </button>
+              <div class="pz-warn" x-show="!huntDirect && (huntColonies === 0 || freeSlots === 0)"><i class="bi bi-exclamation-triangle-fill"></i> Assim esta conta não rouba ninguém. <button type="button" @click="huntDirect = true">Roubar da cidade</button></div>
+            </section>
+            <section>
+              <h4><i class="bi bi-coin"></i> Depois do roubo</h4>
+              <label class="pz-row"><span>Converter do que trouxe<small x-text="loot() === 100 ? 'tudo vira tripulação' : loot() === 0 ? 'tudo fica no ranking' : 'o resto fica no ranking'"></small></span>
+                <span class="pz-val"><input type="number" name="{{ form.hunt_convert.html_name }}" min="0" max="100" step="1" x-model.number="huntConvert"><em>%</em></span></label>
+              <div class="pz-time"><i :style="'width:' + loot() + '%'"></i></div>
+              <label class="pz-row" x-show="finalPhaseEnabled"><span>Na fase final<small x-text="(finalPhaseHours >= 48 && finalPhaseHours % 24 === 0 ? 'últimos ' : 'últimas ') + hoursLabel(finalPhaseHours) + ' da rodada'"></small></span>
+                <span class="pz-val"><input type="number" min="0" max="100" step="1" x-model.number="finalPhasePercent" aria-label="Converter na fase final"><em>%</em></span></label>
+              <div class="pz-time" x-show="finalPhaseEnabled"><i :style="'width:' + Math.max(0, Math.min(100, finalPhasePercent || 0)) + '%'"></i></div>
+              <div class="pz-row" x-show="!finalPhaseEnabled"><span>Na fase final<small>desligada, vale o de cima</small></span>
+                <span class="pz-seg"><button type="button" @click="finalPhaseEnabled = true"><b>Ligar</b></button></span></div>
+              <div class="pz-warn" x-show="!placeControl && convertMode === 'all'"><i class="bi bi-exclamation-triangle-fill"></i> Convertendo tudo antes, a conta sai do ranking e não vê alvos. <button type="button" @click="placeControl = true">Manter um lugar</button></div>
+            </section>
+            </div>
           </div>
         </div>
       </div>
@@ -489,15 +549,34 @@
       .pz-own input { width: 44px; border: 0; background: transparent; text-align: right; font-size: 12px; font-weight: 700; color: var(--ik-ink); padding: 5px 0; }
       .pz-strip { display: grid; grid-template-columns: repeat(50, minmax(0, 1fr)); gap: 2px; }
       .pz-strip i { height: 14px; border-radius: 3px; background: var(--ik-line); opacity: .5; } .pz-strip i.on { background: var(--on-sea, var(--ik-sea)); opacity: .55; } .pz-strip i.me { background: var(--on-gold, var(--ik-gold)); opacity: 1; }
-      .pz-from, .pz-nums { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
-      .pz-src { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--ik-line); background: var(--ik-paper); text-align: left; }
-      .pz-src > i { font-size: 17px; color: var(--ik-muted); } .pz-src > span { flex: 1; min-width: 130px; } .pz-src b { display: block; font-size: 12px; color: var(--ik-ink); } .pz-src small { font-size: 11px; color: var(--ik-muted); }
-      .pz-src[aria-pressed=true] { border-color: var(--ik-sea); } .pz-src[aria-pressed=true] > i { color: var(--ik-sea); }
-      .pz-src .pz-seg { flex: 1 1 100%; } .pz-src .pz-seg button { min-width: 38px; }
-      .pz-num { display: grid; gap: 5px; align-content: space-between; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--ik-line); font-size: 11px; color: var(--ik-muted); }
-      .pz-num > span:first-child i { color: var(--ik-sea); } .pz-dim { opacity: .45; }
-      .pz-val { display: flex; align-items: baseline; gap: 6px; } .pz-val em { font-style: normal; white-space: nowrap; }
-      .pz-val input { width: 78px; min-width: 0; padding: 2px 0; border: 0; border-bottom: 1px dashed var(--ik-line); background: transparent; font-size: 17px; font-weight: 700; color: var(--ik-ink); font-variant-numeric: tabular-nums; }
+      .pz-ends { display: flex; justify-content: space-between; margin-top: 3px; font-size: 10px; color: var(--ik-muted); font-variant-numeric: tabular-nums; }
+      .pz-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 11px; color: var(--ik-muted); } .pz-key > span { display: inline-flex; align-items: center; gap: 6px; }
+      .pz-key i { width: 14px; height: 10px; border-radius: 3px; } .pz-key i.on { background: var(--on-sea, var(--ik-sea)); opacity: .55; } .pz-key i.me { background: var(--on-gold, var(--ik-gold)); }
+      .pz-flow { display: flex; flex-wrap: wrap; gap: 10px 0; padding: 12px 6px; list-style: none; border-radius: 12px; background: var(--ik-sand); }
+      .pz-flow li { position: relative; flex: 1 1 104px; display: grid; justify-items: center; align-content: start; gap: 1px; padding: 0 4px; text-align: center; }
+      .pz-flow li + li::before { content: ""; position: absolute; top: 22px; left: calc(-50% + 28px); right: calc(50% + 28px); border-top: 2px dashed var(--ik-line); }
+      .pz-flow em { display: grid; place-items: center; width: 46px; height: 46px; margin-bottom: 4px; border-radius: 50%; border: 1px solid var(--ik-line); background: var(--ik-paper); font-size: 19px; color: var(--ik-sea); }
+      .pz-flow img { max-width: 34px; max-height: 32px; } .pz-flow b { font-size: 12px; color: var(--ik-ink); } .pz-flow small { font-size: 10.5px; color: var(--ik-muted); line-height: 1.25; }
+      .pz-ask { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); } .pz-side { display: grid; gap: 10px; align-content: stretch; }
+      .pz-ask section { display: flex; flex-direction: column; gap: 9px; padding: 12px; border-radius: 12px; border: 1px solid var(--ik-line); background: var(--ik-paper); min-width: 0; }
+      .pz-ask h4 { margin: 0; font-size: 13px; font-weight: 700; color: var(--ik-ink); } .pz-ask h4 i { color: var(--ik-sea); margin-right: 3px; }
+      .pz-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; font-size: 12px; color: var(--ik-ink); text-align: left; } .pz-row > span:first-child { min-width: 0; }
+      .pz-row small { display: block; font-size: 11px; color: var(--ik-muted); font-weight: 400; } .pz-row .pz-seg { flex: 0 0 auto; flex-wrap: nowrap; }
+      .pz-way { display: grid; gap: 9px; padding: 10px; border-radius: 10px; border: 1px solid var(--ik-line); background: transparent; } .pz-way.on { border-color: var(--ik-sea); } .pz-way.pz-row { display: flex; } .pz-in { display: grid; gap: 9px; }
+      .pz-free { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--ik-line); font-size: 10.5px; font-weight: 600; color: var(--ik-muted); white-space: nowrap; } .pz-free.none { color: var(--ik-bad); border-color: currentColor; }
+      .pz-warn { padding: 9px 11px; border-radius: 10px; border: 1px solid var(--ik-bad); font-size: 12px; color: var(--ik-ink); } .pz-warn i { color: var(--ik-bad); } .pz-warn button { font-weight: 700; color: var(--ik-sea); text-decoration: underline; }
+      .pz-way .pz-seg button { min-width: 38px; } .pz-way > i { font-size: 24px; line-height: 1; color: var(--ik-muted); } .pz-way.on > i { color: var(--ik-sea); }
+      .pz-time { height: 8px; border-radius: 99px; background: var(--ik-line); overflow: hidden; } .pz-time i { display: block; height: 100%; border-radius: 99px; background: var(--on-sea, var(--ik-sea)); }
+      .pz-until { margin-top: -5px; font-size: 11px; color: var(--ik-muted); } .pz-until b { color: var(--ik-ink); }
+      @media (max-width: 560px) {
+        .pz-goal { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); } .pz-goal button { min-width: 0; padding: 6px 2px; } .pz-goal button:first-child { grid-column: 1 / -1; } .pz-goal .pz-w { display: none; } .pz-goal button small { white-space: normal; display: block; }
+        .pz-ask section { padding: 11px; } .pz-ask .pz-row { gap: 4px 8px; } .pz-ask .pz-val input { width: 58px; } .pz-in .pz-row { flex-wrap: wrap; } .pz-way .pz-seg button { min-width: 0; padding: 6px 8px; }
+        .pz-flow { display: grid; gap: 8px; padding: 12px; } .pz-flow li { grid-template-columns: 40px 1fr; justify-items: start; align-items: center; gap: 0 10px; text-align: left; }
+        .pz-flow em { grid-row: span 2; width: 38px; height: 38px; margin: 0; } .pz-flow img { max-width: 28px; max-height: 26px; } .pz-flow b { align-self: end; } .pz-flow small { align-self: start; } .pz-flow li + li::before { display: none; }
+      }
+      .pz-val { display: flex; align-items: baseline; gap: 6px; flex: none; } .pz-val em { font-style: normal; white-space: nowrap; }
+      .pz-val input { width: 72px; text-align: right; min-width: 0; padding: 2px 0; border: 0; border-bottom: 1px dashed var(--ik-line); background: transparent; font-size: 17px; font-weight: 700; color: var(--ik-ink); font-variant-numeric: tabular-nums; }
+      .pz-ask .pz-val input { appearance: textfield; -moz-appearance: textfield; } .pz-ask .pz-val input::-webkit-inner-spin-button { appearance: none; margin: 0; }
       .pz-val input:focus, .pz-own input:focus { outline: none; border-bottom: 1px solid var(--ik-sea); }
     </style>
     {% endif %}

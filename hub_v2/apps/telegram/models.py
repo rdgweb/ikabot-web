@@ -63,6 +63,7 @@ class TelegramBotConfig(TimestampModel):
     notify_proxy_change = models.BooleanField(default=True)
     notify_ip_crossing = models.BooleanField(default=True)        # N-297
     notify_barbarian_farm = models.BooleanField(default=True)
+    notify_piracy_cycle = models.BooleanField(default=True)       # N-442
 
     class Meta:
         verbose_name = "Configuração do Bot Telegram"
@@ -132,6 +133,7 @@ class TelegramAccountConfig(TimestampModel):
     notify_proxy_change = models.BooleanField(default=False)
     notify_ip_crossing = models.BooleanField(default=False)       # N-297
     notify_barbarian_farm = models.BooleanField(default=True)
+    notify_piracy_cycle = models.BooleanField(default=True)       # N-442
 
     @property
     def has_custom_chat(self):

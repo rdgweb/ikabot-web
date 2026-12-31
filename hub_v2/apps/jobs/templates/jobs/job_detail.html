@@ -1215,8 +1215,27 @@
     {% if h.show %}
     <div class="flex flex-wrap items-baseline justify-between gap-2 text-xs text-muted">
       <span><i class="bi bi-bullseye text-sea"></i> <b class="text-ink">Ciclo especial de roubo</b>{% if not h.options.hunt_enabled %} · desligado{% endif %}</span>
-      {% if h.back %}<span><b class="text-ink">{{ h.won }}</b> de {{ h.back }} assaltos · <b class="text-ink">+{{ h.gained|intcomma }}</b> pontos na rodada</span>{% elif not h.colonies and not h.raids %}<span>esperando um alvo</span>{% endif %}
+      {% if h.back %}<span><b class="text-ink">{{ h.won }}</b> de {{ h.back }} assaltos · <b class="text-ink">+{{ h.gained|intcomma }}</b> pontos na rodada</span>{% endif %}
     </div>
+    {% with n=h.next %}{% if n.raid or n.found %}
+    <div style="display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));">
+      {% if n.raid %}
+      <div class="rounded-xl border border-[var(--ik-line)] px-3 py-2 text-xs text-muted" style="background: var(--ik-paper);">
+        <div class="flex justify-between gap-2"><span><i class="bi bi-crosshair text-sea"></i> Próximo roubo</span><b class="text-ink">{% if n.raid.waits %}{{ n.raid.at|date:"H:i" }}{% else %}na próxima leitura{% endif %}</b></div>
+        <div class="flex items-baseline justify-between gap-2" style="margin-top: 3px;"><b class="text-ink" style="font-size: 14px;">{{ n.raid.player_name }}</b><span class="text-ink font-semibold">{{ n.raid.points|intcomma }} pontos</span></div>
+        <div>{% if n.raid.colony_id %}da colônia{% else %}da cidade{% endif %}{% if n.raid.distance %}, a {{ n.raid.distance|floatformat:0 }} ilha{{ n.raid.distance|floatformat:0|pluralize }}{% else %}, na mesma ilha{% endif %}{% if n.raid.waits %} · espera a missão atual voltar{% endif %}</div>
+        {% with c=n.raid.crew %}{% if c.more or c.less %}<div>tripulação: você {{ n.raid.mine|intcomma }}, alvo {% if c.more and c.less %}entre {{ c.more|intcomma }} e {{ c.less|intcomma }}{% elif c.less %}menos de {{ c.less|intcomma }}{% else %}{{ c.more|intcomma }} ou mais{% endif %}</div>{% endif %}{% endwith %}
+      </div>
+      {% endif %}
+      {% if n.found %}
+      <div class="rounded-xl border border-[var(--ik-line)] px-3 py-2 text-xs text-muted" style="background: var(--ik-paper);">
+        <div class="flex justify-between gap-2"><span><i class="bi bi-flag-fill text-sea"></i> Próxima colônia</span><b class="text-ink">{% if n.found.waits %}{{ n.found.at|date:"H:i" }}{% else %}na próxima leitura{% endif %}</b></div>
+        <div class="flex items-baseline justify-between gap-2" style="margin-top: 3px;"><b class="text-ink" style="font-size: 14px;">{{ n.found.player_name }}</b><span class="text-ink font-semibold">{{ n.found.points|intcomma }} pontos</span></div>
+        <div>a {{ n.found.distance }} ilhas · viagem de {{ n.found.hours|floatformat:"-1" }} h</div>
+      </div>
+      {% endif %}
+    </div>
+    {% elif n.why %}<div class="text-xs text-muted"><i class="bi bi-hourglass-split"></i> {{ n.why }}</div>{% endif %}{% endwith %}
     {% include "piracy/partials/hunt_log.html" %}
     {% endif %}
   </div>

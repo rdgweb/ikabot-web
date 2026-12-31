@@ -9,8 +9,9 @@ with some 7,000 points gets 1,400 of crew strength; the points belong to the acc
 from __future__ import annotations
 
 import json
+import logging
 import math
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
@@ -20,7 +21,10 @@ from django.utils.dateparse import parse_datetime
 
 from .models import PiracyColony, PiracyRaid, PiracyRank
 
+logger = logging.getLogger(__name__)
+
 ROUND_DAYS = 21
+BONUS_CREW = 1400                              # that holding BONUS_POINTS gives
 WINDOW_UP, WINDOW_DOWN = 4, 5                 # the places an account sees above and below its own
 GOALS = (5, 15, 25, 35, 45)                   # five accounts there see the 50 that win a prize
 FACTOR = 10                                   # points for each crew strength
@@ -31,7 +35,7 @@ FELL = 0.9                                    # less than this of what it had: i
 ISLAND_MINUTES, SAME_ISLAND_MINUTES = 10, 5
 SHIP_MINUTES = 20                             # a merchant ship takes this for each island
 LIST_READY = timedelta(minutes=6)             # after the hour, until the game shows the new list
-FOUND_BEFORE_END = timedelta(hours=36)        # so close to the end of the round nobody founds a colony
+ONE_MORE_RAID = timedelta(hours=1)            # from the arrival of a colony to its raid back: it has to fit in the round
 COLONY_WAIT = timedelta(hours=26)             # a colony ready and still without a raid waits for one more list
 COLONY_LOST = timedelta(hours=12)             # the settlers should be there by now
 FOUND_AGAIN = timedelta(hours=6)              # after a colony that did not leave
@@ -41,13 +45,14 @@ LOOK_AGAIN = timedelta(minutes=10)
 AIMED_SECONDS = 10 * 60                       # from the order until the agent says that the raid left
 SPOTS, TRIED = 5, 12
 ALL_SLOTS = 9
-DEFAULTS = {"place_control": False, "place_goal": 0, "hunt_enabled": False, "hunt_direct": True, "hunt_colonies": 1,
-            "hunt_fortress_level": 2, "hunt_min_points": 15000, "hunt_new_hours": 2, "hunt_steady_hours": 12,
-            "hunt_travel_hours": 12, "hunt_crew": 1800}
+DEFAULTS = {"place_control": False, "place_goal": 0, "hunt_enabled": False, "hunt_direct": False, "hunt_colonies": ALL_SLOTS,
+            "hunt_fortress_level": 2, "hunt_min_points": 20000, "hunt_new_hours": 12, "hunt_steady_hours": 18,
+            "hunt_travel_hours": 18, "hunt_crew": 1800, "hunt_convert": 100, "hunt_tries": 4, "hunt_rest_days": 3}
 # level 2 takes 1,546 wood and 818 marble and some 2 minutes; a new town stores 2,500, and level 3 would take 3,363 wood
 LIMITS = {"place_goal": (0, 100), "hunt_colonies": (0, ALL_SLOTS), "hunt_fortress_level": (1, 2),
-          "hunt_min_points": (1000, 200000), "hunt_new_hours": (1, 12), "hunt_steady_hours": (1, 48),
-          "hunt_travel_hours": (1, 48), "hunt_crew": (0, 50000)}
+          "hunt_min_points": (1000, 200000), "hunt_new_hours": (1, 48), "hunt_steady_hours": (1, 48),
+          "hunt_travel_hours": (1, 48), "hunt_crew": (0, 50000), "hunt_convert": (0, 100), "hunt_tries": (1, 20),
+          "hunt_rest_days": (1, 30)}
 
 
 def options(inputs: dict) -> dict:
@@ -160,10 +165,10 @@ def place_step(points: int, want: int | None) -> tuple[str, int]:
 class Field:
     """What is known of one world at this moment: the last list, who each player is, where it is, who is spoken for."""
 
-    def __init__(self, organization, server_id: str, now=None):
+    def __init__(self, organization, server_id: str, now=None, looking: bool = False):
         from . import ranking
 
-        self.now = now or timezone.now()
+        self.now, self.looking = now or timezone.now(), looking
         self.organization, self.server_id = organization, server_id
         rows = list(PiracyRank._base_manager.filter(organization=organization, server_id=server_id,
                                                     round_ends__gt=self.now).order_by("list_at", "place"))
@@ -185,10 +190,18 @@ class Field:
         self.raided = {avatar_id: self.now if status == PiracyRaid.SENT else sent_at for avatar_id, status, sent_at in
                        PiracyRaid._base_manager.filter(**mine, sent_at__gte=self.now - timedelta(days=ROUND_DAYS)).order_by("sent_at")
                        .values_list("avatar_id", "status", "sent_at")}
+        self.crew = None                                             # the crew of the account that is choosing, when it is known
+        self.start = _round_start(self.ends) or self.now - timedelta(days=ROUND_DAYS)
+        self.tried: dict[str, list] = {}                             # N-442: the raids of the round on each player, by any of the accounts
+        for raid in PiracyRaid._base_manager.filter(**mine, status__in=(PiracyRaid.WON, PiracyRaid.LOST), sent_at__gte=self.start).order_by("sent_at"):
+            raid.fought = fought(raid, self.players.get(raid.avatar_id) or [])
+            self.tried.setdefault(raid.avatar_id, []).append(raid)
         self.held = dict(PiracyColony._base_manager.filter(**mine, status__in=PiracyColony.OPEN).values_list("avatar_id", "game_account_id"))
 
     def aim(self, avatar_id: str, game_account_id) -> bool:
         """Keeps the player for this account until the agent says that the raid left; False: another one was first."""
+        if self.looking:                                             # a page: shows what would be, keeps nobody
+            return True
         key = f"piracy441:aim:{self.organization.pk}:{self.server_id}:{avatar_id}"
         return cache.add(key, str(game_account_id), AIMED_SECONDS) or cache.get(key) == str(game_account_id)
 
@@ -209,15 +222,84 @@ class Field:
                     and not (row.avatar_id in self.raided and self.raided[row.avatar_id] >= row.list_at)
                     and self.held.get(row.avatar_id, game_account_id) == game_account_id)
 
-    def candidates(self, game_account_id, minimum: int) -> list:
+    def failures(self, avatar_id: str, game_account_id, chosen: dict):
+        """(raids in a row that brought nothing, until when the player is left alone). One that brings points starts it over.
+        A fight that another account lost says how strong the player is, not that this one would lose: see need()."""
+        return failures([raid for raid in self.tried.get(avatar_id) or [] if raid.game_account_id == game_account_id
+                         or raid.status == PiracyRaid.WON or raid.fought is False], chosen, self.now)
+
+    def between(self, avatar_id: str, but=None) -> tuple[int, int]:
+        """(more crew than this, less than this) for a player, 0 when not known: a raid lost says it had more than who went,
+        one won that it had less. `but`: leaves out the defeats of that account. The crew of everybody starts over with the
+        round and grows along it, so an old fight says more than it said then."""
+        def today(raid):
+            then, now = (max(1.0, (moment - self.start) / timedelta(days=1)) for moment in (raid.sent_at, self.now))
+            return round(raid.crew * min(2.0, now / then))
+        lost, won = [], None
+        for raid in self.tried.get(avatar_id) or []:
+            if raid.status == PiracyRaid.WON and raid.crew:
+                won, lost = raid, [r for r in lost if r.crew < raid.crew]     # who had as much and lost was out of luck
+            elif raid.status == PiracyRaid.LOST and raid.fought is not False:
+                lost.append(raid)
+                won = None if won and raid.crew >= won.crew else won
+        return max((today(r) for r in lost if r.game_account_id != but), default=0), today(won) if won else 0
+
+    def need(self, avatar_id: str, game_account_id) -> int:
+        """The crew that this account has to pass: the most that another one lost with."""
+        return self.between(avatar_id, but=game_account_id)[0]
+
+    def crew_of(self, avatar_id: str) -> int:
+        """The least crew that the lists give away: the bonus of who holds points, and what was converted. A raid takes
+        every point, so whoever fell and still kept half of them converted the rest."""
+        seen = self.players.get(avatar_id) or []
+        spent = sum(a.score - b.score for a, b in zip(seen, seen[1:]) if a.score * 0.5 <= b.score < a.score * FELL)
+        return (BONUS_CREW if seen and seen[-1].score >= BONUS_POINTS else 0) + spent // FACTOR
+
+    def guess(self, avatar_id: str) -> dict:
+        """For the page: the crew the player should have, from the fights and from the lists."""
+        more, less = self.between(avatar_id)
+        more = max(more, self.crew_of(avatar_id))
+        return {"more": more, "less": less if less > more else 0}
+
+    def worth(self, avatar_id: str, game_account_id, chosen: dict) -> bool:
+        if self.failures(avatar_id, game_account_id, chosen)[1]:
+            return False
+        if self.crew is None:
+            return True
+        need, (_more, less) = self.need(avatar_id, game_account_id), self.between(avatar_id)
+        return (not need or self.crew > need) and (bool(less and self.crew >= less) or self.crew >= self.crew_of(avatar_id))
+
+    def candidates(self, game_account_id, chosen: dict) -> list:
         """The lines of the last list that this account may go for, whatever the distance."""
-        return [r for r in self.listed if self.trend(r) != "fell" and self.allowed(r, game_account_id, minimum)]
+        return [r for r in self.listed if self.trend(r) != "fell" and self.allowed(r, game_account_id, chosen["hunt_min_points"])
+                and self.worth(r.avatar_id, game_account_id, chosen)]
 
     def in_time(self, row, lands, chosen: dict) -> bool:
         """A player seen once only right after the list comes out; one that has been gathering, for longer."""
         # on the last day of the round the game renews the list every half hour: what counts is the reading
         since = row.read_at if self.last_day and row.list_at == self.list_at else row.list_at
         return lands - since <= timedelta(hours=chosen["hunt_steady_hours" if self.trend(row) == "steady" else "hunt_new_hours"])
+
+
+def fought(raid, seen: list) -> bool | None:
+    """Of a raid that came back empty: True when the player still had the points in the next list (it was stronger), False
+    when it had already spent them, None while no list tells."""
+    after = next((r for r in seen if r.list_at > raid.sent_at), None)
+    return None if raid.status != PiracyRaid.LOST or after is None or not raid.points else after.score >= raid.points * FELL
+
+
+def failures(raids: list, chosen: dict, now):
+    count, until = 0, None
+    for raid in raids:
+        if until and raid.sent_at >= until:
+            count, until = 0, None
+        if raid.status == PiracyRaid.WON:
+            count, until = 0, None
+            continue
+        count += 1
+        if count >= chosen["hunt_tries"]:
+            until = raid.sent_at + timedelta(days=chosen["hunt_rest_days"])
+    return (0, None) if until and until <= now else (count, until)
 
 
 def _newest_map(organization, server_id: str):
@@ -233,19 +315,21 @@ def one_way(distance: float) -> timedelta:
 
 def pick_raid(field: Field, game_account, chosen: dict, bases: list[dict]) -> dict | None:
     """The raid that brings the most for each hour of the ship. bases: {"city", "level", "x", "y", "colony"}."""
-    rows, found = field.candidates(game_account.pk, chosen["hunt_min_points"]), []
+    rows, found = field.candidates(game_account.pk, chosen), []
     for base in bases:
         colony, lost = base["colony"], None
         if colony is not None:
             # founded for someone: out of the list is not a fall (it may have gone up) — the raid goes anyway
             seen = field.players.get(colony.avatar_id) or []
-            if seen and seen[-1].list_at < field.list_at and field.allowed(seen[-1], game_account.pk, 0):
+            if seen and seen[-1].list_at < field.list_at and field.allowed(seen[-1], game_account.pk, 0) \
+                    and field.worth(colony.avatar_id, game_account.pk, chosen):
                 lost = seen[-1]
         for row in rows + ([lost] if lost else []):
             distance = math.dist(field.spot(row), (base["x"], base["y"]))
             lands = field.now + one_way(distance)
+            back = lands + one_way(distance)                         # what it takes only counts when the ship is back
             its_own = colony is not None and row.avatar_id == colony.avatar_id
-            if distance > base["level"] or lands >= field.ends or not (its_own or field.in_time(row, lands, chosen)):
+            if distance > base["level"] or back >= field.ends or not (its_own or field.in_time(row, lands, chosen)):
                 continue
             worth = row.score / ((2 * one_way(distance).total_seconds() + 600) / 3600)
             reason = "saiu de vista, colônia já perto" if row is lost else "marcado por você" if field.picked(row) else \
@@ -262,15 +346,16 @@ def pick_colony(field: Field, game_account, chosen: dict, home: tuple[int, int],
     targets around, then the ones nearest to home."""
     from apps.worldintel.models import WorldDumpCity, WorldDumpIsland
 
-    if field.dump is None or not field.ends or field.ends - field.now < FOUND_BEFORE_END:
+    if field.dump is None or not field.ends or field.ends - field.now < ONE_MORE_RAID:
         return None
     top = chosen["hunt_fortress_level"]
     rows = []
-    for row in field.candidates(game_account.pk, chosen["hunt_min_points"]):
+    for row in field.candidates(game_account.pk, chosen):
         spot = field.spot(row)
         away = math.dist(spot, home)
         hours = away * SHIP_MINUTES / 60
-        if row.avatar_id in field.held or hours > chosen["hunt_travel_hours"] or (chosen["hunt_direct"] and away <= home_level):
+        late = field.now + timedelta(hours=hours) + ONE_MORE_RAID > field.ends
+        if row.avatar_id in field.held or late or hours > chosen["hunt_travel_hours"] or (chosen["hunt_direct"] and away <= home_level):
             continue
         # until the colony is ready a player seen once may well have converted
         rows.append((field.picked(row), row.score * (1 if field.trend(row) == "steady" else 0.5) / (6 + hours), row, spot))
@@ -318,9 +403,19 @@ def _place(colony) -> dict:
             "known_towns": colony.known_towns, "player_name": colony.player_name}
 
 
-def settle(game_account, points: int, ship_left: int, now, converting: int = 0) -> PiracyRaid | None:
+def loot_left(game_account, crew_total: int) -> int:
+    """Points of what the raids brought that are still to become crew: crew_total is all the crew the job has made."""
+    raid = PiracyRaid._base_manager.filter(game_account=game_account, status=PiracyRaid.WON).order_by("-sent_at").first()
+    # the count of the job starts over with the round: nothing of the last one is left then
+    if raid is None or not raid.to_convert or crew_total < raid.crew_total:
+        return 0
+    return max(0, raid.to_convert - (crew_total - raid.crew_total) * FACTOR)
+
+
+def settle(game_account, points: int, ship_left: int, now, converting: int = 0, percent: int = 0, crew_total: int = 0,
+           chosen: dict | None = None) -> PiracyRaid | None:
     """The raid still away (None when there is none); one that came back is closed with what it brought (the points of a
-    conversion leave only when it ends)."""
+    conversion leave only when it ends) and how much of it becomes crew."""
     away = None
     for raid in PiracyRaid._base_manager.filter(game_account=game_account, status=PiracyRaid.SENT):
         if ship_left > 0 and (raid.back_at is None or raid.back_at > now - timedelta(minutes=5)):
@@ -329,8 +424,36 @@ def settle(game_account, points: int, ship_left: int, now, converting: int = 0) 
         raid.points_after = points
         raid.gained = points - raid.points_before + raid.converting - converting
         raid.status = PiracyRaid.WON if raid.gained >= LEAST else PiracyRaid.LOST
-        raid.save(update_fields=["points_after", "gained", "status", "updated_at"])
+        if raid.status == PiracyRaid.WON:
+            raid.to_convert = loot_left(game_account, crew_total) + raid.gained * percent // 100 // FACTOR * FACTOR
+            raid.crew_total = crew_total
+        raid.save(update_fields=["points_after", "gained", "status", "to_convert", "crew_total", "updated_at"])
+        _tell_back(raid, chosen or options({}), now)
     return away
+
+
+def _notify(game_account, title: str, body: str) -> None:
+    """To the bell and the Telegram of the organization, once what was recorded is safe."""
+    from apps.telegram.services.notifications import notify
+
+    def send():
+        try:
+            notify("piracy_cycle", game_account=game_account, account=game_account.account, title=title, body=body)
+        except Exception:  # noqa: BLE001 — a notice never stops the cycle
+            logger.warning("Piracy cycle notice failed", exc_info=True)
+    transaction.on_commit(send)
+
+
+def _tell_back(raid, chosen: dict, now) -> None:
+    if raid.status == PiracyRaid.WON:
+        number = f"{raid.gained:,}".replace(",", ".")
+        _notify(raid.game_account, f"Roubo de {raid.player_name}: +{number} pontos", "")
+        return
+    account = raid.game_account
+    field = Field(account.account.organization, account.server_id, now, looking=True)
+    count, until = field.failures(raid.avatar_id, account.pk, chosen)
+    _notify(raid.game_account, f"Roubo de {raid.player_name} voltou vazio",
+            f"Fica de fora até {timezone.localtime(until):%d/%m %H:%M}" if until else f"{count} de {chosen['hunt_tries']} sem resultado")
 
 
 def colony_orders(colonies, away, over: bool, now) -> list[dict]:
@@ -360,10 +483,13 @@ def step(game_account, job, state: dict, now=None) -> dict:
 
     now = now or timezone.now()
     organization = game_account.account.organization
-    chosen = options(job_inputs(job))
+    inputs = job_inputs(job)
+    chosen, crew_total, final = options(inputs), _number(inputs.get("total_crew_converted")), bool(state.get("final_phase"))
     points, crew, converting = _number(state.get("points")), _number(state.get("crew")), _number(state.get("converting"))
     out = {"place": None, "hunt": chosen["hunt_enabled"], "orders": [], "raid": None, "convert": 0, "weak": False, "free_at": 0, "wake_at": 0}
-    away = settle(game_account, points, _number(state.get("ship_left")), now, converting)
+    # in the final phase what becomes crew is the share chosen for it
+    away = settle(game_account, points, _number(state.get("ship_left")), now, converting,
+                  chosen["hunt_convert"] if chosen["hunt_enabled"] and not final else 0, crew_total, chosen)
     colonies = list(PiracyColony._base_manager.filter(game_account=game_account, status__in=PiracyColony.OPEN).order_by("created_at"))
     if not (chosen["place_control"] or chosen["hunt_enabled"] or colonies):
         return out
@@ -371,12 +497,15 @@ def step(game_account, job, state: dict, now=None) -> dict:
     Organization._base_manager.select_for_update().filter(pk=organization.pk).values_list("pk", flat=True).first()
     field = Field(organization, game_account.server_id, now)
     kept = points - converting                                       # the converted ones only leave when it ends
-    final = bool(state.get("final_phase"))
     if chosen["place_control"] and not final:
         goal = goals(jobs_of(organization, game_account.server_id), field.listed).get(game_account.pk) or chosen["place_goal"] or GOALS[-1]
         want = wanted(field.steps, goal, field.list_at, field.ends) if field.list_at else None
-        doing, out["convert"] = place_step(kept, want)
+        doing, surplus = place_step(kept, want)
+        # N-442: what the raids brought and was not to be converted stays, also above the place
+        out["convert"] = max(0, surplus - _saved(game_account, chosen, field.ends)) if chosen["hunt_enabled"] and surplus else surplus
         out["place"] = {"goal": goal, "want": want, "state": doing}
+    if chosen["hunt_enabled"] and not final:
+        out["convert"] = max(out["convert"], min(loot_left(game_account, crew_total), kept) // FACTOR * FACTOR)
     out["orders"] = colony_orders(colonies, away, field.ends is None, now)
     if chosen["hunt_enabled"] and field.list_at:
         _hunt(out, game_account, chosen, state, field, colonies, away, final, kept, crew)
@@ -391,8 +520,16 @@ def step(game_account, job, state: dict, now=None) -> dict:
     return out
 
 
+def _saved(game_account, chosen: dict, ends) -> int:
+    """What the raids of the round brought and the settings say to keep as points."""
+    if chosen["hunt_convert"] >= 100 or not ends:
+        return 0
+    brought = PiracyRaid._base_manager.filter(game_account=game_account, status=PiracyRaid.WON, sent_at__gte=_round_start(ends))
+    return sum(brought.values_list("gained", flat=True)) * (100 - chosen["hunt_convert"]) // 100
+
+
 def _hunt(out: dict, game_account, chosen: dict, state: dict, field: Field, colonies, away, final: bool, kept: int, crew: int) -> None:
-    now = field.now
+    now, field.crew = field.now, crew
     towns = _towns(game_account)
     home = next((c for c in towns if str(c.get("id") or "") == str(state.get("city_id") or "") and c.get("x") and c.get("y")), None)
     level = _number(state.get("fortress_level"))
@@ -429,9 +566,13 @@ def _hunt(out: dict, game_account, chosen: dict, state: dict, field: Field, colo
     out["free_at"] = min((int(m.timestamp()) for m in moments if m > now), default=0)
     live = [c for c in colonies if c.status in PiracyColony.OPEN]
     slots = chosen["hunt_colonies"] if chosen["hunt_colonies"] < ALL_SLOTS else 99
-    if final or not home or len(live) >= slots or crew + can < chosen["hunt_crew"]:
+    # in the final phase nothing is converted: the crew there is has to be enough
+    if not home or len(live) >= slots or crew + (0 if final else can) < chosen["hunt_crew"]:
         return
     from .services import town_room
+    # one just abandoned frees its slot at once, also before the towns of the account are read again
+    gone = set(PiracyColony._base_manager.filter(game_account=game_account, status=PiracyColony.DONE).exclude(town_id="").values_list("town_id", flat=True))
+    towns = [c for c in towns if str(c.get("id")) not in gone]
     here = {str(c.get("id")) for c in towns}
     room = (town_room(towns) or 0) - sum(1 for c in live if not c.town_id or c.town_id not in here)
     failed = PiracyColony._base_manager.filter(game_account=game_account, status=PiracyColony.FAILED, closed_at__gt=now - FOUND_AGAIN).exists()
@@ -440,7 +581,7 @@ def _hunt(out: dict, game_account, chosen: dict, state: dict, field: Field, colo
         row = found["row"]
         out["orders"].append({"do": "found", "avatar_id": row.avatar_id, "player_name": row.player_name, "points": row.score,
                               "target_city_id": row.city_id, "target_island_id": row.island_id, "spots": found["spots"],
-                              "travel_hours": chosen["hunt_travel_hours"], "before": int((field.ends - timedelta(hours=6)).timestamp())})
+                              "travel_hours": chosen["hunt_travel_hours"], "before": int((field.ends - ONE_MORE_RAID).timestamp())})
 
 
 # ── what the agent did ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -496,6 +637,7 @@ def report(game_account, data: dict, now=None) -> dict:
         if not town or town in colony.known_towns:
             return {"ok": False, "error": "that town is not new"}
         colony.town_id, colony.status, colony.next_at, colony.moved_at = town, PiracyColony.BUILDING, None, now
+        _notify(game_account, f"Colônia fundada perto de {colony.player_name}", f"[{colony.x}:{colony.y}]")
     elif what == "fortress":
         level, wait = _number(data.get("level")), _when(data.get("seconds"), now)
         if level > colony.level or wait:
@@ -509,6 +651,7 @@ def report(game_account, data: dict, now=None) -> dict:
             colony.status, colony.message = PiracyColony.LEAVING, ("a fortaleza não subiu: " + message)[:255]
     elif what in ("gone", "failed"):
         _close(colony, PiracyColony.DONE if what == "gone" else PiracyColony.FAILED, message or colony.message, now)
+        _notify(game_account, f"Colônia de {colony.player_name} " + ("abandonada" if what == "gone" else "falhou"), colony.message)
         return {"ok": True, "status": colony.status}
     else:
         return {"ok": False, "error": "unknown"}
@@ -541,7 +684,12 @@ def _log(accounts, now, dump=None, since=None) -> dict:
     for colony in colonies:
         moment = colony.arrives_at if colony.status == PiracyColony.SAILING else colony.next_at
         colony.left = max(0, int((moment - now).total_seconds())) if moment else 0
+    seen: dict[str, list] = {}
+    for row in PiracyRank._base_manager.filter(organization=accounts[0].account.organization, server_id=accounts[0].server_id, list_at__gt=min(r.sent_at for r in raids),
+                                               avatar_id__in={r.avatar_id for r in raids if r.status == PiracyRaid.LOST}).order_by("list_at") if raids else []:
+        seen.setdefault(row.avatar_id, []).append(row)
     for raid in raids:
+        raid.fought = fought(raid, seen.get(raid.avatar_id) or [])
         raid.left = max(0, int((raid.back_at - now).total_seconds())) if raid.status == PiracyRaid.SENT and raid.back_at else 0
     back = [r for r in raids if r.status in (PiracyRaid.WON, PiracyRaid.LOST)]
     return {"colonies": colonies, "raids": raids[:LOG_SIZE], "more": raids[LOG_SIZE:], "count": len(raids),
@@ -562,6 +710,56 @@ def _place_view(goal: int | None, steps: dict, list_at, ends, points: int) -> di
             "pct": min(100, round(100 * points / want)) if want else 0, "from": max(1, goal - WINDOW_UP), "to": goal + WINDOW_DOWN}
 
 
+def resting(game_account, chosen: dict, crew: int, now) -> list[dict]:
+    """The players that did not give in to this account: how many raids in a row brought nothing and until when they are
+    left alone, or the crew that it still lacks."""
+    field, out = Field(game_account.account.organization, game_account.server_id, now, looking=True), []
+    for avatar_id, raids in field.tried.items():
+        (count, until), need = field.failures(avatar_id, game_account.pk, chosen), field.need(avatar_id, game_account.pk)
+        need = need if crew <= need else 0
+        if count or need:
+            out.append({"name": raids[-1].player_name, "count": count, "tries": chosen["hunt_tries"], "until": until, "need": need})
+    return sorted(out, key=lambda i: (i["until"] is None, not i["need"], -i["count"], i["name"].casefold()))
+
+
+def upcoming(game_account, inputs: dict, now) -> dict:
+    """What the cycle does next for this account, and what it is waiting for: the very decision of the job, for the page."""
+    field = Field(game_account.account.organization, game_account.server_id, now, looking=True)
+    if not field.list_at:
+        return {"why": "esperando a primeira lista da rodada"}
+    chosen, crew, points = options(inputs), _number(inputs.get("last_complete_crew_points")), _number(inputs.get("last_capture_points"))
+    colonies = list(PiracyColony._base_manager.filter(game_account=game_account, status__in=PiracyColony.OPEN).order_by("created_at"))
+    away = PiracyRaid._base_manager.filter(game_account=game_account, status=PiracyRaid.SENT, back_at__gt=now).first()
+    until = _number(inputs.get("last_state_updated_at")) + _number(inputs.get("last_time_remaining"))
+    free = max(now, datetime.fromtimestamp(until, now.tzinfo)) if until else now
+    free = max(free, away.back_at) if away else free
+    state = {"city_id": inputs.get("city_id"), "fortress_level": inputs.get("last_fortress_level")}
+
+    def decided(moment):
+        field.now = moment
+        out = {"orders": [], "raid": None, "convert": 0, "free_at": 0}
+        _hunt(out, game_account, chosen, state, field, colonies, None, bool(inputs.get("piracy_final_phase_active")), points, crew)
+        return out
+
+    raid = decided(free)["raid"] if free < field.ends else None
+    out = decided(now)
+    found = next((o for o in out["orders"] if o["do"] == "found"), None)
+    if raid:
+        raid = {**raid, "at": free, "waits": free > now, "crew": field.guess(raid["avatar_id"]), "mine": crew}
+    if found:
+        home = next((c for c in _towns(game_account) if str(c.get("id") or "") == str(inputs.get("city_id") or "")), {})
+        spot = found["spots"][0]
+        distance = math.dist((spot["x"], spot["y"]), (_number(home.get("x")), _number(home.get("y"))))
+        found = {**found, "at": free, "waits": free > now, "distance": round(distance), "hours": round(distance * SHIP_MINUTES / 60, 1)}
+    why = ""
+    if not raid and not found and not colonies and not away:
+        targets = len(field.candidates(game_account.pk, chosen))
+        why = (f"faltam {chosen['hunt_crew'] - crew} de tripulação" if crew < chosen["hunt_crew"] else
+               "ninguém da lista serve de alvo" if not targets else
+               f"{targets} na lista, nenhum ao alcance a tempo" + (" nem vaga para colônia" if chosen["hunt_colonies"] else ""))
+    return {"raid": raid, "found": found, "why": why}
+
+
 def account_view(game_account, inputs: dict, now=None) -> dict:
     """For the page of the piracy job: its settings, the place it keeps, its colonies and its raids of the round."""
     now = now or timezone.now()
@@ -575,7 +773,10 @@ def account_view(game_account, inputs: dict, now=None) -> dict:
         goal = goals(jobs_of(organization, server_id), listed).get(game_account.pk) or chosen["place_goal"]
         place = _place_view(goal, {r.place: r.score for r in listed}, list_at, ends, _number(inputs.get("last_capture_points")))
     log = _log([game_account], now, _newest_map(organization, server_id), _round_start(ends))
-    return {"options": chosen, "place": place, **log, "show": bool(chosen["hunt_enabled"] or log["colonies"] or log["raids"])}
+    running = jobs_of(organization, server_id).get(game_account.pk) if chosen["hunt_enabled"] else None
+    # the page may be of a job that already ended: what counts is what the one in the queue knows
+    log["resting"] = resting(game_account, chosen, _number(inputs.get("last_complete_crew_points")), now) if log["raids"] or chosen["hunt_enabled"] else []
+    return {"options": chosen, "place": place, "next": upcoming(game_account, running[1], now) if running else None, **log, "show": bool(chosen["hunt_enabled"] or log["colonies"] or log["raids"])}
 
 
 def panel(organization, server_id: str, board: dict, dump=None, now=None) -> dict:

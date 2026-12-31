@@ -21,6 +21,8 @@ KINDS = {
                    "bell": True, "email": False, "telegram": "notify_raid_alert"},
     "barbarian_farm": {"category": "jogo", "label": "Bárbaros: reforço", "icon": "bi-shield-plus",
                        "bell": True, "email": False, "telegram": "notify_barbarian_farm"},
+    "piracy_cycle": {"category": "jogo", "label": "Ciclo de pirataria", "icon": "bi-crosshair",
+                     "bell": True, "email": False, "telegram": "notify_piracy_cycle"},
     "job_failed": {"category": "jogo", "label": "Job falhou", "icon": "bi-x-octagon", "tone": "bad",
                    "bell": True, "email": False, "telegram": "notify_job_failed"},
     "raid_ended": {"category": "jogo", "label": "Roubo encerrado", "icon": "bi-flag", "tone": "warn",
@@ -91,7 +93,7 @@ DESTINATIONS = {
     "daily_summary": "/game/", "combat_report": "/combat/", "island_monitor": "/intel/islands/",
     "diplomacy_message": "/diplomacy/", "ip_crossing": "/diplomacy/ip-sharing/", "proxy_change": ("/proxy/", "/organizacao/proxies/"),
     "captcha": "/captcha/pending/", "update": "/avisos/novidades/", "billing": "/organizacao/plano/",
-    "raid_ended": "/intel/targets/", "login": "/conta/", "account_change": "/conta/", "job_failed": "/jobs/", "job_done": "/jobs/",
+    "raid_ended": "/intel/targets/", "piracy_cycle": "/pirataria/", "login": "/conta/", "account_change": "/conta/", "job_failed": "/jobs/", "job_done": "/jobs/",
 }
 
 

@@ -112,6 +112,14 @@ EVENT_TYPES = [
         "field": "notify_barbarian_farm",
     },
     {
+        "key": "piracy_cycle",
+        "label": "Ciclo de pirataria",
+        "description": "Colônia fundada ou abandonada e o que cada roubo de pontos trouxe.",
+        "category": "operational",
+        "icon": "bi-crosshair",
+        "field": "notify_piracy_cycle",
+    },
+    {
         "key": "proxy_change",
         "label": "Troca de proxy",
         "description": "Avisa quando a verificação automática troca o proxy de uma conta ou de um nó, libera um bloqueio de login causado por proxy, ou não acha proxy livre.",

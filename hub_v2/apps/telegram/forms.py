@@ -51,6 +51,7 @@ class TelegramGlobalNotificationForm(forms.ModelForm):
             "notify_island_monitor",
             "notify_cinema_available",
             "notify_combat_report",
+            "notify_piracy_cycle",
             "notify_proxy_change",
             "notify_ip_crossing",
         ]
@@ -66,6 +67,7 @@ class TelegramGlobalNotificationForm(forms.ModelForm):
             "notify_island_monitor": "Monitor de ilha",
             "notify_cinema_available": "Cineteatro disponível",
             "notify_combat_report": "Relatório de combate",
+            "notify_piracy_cycle": "Ciclo de pirataria",
             "notify_proxy_change": "Troca de proxy",
             "notify_ip_crossing": "Mesmo IP em donos diferentes",
         }
@@ -90,6 +92,7 @@ class TelegramAccountConfigForm(forms.ModelForm):
             "notify_island_monitor",
             "notify_cinema_available",
             "notify_combat_report",
+            "notify_piracy_cycle",
             "notify_proxy_change",
             "notify_ip_crossing",
         ]
@@ -113,6 +116,7 @@ class TelegramAccountConfigForm(forms.ModelForm):
             "notify_island_monitor": "Monitor de ilha",
             "notify_cinema_available": "Cineteatro disponível",
             "notify_combat_report": "Relatório de combate",
+            "notify_piracy_cycle": "Ciclo de pirataria",
             "notify_proxy_change": "Troca de proxy",
             "notify_ip_crossing": "Mesmo IP em donos diferentes",
         }
@@ -141,6 +145,7 @@ class TelegramNotificationForm(forms.ModelForm):
             "notify_island_monitor",
             "notify_cinema_available",
             "notify_combat_report",
+            "notify_piracy_cycle",
             "notify_proxy_change",
             "notify_ip_crossing",
         ]
@@ -157,6 +162,7 @@ class TelegramNotificationForm(forms.ModelForm):
             "notify_island_monitor": "Monitor de ilha",
             "notify_cinema_available": "Cineteatro disponível",
             "notify_combat_report": "Relatório de combate",
+            "notify_piracy_cycle": "Ciclo de pirataria",
             "notify_proxy_change": "Troca de proxy",
             "notify_ip_crossing": "Mesmo IP em donos diferentes",
         }
