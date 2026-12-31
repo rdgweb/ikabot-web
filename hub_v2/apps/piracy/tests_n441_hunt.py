@@ -519,6 +519,55 @@ class ColonyTests(HuntBase):
         self.assertEqual(colony.status, "ready")
         self.assertEqual([o["do"] for o in self.step()["orders"]][:1], ["abandon"])    # the job does decide it
 
+    def _polis(self, **more):
+        return PiracyColony.objects.create(**{**dict(game_account=self.ga, status=PiracyColony.READY, avatar_id="999", player_name="Outro", town_id="555",
+                                                     island_id="1", position=4, x=40, y=40, level=2, known_towns=["101"], ready_at=NOW), **more})
+
+    def test_one_without_a_target_leaves_with_the_ship_out_and_the_next_is_founded(self):
+        """N-448: Vasco's colony, with nobody left in reach, held the slot until a raid that had left from the town was back."""
+        self.list(20, self.FAR)
+        self.set(hunt_direct=False)
+        self.towns(self.ga, palace=1)
+        snap = AccountSnapshot._base_manager.get(game_account=self.ga)
+        snap.cities = [*snap.cities, {"id": 555, "name": "Polis", "x": 40, "y": 40, "buildings": []}]
+        snap.save()
+        old = self._polis()
+        self.tell("raid", sent=True, avatar_id="999", seconds=20000, legs=2, points_before=20000)      # from the town, not from there
+        self.assertEqual([(o["do"], o["town_id"]) for o in self.step(ship_left=9000)["orders"]], [("abandon", "555")])
+        self.tell("gone", colony_id=str(old.pk))
+        out = self.step(ship_left=9000)
+        self.assertEqual(([(o["do"], o["avatar_id"]) for o in out["orders"]], out["raid"]), ([("found", "700")], None))
+
+    def test_one_leaves_while_another_raids_and_the_one_that_raids_waits_for_its_ship(self):
+        self.list(20, self.FAR)
+        self.set(hunt_direct=False)
+        old = self._polis()
+        base = self._polis(avatar_id="700", player_name="Tebas", town_id="556", island_id="4495", x=10, y=10)
+        out = self.step()
+        self.assertEqual((out["raid"]["source_city_id"], [(o["do"], o["town_id"]) for o in out["orders"]]), ("556", [("abandon", "555")]))
+        self.tell("gone", colony_id=str(old.pk))
+        self.tell("raid", sent=True, seconds=1200, legs=2, points_before=20000, **out["raid"])
+        won = NOW + timedelta(minutes=11)
+        self.assertEqual(self.step(won, ship_left=600, points=49000)["orders"], [])
+        self.assertEqual((PiracyRaid.objects.get().status, PiracyColony.objects.get(pk=base.pk).status), ("won", "ready"))
+        self.assertEqual([(o["do"], o["town_id"]) for o in self.step(NOW + timedelta(minutes=21), points=49000)["orders"]], [("abandon", "556")])
+
+    def test_nothing_leaves_with_a_movement_of_that_town(self):
+        self.list(20, self.FAR)
+        self.set(hunt_direct=False)
+        self._polis()
+        comes = NOW + timedelta(minutes=30)
+        def moves(at, **sides):
+            AccountSnapshot._base_manager.filter(game_account=self.ga).update(movements={"movement_details": [
+                {"is_own": True, "mission": "transport", "event_time": at.timestamp(), "origin": {"cityId": 101}, "target": {"cityId": 102}, **sides}]})
+        for side in ("origin", "target"):
+            moves(comes, **{side: {"name": "Polis", "cityId": 555}})
+            out = self.step()
+            self.assertEqual(([o["do"] for o in out["orders"] if o["do"] == "abandon"], out["wake_at"]), ([], int(comes.timestamp()) + 60))
+        self.assertIn("abandon", [o["do"] for o in self.step(comes + timedelta(minutes=2))["orders"]])
+        moves(comes, target={"name": "Polis", "cityId": 777})                      # the other Polis
+        self.assertIn("abandon", [o["do"] for o in self.step()["orders"]])
+
     def test_the_ships_are_kept_until_the_colony_leaves(self):
         from apps.jobs.models import JobLog
         from apps.jobs.services.raid_ships import held_ships, recheck_waiting_colony

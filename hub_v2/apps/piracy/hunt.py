@@ -316,8 +316,9 @@ def one_way(distance: float) -> timedelta:
     return timedelta(minutes=max(SAME_ISLAND_MINUTES, ISLAND_MINUTES * distance))
 
 
-def pick_raid(field: Field, game_account, chosen: dict, bases: list[dict]) -> dict | None:
-    """The raid that brings the most for each hour of the ship. bases: {"city", "level", "x", "y", "colony"}."""
+def raids_from(field: Field, game_account, chosen: dict, bases: list[dict], at=None) -> list[dict]:
+    """The raids that can leave from the bases at a moment (now), the one that brings the most for each hour of the ship
+    first. bases: {"city", "level", "x", "y", "colony"}."""
     rows, found = field.candidates(game_account.pk, chosen), []
     for base in bases:
         colony, lost = base["colony"], None
@@ -329,7 +330,7 @@ def pick_raid(field: Field, game_account, chosen: dict, bases: list[dict]) -> di
                 lost = seen[-1]
         for row in rows + ([lost] if lost else []):
             distance = math.dist(field.spot(row), (base["x"], base["y"]))
-            lands = field.now + one_way(distance)
+            lands = (at or field.now) + one_way(distance)
             back = lands + one_way(distance)                         # what it takes only counts when the ship is back
             its_own = colony is not None and row.avatar_id == colony.avatar_id
             if distance > base["level"] or back >= field.ends or not (its_own or field.in_time(row, lands, chosen)):
@@ -338,10 +339,13 @@ def pick_raid(field: Field, game_account, chosen: dict, bases: list[dict]) -> di
             reason = "saiu de vista, colônia já perto" if row is lost else "marcado por você" if field.picked(row) else \
                 "vem juntando" if field.trend(row) == "steady" else "1ª vez na lista"
             found.append(((row is not lost, field.picked(row), worth), {"row": row, "distance": round(distance, 2), "base": base, "reason": reason}))
-    for _rank, item in sorted(found, key=lambda i: i[0], reverse=True):
-        if field.aim(item["row"].avatar_id, game_account.pk):
-            return item
-    return None
+    return [item for _rank, item in sorted(found, key=lambda i: i[0], reverse=True)]
+
+
+def pick_raid(field: Field, game_account, chosen: dict, bases: list[dict]) -> dict | None:
+    """The best raid that no other account is about to send."""
+    return next((item for item in raids_from(field, game_account, chosen, bases)
+                 if field.aim(item["row"].avatar_id, game_account.pk)), None)
 
 
 def pick_colony(field: Field, game_account, chosen: dict, home: tuple[int, int], home_level: int, but=()) -> dict | None:
@@ -519,7 +523,7 @@ def step(game_account, job, state: dict, now=None) -> dict:
         out["orders"] += [_leave(c, "ciclo especial desligado") for c in colonies if c.status in (PiracyColony.BUILDING, PiracyColony.READY)
                           and (away is None or away.colony_id != c.pk)]
         out["orders"] = [o for o in out["orders"] if o["do"] != "fortress"]
-    moments = _wait(out, waiting, now) + _workers_back(out, loans, waiting, now)
+    moments = _wait(out, waiting, now) + _workers_back(out, loans, waiting, now) + _still_moving(out, game_account, now)
     if away and away.lands_at and away.lands_at > now:
         moments.append(away.lands_at + timedelta(minutes=1))         # what it brought is known then
     if away or converting:
@@ -527,6 +531,27 @@ def step(game_account, job, state: dict, now=None) -> dict:
     moments += [c.arrives_at if c.status == PiracyColony.SAILING else c.next_at for c in colonies if c.status in (PiracyColony.SAILING, PiracyColony.BUILDING)]
     out["wake_at"] = min((int(m.timestamp()) for m in moments if m and m > now), default=0)
     return out
+
+
+def _still_moving(out: dict, game_account, now) -> list:
+    """N-448: a town with something on its way to it or from it is not abandoned: its order waits for the arrival."""
+    from apps.game.models import AccountSnapshot
+
+    leaving = {o["town_id"] for o in out["orders"] if o["do"] == "abandon"}
+    if not leaving:
+        return []
+    snap = AccountSnapshot._base_manager.filter(game_account=game_account).only("movements").first()
+    until = {}
+    for move in ((snap.movements if snap else None) or {}).get("movement_details") or []:
+        if not isinstance(move, dict):
+            continue
+        ends = _number(move.get("event_time"))
+        for side in ("origin", "target"):
+            town = str((move.get(side) or {}).get("cityId") or "") if isinstance(move.get(side), dict) else ""
+            if town in leaving and ends > now.timestamp():
+                until[town] = max(until.get(town, 0), ends)
+    out["orders"] = [o for o in out["orders"] if o["do"] != "abandon" or o["town_id"] not in until]
+    return [datetime.fromtimestamp(ends, now.tzinfo) + timedelta(minutes=1) for ends in until.values()]
 
 
 def _wait(out: dict, waiting, now) -> list:
@@ -584,8 +609,10 @@ def _hunt(out: dict, game_account, chosen: dict, state: dict, field: Field, colo
         # what a raid asks for comes before the place, but never takes the points below the bonus
         out["convert"] = max(out["convert"], min(lacking, can) * FACTOR)
     ready = [c for c in colonies if c.status == PiracyColony.READY]
+    base_of = {c.pk: {"city": c.town_id, "level": c.level, "x": c.x, "y": c.y, "colony": c} for c in ready}
+    raiding = away.colony_id if away else None                       # the colony whose raid is out, or about to leave
     if not away and not _number(state.get("ship_left")):
-        bases = [{"city": c.town_id, "level": c.level, "x": c.x, "y": c.y, "colony": c} for c in ready]
+        bases = list(base_of.values())
         if chosen["hunt_direct"] and home and level:
             bases.append({"city": str(home["id"]), "level": level, "x": _number(home["x"]), "y": _number(home["y"]), "colony": None})
         found = None if lacking else pick_raid(field, game_account, chosen, bases)
@@ -595,12 +622,15 @@ def _hunt(out: dict, game_account, chosen: dict, state: dict, field: Field, colo
                            "avatar_id": row.avatar_id, "player_name": row.player_name, "points": row.score,
                            "list_at": row.list_at.isoformat(), "distance": found["distance"], "reason": found["reason"],
                            "colony_id": str(base["colony"].pk) if base["colony"] else ""}
-        elif not final or not lacking:
-            for colony in ready:
-                late = now >= (colony.ready_at or now) + COLONY_WAIT
-                # nobody left there for it: the slot goes to the next one
-                if (late or not lacking) and not field.looking:      # a page only shows: nothing is decided by opening it
-                    out["orders"].append(_leave(colony, "ninguém mais por perto" if not late else "esperou uma lista e não teve alvo"))
+            raiding = base["colony"].pk if base["colony"] else None
+    # N-448: with nobody left there for it the slot goes to the next one, also while the ship is out for another town
+    free = now + timedelta(seconds=_number(state.get("ship_left")))
+    for colony in list(ready):
+        late = now >= (colony.ready_at or now) + COLONY_WAIT
+        useless = late and not final if lacking else not raids_from(field, game_account, chosen, [base_of[colony.pk]], at=free)
+        if colony.pk != raiding and useless and not field.looking:   # a page only shows: nothing is decided by opening it
+            out["orders"].append(_leave(colony, "esperou uma lista e não teve alvo" if late else "ninguém mais por perto"))
+            ready.remove(colony)
     coming = field.list_at + timedelta(days=1) + LIST_READY
     # a raid counts as a mission: the town has none out when one is about to leave, from there or from a colony
     moments = [c.arrives_at + FORTRESS_TIME for c in colonies if c.status == PiracyColony.SAILING and c.arrives_at]
