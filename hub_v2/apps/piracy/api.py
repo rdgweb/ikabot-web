@@ -8,7 +8,7 @@ from apps.accounts.models import GameAccount
 from core.auth.backends import AgentTokenAuthentication
 from core.auth.permissions import IsAgent
 
-from . import hunt, services
+from . import hunt, leaving, services
 from .models import PiracyRoute
 
 
@@ -66,12 +66,14 @@ class StepView(APIView):
         try:
             ga = (GameAccount._base_manager.select_related("account__organization")
                   .filter(pk=request.data.get("game_account_id") or None, account__node_id=request.agent_node_id).first())
-            job = Job._base_manager.filter(pk=request.data.get("job_id") or None, game_account=ga, action_code=17).first() if ga else None
+            job = Job._base_manager.filter(pk=request.data.get("job_id") or None, game_account=ga, action_code__in=(17, 821)).first() if ga else None
         except (ValidationError, ValueError):
             ga = job = None
         if ga is None or job is None or ga.account.organization is None:
             return Response({"error": "account or job not found"}, status=404)
         told, state = request.data.get("report"), request.data.get("state")
+        if job.action_code == 821:                                   # N-450: "Abandonar Colônia" only tells which town is gone
+            return Response(leaving.town_gone(ga, told if isinstance(told, dict) else {}))
         if isinstance(told, dict):
             return Response(hunt.report(ga, told))
-        return Response(hunt.step(ga, job, state if isinstance(state, dict) else {}))
+        return Response(leaving.hand_over(ga, hunt.step(ga, job, state if isinstance(state, dict) else {})))

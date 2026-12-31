@@ -990,6 +990,8 @@ class CaptchaChallengeCreateView(APIView):
         image_b64 = str(request.data.get("image_b64") or "").strip()
         game_account_id = str(request.data.get("game_account_id") or "").strip()
         extra_data = request.data.get("extra_data") or {}
+        # N-450: the game refused the letters of an abandonment: now a person is asked, with more time
+        ask_person = isinstance(extra_data, dict) and extra_data.get("ask") == "person"
 
         if not image_b64:
             return Response({"error": "image_b64 obrigatorio."}, status=status.HTTP_400_BAD_REQUEST)
@@ -1013,15 +1015,17 @@ class CaptchaChallengeCreateView(APIView):
         solution = ""
         auto_failed = False
         try:
-            endpoint = f"/v1/decaptcha/{captcha_type}"
-            files = {"image": ("captcha.png", img_bytes, "image/png")}
-            resp = http_requests.post(
-                f"{settings.IKABOTAPI_URL}{endpoint}",
-                files=files,
-                timeout=_IKABOTAPI_TIMEOUT,
-            )
-            resp.raise_for_status()
-            result = resp.json()
+            result = None
+            if not ask_person:
+                endpoint = f"/v1/decaptcha/{captcha_type}"
+                files = {"image": ("captcha.png", img_bytes, "image/png")}
+                resp = http_requests.post(
+                    f"{settings.IKABOTAPI_URL}{endpoint}",
+                    files=files,
+                    timeout=_IKABOTAPI_TIMEOUT,
+                )
+                resp.raise_for_status()
+                result = resp.json()
             if isinstance(result, str):
                 solution = result.strip().upper()
             elif isinstance(result, dict):
@@ -1062,7 +1066,7 @@ class CaptchaChallengeCreateView(APIView):
             except GameAccount.DoesNotExist:
                 logger.warning("CaptchaChallenge: GameAccount %s nao encontrado", game_account_id)
 
-        expires_at = timezone.now() + timedelta(seconds=captcha_cfg.timeout_sec)
+        expires_at = timezone.now() + timedelta(seconds=max(captcha_cfg.timeout_sec, 300) if ask_person else captcha_cfg.timeout_sec)
         challenge = CaptchaChallenge.objects.create(
             node=request._request.agent_node,
             captcha_type=challenge_type,
@@ -1094,6 +1098,14 @@ class CaptchaChallengeCreateView(APIView):
                     f"Conta: <b>{ga_label}</b>\n\n"
                     f"Clique no botão abaixo e digite o texto da imagem."
                 )
+                if challenge_type == "abandon":
+                    from apps.piracy.leaving import place_of
+
+                    caption = (
+                        f"🏴‍☠️ <b>Abandonar colônia {place_of(game_account, extra_data)}</b>\n"
+                        f"Conta: <b>{ga_label}</b>\n\n"
+                        f"Toque no botão e digite as letras da imagem, em até {max(1, int((expires_at - timezone.now()).total_seconds() + 30) // 60)} min."
+                    )
                 result = send_photo(
                     chat_id,
                     img_bytes,
@@ -1132,13 +1144,14 @@ class CaptchaChallengeResultView(APIView):
         if challenge is None:
             return Response({"error": "Desafio nao encontrado."}, status=status.HTTP_404_NOT_FOUND)
         accepted = str(request.data.get("accepted")).lower() in ("1", "true", "yes")
+        challenge.extra_data = {**(challenge.extra_data or {}), "accepted": accepted}      # N-450: the game's word, for the history
         if accepted:
             challenge.status = "solved"
             challenge.error = ""
         else:
             challenge.status = "failed"
             challenge.error = "Resposta recusada pelo jogo"
-        challenge.save(update_fields=["status", "error"])
+        challenge.save(update_fields=["status", "error", "extra_data"])
         return Response({"ok": True, "status": challenge.status})
 
 

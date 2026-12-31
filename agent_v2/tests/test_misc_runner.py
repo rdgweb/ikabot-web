@@ -297,5 +297,75 @@ class AbandonColonyRunnerTests(unittest.TestCase):
         self.assertEqual(result.data["status"], "abandoned")
 
 
+
+class CaptchaRefused(Exception):
+    pass
+
+
+class CaptchaUnanswered(Exception):
+    pass
+
+
+class AbandonAskTests(unittest.TestCase):
+    """N-450: letters refused by the game are asked of a person; a colony of the cycle is checked and told."""
+
+    CYCLE = {"city_id": "555", "piracy_colony": "c1", "island_id": "4495", "position": 4, "known_towns": ["101"]}
+
+    def run_it(self, answers, inputs=None, towns=("101", "555"), spot="555"):
+        self.asked, self.told, self.logs = [], [], []
+        client, answers = _ClientStub(), list(answers)
+
+        def abandon(city_id, *, game_account_id="", captcha_timeout_sec=120, ask_person=False):
+            self.asked.append((ask_person, captcha_timeout_sec))
+            answer = answers.pop(0)
+            if answer:
+                raise answer("x")
+            return {"ok": True, "captcha_solution": "AB12"}
+        client.abandon_colony = abandon
+        client.fetch_island_by_id = lambda island: {"cities": [{"position": 4, "id": spot}]}
+        runner = AbandonColonyRunner()
+        runner.resolve_credentials = lambda *_a, **_k: {"server": "s78-br"}
+        runner.log = lambda jid, level, text: self.logs.append((level, text))
+        runner.save_game_client = lambda *_a, **_k: None
+        runner.get_or_login_game_client = lambda *_a, **_k: client
+        runner.is_network_error = lambda exc: False
+        runner.hub = types.SimpleNamespace(piracy_report=lambda ga, job, data: self.told.append(data) or {"ok": True})
+        original = MISC_MODULE.fetch_owned_cities
+        MISC_MODULE.fetch_owned_cities = lambda _client: [{"id": t, "name": "Polis"} for t in towns]
+        try:
+            return runner.execute({"job_id": "j", "account_id": "a", "game_account_id": "g", "inputs": inputs or {"city_id": "555"}})
+        finally:
+            MISC_MODULE.fetch_owned_cities = original
+
+    def test_a_refusal_goes_to_the_person_with_more_time(self):
+        result = self.run_it([CaptchaRefused, CaptchaRefused, None])
+        self.assertEqual(self.asked, [(False, 120), (True, 300), (True, 300)])
+        self.assertEqual(result.data["status"], "abandon_requested")
+
+    def test_a_person_sees_three_images_at_most(self):
+        result = self.run_it([CaptchaRefused] * 9)
+        self.assertEqual([a[0] for a in self.asked], [False, True, True, True])
+        self.assertEqual((result.success, result.data["error"]), (False, "captcha_not_accepted"))
+
+    def test_the_cycle_asks_the_person_again_later(self):
+        result = self.run_it([CaptchaRefused, CaptchaUnanswered], self.CYCLE)
+        self.assertEqual((result.success, result.reschedule_seconds, result.reschedule_inputs["_ask_person"]), (True, 7200, True))
+        self.run_it([None], result.reschedule_inputs)
+        self.assertEqual(self.asked, [(True, 300)])
+
+    def test_only_the_colony_in_its_place_is_abandoned(self):
+        for wrong, spot in (({"known_towns": []}, "555"), ({"known_towns": ["555"]}, "555"), ({"position": 9}, "555"), ({}, "556")):
+            result = self.run_it([None], {**self.CYCLE, **wrong}, spot=spot)
+            self.assertEqual((result.success, self.asked), (False, []), wrong)
+
+    def test_the_hub_is_told_when_the_town_is_gone(self):
+        self.run_it([], {"city_id": "555", "_phase": "wait_removed"}, towns=("101",))      # one asked for by hand too
+        self.assertEqual(self.told, [{"what": "gone", "town_id": "555"}])
+        result = self.run_it([], self.CYCLE, towns=("101",))                                 # gone by hand
+        self.assertEqual((result.data["status"], len(self.told), self.asked), ("abandoned", 1, []))
+        self.run_it([], self.CYCLE, towns=())                                                # nothing read: not gone
+        self.assertEqual(self.told, [])
+
+
 if __name__ == "__main__":
     unittest.main()

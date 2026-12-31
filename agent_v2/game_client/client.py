@@ -857,13 +857,15 @@ class GameClient(IslandActions):
         *,
         game_account_id: str = "",
         captcha_timeout_sec: int = 120,
+        ask_person: bool = False,
     ) -> dict:
-        """Abandon one colony after solving the in-game captcha."""
+        """Abandon one colony after the in-game captcha; ask_person: the letters come from a person."""
         from .actions.abandon_city import AbandonColonyAction
         return AbandonColonyAction(self).execute(
             city_id=city_id,
             game_account_id=game_account_id,
             captcha_timeout_sec=captcha_timeout_sec,
+            ask_person=ask_person,
         )
 
     def get_safehouse_state(self, city_id: int | str, position: int = 19) -> dict:

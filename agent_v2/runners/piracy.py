@@ -505,7 +505,7 @@ class PiracyMissionRunner(BaseRunner):
             self.log(jid, "info", f"Colônia perto de {name}: fortaleza nível {level} de {order.get('level')}"
                                   + (f", a próxima em {left // 60 + 1} min" if left else "") + (f" ({trouble})" if trouble else ""))
             return bool(self._tell(jid, game_account_id, "fortress", colony_id=colony_id, level=level, seconds=left, message=trouble).get("ok"))
-        if what == "abandon":
+        if what == "leave":
             return self._leave_colony(jid, client, game_account_id, city_id, order)
         if what == "workers":
             self._return_workers(jid, client, game_account_id, order)
@@ -689,21 +689,16 @@ class PiracyMissionRunner(BaseRunner):
         self._tell(jid, game_account_id, "workers", colony_id=str(order.get("colony_id") or ""), items=still)
 
     def _leave_colony(self, jid: str, client, game_account_id: str, city_id: str, order: dict[str, Any]) -> bool:
-        """Abandons a temporary colony: only the town in the very place it was founded, never one that was there before."""
+        """N-450: tells the hub when a temporary colony is no longer in the account; the job "Abandonar Colônia" abandons it."""
         town, known = str(order.get("town_id") or ""), {str(t) for t in order.get("known_towns") or []}
         colony_id = str(order.get("colony_id") or "")
         if not _to_int(town, 0) or not known or town in known or town == str(city_id):
-            self.log(jid, "error", f"SEGURANÇA: a cidade {town or '?'} não é uma colônia temporária; abandono bloqueado")
+            self.log(jid, "error", f"SEGURANÇA: a cidade {town or '?'} não é uma colônia temporária")
             return False
         if self._colony_gone(client, _to_int(town)):
             return bool(self._tell(jid, game_account_id, "gone", colony_id=colony_id).get("ok"))
-        if self._colony_town(client, order) != town:
-            self.log(jid, "error", f"SEGURANÇA: a cidade {town} não está no lugar da colônia temporária; abandono bloqueado")
-            return False
-        if self._abandon_temp_colony(jid, client, game_account_id, _to_int(town)) is not None:
-            return False                                        # not yet: the hub asks again
-        self.log(jid, "info", f"Colônia temporária {town} abandonada")
-        return bool(self._tell(jid, game_account_id, "gone", colony_id=colony_id).get("ok"))
+        self.log(jid, "info", f"Colônia perto de {order.get('player_name') or '?'}: o abandono está no job Abandonar Colônia")
+        return False
 
     @staticmethod
     def _target_now(client, target: dict[str, Any]) -> tuple[dict[str, Any], str]:
@@ -821,30 +816,6 @@ class PiracyMissionRunner(BaseRunner):
         except Exception:
             return False
         return bool(owned) and not any(_to_int(item.get("id")) == city_id for item in owned)
-
-    def _abandon_temp_colony(self, jid: str, client, game_account_id: str, city_id: int) -> RunnerResult | None:
-        if city_id <= 0:
-            self.log(jid, "error", f"SEGURANCA: tentativa de abandonar city_id invalido ({city_id}) bloqueada")
-            return RunnerResult(success=False, data={"error": "abandon_invalid_city_id", "city_id": city_id})
-        try:
-            client.abandon_colony(city_id, game_account_id=game_account_id)
-        except Exception as exc:
-            self.log(jid, "warn", f"Abandono da colonia falhou por enquanto: {exc}")
-            return RunnerResult(
-                success=True,
-                reschedule_seconds=FORTRESS_RECHECK,
-                data={"status": "abandon_retry", "city_id": city_id},
-            )
-
-        remaining = fetch_owned_cities(client)
-        if any(_to_int(item.get("id")) == city_id for item in remaining):
-            self.log(jid, "info", "Pedido de abandono enviado; cidade ainda visivel, aguardando confirmacao")
-            return RunnerResult(
-                success=True,
-                reschedule_seconds=FORTRESS_RECHECK,
-                data={"status": "abandon_pending", "city_id": city_id},
-            )
-        return None
 
     def execute(self, job: dict[str, Any]) -> RunnerResult:
         jid = job["job_id"]

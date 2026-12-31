@@ -144,11 +144,26 @@
       <i class="bi bi-clock-history"></i> Histórico Recente
     </h2>
   {% if history %}
+    <style>
+      @media (max-width: 760px) {
+        .cap-hist img { max-width: 100% !important; height: auto !important; max-height: 44px; }
+        .cap-hist thead { display: none; } .cap-hist, .cap-hist tbody { display: block; }
+        .cap-hist tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--ik-line); }
+        .cap-hist td { padding: 0; border: 0; } .cap-hist td:nth-child(n+4) { justify-self: end; } .cap-hist td:nth-child(8), .cap-hist td:nth-child(6) { display: none; }
+        .cap-hist td:nth-child(2) { grid-area: 1 / 1 / 3 / 2; } .cap-hist td:nth-child(3) { grid-area: 3 / 1; padding-left: 4px; }
+        .cap-hist td:nth-child(7) { grid-area: 1 / 2; } .cap-hist td:nth-child(5) { grid-area: 2 / 2; } .cap-hist td:nth-child(4) { grid-area: 3 / 2; }
+        .cap-hist td:nth-child(1) { grid-area: 4 / 1; }
+        .cap-hist tr.plain td:nth-child(1) { grid-area: 1 / 1; } .cap-hist tr.plain td:nth-child(2), .cap-hist tr.plain td:nth-child(3) { display: none; }
+        .cap-hist tr.plain td:nth-child(4) { grid-area: 2 / 1; justify-self: start; }
+      }
+    </style>
     <div class="overflow-x-auto">
-      <table class="data-table">
+      <table class="data-table cap-hist">
         <thead>
           <tr>
             <th>Data</th>
+            <th>Imagem</th>
+            <th>Enviado</th>
             <th>Tipo</th>
             <th>Conta</th>
             <th>Método</th>
@@ -158,8 +173,11 @@
         </thead>
         <tbody>
           {% for c in history %}
-          <tr>
-            <td class="text-xs text-muted">{{ c.created_at|date:"d/m H:i" }}</td>
+          <tr{% if forloop.counter > 6 or not c.image_data %} class="plain"{% endif %}>
+            <td class="text-xs text-muted" style="white-space: nowrap;">{{ c.created_at|date:"d/m H:i" }}</td>
+            {# N-450: as 6 últimas com a imagem, para comparar com o que foi enviado #}
+            <td>{% if forloop.counter <= 6 and c.image_data %}<img src="{% if c.image_data|slice:":4" == "http" %}{{ c.image_data }}{% else %}data:image/png;base64,{{ c.image_data }}{% endif %}" alt="Captcha" style="height: 44px; width: auto; max-width: none; border-radius: 6px; background: #1e2c3a;">{% endif %}</td>
+            <td style="font-family: monospace; font-size: 15px; font-weight: 700; letter-spacing: .12em; white-space: nowrap;">{% if forloop.counter <= 6 %}{{ c.solution|default:"" }}{% endif %}</td>
             <td>
               <span class="text-xs font-mono bg-[var(--ik-sand)] px-1.5 py-0.5 rounded">{{ c.get_captcha_type_display }}</span>
             </td>
@@ -168,15 +186,7 @@
             </td>
             <td class="text-xs text-muted">{{ c.solve_method|default:"—" }}</td>
             <td>
-              {% if c.status == "solved" %}
-                <span class="badge badge-success">Resolvido</span>
-              {% elif c.status == "failed" %}
-                <span class="badge badge-danger">Falhou</span>
-              {% elif c.status == "expired" %}
-                <span class="badge badge-warning">Expirado</span>
-              {% else %}
-                <span class="badge badge-secondary">{{ c.get_status_display }}</span>
-              {% endif %}
+              {% with o=c.outcome %}<span class="badge badge-{{ o.0 }}" style="white-space: nowrap;">{{ o.1 }}</span>{% endwith %}
             </td>
             <td class="text-xs text-muted">
               {% if c.solved_at %}
@@ -190,7 +200,6 @@
         </tbody>
       </table>
     </div>
-  </div>
   {% else %}
     <div class="text-center py-8 text-muted">
       <i class="bi bi-clock-history text-3xl opacity-30"></i>

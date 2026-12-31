@@ -137,6 +137,17 @@ class CaptchaChallenge(models.Model):
         return False
 
     @property
+    def outcome(self) -> tuple[str, str]:
+        """(badge, text) for the history. N-450: letters sent are not letters accepted; an abandonment counts as accepted
+        only once the game said so (a mission that was refused has always been told)."""
+        if self.status == "solved":
+            told = (self.extra_data or {}).get("accepted")
+            return ("success", "Aceito") if told or (told is None and self.captcha_type != "abandon") else ("secondary", "Sem confirmação")
+        if self.status == "failed":
+            return "danger", "Recusado" if "recusada" in self.error else "Falhou"
+        return ("warning", "Expirado") if self.status == "expired" else ("secondary", self.get_status_display())
+
+    @property
     def is_pending(self):
         return self.status in ("pending", "solving") and not self.is_expired
 

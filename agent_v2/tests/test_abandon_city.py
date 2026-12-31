@@ -101,6 +101,18 @@ class AbandonTests(unittest.TestCase):
         self.assertEqual((result["ok"], result["captcha_solution"]), (True, "ABCD"))
         self.assertEqual((client.session.posted[0]["captcha"], client.session.posted[0]["action"]), ("ABCD", "DeleteColony"))
 
+    def test_the_hub_learns_whether_the_game_took_the_letters(self):
+        for page, accepted in (("", True), (EMBEDDED.replace("js_captchaImage", "captchaImage"), False)):
+            client, told = _Client(EMBEDDED), []
+            client.hub.report_captcha_result = lambda pk, ok: told.append((pk, ok))
+            client.session.post = lambda url, data=None, timeout=None: _Resp(page)
+            if accepted:
+                abandon_city.AbandonColonyAction(client).execute(city_id=77)
+            else:
+                with self.assertRaises(abandon_city.CaptchaRefused):
+                    abandon_city.AbandonColonyAction(client).execute(city_id=77)
+            self.assertEqual(told, [(5, accepted)])
+
     def test_by_address_the_png_is_fetched_and_sent(self):
         client = _Client(BY_ADDRESS)
         abandon_city.AbandonColonyAction(client).execute(city_id=77)

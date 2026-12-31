@@ -9,6 +9,7 @@ none. Whatever is not a PNG never reaches the solver: the job fails saying what 
 from __future__ import annotations
 
 import base64
+import logging
 import re
 import time
 from html import unescape
@@ -18,6 +19,9 @@ from urllib.parse import parse_qsl, urlparse
 from ..exceptions import ActionError
 from .base_action import BaseAction
 from .piracy import extract_captcha_image, is_png_bytes
+
+
+logger = logging.getLogger(__name__)
 
 
 def _parse_hidden_inputs(html: str) -> dict[str, str]:
@@ -103,6 +107,14 @@ class AbandonColonyPreviewAction(BaseAction):
         }
 
 
+class CaptchaRefused(ActionError):
+    """N-450: the game did not take the letters."""
+
+
+class CaptchaUnanswered(ActionError):
+    """N-450: no letters came in time."""
+
+
 class AbandonColonyAction(BaseAction):
     """Solve the captcha and submit DeleteColony."""
 
@@ -112,6 +124,7 @@ class AbandonColonyAction(BaseAction):
         *,
         game_account_id: str = "",
         captcha_timeout_sec: int = 120,
+        ask_person: bool = False,
         **kwargs: Any,
     ) -> dict[str, Any]:
         preview = AbandonColonyPreviewAction(self.client).execute(city_id=city_id)
@@ -137,7 +150,7 @@ class AbandonColonyAction(BaseAction):
             image_b64,
             game_account_id=game_account_id or "",
             display_type="abandon",
-            extra_data={"context": "abandon_colony", "city_id": str(city_id)},
+            extra_data={"context": "abandon_colony", "city_id": str(city_id), **({"ask": "person"} if ask_person else {})},
         )
         solution = str(challenge.get("solution") or "").strip().upper()
         if not solution and challenge.get("challenge_id"):
@@ -147,7 +160,7 @@ class AbandonColonyAction(BaseAction):
                 interval=10,
             ).strip().upper()
         if not solution:
-            raise ActionError("Captcha solution not available for abandon colony", action="abandon_colony")
+            raise CaptchaUnanswered("Captcha solution not available for abandon colony", action="abandon_colony")
 
         payload = dict(preview.get("hidden_fields") or {})
         payload["action"] = payload.get("action", "DeleteColony")
@@ -167,8 +180,14 @@ class AbandonColonyAction(BaseAction):
         )
         self.client._last_request_time = time.time()
         html = resp.text
-        if "captchaImage" in html and "DeleteColony" in html:
-            raise ActionError("Abandon colony still requires captcha confirmation", action="abandon_colony")
+        refused = "captchaImage" in html and "DeleteColony" in html
+        if challenge.get("challenge_id"):
+            try:
+                self.client.hub.report_captcha_result(challenge["challenge_id"], not refused)
+            except Exception as exc:  # noqa: BLE001 - only the captcha history misses it
+                logger.debug("Abandon: captcha report failed: %s", exc)
+        if refused:
+            raise CaptchaRefused("Abandon colony still requires captcha confirmation", action="abandon_colony")
         return {
             "ok": True,
             "city_id": str(city_id),

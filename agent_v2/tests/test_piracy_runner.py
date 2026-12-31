@@ -682,17 +682,18 @@ class SpecialCycleTests(unittest.TestCase):
         self.order(**order)
         self.assertEqual(self.told[-1]["message"], "falta madeira")
 
-    def test_only_the_temporary_colony_is_abandoned(self):
+    def test_the_piracy_job_only_tells_when_the_colony_is_gone(self):
         self.game.islands["4495"][1].update(id="555", type="city")
         self.game.towns = ["101", "555"]
-        leave = {"do": "abandon", **self.COLONY}
+        leave = {"do": "leave", **self.COLONY}
         for wrong in ({"town_id": "101"}, {"known_towns": []}, {"known_towns": ["555"]}, {"town_id": ""}, {"position": 9}, {"town_id": "0"}):
             self.assertFalse(self.order(**{**leave, **wrong}), wrong)
         self.assertEqual((self.game.did("abandon_colony"), self.told), ([], []))
+        self.assertFalse(self.order(**leave))                  # still there: the job "Abandonar Colônia" sees to it
+        self.assertEqual((self.game.did("abandon_colony"), self.told), ([], []))
+        self.game.towns = ["101"]
         self.assertTrue(self.order(**leave))
-        self.assertEqual((self.game.towns, self.told[-1]["what"]), (["101"], "gone"))
-        self.assertTrue(self.order(**leave))                   # gone already, by hand: only told
-        self.assertEqual(len(self.game.did("abandon_colony")), 1)
+        self.assertEqual(self.told[-1]["what"], "gone")
 
     RAID = {"source_city_id": "555", "target_city_id": "9200", "target_island_id": "4495", "avatar_id": "700", "player_name": "Tebas",
             "points": 29000, "distance": 0.0, "reason": "vem juntando", "colony_id": "c1", "list_at": "2026-12-20T17:00:00+00:00"}
