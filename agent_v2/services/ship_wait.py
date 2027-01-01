@@ -3,6 +3,8 @@
 The game is who says there is no ship: a shipment that opens its form and finds none leaves that here, with when the
 game's movements list says the next one is back. For a short while the character's other shipments wait without opening
 the game. Nothing here ever says that there IS a ship: whoever sends always looks at the game.
+
+N-462: with a long line they do not all come back at the same moment: past the first few, each waits a little longer.
 """
 
 from __future__ import annotations
@@ -13,9 +15,13 @@ import time
 SEEN_SECONDS = 150          # how long "no ship" seen by one shipment is worth for the others
 MIN_WAIT = 60
 MAX_WAIT = 30 * 60          # never longer without looking: ships come back in ways the list does not tell
+TOGETHER = 5                # this many come back at once; the ones after them, one by one
+APART_SECONDS = 20
+MAX_APART = 30 * 60
 
 _lock = threading.Lock()
-_empty: dict[tuple[str, bool], tuple[float, float]] = {}     # (character, freighters) -> (seen at, next ship at)
+# (character, freighters) -> (seen at, next ship at, how many were sent to wait since)
+_empty: dict[tuple[str, bool], tuple[float, float, int]] = {}
 
 
 def capped(seconds: int) -> int:
@@ -26,7 +32,7 @@ def saw_none(game_account_id, freighters: bool, wait_seconds: int, *, now: float
     now = time.monotonic() if now is None else now
     if game_account_id:
         with _lock:
-            _empty[(str(game_account_id), bool(freighters))] = (now, now + capped(wait_seconds))
+            _empty[(str(game_account_id), bool(freighters))] = (now, now + capped(wait_seconds), 0)
 
 
 def saw_ships(game_account_id, freighters: bool) -> None:
@@ -45,4 +51,6 @@ def wait_for(game_account_id, freighters: bool, *, now: float | None = None) -> 
         if age >= SEEN_SECONDS:
             _empty.pop((str(game_account_id), bool(freighters)), None)
             return 0, 0
-    return capped(seen[1] - now), int(age)
+        line = seen[2] + 1
+        _empty[(str(game_account_id), bool(freighters))] = (seen[0], seen[1], line)
+    return capped(seen[1] - now) + min(MAX_APART, max(0, line - TOGETHER) * APART_SECONDS), int(age)

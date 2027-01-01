@@ -2,6 +2,7 @@
 level it reaches in time; a freighter on its way never holds the level that can start."""
 import sys
 import unittest
+from datetime import datetime, timedelta, timezone
 
 from tests.test_construction import CITY_MODULE, ConstructionPlanRunner
 from tests.test_construction_window import _Hub, _city, _donor, _plan
@@ -111,6 +112,30 @@ class LevelTimingTests(unittest.TestCase):
     def test_a_ship_arriving_soon_counts_for_the_level_that_can_start(self):
         support = self._on_its_way(20_000, hours=0.2, freighters=False)
         self.assertEqual(self._portions(_city(20, wood=0), _levels((20_000, 10)), support), [])
+
+    def _waiting_for_a_ship(self, wood, minutes):
+        when = (datetime.now(timezone.utc) + timedelta(minutes=minutes)).isoformat()
+        resources = {"wood": wood, "wine": 0, "marble": 0, "crystal": 0, "sulfur": 0}
+        self.runner._support_entries_by_city.setdefault("1", []).append(
+            {"from_city": "2", "to_city": "1", "use_freighters": False, "resources": resources, "scheduled_for": when})
+        return {"1": dict(resources)}
+
+    def test_cargo_still_waiting_for_a_ship_is_not_asked_again(self):
+        # N-462: 390 shipments piled up because each cycle found the waiting ones "late" and asked once more
+        support = self._waiting_for_a_ship(20_000, minutes=170)
+        self.assertEqual(self._portions(_city(20, wood=0), _levels((20_000, 10)), support), [])
+
+    def test_only_what_the_waiting_cargo_does_not_cover_is_asked(self):
+        support = self._waiting_for_a_ship(12_000, minutes=170)
+        portions = self._portions(_city(20, wood=0), _levels((20_000, 10)), support)
+        self.assertEqual([need["wood"] for _d, _l, need in portions], [8_000])
+
+    def test_the_plan_wakes_when_the_first_waiting_cargo_gets_there(self):
+        self._waiting_for_a_ship(5_000, minutes=170)
+        self._waiting_for_a_ship(5_000, minutes=300)
+        self._on_its_way(50_000, hours=2)                       # a freighter is for the levels ahead
+        self.assertGreaterEqual(self.runner._support_wake_seconds("1", 1800), 169 * 60)
+        self.assertLess(self.runner._support_wake_seconds("1", 1800), 299 * 60)
 
     def test_the_next_level_is_needed_when_the_one_before_ends(self):
         portions = self._portions(_city(20, wood=0), _levels((20_000, 10), (30_000, 10)))

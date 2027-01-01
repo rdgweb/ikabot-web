@@ -2969,7 +2969,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
         # (before a merchant ship sent now would); a freighter hours away is for the levels ahead
         arrival_horizon = (max(_city_busy_seconds(city), self._fastest_ship_seconds(cities, city))
                            + ARRIVAL_TOLERANCE_SECONDS)
-        existing_support = self._support_arriving_by(target_city_id, arrival_horizon, support_by_city)
+        existing_support = self._support_arriving_by(target_city_id, arrival_horizon, support_by_city, own_ships=True)
         all_support = support_by_city.get(target_city_id) or _empty_resource_map()
         later_bits = [
             f"{field}={int(all_support.get(field, 0)) - int(existing_support.get(field, 0))}"
@@ -3641,16 +3641,19 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                 best = seconds
         return best if best is not None else UNKNOWN_SHIP_SECONDS
 
-    def _support_arriving_by(self, city_id: str, seconds: int, support_by_city: dict[str, dict[str, int]]) -> dict[str, int]:
+    def _support_arriving_by(self, city_id: str, seconds: int, support_by_city: dict[str, dict[str, int]],
+                             *, own_ships: bool = False) -> dict[str, int]:
         """N-317: the plan's own shipments to city_id that arrive within `seconds` (input field names). Support whose
-        timing the cycle doesn't know (no entry for it) counts as arriving now, as before."""
+        timing the cycle doesn't know (no entry for it) counts as arriving now, as before.
+        N-462: with `own_ships` every merchant shipment counts, whenever it arrives: one still waiting for a ship is
+        ahead of any other asked now, so asking again brings nothing sooner and only piles up in the queue."""
         entries = (getattr(self, "_support_entries_by_city", None) or {}).get(str(city_id)) or []
         cities = getattr(self, "_cycle_cities", None) or []
         known = _empty_resource_map()
         out = _empty_resource_map()
         for entry in entries:
             resources = entry.get("resources") if isinstance(entry.get("resources"), dict) else {}
-            arrives = _support_arrival_seconds(entry, cities) <= seconds
+            arrives = (own_ships and not entry.get("use_freighters")) or _support_arrival_seconds(entry, cities) <= seconds
             for field in out:
                 amount = _to_int(resources.get(field), 0)
                 known[field] += amount
@@ -3662,12 +3665,15 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
         return out
 
     def _support_wake_seconds(self, city_id: str, seconds: int) -> int | None:
-        """N-317: when the last of the plan's shipments arriving within `seconds` gets there (None: none known)."""
+        """N-317: when the last of the plan's shipments arriving within `seconds` gets there; with none that soon,
+        when the first merchant ship does (N-462). None: none known."""
         entries = (getattr(self, "_support_entries_by_city", None) or {}).get(str(city_id)) or []
         cities = getattr(self, "_cycle_cities", None) or []
-        arrivals = [_support_arrival_seconds(entry, cities) for entry in entries]
-        arrivals = [value for value in arrivals if value <= seconds]
-        return max(arrivals) if arrivals else None
+        arrivals = [(_support_arrival_seconds(entry, cities), bool(entry.get("use_freighters"))) for entry in entries]
+        soon = [value for value, _freighter in arrivals if value <= seconds]
+        if soon:
+            return max(soon)
+        return min((value for value, freighter in arrivals if not freighter), default=None)
 
     def _warn_warehouse(self, job_id: str, city_name: str, label: str, key: str, cost: int, capacity: int) -> None:
         warned = getattr(self, "_warehouse_warned", None)
@@ -3718,7 +3724,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
         for index, (label, costs, duration) in enumerate(levels):
             label_full = f"{building_name} {label}".strip()
             horizon = max(start, ship_seconds) + ARRIVAL_TOLERANCE_SECONDS
-            arrived = self._support_arriving_by(city_id, horizon, support_by_city)
+            arrived = self._support_arriving_by(city_id, horizon, support_by_city, own_ships=True)
             minimum = max(1, min_first if index == 0 else round_to)
             need = {key: 0 for key in RESOURCE_KEYS}
             lacking = False

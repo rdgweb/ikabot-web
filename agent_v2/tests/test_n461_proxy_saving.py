@@ -174,6 +174,14 @@ class ShipWaitTests(Base):
         ship_wait.saw_none("ga", False, 1, now=0)
         self.assertEqual(ship_wait.wait_for("ga", False, now=100)[0], ship_wait.MIN_WAIT)
 
+    def test_a_long_line_does_not_come_back_all_at_once(self):
+        ship_wait.saw_none("ga", False, 600, now=0)
+        waits = [ship_wait.wait_for("ga", False, now=0)[0] for _ in range(400)]
+        self.assertEqual(waits[:7], [600] * 5 + [620, 640])                      # a short line waits as before
+        self.assertEqual(waits[-1], 600 + ship_wait.MAX_APART)
+        ship_wait.saw_none("ga", False, 600, now=100)                            # a new look: the line starts again
+        self.assertEqual(ship_wait.wait_for("ga", False, now=100)[0], 600)
+
     def test_a_ship_seen_frees_everyone(self):
         ship_wait.saw_none("ga", False, 600)
         ship_wait.saw_ships("ga", False)

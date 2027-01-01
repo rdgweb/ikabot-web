@@ -116,7 +116,9 @@ class GameSessionService:
 
     def _candidate_proxy_urls(self, *, account_id: str, log=None) -> list[str]:
         candidates = self._lobby_proxy_urls(account_id=account_id, log=log)
-        if proxy_required() or _only_own.get(str(account_id)):
+        # N-462: until the hub has said whether the node's proxy serves this account (it did not answer yet), it is as
+        # if it did not: the login waits
+        if proxy_required() or _only_own.get(str(account_id), True):
             # N-301: an agent may serve several accounts: the node's proxy belongs to one of them, so an account
             # only ever leaves through its own (the last ones known, while the hub does not answer)
             candidates = candidates or list(_own_proxies.get(str(account_id), ()))
