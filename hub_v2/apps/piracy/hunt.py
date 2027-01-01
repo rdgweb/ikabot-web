@@ -16,6 +16,7 @@ from datetime import datetime, timedelta
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
@@ -294,7 +295,9 @@ class Field:
 
 def fought(raid, seen: list) -> bool | None:
     """Of a raid that came back empty: True when the player still had the points in the next list (it was stronger), False
-    when it had already spent them, None while no list tells."""
+    when it had already spent them, None while no list tells. What the game itself said comes first (N-458)."""
+    if raid.beaten is not None:
+        return raid.beaten
     after = next((r for r in seen if r.list_at > raid.sent_at), None)
     return None if raid.status != PiracyRaid.LOST or after is None or not raid.points else after.score >= raid.points * FELL
 
@@ -412,6 +415,13 @@ def _leave(colony, why: str) -> dict:
     return {"do": "abandon", **_place(colony)}
 
 
+def temporary_towns(game_account_id) -> set[str]:
+    """The towns founded for a raid, also those already abandoned (the last reading may still have them). One that could
+    not be abandoned stays as a town of the player."""
+    return set(PiracyColony._base_manager.filter(game_account_id=game_account_id, status__in=(*PiracyColony.OPEN, PiracyColony.DONE))
+               .exclude(town_id="").values_list("town_id", flat=True))
+
+
 def _place(colony) -> dict:
     return {"colony_id": str(colony.pk), "town_id": colony.town_id, "island_id": colony.island_id, "position": colony.position,
             "known_towns": colony.known_towns, "player_name": colony.player_name}
@@ -437,23 +447,29 @@ def _colony_out(raid):
 
 
 def settle(game_account, points: int, ship_left: int, now, converting: int = 0, percent: int = 0, crew_total: int = 0,
-           chosen: dict | None = None) -> PiracyRaid | None:
+           chosen: dict | None = None, told: dict | None = None) -> PiracyRaid | None:
     """The raid whose ship is still away (None when there is none). The points come in when it lands, so one that won is
     closed then, with what it brought (the points of a conversion leave only when it ends) and how much of it becomes crew;
-    one without points only when the ship is back."""
-    away = PiracyRaid._base_manager.filter(game_account=game_account, status=PiracyRaid.WON, back_at__gt=now).first() if ship_left > 0 else None
+    one without points when the ship is back, or as soon as the game tells how it ended (`told`, N-458)."""
+    away = (PiracyRaid._base_manager.filter(Q(status=PiracyRaid.WON) | Q(status=PiracyRaid.LOST, beaten__isnull=False),
+                                            game_account=game_account, back_at__gt=now).first() if ship_left > 0 else None)
     for raid in PiracyRaid._base_manager.filter(game_account=game_account, status=PiracyRaid.SENT):
         gained = points - raid.points_before + raid.converting - converting
+        result = str(told.get("result") or "") if told and str(told.get("avatar_id") or "") == raid.avatar_id else ""
+        if result == "won" and gained < LEAST:
+            gained = _number(told.get("points"))
         if ship_left > 0 and (raid.back_at is None or raid.back_at > now - timedelta(minutes=5)):
             away = raid
-            if raid.lands_at is None or raid.lands_at > now or gained < LEAST:
+            if not result and (raid.lands_at is None or raid.lands_at > now or gained < LEAST):
                 continue
         raid.points_after, raid.gained = points, gained
         raid.status = PiracyRaid.WON if raid.gained >= LEAST else PiracyRaid.LOST
         if raid.status == PiracyRaid.WON:
             raid.to_convert = loot_left(game_account, crew_total) + raid.gained * percent // 100 // FACTOR * FACTOR
             raid.crew_total = crew_total
-        raid.save(update_fields=["points_after", "gained", "status", "to_convert", "crew_total", "updated_at"])
+        elif result:
+            raid.beaten = result == "lost"
+        raid.save(update_fields=["points_after", "gained", "status", "to_convert", "crew_total", "beaten", "updated_at"])
         _tell_back(raid, chosen or options({}), now)
     return away
 
@@ -478,7 +494,9 @@ def _tell_back(raid, chosen: dict, now) -> None:
     account = raid.game_account
     field = Field(account.account.organization, account.server_id, now, looking=True)
     count, until = field.failures(raid.avatar_id, account.pk, chosen)
-    _notify(raid.game_account, f"Roubo de {raid.player_name} voltou vazio",
+    title = {True: f"Perdeu para {raid.player_name}", False: f"{raid.player_name} estava sem pontos"}.get(
+        raid.beaten, f"Roubo de {raid.player_name} não trouxe pontos")
+    _notify(raid.game_account, title,
             f"Fica de fora até {timezone.localtime(until):%d/%m %H:%M}" if until else f"{count} de {chosen['hunt_tries']} sem resultado")
 
 
@@ -515,7 +533,8 @@ def step(game_account, job, state: dict, now=None) -> dict:
     out = {"place": None, "hunt": chosen["hunt_enabled"], "orders": [], "raid": None, "convert": 0, "weak": False, "free_at": 0, "wake_at": 0}
     # in the final phase what becomes crew is the share chosen for it
     away = settle(game_account, points, _number(state.get("ship_left")), now, converting,
-                  chosen["hunt_convert"] if chosen["hunt_enabled"] and not final else 0, crew_total, chosen)
+                  chosen["hunt_convert"] if chosen["hunt_enabled"] and not final else 0, crew_total, chosen,
+                  state.get("raid") if isinstance(state.get("raid"), dict) else None)
     colonies = list(PiracyColony._base_manager.filter(game_account=game_account, status__in=PiracyColony.OPEN).order_by("created_at"))
     waiting = PiracyColony._base_manager.filter(game_account=game_account, status=PiracyColony.WAITING).first()
     loans = list(PiracyColony._base_manager.filter(game_account=game_account, workers_at__isnull=False).order_by("created_at"))

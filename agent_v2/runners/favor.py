@@ -125,18 +125,24 @@ class TradeFavorRunner(BaseRunner):
                 return True
         return True
 
-    def _lacking(self, jid: str, ga_id: str) -> dict[str, dict[str, int]]:
+    def _cities_now(self, jid: str, ga_id: str) -> tuple[dict[str, dict[str, int]], set[str]] | None:
+        """(what each city lacks, the temporary colonies of the piracy): what goes to one of these is lost with it (N-459)."""
         try:
-            return self.hub.get_construction_reservations(game_account_id=ga_id, lacking=True).get("lacking") or {}
+            told = self.hub.get_construction_reservations(game_account_id=ga_id, lacking=True)
+            return told.get("lacking") or {}, {str(c) for c in told.get("temporary") or []}
         except Exception as exc:
-            self.log(jid, "warn", f"Nao foi possivel ver o que falta nas cidades: {exc}")
-            return {}
+            self.log(jid, "warn", f"Nao foi possivel ver as cidades no hub, nenhum favor gasto agora: {exc}")
+            return None
 
     def _trade(self, jid, ga_id, client, state, at_city, cities, order, inputs):
         ceiling = _to_int(inputs.get("favor_ceiling"), 2200)
         raw = inputs.get("favor_reserve")
         fixed = None if raw in (None, "") else _to_int(raw)
-        by_city = self._lacking(jid, ga_id) if inputs.get("lacking_first", True) else {}
+        now = self._cities_now(jid, ga_id)
+        if now is None:
+            return state, at_city, []
+        by_city = now[0] if inputs.get("lacking_first", True) else {}
+        cities = [c for c in cities if str(c["id"]) not in now[1]]
         lacking: dict[str, int] = {}
         for goods in by_city.values():
             for good, amount in goods.items():

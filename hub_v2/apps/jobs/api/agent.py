@@ -1022,7 +1022,9 @@ class ConstructionReservationsView(APIView):
         extra = {}
         if query.get("lacking"):                               # N-457: asked by Trocar Favor only
             from apps.jobs.services.favor_rewards import lacking
-            extra["lacking"] = lacking(game_account_id)
+            from apps.piracy.hunt import temporary_towns
+            short, colonies = lacking(game_account_id), temporary_towns(game_account_id)
+            extra = {"lacking": {c: goods for c, goods in short.items() if c not in colonies}, "temporary": sorted(colonies)}
         return Response({"ok": True, "reservations": reservations, **extra})
 
 

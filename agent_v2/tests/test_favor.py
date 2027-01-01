@@ -87,6 +87,8 @@ class Game:
 
 
 class Hub:
+    temporary: list = []
+
     def __init__(self, cities, lacking=None):
         self.snapshot = {"base_snapshot": {"other": 1}, "cities": cities, "military": {}}
         self.lack, self.saved = lacking or {}, None
@@ -95,7 +97,7 @@ class Hub:
         return self.snapshot
 
     def get_construction_reservations(self, **_):
-        return {"reservations": {}, "lacking": self.lack}
+        return {"reservations": {}, "lacking": self.lack, "temporary": self.temporary}
 
     def update_snapshot(self, account_id, data, game_account_id=None):
         self.saved = data
@@ -165,6 +167,20 @@ class TradeTests(unittest.TestCase):
         game = Game()
         run(game, cities=full, prefer="wine,gold")
         self.assertEqual([k for _c, k in game.sent], ["gold"])
+
+    def test_a_temporary_colony_receives_nothing(self):
+        colony = {"id": 3, "name": "Polis", "tradegood": 2, "current_resources": {"2": 0}}
+        for cities, got in (([*CITIES, colony], [(2, "marble"), (2, "boost_marble")]), ([CITIES[0], colony], [(1, "marble")])):
+            game = Game()
+            with patch.object(Hub, "temporary", ["3"]):
+                run(game, cities=cities, prefer="marble,boost_marble")
+            self.assertEqual(game.sent, got)
+
+    def test_without_the_hub_no_favor_is_spent(self):
+        game = Game()
+        with patch.object(Hub, "get_construction_reservations", side_effect=RuntimeError("502")):
+            result, logs, _ = run(game, prefer="gold", lacking_first=False)
+        self.assertEqual((game.sent, result.success, logs[0][0]), ([], True, "warn"))
 
     def test_all_recharging_waits_up_to_a_day(self):
         result, _logs, _hub = run(Game(favor=100), prefer="gold_income")

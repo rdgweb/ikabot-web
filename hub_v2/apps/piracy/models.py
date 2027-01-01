@@ -243,6 +243,7 @@ class PiracyRaid(UUIDTimestampModel):
     to_convert = models.PositiveIntegerField(default=0)                          # N-442: points of the raids still to become crew then
     crew_total = models.PositiveIntegerField(default=0)                          # and the crew the job had made until then
     code = models.SmallIntegerField(null=True, blank=True)                       # the mark of the fortress on the island screen
+    beaten = models.BooleanField(null=True, blank=True)                          # N-458: lost the fight, as the game told it; None = not told
     sent_at = models.DateTimeField()
     lands_at = models.DateTimeField(null=True, blank=True)
     back_at = models.DateTimeField(null=True, blank=True)

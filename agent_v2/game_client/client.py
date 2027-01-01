@@ -811,6 +811,11 @@ class GameClient(IslandActions):
             destination_island_id=destination_island_id,
         )
 
+    def get_piracy_raid_result(self, city_id: int | str, target_city_id: str, avatar_id: str, landed: int) -> dict | None:
+        """N-458: how the raid that landed then ended, as the game tells it; None when it has no message of it."""
+        from .actions.piracy_result import PiracyResultAction
+        return PiracyResultAction(self).execute(city_id, target_city_id, avatar_id, landed)
+
     def start_piracy_raid(
         self,
         source_city_id: int | str,

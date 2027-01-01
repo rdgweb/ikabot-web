@@ -345,7 +345,49 @@ class RaidTests(HuntBase):
         self.tell("raid", sent=True, avatar_id="600", player_name="Vizinho", seconds=600, points_before=20000)
         with self.captureOnCommitCallbacks(execute=True), patch("apps.telegram.services.notifications.notify") as told:
             self.step(NOW + timedelta(minutes=30), points=20000)
-        self.assertEqual((told.call_args.kwargs["title"], told.call_args.kwargs["body"]), ("Roubo de Vizinho voltou vazio", "2 de 4 sem resultado"))
+        self.assertEqual((told.call_args.kwargs["title"], told.call_args.kwargs["body"]), ("Roubo de Vizinho não trouxe pontos", "2 de 4 sem resultado"))
+
+    def test_the_game_tells_a_defeat_from_a_player_without_points(self):
+        """N-458: told when the raid lands; the ship is still out for the colony and for the missions."""
+        self.list(20, self.NEAR)
+        landed, back = NOW + timedelta(minutes=12), NOW + timedelta(minutes=25)
+        for result, title, beaten in (("lost", "Perdeu para Vizinho", True), ("empty", "Vizinho estava sem pontos", False)):
+            PiracyRaid._base_manager.all().delete()
+            self.tell("raid", sent=True, avatar_id="600", player_name="Vizinho", seconds=1200, points_before=20000, legs=2)
+            with self.captureOnCommitCallbacks(execute=True), patch("apps.telegram.services.notifications.notify") as told:
+                self.step(landed, points=20000, ship_left=480, raid={"avatar_id": "999", "result": result})       # of another player
+                self.assertFalse(told.called)
+            with self.captureOnCommitCallbacks(execute=True), patch("apps.telegram.services.notifications.notify") as told:
+                out = self.step(landed, points=20000, ship_left=480, raid={"avatar_id": "600", "result": result, "points": 0})
+                self.step(back, points=20000)
+            self.assertEqual((told.call_count, told.call_args.kwargs["title"], told.call_args.kwargs["body"]), (1, title, "1 de 4 sem resultado"))
+            raid = PiracyRaid._base_manager.get()
+            self.assertEqual((raid.status, raid.beaten, hunt.fought(raid, []), out["convert"]), ("lost", beaten, beaten, 0))
+            away = hunt.settle(self.ga, 20000, 480, landed)
+            self.assertEqual(away, raid)
+            field = hunt.Field(self.ga.account.organization, self.ga.server_id, NOW + timedelta(hours=1))
+            self.assertEqual(field.between("600")[0] > 0, False)               # no crew was told
+        raid.crew, raid.beaten = 3000, True
+        raid.save()
+        field = hunt.Field(self.ga.account.organization, self.ga.server_id, NOW + timedelta(hours=1))
+        self.assertGreaterEqual(field.between("600")[0], 3000)
+        raid.beaten = False
+        raid.save()
+        self.assertEqual(hunt.Field(self.ga.account.organization, self.ga.server_id, NOW + timedelta(hours=1)).between("600")[0], 0)
+
+    def test_the_points_the_game_tells_close_a_victory(self):
+        self.list(20, self.NEAR)
+        self.tell("raid", sent=True, avatar_id="600", player_name="Vizinho", seconds=1200, points_before=20000, legs=2)
+        self.step(NOW + timedelta(minutes=12), points=20000, ship_left=480, raid={"avatar_id": "600", "result": "won", "points": 8000})
+        raid = PiracyRaid._base_manager.get()
+        self.assertEqual((raid.status, raid.gained, raid.beaten), ("won", 8000, None))
+
+    def test_the_towns_that_are_only_for_a_raid(self):
+        from apps.piracy.models import PiracyColony
+
+        for town, status in (("901", "building"), ("902", "done"), ("903", "failed"), ("", "sailing")):
+            PiracyColony._base_manager.create(game_account=self.ga, status=status, town_id=town, avatar_id="600", x=1, y=1, position=3)
+        self.assertEqual(hunt.temporary_towns(self.ga.pk), {"901", "902"})
 
     def test_the_ship_is_in_port_for_the_new_list(self):
         self.list(20, self.NEAR)

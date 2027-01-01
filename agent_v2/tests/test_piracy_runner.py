@@ -821,6 +821,33 @@ class SpecialCycleTests(unittest.TestCase):
         _out, sink, asked = self.step([{}], _hunt_raid_until=900, _hunt_convert_points=700, _hunt_convert_until=900)
         self.assertEqual((asked[0]["ship_left"], asked[0]["converting"], sink["_hunt_convert_points"]), (0, 0, 0))
 
+    def test_how_the_raid_ended_is_read_when_it_lands_and_told_once(self):
+        told = {"avatar_id": "700", "player_name": "Tebas", "city_id": "9200", "lands": 900, "back": 1500}
+        sink, reads = {}, []
+        self.raid(sink)
+        self.assertEqual({k: sink["_hunt_raid_told"][k] for k in ("avatar_id", "city_id")}, {"avatar_id": "700", "city_id": "9200"})
+        self.assertEqual(sink["_hunt_raid_told"]["back"] - sink["_hunt_raid_told"]["lands"], 600)
+
+        def answer(found):
+            self.game.get_piracy_raid_result = lambda *a: reads.append(a) or found
+        answer({"result": "lost", "points": 0})
+        _out, sink, asked = self.step([{}], _hunt_raid_told=told, _hunt_raid_until=1500)
+        self.assertEqual((asked[0]["raid"], reads), ({"avatar_id": "700", "result": "lost", "points": 0}, [("101", "9200", "700", 900)]))
+        self.assertIsNone(sink["_hunt_raid_told"])
+        self.assertIn("Tebas: perdeu", self.logs[-1][1])
+        # before it lands nothing is read; with no message it is asked again until the ship is back
+        for when, read, kept in (({"lands": 1100}, 0, True), ({}, 1, True), ({"back": 1000}, 1, False)):
+            reads.clear()
+            answer(None)
+            _out, sink, asked = self.step([{}], _hunt_raid_told={**told, **when})
+            self.assertEqual((len(reads), "raid" in asked[0], "_hunt_raid_told" not in sink), (read, False, kept), when)
+        # the hub did not answer: it is told the next time
+        answer({"result": "empty", "points": 0})
+        self.runner.hub.piracy_step = lambda *a: (_ for _ in ()).throw(RuntimeError("404"))
+        sink = {}
+        self.runner._hunt_step("j", self.game, "ga", "101", {}, {"_hunt_raid_told": told}, sink, None, 1000)
+        self.assertNotIn("_hunt_raid_told", sink)
+
     def test_without_the_hub_nothing_is_ordered(self):
         self.runner.hub.piracy_step = lambda *a: (_ for _ in ()).throw(RuntimeError("404"))
         out = self.runner._hunt_step("j", self.game, "ga", "101", {}, {}, {}, None, 1000)

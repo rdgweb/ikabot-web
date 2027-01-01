@@ -477,6 +477,9 @@ class PiracyMissionRunner(BaseRunner):
         asked = {"points": _to_int(state.get("capture_points"), 0), "crew": _to_int(state.get("complete_crew_points"), 0),
                  "converting": converting, "ship_left": ship_left, "fortress_level": _to_int(state.get("fortress_level"), 0),
                  "city_id": str(city_id), "final_phase": final_left is not None}
+        raid = self._raid_result(jid, client, city_id, inputs.get("_hunt_raid_told"), now)
+        if raid.get("result"):
+            asked["raid"] = raid
         hunt: dict[str, Any] = {}
         for _turn in range(5):
             try:
@@ -485,6 +488,8 @@ class PiracyMissionRunner(BaseRunner):
                 if _to_bool(inputs.get("place_control")) or _to_bool(inputs.get("hunt_enabled")):
                     self.log(jid, "warn", f"Ciclo especial: o hub não respondeu ({exc})")
                 return {"unreachable": True, "ship_left": ship_left}
+            if raid:
+                state_inputs["_hunt_raid_told"] = None           # the hub knows it, or the ship is back and no message came
             changed = False
             for order in hunt.get("orders") or []:
                 try:
@@ -504,6 +509,24 @@ class PiracyMissionRunner(BaseRunner):
         elif inputs.get("piracy_place"):
             state_inputs["piracy_place"] = None
         return {**hunt, "ship_left": ship_left}
+
+    def _raid_result(self, jid: str, client, city_id: str, told: Any, now: int) -> dict[str, Any]:
+        """N-458: how the raid that is out ended: points that do not come in do not say whether the fight was lost or the
+        player had none. {} while there is nothing to say; without "result" when the ship is back and the game said nothing."""
+        if not isinstance(told, dict) or now < _to_int(told.get("lands"), 0):
+            return {}
+        avatar_id, name, found = str(told.get("avatar_id") or ""), told.get("player_name") or "?", None
+        try:
+            found = client.get_piracy_raid_result(city_id, str(told.get("city_id") or ""), avatar_id, _to_int(told.get("lands"), 0))
+        except Exception as exc:
+            if self.is_network_error(exc):
+                raise
+            self.log(jid, "warn", f"Resultado do assalto em {name} não lido: {exc}")
+        if not found:
+            return {"avatar_id": avatar_id} if now >= _to_int(told.get("back"), 0) else {}
+        how = {"lost": "perdeu, a tripulação da fortaleza era mais forte", "empty": "ganhou, mas o jogador estava sem pontos"}
+        self.log(jid, "info", f"Assalto em {name}: " + how.get(found["result"], f"trouxe {found['points']:,} pontos".replace(",", ".")))
+        return {"avatar_id": avatar_id, **found}
 
     def _colony_order(self, jid: str, client, game_account_id: str, city_id: str, order: dict[str, Any]) -> bool:
         """One order about a temporary colony; True when something changed (the hub is asked again)."""
@@ -784,7 +807,9 @@ class PiracyMissionRunner(BaseRunner):
         # the game counts one leg at a time: right after it leaves, only the way there (N-445)
         one_way, now = _to_int(sent.get("time_remaining"), 0) or int(max(10, 10 * float(raid.get("distance") or 0)) * 60), int(time.time())
         state_inputs.update(_hunt_raid_until=now + 2 * one_way, _hunt_raid_lands=now + one_way if home == source else 0,
-                            last_time_remaining=2 * one_way)
+                            last_time_remaining=2 * one_way,
+                            _hunt_raid_told={"avatar_id": str(raid.get("avatar_id") or ""), "player_name": name, "city_id": target,
+                                             "lands": now + one_way, "back": now + 2 * one_way})
         self.interaction_sent(jid, game_account_id, "piracy", city_id=target, until_ts=now + 2 * one_way + 600)
         self._tell(jid, game_account_id, "raid", **told, sent=True, seconds=2 * one_way, legs=2)
         self.log(jid, "info", f"Assalto em {name} ({_to_int(raid.get('points')):,} pontos, {raid.get('reason')}) ".replace(",", ".", 1)
