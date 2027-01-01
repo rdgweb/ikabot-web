@@ -3,10 +3,16 @@
 {% for entry in entries %}
 {% if entry.restart %}<div class="ikl-gap ikl-restart"><i class="bi bi-arrow-repeat"></i> executado de novo{% if entry.gap %}, {{ entry.gap }} depois{% endif %}</div>
 {% elif entry.gap %}<div class="ikl-gap"><i class="bi bi-hourglass-split"></i> {{ entry.gap }} depois</div>{% endif %}
-<div class="ikl-row" data-level="{{ entry.fmt.level }}">
+<div class="ikl-row" data-level="{{ entry.fmt.level }}"{% if entry.fmt.told.tone %} data-tone="{{ entry.fmt.told.tone }}"{% endif %}>
+  <div class="ikl-time" title="{{ entry.log.created_at|localtime_format:'%d/%m/%Y %H:%M:%S' }}{% if entry.delta %} · {{ entry.delta }} depois da linha anterior{% endif %}">{{ entry.log.created_at|localtime_format:"%H:%M:%S" }}</div>
   <span class="ikl-ico" style="--c:{{ entry.fmt.color }}" title="{{ entry.fmt.level_label }}">{% if entry.fmt.image_url %}<img src="{{ entry.fmt.image_url }}" alt="">{% else %}<i class="bi {{ entry.fmt.icon }}"></i>{% endif %}</span>
   <div class="ikl-body">
     <div class="ikl-fmt">
+      {% if entry.fmt.told %}{% with told=entry.fmt.told %}
+      <div class="ikl-say">{{ told.text }}{% if told.note %} <span class="ikl-note">{{ told.note }}</span>{% endif %}</div>
+      {% if told.cells %}<div class="ikl-cells">{% for icon, label, value in told.cells %}<span title="{{ label }}"{% if value == "0" %} class="ikl-zero"{% endif %}><img src="{{ icon }}" alt="{{ label }}">{{ value }}</span>{% endfor %}</div>{% endif %}
+      {% if told.table %}<details class="ikl-more"{% if told.table.open %} open{% endif %}><summary><span>Ver tabela</span><span>Esconder tabela</span></summary><div class="ikl-scroll"><table class="ikl-table"><thead><tr>{% for cell in told.table.head %}<th>{{ cell }}</th>{% endfor %}</tr></thead><tbody>{% for row in told.table.rows %}<tr{% if forloop.counter0 == told.table.mark %} class="ikl-pick"{% endif %}>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></details>{% endif %}
+      {% endwith %}{% else %}
       <div class="ikl-title">{% if entry.fmt.level != "info" %}<span class="ikl-level" style="--c:{{ entry.fmt.color }}">{{ entry.fmt.level_label }}</span>{% endif %}{% for tag in entry.fmt.tags %}{% if tag.href %}<a class="ikl-tag" href="{{ tag.href }}">{{ tag.text }}</a>{% else %}<span class="ikl-tag">{{ tag.text }}</span>{% endif %}{% endfor %}{{ entry.fmt.title }}</div>
       {% if entry.fmt.fields %}
       <div class="ikl-fields">
@@ -15,12 +21,10 @@
         {% endfor %}
       </div>
       {% endif %}
+      {% endif %}
     </div>
-    <div class="ikl-raw">{{ entry.log.message }}</div>
-  </div>
-  <div class="ikl-time" title="{{ entry.log.created_at|localtime_format:'%d/%m/%Y %H:%M:%S' }}">
-    <div>{{ entry.log.created_at|localtime_format:"%H:%M:%S" }}</div>
-    {% if entry.delta %}<div>+{{ entry.delta }}</div>{% endif %}
+    <div class="ikl-raw">{{ entry.log.message }}{% for line in entry.also %}
+{{ line }}{% endfor %}</div>
   </div>
 </div>
 {% endfor %}

@@ -16,6 +16,7 @@ A mensagem original nunca e alterada no banco e fica disponivel em `raw`.
 
 from __future__ import annotations
 
+import json
 import re
 import unicodedata
 from datetime import timedelta
@@ -23,6 +24,8 @@ from datetime import timedelta
 from django.templatetags.static import static
 from django.urls import reverse
 from django.utils import timezone
+
+from . import log_lines
 
 LEVELS = {
     "error": {"label": "Erro", "icon": "bi-x-circle-fill", "color": "var(--ik-bad)", "rank": 3},
@@ -364,11 +367,29 @@ def _translate(message: str) -> str:
     return message
 
 
+def _carries(job) -> list[tuple[str, int]]:
+    """[("wood", 900), ...] from the inputs of a shipment; the arrival check keeps them in `sent_resources`."""
+    try:
+        inputs = json.loads(job.inputs_json or "{}")
+        inputs = json.loads(inputs) if isinstance(inputs, str) else inputs
+        load = inputs.get("sent_resources") if isinstance(inputs.get("sent_resources"), dict) else inputs
+        return [(name, int(load.get(name) or 0)) for name in ("wood", "wine", "marble", "crystal", "sulfur")]
+    except (AttributeError, TypeError, ValueError):
+        return []
+
+
 class LogContext:
     """O que e preciso saber para trocar codigos por nomes: cidades da conta do job."""
 
-    def __init__(self, city_names: dict | None = None):
+    def __init__(self, city_names: dict | None = None, islands: dict | None = None):
         self.city_names = {str(key): str(value) for key, value in (city_names or {}).items() if value}
+        self.islands = {str(key): str(value) for key, value in (islands or {}).items()}      # island id -> "[44:77]"
+        self.about(None)
+
+    def about(self, job) -> None:
+        """The job whose lines come next: what it does and, when it is a shipment, what it carries."""
+        self.action_code = int(job.action_code) if job is not None else 0
+        self.carries = _carries(job) if job is not None else []
 
     @classmethod
     def for_game_account(cls, game_account) -> "LogContext":
@@ -382,12 +403,14 @@ class LogContext:
             return cls()
         from apps.game.models import AccountSnapshot
 
-        names = {}
+        names, islands = {}, {}
         for cities in AccountSnapshot.objects.filter(game_account_id__in=ids).values_list("cities", flat=True):
             for city in cities if isinstance(cities, list) else []:
                 if isinstance(city, dict) and city.get("id") is not None:
                     names[str(city.get("id"))] = city.get("name") or ""
-        return cls(names)
+                    if city.get("island_id") and city.get("x") and city.get("y"):
+                        islands[str(city["island_id"])] = f"[{city['x']}:{city['y']}]"
+        return cls(names, islands)
 
     def city(self, value) -> str:
         return self.city_names.get(str(value).strip(), "")
@@ -772,7 +795,19 @@ def format_log(level: str, message: str, *, context: LogContext | None = None, m
         image_url = built[0]        # a obra de um predio: a imagem do predio
     if level in ("error", "warn"):
         icon, image_url = LEVELS[level]["icon"], ""   # um problema e um problema, qualquer que seja o assunto
+    context.moment = moment
+    told = log_lines.tell(message if hub_link else raw, context) or {}
+    if told:
+        if level == "warn" and told.get("calm"):
+            level = "info"
+        if told.get("level") and level not in ("error", "warn"):
+            level = told["level"]
+        if level not in ("error", "warn") and (told.get("icon") or told.get("image")):
+            icon, image_url = told.get("icon") or icon, _static(told.get("image") or "")
+        if told.get("when") and moment is not None:
+            told["note"] = "às " + timezone.localtime(moment + timedelta(seconds=told["when"])).strftime("%H:%M de %d/%m")
     return {
+        "told": told,
         "level": level,
         "level_label": LEVELS[level]["label"],
         "color": LEVELS[level]["color"],
@@ -789,7 +824,57 @@ def format_log(level: str, message: str, *, context: LogContext | None = None, m
 GAP_SECONDS = 120
 
 
-def build_entries(logs, *, context: LogContext | None = None) -> list[dict]:
+def _folded(fmt, log, entries, repeated) -> bool:
+    """True when the line went into one already shown; its own text stays there, in "also".
+
+    `once`: the same line said again in the run only counts ("13 vezes").
+    `with`: lines that are steps of the same thing stand as its first one, without counting.
+    `part`: (table, row, {column: cell}): the lines of the same table in the run are one, a row at a time.
+    `answers`: the reply to what a line just before asked becomes the note of that line.
+    """
+    told = fmt.get("told") or {}
+    host = None
+    if told.get("with"):
+        host = repeated.setdefault(("with", told["with"]), {"log": log})
+        if host["log"] is log:
+            return False
+        host = next(entry for entry in entries if entry["log"] is host["log"])
+    elif told.get("part"):
+        name, row, found = told["part"]
+        table = repeated.setdefault(("part", name), {"log": log, "told": told, "rows": {}})
+        table["rows"].setdefault(row, {}).update(found)
+        columns = told["columns"]
+        table["told"]["table"] = {"head": list(columns), "open": not told.get("counts"), "mark": None, "rows": [
+            [cells.get(columns[0], row), *(cells.get(column, told.get("blank", "")) for column in list(columns)[1:])] for row, cells in table["rows"].items()]}
+        if told.get("counts"):
+            count = len(table["rows"])
+            table["told"]["note"] = f"{count} {told['counts'][count != 1]}"
+        if table["log"] is log:
+            return False
+        host = next(entry for entry in entries if entry["log"] is table["log"])
+    elif told.get("once"):
+        host = repeated.setdefault(log.message, {"log": log, "fmt": fmt, "told": told, "note": told.get("note", ""), "count": 0})
+        host["count"] += 1
+        if host["count"] == 1:
+            return False
+        told = host["fmt"]["told"]
+        told["note"] = " · ".join(filter(None, (host["note"], f"{host['count']} vezes nesta execução")))
+        host = next(entry for entry in entries if entry["log"] is host["log"])
+    elif told.get("answers") and entries:
+        for entry in reversed(entries[-4:]):
+            asked = entry["fmt"].get("told") or {}
+            if asked.get("asks") == told["answers"]:
+                answer = told.get("answer", "")
+                asked["note"] = " · ".join(filter(None, (asked.get("keeps", ""), answer)))
+                host = entry
+                break
+    if host is None:
+        return False
+    host["also"].append(log.message)
+    return True
+
+
+def build_entries(logs, *, context: LogContext | None = None, job=None) -> list[dict]:
     """As linhas de uma execucao, na ordem em que aconteceram.
 
     Cada item: {"log", "fmt", "delta" (tempo desde a linha anterior), "gap" (pausa longa
@@ -797,12 +882,36 @@ def build_entries(logs, *, context: LogContext | None = None) -> list[dict]:
     """
     entries = []
     previous = None
+    repeated: dict = {}
+    logs = list(logs)
+    context = context or LogContext()
+    context.about(job)
     for index, log in enumerate(logs):
+        if log_lines.is_mission_data(log.message):
+            # one line per mission, all at once: shown as one table, where the first of them stood
+            if index and log_lines.is_mission_data(logs[index - 1].message):
+                continue
+            together = []
+            for other in logs[index:]:
+                if not log_lines.is_mission_data(other.message):
+                    break
+                together.append(other.message)
+            table = log_lines.mission_table(together)
+            if table:
+                fmt = {**format_log("debug", log.message, context=context, moment=log.created_at), "told": table, "icon": table["icon"],
+                       "image_url": "", "raw": "\n".join(together)}
+                entries.append({"log": log, "fmt": fmt, "delta": "", "gap": "", "restart": False, "also": []})
+                previous = log.created_at
+                continue
         try:
             fmt = format_log(log.level, log.message, context=context, moment=log.created_at)
         except Exception:
             # uma linha estranha nunca derruba a pagina: aparece como foi gravada
             fmt = {**format_log(log.level, ""), "title": str(log.message or ""), "raw": str(log.message or "")}
+        if fmt["family"] == "start":
+            repeated = {}
+        if _folded(fmt, log, entries, repeated):
+            continue
         seconds = max(0.0, (log.created_at - previous).total_seconds()) if previous is not None else 0.0
         entries.append({
             "log": log,
@@ -810,6 +919,7 @@ def build_entries(logs, *, context: LogContext | None = None) -> list[dict]:
             "delta": human_duration(seconds) if seconds >= 1 else "",
             "gap": human_duration(seconds) if seconds >= GAP_SECONDS else "",
             "restart": index > 0 and fmt["family"] == "start",
+            "also": [],
         })
         previous = log.created_at
     return entries

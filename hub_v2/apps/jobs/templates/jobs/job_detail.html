@@ -229,8 +229,7 @@
     <div>
       <dt class="text-muted">Safehouse</dt>
       <dd class="mt-0.5">
-        {% if spy_display.source_city_name %}{{ spy_display.source_city_name }}{% endif %}
-        <span class="font-mono text-xs text-muted">#{{ spy_display.source_city_id }}</span>
+        {{ spy_display.source_city_name|default:"—" }}
       </dd>
     </div>
     {% endif %}
@@ -583,9 +582,7 @@
     <i class="bi bi-arrows-move text-sea"></i> Movimentação de Forças
   </h3>
   <div class="flex items-center gap-3 mb-3 text-sm">
-    <span class="badge badge-secondary">De: cidade {{ station_display.from_city_id }}</span>
-    <i class="bi bi-arrow-right text-muted"></i>
-    <span class="badge badge-secondary">Para: cidade {{ station_display.to_city_id }}</span>
+    {% if station_display.route %}<span class="badge badge-secondary">{{ station_display.route }}</span>{% endif %}
   </div>
   <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
     {% for row in station_display.unit_rows %}
@@ -1413,7 +1410,7 @@
   {# ── Config chips ── #}
   <div class="flex flex-wrap gap-2 text-[11px]">
     <span class="inline-flex items-center gap-1 rounded-full border border-[var(--ik-line)] bg-[var(--ik-sand-light)] px-2.5 py-1 text-ink">
-      <i class="bi bi-house text-[9px]"></i> Safehouse: cidade {{ spy_display.source_city_id }}
+      <i class="bi bi-house text-[9px]"></i> Esconderijo: {{ spy_display.source_city_name|default:"—" }}
     </span>
     <span class="inline-flex items-center gap-1 rounded-full border border-[var(--ik-line)] bg-[var(--ik-sand-light)] px-2.5 py-1 text-ink">
       <i class="bi bi-file-text text-[9px]"></i> Relatórios: {% if spy_display.save_reports %}Salvar{% else %}Não{% endif %}
@@ -1430,9 +1427,6 @@
       <h3 class="text-sm font-semibold text-ink">Abandono de Colônia</h3>
       <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
         <span><i class="bi bi-house-dash text-[10px]"></i> {{ abandon_colony_display.city_name|default:"Cidade" }}</span>
-        {% if abandon_colony_display.city_id %}
-        <span><i class="bi bi-hash text-[10px]"></i> {{ abandon_colony_display.city_id }}</span>
-        {% endif %}
         <span><i class="bi bi-hourglass-split text-[10px]"></i> fase {{ abandon_colony_display.phase }}</span>
       </div>
     </div>

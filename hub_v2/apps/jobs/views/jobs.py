@@ -30,6 +30,7 @@ from core.templatetags.hub_tags import status_badge_class
 from ..filters import JobFilter, WorkflowFilter
 from ..models import ConstructionResourceReservation, Job, JobLog, Workflow, WorkflowRun
 from ..services import workflow_status
+from ..services.job_city import job_city
 from ..services.log_format import LogContext, build_entries, fix_accents, human_duration, level_counts
 from ..services.construction_preview import plan_building_entry
 from ..services.dispatch import dispatch_job
@@ -157,7 +158,7 @@ def _parse_json_object(raw, default=None):
 
 def _job_log_context(job: Job) -> dict:
     """What the execution-log block of a job needs (N-91): lines ready to read and the level filters."""
-    entries = build_entries(list(job.logs.order_by("created_at", "id")), context=LogContext.for_game_accounts([job.game_account_id]))
+    entries = build_entries(list(job.logs.order_by("created_at", "id")), context=LogContext.for_game_accounts([job.game_account_id]), job=job)
     note = ""
     if entries:
         first, last = entries[0]["log"].created_at, entries[-1]["log"].created_at
@@ -172,8 +173,8 @@ _DONATION_TYPE_LABELS = {
 }
 
 
-def _job_display(job: Job) -> tuple[str, str]:
-    """(action name, what it is about) for a job listed inside a workflow."""
+def _job_display(job: Job, context: LogContext) -> tuple[str, str]:
+    """(action name, what it is about) for a job listed inside a workflow; `context` names the cities of the account."""
     try:
         inputs = json.loads(job.inputs_json or "{}")
     except Exception:
@@ -183,7 +184,7 @@ def _job_display(job: Job) -> tuple[str, str]:
     display_name = ACTION_CATALOG.get(job.action_code, {}).get("name", f"Ação {job.action_code}")
     if job.action_code == 2 and inputs.get("monitor_mode") == "arrival_check":
         display_name = "Monitor de Chegada"
-    city = inputs.get("city_name") or inputs.get("from_city_name") or inputs.get("to_city_name") or ""
+    city = job_city(inputs, context.city)
     if job.action_code in {901, 902, 1006}:
         dtype_label = _DONATION_TYPE_LABELS.get(str(inputs.get("donation_type") or ""), "")
         if dtype_label:
@@ -225,11 +226,11 @@ def _workflow_log_cycles(runs, context_for) -> list[dict]:
             if not logs:
                 continue
             hidden = max(0, len(logs) - _CYCLE_JOB_LOG_LIMIT)
-            name, city = _job_display(job)
+            name, city = _job_display(job, context)
             name = fix_accents(name)      # the catalog writes "Doacao em Loop"
             blocks.append({
                 "job": job, "name": name, "city": city, "hidden": hidden,
-                "entries": build_entries(logs[hidden:], context=context),
+                "entries": build_entries(logs[hidden:], context=context, job=job),
                 "first_at": logs[0].created_at, "last_at": logs[-1].created_at,
             })
         if not blocks:
@@ -439,13 +440,14 @@ class JobListView(FilterSortListView):
         active_descendants = active_descendants or {}
         chain_history_counts = chain_history_counts or {}
         recent_log_messages = recent_log_messages or {}
+        city_of = LogContext.for_game_accounts([job.game_account_id for job in jobs]).city
         grouped = {}
         ordered_keys = []
 
         for job in jobs:
             _jinputs = self._parse_inputs(job)
-            action_name = self._action_name(job.action_code, _jinputs)
-            city_label = self._city_label(job)
+            action_name = self._action_name(job.action_code, _jinputs, city_of)
+            city_label = self._city_label(job, city_of)
             resource_items = self._resource_items(job)
             root_job = self._resolve_root_job(job, parent_map)
             group_key = self._group_key(job, root_job)
@@ -459,6 +461,7 @@ class JobListView(FilterSortListView):
                     "node_name": job.node.name,
                     "group_type": self._group_type(job),
                     "root_job": root_job,
+                    "city_of": city_of,
                     "created_at": job.created_at,
                     "started_at": job.started_at,
                     "jobs": [],
@@ -572,7 +575,7 @@ class JobListView(FilterSortListView):
         return str(job.pk)
 
     @staticmethod
-    def _action_name(action_code, inputs=None):
+    def _action_name(action_code, inputs=None, city_of=None):
         action_info = ACTION_CATALOG.get(int(action_code))
         base = action_info["name"] if action_info else f"Ação #{action_code}"
         if not inputs:
@@ -587,7 +590,7 @@ class JobListView(FilterSortListView):
             "sulfur": "Enxofre",
         }
         if int(action_code) in {901, 902, 1006}:
-            city = str(inputs.get("city_name") or inputs.get("city_id") or "").strip()
+            city = job_city(inputs, city_of or (lambda _id: ""))
             dtype = str(inputs.get("donation_type") or "").strip()
             dtype_label = _DONATION_TYPE_LABELS.get(dtype, dtype)
             if city and dtype_label:
@@ -668,7 +671,7 @@ class JobListView(FilterSortListView):
 
     def _workflow_label(self, entry):
         root = entry["root_job"]
-        action_name = self._action_name(root.action_code, self._parse_inputs(root))
+        action_name = self._action_name(root.action_code, self._parse_inputs(root), entry.get("city_of"))
         if entry["group_type"] in {"construction", "transport"}:
             return f"{action_name} operacional"
         if entry["is_group"]:
@@ -1361,8 +1364,9 @@ class JobListView(FilterSortListView):
         }
 
     @classmethod
-    def _city_label(cls, job):
+    def _city_label(cls, job, city_of=None):
         inputs = cls._parse_inputs(job)
+        city_of = city_of or (lambda _id: "")
 
         city_name = str(inputs.get("city_name") or "").strip()
         city_id = str(inputs.get("city_id") or "").strip()
@@ -1370,7 +1374,7 @@ class JobListView(FilterSortListView):
         if isinstance(plan, list) and plan:
             city_names = []
             for step in plan:
-                name = str(step.get("city_name") or step.get("city_id") or "").strip()
+                name = str(step.get("city_name") or city_of(step.get("city_id")) or "").strip()
                 if name and name not in city_names:
                     city_names.append(name)
             if len(city_names) == 1:
@@ -1380,16 +1384,14 @@ class JobListView(FilterSortListView):
         if city_name:
             return city_name
         if city_id:
-            return city_id
+            return city_of(city_id) or "-"
 
-        source_name = str(inputs.get("from_city_name") or "").strip()
-        target_name = str(inputs.get("to_city_name") or "").strip()
+        source_name = str(inputs.get("from_city_name") or city_of(inputs.get("from_city")) or "").strip()
+        target_name = str(inputs.get("to_city_name") or city_of(inputs.get("to_city")) or "").strip()
         source_id = str(inputs.get("from_city") or "").strip()
         target_id = str(inputs.get("to_city") or "").strip()
         if source_name or source_id or target_name or target_id:
-            origin = source_name or source_id or "?"
-            destination = target_name or target_id or "?"
-            return f"{origin} -> {destination}"
+            return f"{source_name or 'outra cidade'} → {target_name or 'outra cidade'}"
 
         cities = inputs.get("cities")
         if isinstance(cities, list) and cities:
@@ -1717,8 +1719,7 @@ class JobListView(FilterSortListView):
 
         return {
             "unit_rows": unit_rows,
-            "from_city_id": inputs.get("from_city_id"),
-            "to_city_id": inputs.get("to_city_id"),
+            "route": job_city(inputs, LogContext.for_game_account(job.game_account).city),
         }
 
     @classmethod
@@ -3924,9 +3925,10 @@ class WorkflowRunsPartialView(LoginRequiredMixin, View):
         total_pages = max(1, (total + per_page - 1) // per_page)
         page = min(page, total_pages)
         raw_jobs = all_jobs[(page - 1) * per_page: page * per_page]
+        context = LogContext.for_game_accounts([job.game_account_id for job in raw_jobs])
         job_rows = []
         for job in raw_jobs:
-            display_name, city = _job_display(job)
+            display_name, city = _job_display(job, context)
             job_rows.append({
                 "job": job,
                 "display_name": display_name,

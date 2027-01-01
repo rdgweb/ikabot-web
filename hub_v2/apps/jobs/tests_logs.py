@@ -365,9 +365,9 @@ class JobLogsPageTests(TestCase):
         chips = re.findall(r'data-ik-log-chip="(\w+)"[^>]*>\s*<i[^>]*></i>([^<]+)<b>(\d+)</b>', html)
         self.assertEqual([(level, label.strip(), count) for level, label, count in chips], [("error", "Erro", "1"), ("warn", "Aviso", "1"), ("info", "Info", "3"), ("debug", "Debug", "1")])
         self.assertIn('data-ik-log-chip="raw"', html)
-        self.assertIn("Execução iniciada", html)
+        self.assertIn("Começou", html)
         self.assertIn("Loop de doação: Alexa Trops", html)
-        self.assertIn("Próxima execução agendada", html)
+        self.assertIn("Volta daqui a <b>1d</b>", html)
         self.assertIn("icon_time.png", html)
         self.assertIn("6 linhas em 15s", html)
         # o texto original continua na pagina (botao "Texto original") e nada do agente vira HTML
@@ -409,9 +409,9 @@ class JobLogsPageTests(TestCase):
         self.assertEqual(re.findall(r'class="ikl-row" data-level="(\w+)"', html), ["info", "debug", "debug", "info", "info"])
         chips = dict(re.findall(r'data-ik-log-chip="(error|warn|info|debug)"[^>]*>\s*<i[^>]*></i>[^<]+<b>(\d+)</b>', html))
         self.assertEqual(chips, {"info": "3", "debug": "2"})
-        self.assertIn("Obra iniciada em Alexa Trops", html)
+        self.assertIn("Obra começou: <b>Porto Mercantil 2</b> em Alexa Trops", html)
         self.assertIn("game/buildings/port.png", html)
-        self.assertEqual(html.count('class="ikl-f" data-debug'), 3)      # pos, botao de ampliar, modo
+        self.assertEqual(html.count('class="ikl-f" data-debug'), 1)      # modo
         self.assertIn('<span class="ikl-f" data-debug><span>Modo</span>', html)
 
     def test_job_without_logs(self):
@@ -478,8 +478,8 @@ class WorkflowLogsByCycleTests(TestCase):
         self.assertNotIn("Primeira do ciclo um", first)
         # ciclo 1: so as linhas dele, na ordem em que aconteceram
         self.assertIn("Concluído", second)
-        self.assertLess(second.index("Execução iniciada"), second.index("Primeira do ciclo um"))
-        self.assertLess(second.index("Primeira do ciclo um"), second.index("Próxima execução agendada"))
+        self.assertLess(second.index("Começou"), second.index("Primeira do ciclo um"))
+        self.assertLess(second.index("Primeira do ciclo um"), second.index("Volta daqui a"))
         self.assertIn("3 linhas", second)
         # os filtros contam a pagina inteira
         chips = dict(re.findall(r'data-ik-log-chip="(error|warn|info|debug)"[^>]*>\s*<i[^>]*></i>[^<]+<b>(\d+)</b>', html))

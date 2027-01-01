@@ -1890,7 +1890,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                             f"Construção: {_city_name(city)} | {pending['building_name']} Lv 0 → 1"
                             f" | pos {empty_position}"
                             f" | {_format_duration(_to_int(level_row.get('adjusted_seconds'), 0))}"
-                            f" | {_format_costs(estimated_costs)}"
+                            f" | {'custo ' + _format_costs(live_costs) if live_costs else _format_costs(estimated_costs)}"
                             f" | #{pending['index']} de {len(plan_steps)}",
                         )
                         position = empty_position
@@ -2055,7 +2055,7 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
                             "info",
                             f"Evolução: {_city_name(city)} | {pending['building_name']} Lv {current_level} → {next_level}"
                             f" | {_format_duration(_to_int(level_row.get('adjusted_seconds'), 0))}"
-                            f" | {_format_costs(estimated_costs)}"
+                            f" | {'custo ' + _format_costs(live_costs) if live_costs else _format_costs(estimated_costs)}"
                             f" | #{pending['index']} de {len(plan_steps)}",
                         )
 
@@ -3043,7 +3043,8 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
             self.log(
                 jid,
                 "info",
-                f"{pending['city_name']} ainda sem recurso para {pending['building_name']}; ETA local estimado em {wait_seconds}s",
+                f"{pending['city_name']} ainda sem recurso para {pending['building_name']}; ETA local estimado em {wait_seconds}s"
+                f" | falta: {_format_costs(missing)}",
             )
 
         if auto_transport:
@@ -3321,7 +3322,8 @@ class ConstructionPlanRunner(_CityActionMixin, BaseRunner):
         self.log(
             jid,
             "warn",
-            f"{pending['city_name']} sem recurso suficiente para {pending['building_name']} e sem ETA local confiavel",
+            f"{pending['city_name']} sem recurso suficiente para {pending['building_name']} e sem ETA local confiavel"
+            f" | falta: {_format_costs(missing)}",
         )
         self._last_missing_skip_reason = "resource_stall_no_eta"
         return TRANSPORT_RECHECK_SECONDS, False, None, True

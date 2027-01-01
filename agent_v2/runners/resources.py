@@ -212,6 +212,11 @@ def _positive_resource_signature(resources: dict[str, Any]) -> tuple[str, ...]:
     return tuple(name for name in RESOURCE_ORDER if _to_int(resources.get(name, 0), 0, 0) > 0)
 
 
+def _format_cargo(resources: dict[str, int]) -> str:
+    """"wood=1,772 wine=13,508": which resources go, for the hub to show under their icons (N-465)."""
+    return " ".join(f"{name}={int(resources.get(name) or 0):,}" for name in RESOURCE_ORDER if int(resources.get(name) or 0) > 0)
+
+
 def _format_resource_amounts(resources: dict[str, Any]) -> str:
     parts = [
         f"{name}={_to_int(resources.get(name), 0, 0):,}"
@@ -390,7 +395,7 @@ class SendResourcesRunner(BaseRunner):
                 f"Plano de transporte ({ship_kind}): {plan.origin.city_name} -> {plan.destination.city_name} | "
                 f"solicitado={plan.total_requested:,} | despachavel={plan.total_dispatched:,} | "
                 f"navios_livres={plan.free_transporters} | capacidade/navio={plan.effective_ship_capacity} "
-                f"({plan.capacity_percent}% de {plan.ship_capacity})"
+                f"({plan.capacity_percent}% de {plan.ship_capacity}) | carga: {_format_cargo(requested)}"
             ),
         )
         self.log(
@@ -453,13 +458,13 @@ class SendResourcesRunner(BaseRunner):
 
         if share_ships and plan.free_transporters > 0:
             ship_wait.saw_ships(ga_id, use_freighters)
+        if plan.free_transporters <= 0:
+            reason = f"nenhum {ship_kind} livre agora"
+        elif not any(plan.origin.available_resources.get(name, 0) for name in RESOURCE_ORDER if requested[name] > 0):
+            reason = f"{plan.origin.city_name} não tem mais o recurso pedido"
+        else:
+            reason = f"{plan.destination.city_name} não tem espaço no armazém"
         if plan.total_dispatched <= 0 and distribution_route:
-            if plan.free_transporters <= 0:
-                reason = f"nenhum {ship_kind} livre agora"
-            elif not any(plan.origin.available_resources.get(name, 0) for name in RESOURCE_ORDER if requested[name] > 0):
-                reason = f"{plan.origin.city_name} não tem mais o recurso pedido"
-            else:
-                reason = f"{plan.destination.city_name} não tem espaço no armazém"
             self.log(
                 jid,
                 "warn",
@@ -483,7 +488,7 @@ class SendResourcesRunner(BaseRunner):
                 if share_ships and plan.free_transporters <= 0:
                     ship_wait.saw_none(ga_id, use_freighters, wait_seconds)
                     wait_seconds = ship_wait.capped(wait_seconds)
-                self.log(jid, "warn", f"Sem capacidade imediata; reagendando em {wait_seconds}s")
+                self.log(jid, "warn", f"Sem capacidade imediata: {reason}; reagendando em {wait_seconds}s")
                 self._retime_distribution_followup(jid=jid, job=job, delay_seconds=wait_seconds)
                 if ga_id:
                     self.save_game_client(ga_id, client)
@@ -618,7 +623,7 @@ class SendResourcesRunner(BaseRunner):
             "info",
             (
                 f"Transporte enviado ({ship_kind}): {plan.origin.city_name} -> {plan.destination.city_name} | "
-                f"despachado={plan.total_dispatched:,}"
+                f"despachado={plan.total_dispatched:,} | carga: {_format_cargo(plan.dispatched)}"
             ),
         )
 
