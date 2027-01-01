@@ -1,5 +1,7 @@
 """Hub pages of the manual control (N-72): the button, the preparation page, the end."""
 
+import random
+
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -28,6 +30,32 @@ def _account_label(session: ManualControlSession) -> str:
     return f"{game_account.name or game_account.server_id} ({game_account.server_id})"
 
 
+def _scene(user, game_account, seed="") -> dict:
+    """N-463: what the opening screen shows of the character: its picture, and behind it the picture of its card;
+    a card without one takes turns among the pictures the person has uploaded (the same one during a session)."""
+    from django.templatetags.static import static
+
+    from apps.accounts.avatars import avatar_url
+    from apps.game.models import CardImage, DashboardCardPref
+    from apps.game.services.card_prefs import THEMES, clean_settings, image_url
+
+    pref = DashboardCardPref.objects.filter(user=user, game_account=game_account).select_related("image").first()
+    chosen = clean_settings(pref.settings if pref else {})
+    background = ""
+    if chosen["background"] == "image":
+        theme = THEMES[chosen["theme"]]["image"]
+        background = image_url(pref.image) or (static(theme) if theme else "")
+    if not background:
+        mine = list(CardImage.objects.filter(user=user).order_by("pk"))
+        background = image_url(random.Random(str(seed) or None).choice(mine)) if mine else ""
+    return {
+        "name": chosen["display_name"] or game_account.name or game_account.server_id,
+        "server": game_account.server_id,
+        "portrait": avatar_url(game_account) or static("game/conselheiros/ikabot_governadora.png"),
+        "background": background or static(THEMES["nautical"]["image"]),
+    }
+
+
 class StartControlView(LoginRequiredMixin, View):
     """POST: take the account over. Opened in a new tab, which then becomes the game."""
 
@@ -39,6 +67,7 @@ class StartControlView(LoginRequiredMixin, View):
             return render(request, "manual_control/session.html", {
                 "refused": str(exc),
                 "account_label": f"{game_account.name or game_account.server_id} ({game_account.server_id})",
+                "scene": _scene(request.user, game_account),
             }, status=409)
         return redirect("manual_control:session", session_id=session.pk)
 
@@ -49,6 +78,7 @@ class SessionPageView(LoginRequiredMixin, View):
         return render(request, "manual_control/session.html", {
             "session": session,
             "account_label": _account_label(session),
+            "scene": _scene(request.user, session.game_account, session.pk),
         })
 
 

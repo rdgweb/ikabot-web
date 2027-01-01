@@ -78,21 +78,36 @@ h1{{font-size:1.05rem;margin:0 0 .5rem}}p{{font-size:.9rem;line-height:1.45;marg
 <body><main><h1>{title}</h1>{body}</main></body></html>"""
 
 # Added to the game's pages: tells the hub the tab is alive, and that it is leaving.
-# A page change inside the game also says "leaving"; the next page takes the lease back.
+# A page change inside the game also says "leaving"; the next page takes the lease back. The two messages leave
+# together and may arrive swapped, so the new page speaks again after 4 s and then every 10 s, always inside the
+# 12 s a "leaving" gives (N-463).
 MAP_TOUCH_SCRIPT = Path(__file__).with_name("map_touch.js").read_text(encoding="utf-8")
 
 PAGE_SCRIPT = """<script>(function(){if(window.__ikabotControl)return;window.__ikabotControl=1;var u='/__ikabot/';
-function beat(){fetch(u+'heartbeat',{method:'POST',credentials:'same-origin',keepalive:true}).then(function(r){
-if(r.status===410){location.replace(u+'ended');}}).catch(function(){});}
-setInterval(beat,15000);beat();
+var left=null,at=0,clock=null,warn=false,title='',label,go;
+function beat(more){fetch(u+(more===true?'extend':'heartbeat'),{method:'POST',credentials:'same-origin',keepalive:true}).then(function(r){
+if(r.status===410){location.replace(u+'ended');return;}
+var n=r.headers.get('X-Idle-Left');if(r.ok){left=n===null?null:+n;at=Date.now();tick();}}).catch(function(){});}
+function button(text,css,act){var b=document.createElement('button');b.type='button';b.textContent=text;
+b.style.cssText='border:0;border-radius:999px;font:inherit;cursor:pointer;background:#e8d9b5;color:#3b2f1e;white-space:nowrap;'+css;b.onclick=act;return b;}
+function tick(){if(!clock)return;var s=left===null?null:Math.max(0,Math.round(left-(Date.now()-at)/1000)),on=s!==null&&s<=300;
+var t=s===null?'':Math.floor(s/60)+':'+('0'+s%60).slice(-2);
+clock.style.display=s===null||on?'none':'';if(s!==null)clock.textContent='\u23F1 '+Math.ceil(s/60)+' min';
+if(on!==warn){warn=on;if(on)title=document.title;else document.title=title;go.style.display=on?'':'none';}
+label.textContent=on?'Sem uso \u00b7 encerra em '+t:__PILL_TEXT__;label.style.color=on?'#ffd98a':'';if(on)document.title='('+t+') '+title;}
+setInterval(tick,1000);
+beat();setTimeout(beat,4000);setInterval(function(){beat();},10000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)beat();});
+window.addEventListener('pageshow',function(e){if(e.persisted)beat();});
 window.addEventListener('pagehide',function(){try{navigator.sendBeacon(u+'bye');}catch(e){}});
 function pill(){if(!document.body||document.getElementById('ikabot-control-pill'))return;var d=document.createElement('div');
-d.id='ikabot-control-pill';d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:2147483647;display:flex;gap:8px;align-items:center;'
+d.id='ikabot-control-pill';d.style.cssText='font-variant-numeric:tabular-nums;position:fixed;left:8px;bottom:8px;z-index:2147483647;display:flex;gap:8px;align-items:center;'
 +'padding:4px 10px;border-radius:999px;background:__PILL_BG__;color:#fff;font:600 11px system-ui,sans-serif;opacity:.85';
-d.appendChild(document.createTextNode(__PILL_TEXT__));var b=document.createElement('button');
-b.type='button';b.textContent='Encerrar';b.style.cssText='border:0;border-radius:999px;padding:2px 8px;font:inherit;cursor:pointer;background:#e8d9b5;color:#3b2f1e';
-b.onclick=function(){fetch(u+'end',{method:'POST',credentials:'same-origin'}).then(function(){location.replace(u+'ended');});};
-d.appendChild(b);document.body.appendChild(d);}
+label=document.createElement('span');label.textContent=__PILL_TEXT__;d.appendChild(label);
+clock=button('','padding:2px 8px;display:none',function(){beat(true);});clock.title='Tempo sem uso at\u00e9 a sess\u00e3o encerrar. Clique para renovar.';d.appendChild(clock);
+go=button('Continuar','padding:2px 8px;display:none;background:#e0b56a',function(){beat(true);});d.appendChild(go);
+d.appendChild(button('Encerrar','padding:2px 8px',function(){fetch(u+'end',{method:'POST',credentials:'same-origin'}).then(function(){location.replace(u+'ended');});}));
+document.body.appendChild(d);tick();}
 if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',pill);}else{pill();}})();</script>"""
 
 
@@ -197,7 +212,7 @@ def serve(request, path: str = ""):
     if session.status != ManualControlSession.ACTIVE:
         return _ended_page()
     if services._is_expired(session):
-        services.end(session, "expired")
+        services.end(session, services._expiry_reason(session, services._now()))
         return _ended_page()
     if not services.cookie_ok(session, request.COOKIES.get(COOKIE_NAME, "")):
         return _page(
@@ -235,17 +250,22 @@ def _reserved(request, session: ManualControlSession, name: str):
         if not (active and authorized):
             return HttpResponse(status=403)
         return outside_images.serve(request, session)
-    if request.method != "POST" or name not in ("heartbeat", "bye", "end"):
+    if request.method != "POST" or name not in ("heartbeat", "extend", "bye", "end"):
         return _page("Não encontrado", "Endereço desconhecido.", status=404)
     if not active:
         return HttpResponse(status=410)
     if not authorized:
         return HttpResponse(status=403)
-    if name == "heartbeat":
+    if name in ("heartbeat", "extend"):
         if services._is_expired(session):
-            services.end(session, "expired")
+            services.end(session, services._expiry_reason(session, services._now()))
             return HttpResponse(status=410)
-        services.touch(session)
+        services.touch(session, game_request=name == "extend")      # "extend": still here, count the idle time again
+        response = HttpResponse(status=204)
+        left = services.idle_left(session)
+        if left is not None:
+            response["X-Idle-Left"] = str(left)
+        return response
     elif name == "bye":
         services.touch(session, closing=True)
     else:

@@ -62,7 +62,9 @@ def _now():
 
 
 def _lease() -> timedelta:
-    return timedelta(seconds=max(30, get_int_setting("manual_control_lease_seconds", 60)))
+    """How long a silent tab keeps the account. The browser lets a tab in the background speak only once a minute,
+    and a phone stops it while another app is in front (N-463); a closed tab says so and does not wait for this."""
+    return timedelta(seconds=max(30, get_int_setting("manual_control_lease_seconds", 180)))
 
 
 def _idle_limit() -> timedelta | None:
@@ -555,6 +557,15 @@ def _is_expired(session: ManualControlSession, now=None) -> bool:
         last = session.last_request_at or session.activated_at or session.created_at
         return (now - last) > idle
     return False
+
+
+def idle_left(session: ManualControlSession, now=None) -> int | None:
+    """Seconds until the session ends for lack of use, None when it never does (N-463)."""
+    idle = _idle_limit()
+    if session.status != ManualControlSession.ACTIVE or idle is None:
+        return None
+    last = session.last_request_at or session.activated_at or session.created_at
+    return max(0, int((last + idle - (now or _now())).total_seconds()))
 
 
 def _expiry_reason(session: ManualControlSession, now) -> str:

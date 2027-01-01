@@ -559,6 +559,28 @@ class GatewayTests(_Base):
         self.assertEqual(failed.status_code, 502)
         self.assertIn("ProxyError", failed.content.decode())
 
+    def test_the_idle_time_is_told_and_can_be_renewed(self):
+        self._enter()
+        unused = timezone.now() - timedelta(minutes=27)
+        ManualControlSession.objects.filter(pk=self.session.pk).update(last_request_at=unused)
+        told = self.client.post("/__ikabot/heartbeat", HTTP_HOST=self.host)
+        self.assertAlmostEqual(int(told["X-Idle-Left"]), 180, delta=5)        # a heartbeat is not use
+        told = self.client.post("/__ikabot/extend", HTTP_HOST=self.host)
+        self.assertEqual(told.status_code, 204)
+        self.assertAlmostEqual(int(told["X-Idle-Left"]), 1800, delta=5)
+        self.assertFalse(self.agent.ops("request"))                          # renewing asks the game for nothing
+
+        ManualControlSession.objects.filter(pk=self.session.pk).update(last_request_at=timezone.now() - timedelta(minutes=31))
+        self.assertEqual(self.client.post("/__ikabot/extend", HTTP_HOST=self.host).status_code, 410)
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.end_reason, "idle")
+
+    def test_only_the_browser_of_the_session_renews_it(self):
+        from django.test import Client
+
+        self._enter()
+        self.assertEqual(Client().post("/__ikabot/extend", HTTP_HOST=self.host).status_code, 403)
+
     def test_heartbeat_keeps_the_lease_closing_the_tab_shortens_it_and_a_new_page_takes_it_back(self):
         self._enter()
         self._game()
@@ -575,6 +597,19 @@ class GatewayTests(_Base):
         self.client.get("/index.php", HTTP_HOST=self.host)                   # the next page of the game
         self.session.refresh_from_db()
         self.assertGreater(self.session.expires_at, timezone.now() + timedelta(seconds=50))
+
+        # N-463: the new page's first word may arrive before the old one's goodbye; its next ones come inside the 12 s
+        self.client.post("/__ikabot/heartbeat", HTTP_HOST=self.host)
+        self.client.post("/__ikabot/bye", HTTP_HOST=self.host)
+        script = gateway.PAGE_SCRIPT
+        self.assertIn("setTimeout(beat,4000);setInterval(function(){beat();},10000)", script)
+        self.assertGreater(services.CLOSING_GRACE, timedelta(seconds=10))
+        now = timezone.now()
+        with patch.object(services, "_now", lambda: now + timedelta(seconds=10)):
+            self.assertEqual(self.client.post("/__ikabot/heartbeat", HTTP_HOST=self.host).status_code, 204)
+        self.session.refresh_from_db()
+        self.assertGreater(self.session.expires_at, now + timedelta(seconds=180))
+        self.assertEqual(services._lease(), timedelta(minutes=3))           # a tab in the background, once a minute
 
         from django.test import Client
 
@@ -614,6 +649,9 @@ class HubPagesTests(_Base):
         page = self.client.get(f"/game/control/{session.pk}/")
         self.assertContains(page, "Preparando controle manual")
         self.assertContains(page, f"/game/control/{session.pk}/status/")
+        self.assertContains(page, "game/themes/nautico.jpg")
+        self.assertNotIn("themes.css", page.content.decode())
+        self.assertContains(page, "game/conselheiros/ikabot_governadora.png")
         self.assertNotIn("{#", page.content.decode())
 
         self.assertEqual(self.client.get(f"/game/control/{session.pk}/status/").json()["step"], "opening")
@@ -621,6 +659,36 @@ class HubPagesTests(_Base):
         state = self.client.get(f"/game/control/{session.pk}/status/").json()
         self.assertEqual(state["state"], "active")
         self.assertTrue(state["url"].startswith(f"https://{session.token}.gw.test/__ikabot/start/"))
+
+    def test_the_opening_screen_wears_the_characters_card(self):
+        from apps.game.models import DashboardCardPref
+        from apps.users.models import UserProfile
+
+        GameAccount.objects.filter(pk=self.ga.pk).update(avatar="game/units/hoplita.png")
+        DashboardCardPref.objects.create(user=self.user, game_account=self.ga, settings={
+            "display_name": "Minha <Conta>", "background": "image", "theme": "military"})
+        UserProfile.objects.update_or_create(user=self.user, defaults={"theme": "tecno"})
+        session = services.request_control(self.ga, self.user)
+        page = self.client.get(f"/game/control/{session.pk}/")
+        self.assertContains(page, "game/themes/militar.jpg")
+        self.assertContains(page, 'class="ik-themed ik-theme-tecno"')
+        self.assertContains(page, "css/themes.css")
+        self.assertContains(page, "game/units/hoplita.png")
+        self.assertContains(page, "Minha &lt;Conta&gt;")
+
+    def test_a_card_without_a_picture_uses_the_ones_the_person_uploaded(self):
+        from apps.game.models import CardImage
+
+        other = get_user_model().objects.create_user("dono", password="x")
+        strange = CardImage.objects.create(user=other, path="card_images/x/b.jpg", width=1, height=1)
+        session = services.request_control(self.ga, self.user)
+        address = f"/game/control/{session.pk}/"
+        self.assertContains(self.client.get(address), "game/themes/nautico.jpg")      # someone else's is never used
+        mine = [CardImage.objects.create(user=self.user, path=f"card_images/x/{n}.jpg", width=1, height=1) for n in range(3)]
+        page = self.client.get(address).content.decode()
+        self.assertEqual(sum(str(image.pk) in page for image in mine), 1)
+        self.assertNotIn(str(strange.pk), page)
+        self.assertEqual(self.client.get(address).content.decode().count(next(str(i.pk) for i in mine if str(i.pk) in page)), 1)
 
     def test_refusal_is_explained_and_changes_nothing(self):
         Node.objects.filter(pk=self.node.pk).update(agent_version="0.1.90")
