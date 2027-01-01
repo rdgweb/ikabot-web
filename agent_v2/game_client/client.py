@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, Any
 
 import requests
 
+from core import switches
 from core.proxy import StrictProxySession
 
 from .actions.academy import AcademyAction
@@ -198,7 +199,25 @@ class GameClient(IslandActions):
             self._cookies = cookies
             self.session.cookies.update(cookies)
             logger.debug(f"Restored {len(cookies)} session cookies for {server_id}")
-            self._refresh_action_request()
+            if not self._use_checked_page():
+                self._refresh_action_request()
+
+    def _use_checked_page(self) -> bool:
+        """N-461: the page that has just proved the session valid also brings the security code: it is not asked for
+        again. False when there is none, or it asks for a captcha (the usual request deals with it)."""
+        from services import first_page
+
+        page = getattr(self.auth, "checked_page", None)
+        self.auth.checked_page = None
+        if page is None or not switches.on(switches.ONE_PAGE) or self.captcha_detector.check_response(page):
+            return False
+        token = self.page_parser.extract_action_request(page.text)
+        if not token:
+            return False
+        self._action_request = token
+        self._last_request_time = time.time()
+        first_page.keep(self, page.text)
+        return True
 
     def restore_cookies(self, cookies: dict[str, str]) -> None:
         """Restore a previously cached session.

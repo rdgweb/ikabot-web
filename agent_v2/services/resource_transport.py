@@ -8,8 +8,10 @@ from math import ceil, floor
 from typing import Any, Callable
 from urllib.parse import urlencode
 
+from core import switches
 from game_client.parsers.html_parser import GamePageParser
 from game_client.parsers.numbers import parse_game_int as _num
+from services import first_page
 
 
 RESOURCE_ORDER = ("wood", "wine", "marble", "crystal", "sulfur")
@@ -207,7 +209,7 @@ def _extract_update_global(text: str) -> dict[str, Any]:
 
 
 def _fetch_military_movements(client) -> tuple[int, list[dict[str, Any]]]:
-    home = client.session.get(client._server_url, timeout=30).text
+    home = first_page.read(client)
     current_city_id = _extract_current_city_id(home)
     if not current_city_id:
         return 0, []
@@ -568,13 +570,31 @@ def fetch_city_state(client, city_id: int | str) -> CityState:
     )
 
 
+def _code_after_change(response, city_id: str) -> str:
+    """N-461: the new security code, when the answer to the change brings it and shows the city asked for; "" = read the
+    page, as before."""
+    text = str(getattr(response, "text", "") or "")
+    for item in _extract_ajax_pairs(text):
+        if isinstance(item, list) and len(item) > 1 and item[0] == "updateGlobalData" and isinstance(item[1], dict):
+            shown = item[1].get("backgroundData")
+            code = str(item[1].get("actionRequest") or "")
+            if isinstance(shown, dict) and str(shown.get("id") or "") == city_id and re.fullmatch(r"[a-f0-9]{32}", code):
+                return code
+    return ""
+
+
 def change_current_city(client, city_id: int | str) -> str:
     city_id = str(city_id)
     parser = GamePageParser()
-    home = client.session.get(client._server_url, timeout=30).text
-    current_city_id = _extract_current_city_id(home) or city_id
+    home = first_page.read(client)
+    open_city_id = _extract_current_city_id(home)
+    current_city_id = open_city_id or city_id
     action_request = parser.extract_action_request(home) or client._action_request
-    client.session.post(
+    if (switches.on(switches.ONE_PAGE) and open_city_id == city_id
+            and str(_extract_city_background(home).get("id") or "") == city_id):
+        client._action_request = action_request       # N-461: the game already has this city open, and shows it
+        return action_request
+    changed = client.session.post(
         client._server_url,
         data={
             "action": "header",
@@ -588,8 +608,10 @@ def change_current_city(client, city_id: int | str) -> str:
         },
         timeout=30,
     )
-    root = client.session.get(client._server_url, timeout=30).text
-    refreshed = parser.extract_action_request(root) or action_request
+    refreshed = _code_after_change(changed, city_id) if switches.on(switches.ONE_PAGE) else ""
+    if not refreshed:
+        root = client.session.get(client._server_url, timeout=30).text
+        refreshed = parser.extract_action_request(root) or action_request
     client._action_request = refreshed
     return refreshed
 

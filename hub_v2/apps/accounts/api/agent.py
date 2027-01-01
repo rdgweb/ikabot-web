@@ -18,6 +18,7 @@ from core.auth.permissions import IsAgent
 from core.encryption import decrypt, encrypt
 from apps.accounts.models import Account, GameAccount, Node
 from apps.proxy.services import reserve_lobby_proxies
+from apps.settings_app import proxy_saving
 from apps.settings_app.utils import get_int_setting
 from apps.jobs.services.recovery import recover_stale_running_jobs, recover_stale_scheduled_jobs
 
@@ -377,6 +378,7 @@ class AgentConfigView(APIView):
                 "construction_market_intervention_gold_eta_hours": get_int_setting("construction_market_intervention_gold_eta_hours", 24),
                 "construction_market_intervention_resource_eta_hours": get_int_setting("construction_market_intervention_resource_eta_hours", 12),
                 "construction_market_intervention_pending_recheck_seconds": get_int_setting("construction_market_intervention_pending_recheck_seconds", 1800),
+                **proxy_saving.for_agent(),                # N-461
             },
             "accounts": accounts,
         }

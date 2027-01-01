@@ -140,6 +140,11 @@ class UpdateSnapshotView(APIView):
             )
 
         base_snapshot = dict(data["base_snapshot"] or {})
+        short_read = base_snapshot.pop("short_read", None)      # N-461: a count for Configurações, not account data
+        if short_read and game_account:
+            from apps.settings_app.proxy_saving import record_comparison
+
+            record_comparison(game_account.pk, short_read)
         cities = data["cities"]
         military = data.get("military", {})
         source_job_id = data.get("source_job_id")

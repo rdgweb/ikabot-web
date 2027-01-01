@@ -21,9 +21,11 @@ from math import ceil, floor
 from typing import Any
 
 from game_client.constants import GAME_AJAX_HEADERS
+from core import switches
 from core.runner_registry import register_runner
 from runners.base import BaseRunner, RunnerResult
 from sessions.game_session_service import LoginCooldownActive
+from services import ship_wait
 from services.island_donation import fetch_city_context
 from services.production_views import ProductionViewError, LuxuryResearchRequired, production_template
 from services.route_time import remember_route
@@ -300,6 +302,14 @@ class SendResourcesRunner(BaseRunner):
             return self.ships_held(jid, ga_id, free=free)
 
         max_ships = max(0, int(inputs.get("max_ships", 0) or 0))
+        distribution_route = bool(inputs.get("distribution_route"))
+        # N-461: another shipment of this character has just seen the port without ships. A raid's loot has its own
+        # ships kept (max_ships) and always looks.
+        share_ships = switches.on(switches.SHARED_SHIPS) and bool(ga_id) and max_ships <= 0
+        if share_ships:
+            wait_seconds, seen_ago = ship_wait.wait_for(ga_id, use_freighters)
+            if wait_seconds > 0:
+                return self._wait_without_looking(job, inputs, use_freighters, wait_seconds, seen_ago, requested)
         creds = self.resolve_credentials(aid, {}, game_account_id=ga_id)
         if not creds:
             return RunnerResult(success=False, data={"error": "missing_credentials"})
@@ -399,7 +409,6 @@ class SendResourcesRunner(BaseRunner):
         # not go now (no ship, slow port, no action point, a leftover) goes back to the plan of
         # the next cycle, which sees the stock and the fleet as they are then. Before, each
         # route kept re-running every few minutes only to find there was still no ship.
-        distribution_route = bool(inputs.get("distribution_route"))
         max_loading_seconds = _to_int(inputs.get("max_loading_seconds"), 0, 0)
         port_seconds = int(plan.eta["queue_seconds"]) + int(plan.eta["loading_seconds"])
         if distribution_route and max_loading_seconds > 0 and plan.total_dispatched > 0 and port_seconds > max_loading_seconds:
@@ -442,6 +451,8 @@ class SendResourcesRunner(BaseRunner):
                 },
             )
 
+        if share_ships and plan.free_transporters > 0:
+            ship_wait.saw_ships(ga_id, use_freighters)
         if plan.total_dispatched <= 0 and distribution_route:
             if plan.free_transporters <= 0:
                 reason = f"nenhum {ship_kind} livre agora"
@@ -466,8 +477,12 @@ class SendResourcesRunner(BaseRunner):
                 jid=jid,
                 client=client,
                 use_freighters=use_freighters,
+                live=share_ships and plan.free_transporters <= 0,
             )
             if wait_seconds > 0:
+                if share_ships and plan.free_transporters <= 0:
+                    ship_wait.saw_none(ga_id, use_freighters, wait_seconds)
+                    wait_seconds = ship_wait.capped(wait_seconds)
                 self.log(jid, "warn", f"Sem capacidade imediata; reagendando em {wait_seconds}s")
                 self._retime_distribution_followup(jid=jid, job=job, delay_seconds=wait_seconds)
                 if ga_id:
@@ -812,7 +827,20 @@ class SendResourcesRunner(BaseRunner):
         jid: str,
         client: Any,
         use_freighters: bool,
+        live: bool = False,
     ) -> int:
+        """``live`` (N-461): when the next ship is back comes from the game's movements list. The chain only knows its
+        own shipments: one waited 18 h for a freighter-long trip while other ships came back in minutes."""
+        if live:
+            try:
+                availability = estimate_next_ship_availability(client, use_freighters=use_freighters)
+            except Exception as exc:  # noqa: BLE001 - the chain's estimate still serves
+                self.log(jid, "warn", f"Lista de movimentos não lida: {exc}")
+                availability = {}
+            wait_seconds = int(availability.get("wait_seconds") or 0)
+            if wait_seconds > 0:
+                self._log_ship_availability_debug(jid, availability=availability, use_freighters=use_freighters)
+                return wait_seconds
         known_delay, known_entry = self._estimate_known_chain_ship_delay(
             job_id=jid,
             use_freighters=use_freighters,
@@ -836,6 +864,20 @@ class SendResourcesRunner(BaseRunner):
         if wait_seconds > 0:
             self._log_ship_availability_debug(jid, availability=availability, use_freighters=use_freighters)
         return wait_seconds
+
+    def _wait_without_looking(self, job, inputs, use_freighters, wait_seconds, seen_ago, requested) -> RunnerResult:
+        """N-461: the game said a moment ago, to another shipment, that no ship is free."""
+        jid = job["job_id"]
+        ship_kind = "cargueiro" if use_freighters else "mercante"
+        if inputs.get("distribution_route"):
+            self.log(jid, "warn", f"Envio não realizado: nenhum {ship_kind} livre agora (visto há {seen_ago}s). "
+                                  "A rota volta ao planejamento no próximo ciclo da distribuição.")
+            return RunnerResult(success=True, data={"status": "nothing_dispatchable", "free_ships": 0, "requested": requested})
+        self.log(jid, "info", f"Nenhum {ship_kind} livre, visto no jogo há {seen_ago}s por outro envio desta conta; "
+                              f"nova tentativa em {wait_seconds}s")
+        self._retime_distribution_followup(jid=jid, job=job, delay_seconds=wait_seconds)
+        return RunnerResult(success=True, reschedule_seconds=wait_seconds, reschedule_inputs=inputs,
+                            data={"status": "waiting_ships"})
 
     def _log_ship_availability_debug(
         self,

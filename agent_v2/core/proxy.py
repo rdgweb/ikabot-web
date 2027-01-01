@@ -41,6 +41,7 @@ class StrictProxySession(requests.Session):
         super().__init__()
         self._proxy_url = proxy_url
         self.operation_guard = None
+        self.game_requests = 0                 # N-461: how many were made, to know a page is still the last one read
 
     def send(self, request, **kwargs):
         # Aplica timeout default se caller não passou — evita hang infinito.
@@ -49,6 +50,7 @@ class StrictProxySession(requests.Session):
         if kwargs.get("timeout") is None:
             kwargs["timeout"] = DEFAULT_TIMEOUT_SECONDS
         if self._is_game_request(request.url):
+            self.game_requests += 1
             if self.operation_guard is not None:
                 self.operation_guard()
             if self._proxy_url:

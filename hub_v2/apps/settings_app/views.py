@@ -181,6 +181,9 @@ class SettingsPageView(LoginRequiredMixin, TemplateView):
         ctx["building_tables_local"] = local_tables_enabled()
         ctx["building_tables_copy"] = copy_info()
 
+        from .proxy_saving import KEYS as PROXY_SAVING_KEYS, card as proxy_saving_card
+        ctx["px"] = proxy_saving_card()
+
         ctx["generic_settings"] = AppSetting.objects.exclude(key__startswith=DONE_PREFIX).exclude(
             key__in=[
                 "webshare_api_key",
@@ -203,6 +206,7 @@ class SettingsPageView(LoginRequiredMixin, TemplateView):
                 *SpyIntelSettingsForm.labels,
                 ENABLED_KEY,
                 BUILDING_TABLES_KEY,
+                *PROXY_SAVING_KEYS,
                 *TELEMETRY_KEYS,
             ]
         ).order_by("key")

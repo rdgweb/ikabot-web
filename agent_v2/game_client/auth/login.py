@@ -158,6 +158,7 @@ class IkariamAuth:
         Returns:
             True if the session is still active.
         """
+        self.checked_page = None               # N-461: the page that proved the session valid
         if not cookies:
             return False
 
@@ -182,6 +183,7 @@ class IkariamAuth:
         if resp.status_code == 200:
             text = resp.text
             if "actionRequest" in text and "loginForm" not in text:
+                self.checked_page = resp
                 return True
 
         return False

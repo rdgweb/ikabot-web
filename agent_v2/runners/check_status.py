@@ -29,9 +29,12 @@ from typing import Any
 
 import requests
 
+from core import switches
 from core.runner_registry import register_runner
 from game_client.exceptions import LoginError
 from game_client.parsers.numbers import parse_game_int as _safe_num_like
+from services import first_page
+from services.short_city import ShortReadComparison
 from services.wine_tavern import parse_townhall_state
 from runners.base import BaseRunner, RunnerResult
 
@@ -310,7 +313,7 @@ class CheckStatusRunner(BaseRunner):
 
             # 3a. Fetch city list from homepage
             self.log(jid, "info", "Buscando lista de cidades...")
-            html = session.get(url_base, timeout=30).text
+            html = first_page.take(client) or session.get(url_base, timeout=30).text
 
             if "index.php?logout" in html or '<a class="logout"' in html:
                 self.log(jid, "error", "Sessão expirada imediatamente após login")
@@ -325,10 +328,11 @@ class CheckStatusRunner(BaseRunner):
 
             # 3c. Fetch each city's details
             cities_data = []
+            comparison = ShortReadComparison(client) if ga_id and switches.text(switches.SHORT_READ_ACCOUNT) == str(ga_id) else None
             for i, cid in enumerate(city_ids):
                 self.log(jid, "info", f"Buscando cidade {i + 1}/{len(city_ids)} (id={cid['id']})...")
                 time.sleep(random.uniform(0.8, 2.0))  # Human-like delay
-                city_data = self._fetch_city_data(session, url_base, cid["id"])
+                city_data = self._fetch_city_data(session, url_base, cid["id"], comparison)
                 if city_data:
                     if not city_data.get("tradegood") and cid.get("tradegood"):
                         city_data["tradegood"] = cid["tradegood"]
@@ -544,6 +548,7 @@ class CheckStatusRunner(BaseRunner):
                     "premium_state": premium_state,
                     "port_state": port_state,
                     "player_score": player_score,
+                    **({"short_read": comparison.summary()} if comparison else {}),
                 },
                 "cities": cities_data,
                 "military": military_data,
@@ -808,12 +813,14 @@ class CheckStatusRunner(BaseRunner):
             logger.warning("Failed to fetch global data: %s", e)
             return {}
 
-    def _fetch_city_data(self, session: requests.Session, url_base: str, city_id: int) -> dict | None:
+    def _fetch_city_data(self, session: requests.Session, url_base: str, city_id: int, comparison=None) -> dict | None:
         """Fetch detailed city data.
 
         ikabot: GET view=city&cityId={city_id}
         JSON is between "updateBackgroundData" and "updateTemplateData" in HTML.
         """
+        if comparison:
+            comparison.read(city_id)           # N-461: before the page opens the city, to see if it also works from another
         try:
             resp = session.get(f"{url_base}view=city&cityId={city_id}", timeout=30)
             html = resp.text
@@ -946,6 +953,8 @@ class CheckStatusRunner(BaseRunner):
                 if tradegood_prod_match else 0.0
             )
 
+            page_points = action_points_current
+
             # Parse buildings from position array
             slot_types_by_position: dict[int, str] = {}
             for pos_match in re.finditer(
@@ -979,6 +988,14 @@ class CheckStatusRunner(BaseRunner):
                     "is_busy": "constructionSite" in classes,
                     "is_empty": "buildingGround" in classes,
                 }
+
+            if comparison:
+                comparison.check(city_id, {
+                    "city": city, "stock": current_resources, "capacity": max_resources, "market": branch_office_resources,
+                    "tradegood": produced_tradegood, "resourceProduction": resource_production_per_hour,
+                    "tradegoodProduction": tradegood_production_per_hour, "wine": wine_consumption,
+                    "points": page_points, "drawn": dom_state_by_position,
+                })
 
             buildings = []
             positions = city.get("position", [])

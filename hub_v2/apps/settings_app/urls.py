@@ -25,6 +25,7 @@ app_name = "settings_app"
 from .retention_views import RetentionPolicyView, RetentionPreviewView, RetentionRunView
 from .maintenance_views import MaintenanceBackupDownloadView, MaintenanceView
 from .usage_views import OrganizationUsageView
+from .proxy_saving_views import ProxySavingView
 
 urlpatterns = [
     path("uso/", OrganizationUsageView.as_view(), name="usage"),
@@ -40,6 +41,7 @@ urlpatterns = [
     path("tour/state/", TourStateView.as_view(), name="tour-state"),
     path("tour/toggle/", TourToggleView.as_view(), name="tour-toggle"),
     path("building-tables/toggle/", BuildingTablesToggleView.as_view(), name="building-tables-toggle"),
+    path("economia-proxy/", ProxySavingView.as_view(), name="proxy-saving"),
     path("<str:key>/edit/", SettingEditView.as_view(), name="edit"),
     path("webshare/save/", WebshareSaveView.as_view(), name="webshare-save"),
     path("webshare/test/", WebshareTestView.as_view(), name="webshare-test"),

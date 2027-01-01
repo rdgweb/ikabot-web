@@ -169,7 +169,11 @@ class HubClient:
 
     def get_config(self) -> dict:
         """GET /api/agent/config"""
-        return self._get("/api/agent/config", params={"node_id": settings.agent_node_id})
+        config = self._get("/api/agent/config", params={"node_id": settings.agent_node_id})
+        from core import switches
+
+        switches.update(config)                # N-461
+        return config
 
     # ── Job Lifecycle ──
 
