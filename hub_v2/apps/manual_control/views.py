@@ -12,17 +12,31 @@ from apps.accounts.models import GameAccount
 from . import services
 from .models import ManualControlSession
 
+# how the control ended: (title, what it means for the account)
 END_REASONS = {
-    "closed": "Controle manual encerrado. A automação da conta voltou.",
-    "expired": "A aba do jogo deixou de responder e o controle manual foi encerrado. A automação da conta voltou.",
-    "idle": "O controle manual ficou sem uso e foi encerrado. A automação da conta voltou.",
-    "cancelled": "Pedido de controle manual cancelado. A automação da conta continua.",
-    "error": "Não foi possível abrir o controle manual. A automação da conta continua.",
+    "closed": ("Controle manual encerrado", "A automação da conta voltou."),
+    "expired": ("Controle manual encerrado", "A aba do jogo deixou de responder. A automação da conta voltou."),
+    "idle": ("Controle manual encerrado", "Ficou sem uso. A automação da conta voltou."),
+    "cancelled": ("Controle manual cancelado", "A automação da conta continua."),
+    "error": ("Não foi possível abrir o jogo", "A automação da conta continua."),
 }
 
 
 def _owns(session: ManualControlSession, user) -> bool:
     return bool(user.is_superuser or session.user_id is None or session.user_id == user.pk)
+
+
+def _ending(session: ManualControlSession) -> dict | None:
+    """What the page says of a session that is over: how it ended and for how long the person played."""
+    if session.status != ManualControlSession.ENDED:
+        return None
+    title, detail = END_REASONS.get(session.end_reason) or END_REASONS["closed"]
+    played = ""
+    if session.activated_at and session.ended_at:
+        minutes = int((session.ended_at - session.activated_at).total_seconds() // 60)
+        played = f"{minutes // 60}h {minutes % 60:02d}min" if minutes >= 60 else f"{minutes} min" if minutes else "menos de 1 min"
+    return {"title": title, "detail": (session.error if session.end_reason == "error" else "") or detail,
+            "bad": session.end_reason == "error", "played": played}
 
 
 def _account_label(session: ManualControlSession) -> str:
@@ -77,6 +91,7 @@ class SessionPageView(LoginRequiredMixin, View):
         session = get_object_or_404(ManualControlSession.objects.select_related("game_account"), pk=session_id)
         return render(request, "manual_control/session.html", {
             "session": session,
+            "ending": _ending(session) if _owns(session, request.user) else None,
             "account_label": _account_label(session),
             "scene": _scene(request.user, session.game_account, session.pk),
         })
@@ -94,7 +109,7 @@ class SessionStatusView(LoginRequiredMixin, View):
             session.refresh_from_db()
             state["url"] = services.new_start_url(session)
         elif state["state"] == "ended":
-            state["message"] = END_REASONS.get(state.get("reason") or "", END_REASONS["closed"])
+            state["message"], state["detail"] = END_REASONS.get(state.get("reason") or "") or END_REASONS["closed"]
         return JsonResponse(state)
 
 

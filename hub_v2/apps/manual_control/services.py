@@ -22,6 +22,7 @@ import secrets
 from datetime import timedelta
 
 from django.conf import settings
+from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
@@ -482,8 +483,15 @@ def find_by_token(token: str) -> ManualControlSession | None:
     return ManualControlSession.objects.select_related("game_account").filter(token=token).first()
 
 
+def hub_url(session: ManualControlSession) -> str:
+    """Where the hub lives, for the gateway (its container is not told): what the hub left when the game opened."""
+    return settings.HUB_PUBLIC_URL or cache.get(f"manual-control:hub:{session.pk}") or ""
+
+
 def new_start_url(session: ManualControlSession) -> str:
     """A one-time address that lets one browser into the session."""
+    if settings.HUB_PUBLIC_URL:
+        cache.set(f"manual-control:hub:{session.pk}", settings.HUB_PUBLIC_URL, 3 * 86400)
     key = secrets.token_urlsafe(32)
     ManualControlSession.objects.filter(pk=session.pk).update(start_key_hash=_hash(key))
     return f"{session_origin(session)}/__ikabot/start/{key}"

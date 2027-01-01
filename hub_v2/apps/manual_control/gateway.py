@@ -21,6 +21,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from django.conf import settings
 from django.http import HttpResponse, HttpResponseRedirect
+from django.urls import reverse
 from django.utils.html import escape
 from django.views.decorators.csrf import csrf_exempt
 
@@ -172,7 +173,14 @@ def _page(title: str, *lines: str, status: int = 200) -> HttpResponse:
     return response
 
 
-def _ended_page(status: int = 410) -> HttpResponse:
+def _ended_page(request, session: ManualControlSession, status: int = 410) -> HttpResponse:
+    """The end of the control, on the hub's own page, which asks for the login; a plain notice when it cannot go there."""
+    home = services.hub_url(session)
+    if (home and request.method == "GET" and session.status != ManualControlSession.ACTIVE
+            and request.headers.get("Sec-Fetch-Dest") == "document"):
+        response = HttpResponseRedirect(home + reverse("manual_control:session", args=[session.pk], urlconf="config.urls"))
+        response["Cache-Control"] = "no-store"
+        return response
     return _page(
         "Controle manual encerrado",
         "Esta sessão do jogo foi encerrada e a automação da conta voltou.",
@@ -210,10 +218,11 @@ def serve(request, path: str = ""):
         return _reserved(request, session, full_path[len(RESERVED):])
 
     if session.status != ManualControlSession.ACTIVE:
-        return _ended_page()
+        return _ended_page(request, session)
     if services._is_expired(session):
         services.end(session, services._expiry_reason(session, services._now()))
-        return _ended_page()
+        session.refresh_from_db()
+        return _ended_page(request, session)
     if not services.cookie_ok(session, request.COOKIES.get(COOKIE_NAME, "")):
         return _page(
             "Entrada não autorizada",
@@ -238,7 +247,7 @@ def _reserved(request, session: ManualControlSession, name: str):
         return response
 
     if name == "ended":
-        return _ended_page(status=200)
+        return _ended_page(request, session, status=200)
 
     if name.startswith("advisors/") and request.method == "GET":
         image = _advisor_image(name)

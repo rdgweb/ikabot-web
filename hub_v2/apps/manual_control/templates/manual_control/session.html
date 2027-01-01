@@ -84,6 +84,11 @@
   .actions { margin-top: .9rem; display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
   button, a.button { font: inherit; font-size: .82rem; font-weight: 600; padding: .45rem 1.15rem; border-radius: 999px; cursor: pointer;
                      border: 1px solid var(--l-c9b88f, #c9b88f); background: transparent; color: var(--t-5f4a22, #5f4a22); text-decoration: none; }
+  button.main, a.button.main { background: var(--b-8a6420, #8a6420); border-color: var(--l-8a6420, #8a6420); color: #fff; }
+  button.main:hover { background: var(--b-a67c2e, #a67c2e); }
+  .actions form { margin: 0; }
+  .played { display: inline-block; margin: .7rem 0 0; padding: .2rem .8rem; border-radius: 999px; background: var(--b-f3e6c6, #f3e6c6); font-size: .78rem; font-weight: 600; color: var(--t-5f4a22, #5f4a22); }
+  [hidden] { display: none !important; }
   button:hover, a.button:hover { background: var(--b-f3e6c6, #f3e6c6); }
   .bad { color: var(--t-a23b2a, #a23b2a); }
   @media (prefers-reduced-motion: reduce) { .back, main, .foil, .steps .on i { animation: none; } }
@@ -93,7 +98,7 @@
 <div class="back" style="background-image: url('{{ scene.background }}');"></div>
 <div class="shade"></div>
 <div class="stage" id="stage">
-<main id="card"{% if refused %} class="still wrong"{% endif %}>
+<main id="card"{% if refused or ending.bad %} class="still wrong"{% elif ending %} class="still"{% endif %}>
   <div class="cast"></div>
   <div class="face"><svg class="curl ornament" viewBox="0 0 40 40" aria-hidden="true"><path d="M2 36V12Q2 2 12 2H36"/><path d="M7 30V16Q7 7 16 7H30"/><path d="M12 24Q12 12 24 12Q30 12 30 17Q30 21 26 21Q23 21 23 18"/><path d="M12 24Q12 30 17 30Q21 30 21 26Q21 23 18 23"/><circle class="full" cx="15.5" cy="15.5" r="2"/></svg><svg class="curl ornament" viewBox="0 0 40 40" aria-hidden="true"><path d="M2 36V12Q2 2 12 2H36"/><path d="M7 30V16Q7 7 16 7H30"/><path d="M12 24Q12 12 24 12Q30 12 30 17Q30 21 26 21Q23 21 23 18"/><path d="M12 24Q12 30 17 30Q21 30 21 26Q21 23 18 23"/><circle class="full" cx="15.5" cy="15.5" r="2"/></svg><svg class="curl ornament" viewBox="0 0 40 40" aria-hidden="true"><path d="M2 36V12Q2 2 12 2H36"/><path d="M7 30V16Q7 7 16 7H30"/><path d="M12 24Q12 12 24 12Q30 12 30 17Q30 21 26 21Q23 21 23 18"/><path d="M12 24Q12 30 17 30Q21 30 21 26Q21 23 18 23"/><circle class="full" cx="15.5" cy="15.5" r="2"/></svg><svg class="curl ornament" viewBox="0 0 40 40" aria-hidden="true"><path d="M2 36V12Q2 2 12 2H36"/><path d="M7 30V16Q7 7 16 7H30"/><path d="M12 24Q12 12 24 12Q30 12 30 17Q30 21 26 21Q23 21 23 18"/><path d="M12 24Q12 30 17 30Q21 30 21 26Q21 23 18 23"/><circle class="full" cx="15.5" cy="15.5" r="2"/></svg><div class="line-in"></div><div class="key top"><svg class="ornament" aria-hidden="true"><defs><pattern id="key-a" width="16" height="12.8" patternUnits="userSpaceOnUse"><path d="M0 11.6H13V2.2H4V8H9V5.4"/><path d="M13 11.6H16"/></pattern></defs><rect width="100%" height="100%" style="fill: url(#key-a); stroke: none;"/></svg></div><div class="key foot"><svg class="ornament" aria-hidden="true"><defs><pattern id="key-b" width="16" height="12.8" patternUnits="userSpaceOnUse"><path d="M0 11.6H13V2.2H4V8H9V5.4"/><path d="M13 11.6H16"/></pattern></defs><rect width="100%" height="100%" style="fill: url(#key-b); stroke: none;"/></svg></div></div>
   <div class="foil"></div>
@@ -113,11 +118,14 @@
     <li><i><svg class="todo" viewBox="0 0 16 16"><path d="M5 3l8 5-8 5z"/></svg><svg class="ok" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 5"/></svg></i>Jogar</li>
   </ol>
   <div class="say" id="say">
-    <p class="line" id="line" role="status"><span id="text">Preparando controle manual...</span></p>
-    <p class="detail" id="detail">Finalizando a automação em execução.</p>
+    <p class="line" id="line" role="status"><span id="text"{% if ending.bad %} class="bad"{% endif %}>{% if ending %}{{ ending.title }}{% else %}Preparando controle manual...{% endif %}</span></p>
+    <p class="detail" id="detail">{% if ending %}{{ ending.detail }}{% else %}Finalizando a automação em execução.{% endif %}</p>
+    {% if ending.played %}<p class="played">Você jogou {{ ending.played }}</p>{% endif %}
   </div>
   <div class="actions">
-    <button type="button" id="cancel">Cancelar</button>
+    <form method="post" action="{% url 'manual_control:start' session.game_account_id %}" id="again"{% if not ending %} hidden{% endif %}>{% csrf_token %}<button type="submit" class="main" id="replay">{% if ending.bad %}Tentar{% else %}Jogar{% endif %} de novo</button></form>
+    <a class="button" id="home" href="{% url 'game:dashboard' %}"{% if not ending %} hidden{% endif %}>Painel do Jogo</a>
+    <button type="button" id="cancel"{% if ending %} hidden{% endif %}>Cancelar</button>
   </div>
   <script>
   (function () {
@@ -142,6 +150,11 @@
 
     function step(current) {
       for (var i = 0; i < steps.length; i++) { steps[i].className = i < current ? "done" : (i === current ? "on" : ""); }
+    }
+
+    function over() {
+      ["again", "home"].forEach(function (id) { document.getElementById(id).hidden = false; });
+      cancel.hidden = true;
     }
 
     function finish(message, extra, bad) {
@@ -186,7 +199,9 @@
       } else if (state.state === "resuming") {
         tell("Devolvendo a conta para a automação...", "");
       } else {
-        finish(state.message || "Controle manual encerrado.", state.error || "", state.reason === "error");
+        finish(state.message || "Controle manual encerrado", state.error || state.detail || "", state.reason === "error");
+        if (state.reason) { over(); }
+        if (state.reason === "error") { document.getElementById("replay").textContent = "Tentar de novo"; }
       }
     }
 
@@ -202,9 +217,9 @@
     cancel.onclick = function () {
       stopped = true;
       fetch(endUrl, { method: "POST", credentials: "same-origin", headers: { "X-CSRFToken": csrf } })
-        .then(function () { finish("Controle manual encerrado.", "A automação da conta continua."); });
+        .then(function () { finish("Controle manual cancelado", "A automação da conta continua."); over(); });
     };
-    poll();
+    {% if not ending %}poll();{% endif %}
   })();
   </script>
   {% endif %}

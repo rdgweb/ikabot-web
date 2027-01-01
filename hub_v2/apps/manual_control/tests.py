@@ -629,6 +629,20 @@ class GatewayTests(_Base):
         self.assertEqual(self.client.post("/__ikabot/heartbeat", HTTP_HOST=self.host).status_code, 410)
         self.assertEqual(len(self.agent.ops("request")), requests_before)    # nothing reaches the game any more
 
+    def test_the_control_ends_on_the_hubs_own_page(self):
+        self._enter()
+        self._game()
+        door = {"HTTP_HOST": self.host, "HTTP_SEC_FETCH_DEST": "document"}
+        with override_settings(HUB_PUBLIC_URL="https://hub.test"):
+            services.new_start_url(self.session)                  # the hub leaves its address for the gateway
+        self.assertEqual(self.client.get("/__ikabot/ended", **door).status_code, 200)      # still open: no way back in
+        self.client.post("/__ikabot/end", HTTP_HOST=self.host)
+        with override_settings(HUB_PUBLIC_URL=""):
+            for address in ("/__ikabot/ended", "/?view=city"):
+                response = self.client.get(address, **door)
+                self.assertEqual((response.status_code, response["Location"]), (302, f"https://hub.test/game/control/{self.session.pk}/"))
+            self.assertEqual(self.client.get("/", HTTP_HOST=self.host).status_code, 410)     # the game's own requests
+
     def test_a_lease_that_ran_out_is_noticed_by_the_next_request(self):
         self._enter()
         self._game()
@@ -711,6 +725,20 @@ class HubPagesTests(_Base):
         self.assertContains(chip, "Assumir controle")
         active.refresh_from_db()
         self.assertEqual(active.end_reason, "closed")
+
+    def test_the_page_of_an_ended_session_says_how_it_ended_and_offers_to_play_again(self):
+        session = self._active()
+        address = f"/game/control/{session.pk}/"
+        self.assertContains(self.client.get(address), 'id="again" hidden')
+        services.end(session, "idle")
+        ManualControlSession.objects.filter(pk=session.pk).update(
+            activated_at=timezone.now() - timedelta(minutes=72), ended_at=timezone.now())
+        page = self.client.get(address).content.decode()
+        for text in ("Controle manual encerrado", "Ficou sem uso", "Você jogou 1h 12min", "Jogar de novo", f"/game/control/start/{self.ga.pk}/"):
+            self.assertIn(text, page)
+        self.assertNotIn('id="again" hidden', page)
+        self.client.force_login(get_user_model().objects.create_user("outro", password="x"))
+        self.assertNotIn("Você jogou", self.client.get(address).content.decode())
 
     def test_another_user_cannot_enter_or_end_the_session(self):
         session = self._active()
