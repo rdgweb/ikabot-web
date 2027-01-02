@@ -60,6 +60,7 @@ BATTLE_CYCLE_SECONDS  = 15 * 60   # cada ciclo de batalha = 15 min
 RETURN_MIRACLE_LEAD = 120
 BATTLE_BUFFER = 120
 USUAL_LOADING = 35 * 60      # N-434: from the arrival to the loot on board
+UNREAD_TRIPS = 2             # N-473: trips in a row without a report before the raid leaves this target
 RETURN_BUFFER_SECONDS = 5  * 60   # buffer após estimativa de retorno
 # Small transshipment routes need merchant ships even when a freighter is available.
 class ShipPlan(NamedTuple):
@@ -190,6 +191,11 @@ class RaidCityRunner(BaseRunner):
 
         phase = str(inputs.get("_phase") or "send").strip()
         rules = job.get("miracle_rules") or {}
+        if inputs.get("_recovered"):
+            inputs = self._pick_up(jid, ga_id, aid, inputs, phase)
+            if isinstance(inputs, RunnerResult):
+                return inputs
+            phase = str(inputs.get("_phase") or "send")
 
         # Also recover old jobs that interpreted the end of loading as the
         # arrival home. Never send again while the previous load is travelling.
@@ -234,6 +240,65 @@ class RaidCityRunner(BaseRunner):
     # ══════════════════════════════════════════════════════════════════════════
     # PHASE: send — selecionar tropas, enviar plunder + blockade, agendar check
     # ══════════════════════════════════════════════════════════════════════════
+
+    def _pick_up(self, jid, ga_id, aid, inputs, phase):
+        """N-473: the run before this one was cut in the middle, or its queue was resumed. Before anything is sent, the
+        movements of the game tell where the army is. Returns the inputs to go on with, or when to look again."""
+        clean = {**inputs, "_recovered": 0}
+        if phase not in ("send", "check_battle", "wait_blockade"):
+            return clean
+        target, now = str(inputs["target_city_id"]), int(time.time())
+        again = RunnerResult(success=True, reschedule_seconds=ERROR_RESCHEDULE, reschedule_inputs=inputs)
+        try:
+            source = str(inputs.get("_source_city_id") or inputs.get("source_city_id") or "")
+            if not source:
+                source = str(next(c["id"] for c in self._get_snapshot(jid, ga_id).get("cities") or [] if c.get("id")))
+            client = self._get_client(jid, ga_id, aid, inputs)
+            advisor = client.fetch_military_advisor(int(source))
+            details = advisor.get("movement_details")
+            if (not isinstance(details, list) or any(not isinstance(m, dict) or "is_returning" not in m for m in details)
+                    or not details and (advisor.get("ships_moving") or advisor.get("movements"))):
+                raise ValueError("incomplete movements")
+        except Exception as exc:  # noqa: BLE001 - nothing leaves without this reading
+            self.log(jid, "warn", f"[Raid] Movimentos não lidos ({type(exc).__name__}). Nada sai antes disso. Nova tentativa em 5 min.")
+            return again
+        mine = [m for m in details if m.get("is_own")
+                and target in {str((m.get(k) or {}).get("cityId") or (m.get(k) or {}).get("id")) for k in ("origin", "target")}]
+        armies = [m for m in mine if "plunder" in (m.get("mission"), m.get("mission_key"))]
+        if len(armies) > 1 or (phase != "check_battle" and not armies and mine):
+            self.log(jid, "info", "[Raid] Há tropas suas em movimento para esta cidade. Nova conferência em 5 min.")
+            return again
+        battle = {**clean, "_phase": "check_battle", "_late": 1, "_poseidon_eta": 0}
+        if not armies:
+            if phase == "check_battle":
+                return battle
+            self.log(jid, "info", "[Raid] Nenhuma tropa a caminho deste alvo. O saque segue do porto.")
+            return clean
+        army = armies[0]
+        if phase != "check_battle":                      # it had left: the run was cut before telling it
+            own = "target" if army["is_returning"] else "origin"
+            home = str((army.get(own) or {}).get("cityId") or (army.get(own) or {}).get("id") or source)
+            fleet = army.get("fleet") if isinstance(army.get("fleet"), dict) else {}
+            before = [str(i) for i in inputs.get("_previous_reports") or []]
+            if inputs.get("_return_combat"):
+                before.append(str(inputs["_return_combat"]))
+            if not army["is_returning"]:
+                try:
+                    before = [str(row["combat_id"]) for row in client.fetch_combat_reports(int(home), limit=10)]
+                except Exception as exc:  # noqa: BLE001
+                    self.log(jid, "warn", f"[Raid] Sem referência dos combates anteriores ({type(exc).__name__}).")
+                    return again
+            battle.update(_source_city_id=home, _loot_origin=home, _previous_reports=before, _report_attempts=0, _storage_waits=0,
+                          _refused=0, _transporters_sent=_parse_int(fleet.get("transport"), _parse_int(inputs.get("_transporters_sent"))))
+        if army["is_returning"]:
+            self.log(jid, "info", "[Raid] A tropa já está voltando deste alvo.")
+            return battle
+        eta = _parse_int(army.get("event_time"))
+        if advisor.get("time_now"):
+            eta -= _parse_int(advisor["time_now"]) - now
+        delay = max(60, eta - now + BATTLE_BUFFER)
+        self.log(jid, "info", f"[Raid] A tropa já está a caminho. Verificando batalha em {delay//60}min {delay%60}s.")
+        return RunnerResult(success=True, reschedule_seconds=delay, reschedule_inputs={**battle, "_late": 0})
 
     def _configured_force(self, jid, client, snap, source, inputs, trips):
         """Re-read the actual garrison. The previous trip's units are evidence, not a manual order."""
@@ -754,7 +819,7 @@ class RaidCityRunner(BaseRunner):
         except Exception as exc:
             self.log(jid, "warn", f"[Raid] Erro ao chamar frota: {exc}")
 
-        return RunnerResult(success=True)
+        return self._next_target(jid, inputs)
 
     # ══════════════════════════════════════════════════════════════════════════
     # PHASE: wait_blockade — aguardar porto ser ocupado antes de enviar plunder
@@ -1061,18 +1126,35 @@ class RaidCityRunner(BaseRunner):
         if report:
             done = trips_done + 1
             again = multi_trip and not inputs.get("_naval_lost") and ships_full and done < _parse_int(inputs.get("max_trips"), 10)
-            pending = {**inputs, "_phase": "wait_movements", "_trips_done": done,
+            pending = {**inputs, "_phase": "wait_movements", "_trips_done": done, "_no_report": 0,
+                       **({"_unconfirmed_until": 0} if inputs.get("_late") else {}),
                        "_return_pending": True, "_return_event": "", "_return_eta": 0,
                        "_loading_checks": 0, "_return_combat": report.get("combat_id"),
                        "_finish_target": not again, "_recall_after": bool(
                            inputs.get("_blockade_origin") and sea.occupied(advisor, target_city_id))}
-            return self._return_step(jid, ga_id, pending, advisor, first=True, client=client, aid=aid, rules=rules)
+            return self._return_step(jid, ga_id, pending, advisor, first=not inputs.get("_late"), client=client, aid=aid, rules=rules)
 
-        # An unrelated ETA cannot authorize the next trip without a combat report.
-        if inputs.get("_blockade_origin") and sea.occupied(advisor, target_city_id):
-            return RunnerResult(success=True, reschedule_seconds=60,
-                                reschedule_inputs={**inputs, "_phase": "recall_fleet", "_missing_report": True})
-        return RunnerResult(success=False, data={"error": "missing_combat_report"})
+        # N-473: without a report nothing leaves until the army is home. A player who went on vacation with it at sea has
+        # no battle at all: the queue goes on. The same when two trips in a row tell nothing.
+        unread = _parse_int(inputs.get("_no_report")) + 1
+        left = self._read_target(jid, ga_id, client, inputs)
+        if left:
+            self._tell_lost(jid, ga_id, inputs, left)
+        elif unread >= UNREAD_TRIPS:
+            self._raid_ended(jid, ga_id, inputs, "Roubo sem resultado", f"O jogo não mostrou a batalha em {UNREAD_TRIPS} viagens seguidas.")
+        self.log(jid, "info", "[Raid] Esperando a tropa voltar antes do próximo passo.")
+        return self._return_step(jid, ga_id, {
+            **inputs, "_phase": "wait_movements", "_return_pending": True, "_return_event": "", "_return_eta": 0, "_loading_checks": 0,
+            "_no_report": unread, "_finish_target": bool(left) or unread >= UNREAD_TRIPS,
+            "_recall_after": bool(inputs.get("_blockade_origin") and sea.occupied(advisor, target_city_id) and left != "target_gone"),
+        }, advisor, first=True, client=client, aid=aid, rules=rules)
+
+    def _late_report(self, client, inputs) -> bool:
+        """A battle against this city that was not in the list when the army left."""
+        known = {str(i) for i in inputs.get("_previous_reports") or []}
+        source = int(inputs.get("_source_city_id") or inputs["source_city_id"])
+        return any(str(r.get("city_id_target")) == str(inputs["target_city_id"]) and str(r["combat_id"]) not in known
+                   for r in client.fetch_combat_reports(source, limit=10))
 
     def _read_target(self, jid, ga_id, client, inputs):
         """N-422, as spying does (N-404): read the island before every departure, keep the map with it, and tell whether
@@ -1090,13 +1172,16 @@ class RaidCityRunner(BaseRunner):
             self.log(jid, "warn", f"[Raid] Não foi possível conferir a ilha do alvo ({type(exc).__name__}).")
         return target_left(island, island_id, city, owner)
 
-    def _target_lost(self, jid, ga_id, inputs, left):
+    def _tell_lost(self, jid, ga_id, inputs, left):
         why = {"target_gone": "A cidade não existe mais na ilha.", "target_owner_changed": "A cidade mudou de dono.",
                "target_vacation": "O jogador está de férias."}[left]
         self.log(jid, "info", f"[Raid] {why} Saque encerrado.")
         if left == "target_vacation":
             self._mark_vacation(jid, ga_id, inputs)
             self._raid_ended(jid, ga_id, inputs, "Alvo de férias", why)
+
+    def _target_lost(self, jid, ga_id, inputs, left):
+        self._tell_lost(jid, ga_id, inputs, left)
         return self._leave_target(jid, inputs, fleet=left != "target_gone")
 
     def _leave_target(self, jid, inputs, *, fleet=True):
@@ -1156,8 +1241,6 @@ class RaidCityRunner(BaseRunner):
         return self._next_target(jid, inputs)
 
     def _next_target(self, jid, inputs):
-        if inputs.get("_missing_report"):
-            return RunnerResult(success=False, data={"error": "missing_combat_report"})
         if not inputs.get("raid_queue"):
             return RunnerResult(success=True)
         if inputs.get("raid_paused"):
@@ -1251,7 +1334,7 @@ class RaidCityRunner(BaseRunner):
                                       _parse_int(inputs.get("_travel_seconds"))})
         if _parse_int(inputs.get("_unconfirmed_until")) > now and not event:
             # Losing a movement during a transition is not proof of arrival.
-            delay = min(300, int(inputs["_unconfirmed_until"]) - now + 30)
+            delay = min(1800 if inputs.get("_no_report") else 300, int(inputs["_unconfirmed_until"]) - now + 30)
             return RunnerResult(success=True, reschedule_seconds=delay, reschedule_inputs=inputs)
         done = inputs["_trips_done"]
         if inputs.get("_shipped_trip") != done and inputs.get("_last_loot"):
@@ -1260,7 +1343,7 @@ class RaidCityRunner(BaseRunner):
                 return RunnerResult(success=True, reschedule_seconds=300, reschedule_inputs=inputs)
             self._transship(jid, ga_id, snap, home, inputs)
         clean = {**inputs, "_sea_note": {}, "_return_pending": False, "_shipped_trip": done,
-                 "_return_eta": 0, "_loading": False, "_return_event": "", "_unconfirmed_until": 0}
+                 "_return_eta": 0, "_loading": False, "_return_event": "", "_unconfirmed_until": 0, "_late": 0}
         if inputs.get("_finish_target"):
             if inputs.get("_recall_after"):
                 return RunnerResult(success=True, reschedule_seconds=60,
@@ -1277,6 +1360,14 @@ class RaidCityRunner(BaseRunner):
             except Exception as exc:
                 self.log(jid, "warn", f"[Raid] Sem confirmação do retorno ({type(exc).__name__}).")
                 return RunnerResult(success=True, reschedule_seconds=300, reschedule_inputs=inputs)
+            if inputs.get("_no_report"):
+                try:
+                    late = self._late_report(client, inputs)
+                except Exception:  # noqa: BLE001 - it is looked for again on the next reading
+                    late = False
+                if late:
+                    self.log(jid, "info", "[Raid] O relatório desta viagem chegou.")
+                    return self._phase_check_battle(jid, ga_id, aid, {**inputs, "_phase": "check_battle", "_late": 1, "_report_attempts": 3}, rules)
             return self._return_step(jid, ga_id, {**inputs, "_return_pending": True}, advisor,
                                      client=client, aid=aid, rules=rules)
 

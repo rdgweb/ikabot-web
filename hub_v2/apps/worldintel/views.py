@@ -727,11 +727,8 @@ class PirateTargetAccountsView(WorldIntelBaseView):
 class RaidQueueView(WorldIntelBaseView):
     def post(self, request, pk):
         import json
-        from time import time_ns
         from django.contrib import messages
-        from django.core.cache import cache
         from django.db import transaction
-        from django.http import QueryDict
         from apps.jobs.models import Job
         org = getattr(request, "organization", None)
         if not org:
@@ -740,6 +737,13 @@ class RaidQueueView(WorldIntelBaseView):
         city = request.POST.get("city_id", "")
         action = request.POST.get("action")
         allowed = self._game_accounts().filter(account__organization=org, server_id=server)
+        if action in ("restart", "close"):                       # N-473: a queue whose raid ended in an error
+            from .services import raid_resume
+            get_object_or_404(Job.objects, pk=pk, action_code=1008, account__organization=org, game_account__in=allowed)
+            refused = raid_resume.resume(pk) if action == "restart" else raid_resume.close(pk)
+            if refused:
+                messages.warning(request, refused)
+            return self._back(request, org, server)
         with transaction.atomic():
             if action == "adopt":
                 candidate = get_object_or_404(Job.objects.only("game_account_id"), pk=pk, action_code=1008,
@@ -781,6 +785,14 @@ class RaidQueueView(WorldIntelBaseView):
                     raise Http404
                 job.inputs_json = json.dumps(data)
                 job.save(update_fields=["inputs_json"])
+        return self._back(request, org, server)
+
+    @staticmethod
+    def _back(request, org, server):
+        from time import time_ns
+        from django.core.cache import cache
+        from django.http import QueryDict
+
         cache.set(_targets_version_key(org), time_ns(), 24 * 3600)
         query = QueryDict(request.POST.get("back", ""), mutable=True)
         query["view"] = "raid"
@@ -890,8 +902,10 @@ class WorldTargetsView(WorldIntelBaseView):
             tab = tab if tab in [key for key, _label, _icon in TABS] else "open"
             only_ignored = tab == "ignored"
             from .services.raid_queue import queue_jobs, queue_panel, queue_totals
-            ctx["raid_queues"] = queue_panel(queue_jobs(organization, server_id).order_by("-created_at"))
+            from .services.raid_resume import stopped
+            ctx["raid_queues"] = queue_panel(queue_jobs(organization, server_id).order_by("-created_at"), stopped(organization, server_id))
             ctx["raid_totals"] = queue_totals(ctx["raid_queues"])
+            ctx["raids_going"] = sum(not q["stopped"] for q in ctx["raid_queues"])
             hide_raided = self.request.GET.get("hide_raided") == "1"
             # N-382: a raid sent from here renews the list (the version goes up), so it shows as raided at once
             version = cache.get(_targets_version_key(organization)) or 0

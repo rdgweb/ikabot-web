@@ -15,7 +15,7 @@ class LoadingTests(unittest.TestCase):
         job["inputs"] = {**held, "raid_paused":False}
         self.assertEqual(self.r.execute(job).reschedule_inputs, {"_advance_raid":True})
         self.r._get_client.assert_not_called()
-        self.assertFalse(self.r._next_target("job", {**inputs, "_missing_report":True}).success)
+        self.assertTrue(self.r._next_target("job", {**inputs, "_missing_report":True}).success)     # N-473: the queue goes on
 
     def setUp(self):
         clock = patch("time.time", return_value=1797822000)

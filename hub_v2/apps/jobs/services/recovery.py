@@ -205,6 +205,12 @@ def _open_market_order(job: Job):
     return order if order is not None and order.status == "open" else None
 
 
+def _raid_goes_on(job: Job, *, now):
+    from apps.worldintel.services.raid_resume import after_interruption
+
+    return after_interruption(job, now=now)
+
+
 def _is_job_stale(job: Job, *, now) -> bool:
     if job.lease_expires_at:
         return job.lease_expires_at <= now
@@ -351,6 +357,11 @@ def recover_stale_running_jobs(*, node: Node | None = None) -> dict[str, int]:
                 locked.status = "error"
                 locked.exit_code = 98
                 action = f"marcada como erro; loop nao retomado ({not_resumed})"
+            elif int(locked.action_code) == 1008 and (next_job := _raid_goes_on(locked, now=now)) is not None:
+                resumed += 1
+                locked.status = "cancelled"
+                locked.exit_code = 98
+                action = f"o saque continua no job {next_job.pk}"
             elif int(locked.action_code) == 812 and (order := _open_market_order(locked)) is not None:
                 # N-410: the purchase goes on; it used to stay open for ever without a job
                 from apps.market.follow_up import pick_up

@@ -501,3 +501,45 @@ def _kept(m, c):
 @raid(r"Baixas a repor após descontar o Manter: nenhuma", icon="bi-person-plus")
 def _none_left(m, c):
     return {"text": "Nada mais a repor", "note": "o Manter Tropas já cobre as perdas"}
+
+
+# --- a raid that stopped in the middle (N-473) ----------------------------------------------------
+
+@raid(r"Retomando o saque", icon="bi-arrow-repeat")
+def _resumed(m, c):
+    return {"text": "Continua o roubo de onde parou", "note": "confere no jogo onde a tropa está antes de enviar"}
+
+
+@raid(r"Movimentos não lidos", icon="bi-eye-slash", calm=True)
+def _not_read(m, c):
+    return {"text": "Não deu para ver onde a tropa está", "note": "nada sai antes disso · tenta de novo em 5min"}
+
+
+@raid(r"Há tropas suas em movimento para esta cidade", icon="bi-hourglass-split")
+def _someone_there(m, c):
+    return {"text": "Já há tropas suas indo ou voltando desta cidade", "note": "confere de novo em 5min"}
+
+
+@raid(r"Nenhuma tropa a caminho deste alvo", icon="bi-check2")
+def _in_port(m, c):
+    return {"text": "Nenhuma tropa a caminho deste alvo", "note": "o roubo segue do porto"}
+
+
+@raid(r"A tropa já está voltando deste alvo", icon="bi-arrow-left")
+def _coming_back(m, c):
+    return "A tropa já está voltando deste alvo"
+
+
+@raid(r"A tropa já está a caminho\. Verificando batalha em (\d+)min (\d+)s", icon="bi-arrow-right")
+def _on_its_way(m, c):
+    return {"text": "A tropa já estava a caminho do alvo", "note": f"confere a batalha em {minutes(m[1], m[2])}"}
+
+
+@raid(r"Esperando a tropa voltar antes do próximo passo", icon="bi-hourglass-split")
+def _wait_home(m, c):
+    return {"text": "Espera a tropa voltar", "note": "o jogo não mostrou a batalha desta viagem"}
+
+
+@raid(r"O relatório desta viagem chegou", icon="bi-file-earmark-check")
+def _late_report(m, c):
+    return "O relatório desta viagem chegou"

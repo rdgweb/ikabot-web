@@ -195,7 +195,7 @@ def _moved(m, c):
 
 @line(r"Execucao orfa recuperada apos (\d+)s (.*)", icon="bi-exclamation-triangle")
 def _orphan(m, c):
-    after = "continua sozinho daqui a pouco" if "recorrente" in m[2] else "a próxima execução já estava marcada" if "ja" in m[2] else ""
+    after = "continua sozinho daqui a pouco" if "recorrente" in m[2] or "continua no job" in m[2] else "a próxima execução já estava marcada" if "ja" in m[2] else ""
     return {"text": "O agente parou no meio desta execução", "note": " · ".join(filter(None, (f"ficou {time(m[1])} sem resposta", after)))}
 
 

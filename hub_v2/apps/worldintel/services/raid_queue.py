@@ -2,6 +2,7 @@
 import json
 import math
 import unicodedata
+from datetime import datetime
 
 from django.db import transaction
 from django.utils import timezone
@@ -25,11 +26,18 @@ def capacities(ids):
     return result
 
 
+LOADING = 45 * 60                             # from the arrival to the sailing back, and from home to the next departure
+
+
+def trips_left(total, capacity, done=0, collected=0, limit=50):
+    return min(math.ceil(max(0, total - collected) / capacity), max(0, limit - done)) if capacity and total else None
+
+
 def estimate(total, trip, capacity, done=0, collected=0):
     if not capacity or not total:
         return "Sem estimativa de carga"
     remaining = math.ceil(max(0, total - collected) / capacity)
-    count = min(remaining, max(0, 50 - done))
+    count = trips_left(total, capacity, done, collected)
     duration = human(2 * count * trip) if trip and count else ""
     label = "1 viagem" if count == 1 else f"{count} viagens"
     if count < remaining:
@@ -160,8 +168,11 @@ def queue_jobs(organization, server):
         action_code=1008, status__in=ACTIVE).select_related("game_account", "account", "node")
 
 
-def queue_panel(jobs):
+def queue_panel(jobs, stopped=()):
+    """``stopped`` (N-473): [(job, inputs)] of the queues whose raid ended in an error."""
     from apps.espionage.services.sharing import readings
+    from .raid_resume import why_stopped
+    from .vacation import on_vacation
     heads = {}
     singles = {}
     for job in jobs:
@@ -177,10 +188,11 @@ def queue_panel(jobs):
         if key not in heads and len(candidates) == 1:
             heads[key] = candidates[0]
     extra = [(key, pair) for key, candidates in singles.items() if key not in heads for pair in candidates]
-    if not heads and not extra:
+    halted = [(str(job.game_account_id), (job, data)) for job, data in stopped]
+    if not heads and not extra and not halted:
         return []
-    entries = [*heads.items(), *extra]
-    capacity = capacities(list(set(heads) | set(singles)))
+    entries = [*heads.items(), *extra, *halted]
+    capacity = capacities(list(set(heads) | set(singles) | {key for key, _ in halted}))
     cities, names = {}, {}
     unknown = [data["target_city_id"] for _, (_, data) in entries if not data.get("raid_target")]
     if unknown or any(data.get("_source_city_id") for _, (_, data) in entries):
@@ -200,9 +212,12 @@ def queue_panel(jobs):
             owners[city] = owner
         if x is not None and y is not None:
             coords[city] = f"{x}:{y}"
+    away = on_vacation(first_job.account.organization, first_job.game_account.server_id, targets)
     panels = []
     now = timezone.now().timestamp()
-    for key, (job, data) in entries:
+    for number, (key, (job, data)) in enumerate(entries):
+        halt = number >= len(entries) - len(halted)
+        starts = None if halt or data.get("raid_paused") else now
         pos = data.get("raid_position") or 1
         trip_state = None
         first = data.get("raid_target") or standalone_item(data, cities.get(key, {}), names)
@@ -214,6 +229,12 @@ def queue_panel(jobs):
             done = int(data.get("_trips_done", 0)) if not idx else 0
             collected = int(data.get("_looted_total", 0)) if not idx else 0
             trip = (data.get("_travel_seconds") if not idx else None) or item.get("trip")
+            begins = starts if idx else None
+            left = trips_left(item.get("total"), capacity.get(key), done, collected, 50 if idx else int(data.get("max_trips") or 50))
+            city_away = str(item["city"]) in away
+            if city_away and idx:
+                left = 0                                         # on vacation now: the queue goes past it
+            starts = starts + left * (2 * trip + LOADING) if starts and trip and left is not None else None
             if not idx:
                 trip_state = voyage(job, data, trip, now)
                 trip_state["icon"] = STAGE_ICONS[trip_state["stage"]]
@@ -221,13 +242,16 @@ def queue_panel(jobs):
             city = str(item["city"])
             rows.append({**item, "owner": owners.get(city) or ("" if idx else data.get("target_owner") or ""), "coords": coords.get(city, ""),
                 "position": pos + idx, "done": done, "collected": collected,
-                "voyage": None if idx else trip_state,
+                "voyage": None if idx else trip_state, "vacation": city_away,
+                "starts": datetime.fromtimestamp(begins, timezone.get_current_timezone()) if begins and not city_away else None,
                 "looted_percent": min(100, round(100 * collected / item["total"])) if item.get("total") else 0,
                 "workflow": item.get("workflow") if idx else str(job.workflow_id or ""),
                 "estimate": estimate(item.get("total"), trip, capacity.get(key), done, collected)})
         panels.append({"job": job, "rows": rows, "current": rows[0], "waiting": rows[1:],
                        "ships": data.get("_transporters_sent"), "paused": data.get("raid_paused"), "skip": data.get("raid_skip"),
-                       "single": not data.get("raid_position"), "parallel": key not in heads})
+                       "stopped": why_stopped(job) if halt else "", "stopped_at": job.finished_at or job.updated_at if halt else None,
+                       "nobody": halt and all(r["vacation"] for r in rows),
+                       "single": not data.get("raid_position"), "parallel": key not in heads and not halt})
     # "Ícaro" goes with the I's, not after Z.
     return sorted(panels, key=lambda p: unicodedata.normalize("NFKD", p["job"].game_account.name.casefold()))
 
@@ -236,10 +260,10 @@ def queue_totals(panels):
     """How many characters are in each step, in the order of a trip."""
     count = {}
     for panel in panels:
-        label = "Pausada" if panel["paused"] else panel["current"]["voyage"]["label"]
+        label = "Parada" if panel.get("stopped") else "Pausada" if panel["paused"] else panel["current"]["voyage"]["label"]
         count[label] = count.get(label, 0) + 1
-    order = ["No porto", "Indo", "Abrindo o porto", "No alvo", "Carregando", "Voltando", "Recolhendo a frota", "Pausada"]
-    return [(label, count[label]) for label in order if label in count]
+    order = ["No porto", "Indo", "Abrindo o porto", "No alvo", "Carregando", "Voltando", "Recolhendo a frota", "Pausada", "Parada"]
+    return [(label + "s" if label in ("Pausada", "Parada") and count[label] > 1 else label, count[label]) for label in order if label in count]
 
 
 @transaction.atomic

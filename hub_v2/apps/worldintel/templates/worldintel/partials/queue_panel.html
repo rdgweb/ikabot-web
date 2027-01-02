@@ -2,20 +2,20 @@
 {% if raid_queues %}
 <div class="rq-box">
 <details class="rq-all" data-rq-all {% if raid_queues|length < 3 %}data-few{% endif %} open>
-<summary><b>{{ raid_queues|length }}</b> saque{{ raid_queues|length|pluralize }} em andamento
+<summary><b>{{ raids_going }}</b> saque{{ raids_going|pluralize:",s" }} em andamento
   <span>{% for label, total in raid_totals %}{{ total }} {{ label|lower }}{% if not forloop.last %} · {% endif %}{% endfor %}</span></summary>
 {% if raid_queues|length > 2 %}<div class="rq-sort" role="group" aria-label="Organizar filas"><button type="button" value="name">Nome</button><button type="button" value="eta">Chegada</button><button type="button" value="stage">Etapa</button></div>{% endif %}
 <div class="rq-grid">
 {% for queue in raid_queues %}
 {% url 'worldintel:raid-queue' queue.job.pk as edit_url %}
 {% with now=queue.current running=queue.job.status %}
-<details class="rq{% if queue.paused %} is-paused{% endif %}" data-n="{{ forloop.counter }}" data-eta="{{ now.voyage.eta|default:'' }}" data-stage="{% if queue.paused %}9{% else %}{{ now.voyage.rank }}{% endif %}" data-rq="{{ queue.job.game_account_id }}:{% if queue.parallel %}{{ now.city }}{% endif %}" aria-label="{% if queue.parallel %}Saque paralelo de{% else %}Fila de{% endif %} {{ queue.job.game_account.name }}" {% if raid_queues|length < 3 %}open{% endif %}>
+<details class="rq{% if queue.stopped %} is-stopped{% elif queue.paused %} is-paused{% endif %}" data-n="{{ forloop.counter }}" data-eta="{% if not queue.stopped %}{{ now.voyage.eta|default:'' }}{% endif %}" data-stage="{% if queue.stopped %}10{% elif queue.paused %}9{% else %}{{ now.voyage.rank }}{% endif %}" data-rq="{{ queue.job.game_account_id }}:{% if queue.parallel %}{{ now.city }}{% elif queue.stopped %}{{ queue.job.pk }}{% endif %}" aria-label="{% if queue.parallel %}Saque paralelo de{% else %}Fila de{% endif %} {{ queue.job.game_account.name }}" {% if raid_queues|length < 3 %}open{% endif %}>
   <summary>
     <b class="rq-who">{{ queue.job.game_account.name }}</b>
-    <span class="rq-stage {{ now.voyage.stage }}">{% if queue.paused %}Pausada{% elif running == 'running' %}Executando{% else %}{{ now.voyage.label }}{% endif %}</span>
+    <span class="rq-stage{% if not queue.stopped %} {{ now.voyage.stage }}{% endif %}">{% if queue.stopped %}Parada{% elif queue.paused %}Pausada{% elif running == 'running' %}Executando{% else %}{{ now.voyage.label }}{% endif %}</span>
     <span class="rq-mini rq-sea {{ now.voyage.stage }}" style="--at:{{ now.voyage.at }}"><span class="rq-lane"><i></i><em><i class="bi {{ now.voyage.icon }}"></i></em></span></span>
     <span class="rq-to"><b>{{ now.name }}</b>{% if now.owner or now.coords %}<small>{{ now.owner }}{% if now.coords %} [{{ now.coords }}]{% endif %}</small>{% endif %}</span>
-    <span class="rq-when">{% if now.voyage.eta %}<span data-rq-clock="{{ now.voyage.eta }}"></span>{% endif %}</span>
+    <span class="rq-when">{% if queue.stopped %}{{ queue.stopped_at|date:"d/m" }}{% elif now.voyage.eta %}<span data-rq-clock="{{ now.voyage.eta }}"></span>{% endif %}</span>
     <span class="rq-more" title="Alvos depois deste">{% if queue.waiting %}+{{ queue.waiting|length }}{% endif %}</span>
     <i class="bi bi-chevron-down rq-chev"></i>
   </summary>
@@ -28,7 +28,8 @@
       {% if queue.skip %}<span class="rq-stage">Pula na volta</span>{% endif %}
       {% if queue.parallel %}<span class="rq-stage">Paralelo</span>{% endif %}
       <span class="rq-acts">
-        {% if running != 'running' %}
+        {% if queue.stopped %}
+        {% elif running != 'running' %}
           {% if queue.single %}<button name="action" value="adopt" title="Usar como início da fila"><i class="bi bi-list-ol"></i> Iniciar fila</button>
           {% elif queue.paused %}<button name="action" value="resume" title="Retomar" aria-label="Retomar"><i class="bi bi-play-fill"></i></button>
           {% else %}<button name="action" value="pause" title="Pausar" aria-label="Pausar"><i class="bi bi-pause-fill"></i></button>{% endif %}
@@ -40,23 +41,31 @@
     <div class="rq-sea {{ now.voyage.stage }}" style="--at:{{ now.voyage.at }}">
       <div class="rq-port"><img src="{% static 'game/city/b/port_l.png' %}" alt=""><b>{{ now.origin|default:"Origem" }}</b></div>
       <div class="rq-lane"><i></i><em role="img" aria-label="{{ now.voyage.label }}"><i class="bi {{ now.voyage.icon }}"></i></em>
-        {% if now.voyage.eta %}<span class="rq-eta" data-rq-eta="{{ now.voyage.eta }}"></span>{% endif %}</div>
-      <div class="rq-port"><img src="{% static 'game/city/b/townhall_l.png' %}" alt=""><b>{{ now.name }}</b>{% if now.owner or now.coords %}<small>{{ now.owner }}{% if now.coords %} [{{ now.coords }}]{% endif %}</small>{% endif %}</div>
+        {% if now.voyage.eta and not queue.stopped %}<span class="rq-eta" data-rq-eta="{{ now.voyage.eta }}"></span>{% endif %}</div>
+      <div class="rq-port"><img src="{% static 'game/city/b/townhall_l.png' %}" alt=""><b>{{ now.name }}</b>{% if now.owner or now.coords %}<small>{{ now.owner }}{% if now.coords %} [{{ now.coords }}]{% endif %}</small>{% endif %}{% if now.vacation %}<span class="tg-chip gold"><i class="bi bi-sunglasses"></i> De férias</span>{% endif %}</div>
     </div>
+    {% if queue.stopped %}
+    <div class="rq-halt">
+      <i class="bi bi-exclamation-circle-fill"></i>
+      <span><b>{{ queue.stopped }}</b><small>{{ queue.stopped_at|date:"d/m H:i" }}{% if queue.nobody %} · todos de férias{% endif %}</small></span>
+      <button name="action" value="close" class="btn btn-secondary btn-sm"{% if queue.waiting %} onclick="return confirm('Encerrar a fila de {{ queue.job.game_account.name|escapejs }}? {{ queue.waiting|length|pluralize:'O alvo que espera sai,Os alvos que esperam saem' }} dela.')"{% endif %}>Encerrar</button>
+      <button name="action" value="restart" class="btn btn-primary btn-sm"{% if queue.nobody %} disabled{% endif %}><i class="bi bi-play-fill"></i> Retomar</button>
+    </div>
+    {% endif %}
     {% if now.total %}
     <div class="rq-loot" title="Saqueado até agora, do estoque espionado"><i style="width:{{ now.looted_percent }}%"></i></div>
     {% endif %}
     <div class="rq-facts" title="Pelo estoque espionado e pelos mercantes, sem combate, carga e esperas">
       {% if now.total %}<span><b>{{ now.collected|intcomma }}</b> de {{ now.total|intcomma }}</span>{% elif now.collected %}<span><b>{{ now.collected|intcomma }}</b> saqueados</span>{% endif %}
       {% if now.done %}<span><b>{{ now.done }}</b> saque{{ now.done|pluralize }}</span>{% endif %}
-      {% if now.total %}<span>faltam ≈ {{ now.estimate }}</span>{% endif %}
-      {% if queue.ships %}<span><b>{{ queue.ships }}</b> mercantes</span>{% endif %}
+      {% if now.total and not now.vacation %}<span>faltam ≈ {{ now.estimate }}</span>{% endif %}
+      {% if queue.ships and not queue.stopped %}<span><b>{{ queue.ships }}</b> mercantes</span>{% endif %}
     </div>
   </form>
   {% if queue.waiting %}
   <ol class="rq-next" data-rq-list>
     {% for item in queue.waiting %}
-    <li {% if running != 'running' %}draggable="true"{% endif %}>
+    <li {% if running != 'running' and not queue.stopped %}draggable="true"{% endif %}>
       <form method="post" data-raid-queue action="{{ edit_url }}" hx-post="{{ edit_url }}" hx-target="#tg-list" hx-disabled-elt="find button">
         {% csrf_token %}
         <input type="hidden" name="server_id" value="{{ server_id }}">
@@ -65,8 +74,8 @@
         <input type="hidden" name="to" value="">
         <span class="rq-n">{{ item.position }}</span>
         <span class="rq-city"><b>{{ item.name }}</b><small>{% if item.owner or item.coords %}{{ item.owner }}{% if item.coords %} [{{ item.coords }}]{% endif %} · {% endif %}sai de {{ item.origin }}</small></span>
-        <span class="rq-est"><b>{{ item.total|default:0|intcomma }}</b><small>{{ item.estimate }}</small></span>
-        <details class="tg-more">
+        <span class="rq-est" title="{{ item.estimate }}"><b>{{ item.total|default:0|intcomma }}</b>{% if item.vacation %}<small class="rq-away"><i class="bi bi-sunglasses"></i> De férias</small>{% elif item.starts %}<small>começa ≈ {{ item.starts|date:"d/m" }}</small>{% else %}<small>{{ item.estimate }}</small>{% endif %}</span>
+        {% if not queue.stopped %}<details class="tg-more">
           <summary title="Opções" aria-label="Opções de {{ item.name }}"><i class="bi bi-three-dots-vertical"></i></summary>
           <div class="tg-menu">
             {% if not forloop.first %}<button name="action" value="next"><i class="bi bi-chevron-double-up"></i> Próximo da fila</button>
@@ -75,7 +84,7 @@
             {% if item.workflow %}<a href="{% url 'jobs:workflow-detail' item.workflow %}"><i class="bi bi-clock-history"></i> Histórico</a>{% endif %}
             {% if running != 'running' %}<button name="action" value="remove" class="is-bad"><i class="bi bi-x-lg"></i> Retirar</button>{% endif %}
           </div>
-        </details>
+        </details>{% endif %}
         <button name="action" value="move" class="rq-drop" tabindex="-1" aria-hidden="true"></button>
       </form>
     </li>
