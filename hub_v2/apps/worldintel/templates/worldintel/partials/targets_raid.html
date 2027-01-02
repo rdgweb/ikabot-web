@@ -22,11 +22,15 @@
       </details>
       {% endif %}
       {% if targets %}
-      <span class="tg-sort"><label for="tgSort">Organizar</label>
-        <select id="tgSort" class="filter-select" data-tg-sort>
-          {% for key, label in sorts %}<option value="{{ key }}" {% if res == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
-        </select>
-        <button type="button" data-tg-dir title="Inverter a ordem" aria-label="Inverter a ordem" aria-pressed="{{ reverse|yesno:'true,false' }}"><i class="bi {% if reverse %}bi-sort-up{% else %}bi-sort-down{% endif %}"></i></button>
+      <span class="tg-sort" role="group" aria-label="Organizar"><span>Organizar</span>
+        {% for layer in layers %}<span class="tg-layer">{% if layers|length > 1 %}<b>{{ forloop.counter }}</b>{% endif %}
+          <select data-tg-sort aria-label="{% if forloop.first %}Organizar por{% else %}Depois por{% endif %}">
+            {% for key, label in sorts %}<option value="{{ key }}" {% if layer.key == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+          <button type="button" data-tg-dir="{{ layer.reverse|yesno:'rev,' }}" title="Inverter a ordem" aria-label="Inverter a ordem" aria-pressed="{{ layer.reverse|yesno:'true,false' }}"><i class="bi {% if layer.reverse %}bi-sort-up{% else %}bi-sort-down{% endif %}"></i></button>
+          {% if layers|length > 1 %}<button type="button" data-tg-drop title="Tirar" aria-label="Tirar esta camada"><i class="bi bi-x-lg"></i></button>{% endif %}
+        </span>{% endfor %}
+        {% if more_layers %}<button type="button" class="tg-add" data-tg-add title="Organizar também por" aria-label="Organizar também por"><i class="bi bi-plus-lg"></i></button>{% endif %}
       </span>
       {% endif %}
       <a class="btn btn-secondary btn-sm" href="{% url 'combat:raid-settings' %}?server={{ server_id|urlencode }}"><i class="bi bi-sliders"></i> Tropas para saque</a>

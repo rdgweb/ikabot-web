@@ -637,8 +637,14 @@ def _leave(colony, why: str) -> dict:
 def temporary_towns(game_account_id) -> set[str]:
     """The towns founded for a raid, also those already abandoned (the last reading may still have them). One that could
     not be abandoned stays as a town of the player."""
-    return set(PiracyColony._base_manager.filter(game_account_id=game_account_id, status__in=(*PiracyColony.OPEN, PiracyColony.DONE))
-               .exclude(town_id="").values_list("town_id", flat=True))
+    return {town for _account, town in temporary_of([game_account_id])}
+
+
+def temporary_of(game_account_ids) -> set[tuple[str, str]]:
+    """(character, town) of the same towns, for several characters at once."""
+    return {(str(account), str(town)) for account, town in PiracyColony._base_manager.filter(
+        game_account_id__in=game_account_ids, status__in=(*PiracyColony.OPEN, PiracyColony.DONE))
+        .exclude(town_id="").values_list("game_account_id", "town_id")}
 
 
 def _place(colony) -> dict:

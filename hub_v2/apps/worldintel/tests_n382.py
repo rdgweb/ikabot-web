@@ -153,16 +153,16 @@ class RaidSelectionTests(TestCase):
                     "resources": [{"key": k, "amount": total} for k in ("wood", "wine", "marble", "crystal", "sulfur")]}
         rows = [target("a", 100, 3, 5, "Zeca"), target("b", 300, 0, None, "ana"), target("c", 200, 1, 0, "Bia"),
                 target("m", 900, 2, 0, "Caio", multi=True)]
-        names = lambda *args: "".join(t["name"] for t in sort_targets(rows, *args))
+        names = lambda *args: "".join(t["name"] for t in sort_targets(rows, [args or ("", False)]))
         self.assertEqual(names(), "bcam")
         self.assertEqual(names("", True), "acbm")
-        self.assertEqual(names("near"), "cabm")
+        self.assertEqual(names("near", False), "cabm")
         self.assertEqual(names("near", True), "acbm")
-        self.assertEqual(names("weak"), "cabm")
-        self.assertEqual(names("owner"), "bcam")
+        self.assertEqual(names("weak", False), "cabm")
+        self.assertEqual(names("owner", False), "bcam")
         self.assertEqual(names("owner", True), "acbm")
         for key, _label in SORTS:
-            self.assertEqual(len(sort_targets(rows, key)), 4)
+            self.assertEqual(len(sort_targets(rows, [(key, False)])), 4)
 
     def test_the_sort_control_sits_on_the_list_and_keeps_the_choice(self):
         self.login_admin()

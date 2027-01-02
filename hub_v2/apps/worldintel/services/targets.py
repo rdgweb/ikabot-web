@@ -51,19 +51,24 @@ def _defense(data_json) -> tuple[int, int, list]:
 
 
 def _own_cities(organization, server_id: str) -> list[tuple[int, int, str, str, str, str, int]]:
-    """(x, y, city name, account name, game account id, city id, Sea Chart Archive level) of every city of the organization on that server."""
+    """(x, y, city name, account name, game account id, city id, Sea Chart Archive level) of every city of the organization on that server.
+    N-475: not the colonies the piracy founds and leaves behind: a raid never goes out of them."""
     from apps.espionage.services.travel import archive_level
     from apps.game.models import AccountSnapshot
     from apps.jobs.services.eligibility import enabled_game_accounts
+    from apps.piracy.hunt import temporary_of
 
     out = []
     # 20/12: only characters that may act (character, lobby account and agent enabled, not blocked)
-    for ga_id, name, cities in (AccountSnapshot._base_manager.filter(enabled_game_accounts("game_account__"),
-                                                                      account__organization=organization,
-                                                                      game_account__server_id=server_id)
-                                .values_list("game_account_id", "game_account__name", "cities")):
+    rows = list(AccountSnapshot._base_manager.filter(enabled_game_accounts("game_account__"),
+                                                     account__organization=organization,
+                                                     game_account__server_id=server_id)
+                .values_list("game_account_id", "game_account__name", "cities"))
+    temporary = temporary_of([row[0] for row in rows])
+    for ga_id, name, cities in rows:
         for city in cities or []:
-            if isinstance(city, dict) and str(city.get("id") or "").isdigit() and city.get("x") is not None and city.get("y") is not None:
+            if (isinstance(city, dict) and str(city.get("id") or "").isdigit() and city.get("x") is not None and city.get("y") is not None
+                    and (str(ga_id), str(city["id"])) not in temporary):
                 out.append((int(city["x"]), int(city["y"]), str(city.get("name") or ""), str(name or ""), str(ga_id),
                             str(city.get("id") or ""), archive_level(city)))
     return out
@@ -297,10 +302,28 @@ SORTS = [("", "Estoque total"), *((key, label) for key, label, _icon in RESOURCE
          ("weak", "Defesa"), ("read", "Data da espionagem"), ("expires", "Validade"), ("owner", "Jogador"), ("ally", "Aliança")]
 
 
-def sort_targets(targets: list, by: str = "", reverse: bool = False) -> list:
-    """Best to raid first (richest, nearest, weakest, freshest, soonest to expire, A to Z); ``reverse`` flips it.
-    What is unknown and the multi accounts stay at the end either way. Ties go to the richest."""
-    def value(t):
+SORT_LAYERS = 3
+STEPS = [n * 10 ** power for power in range(3, 9) for n in (1, 2, 5)]
+
+
+def sort_layers(by: str = "", direction: str = "") -> list[tuple[str, bool]]:
+    """N-475: what the list is sorted by, one layer after the other: "near,marble" and ",rev" are the nearest first and, of
+    these, the ones with less marble."""
+    ways, out = direction.split(","), []
+    for n, key in enumerate(by.split(",")):
+        if key in dict(SORTS) and key not in [k for k, _reverse in out]:
+            out.append((key, n < len(ways) and ways[n] == "rev"))
+    return out[:SORT_LAYERS] or [("", False)]
+
+
+def sort_targets(targets: list, layers=(("", False),)) -> list:
+    """Best to raid first (richest, nearest, weakest, freshest, soonest to expire, A to Z); ``reverse`` flips a layer.
+    What is unknown and the multi accounts stay at the end either way. Ties go to the richest.
+    A layer with another one after it compares in steps (hours of trip, days, 1-2-5 of stock): the exact values are never
+    the same, and the next layer would change nothing."""
+    from bisect import bisect_right
+
+    def value(t, by):
         if by == "near":
             return t["trip"] or None
         if by == "weak":
@@ -315,10 +338,22 @@ def sort_targets(targets: list, by: str = "", reverse: bool = False) -> list:
             return -next(r["amount"] for r in t["resources"] if r["key"] == by)
         return -t["total"]
 
+    def step(t, by):
+        found = value(t, by)
+        if found is None or by in ("weak", "owner", "ally"):
+            return found
+        if by == "near":
+            return -(-found // 3600)
+        if by in ("read", "expires"):
+            return found // 86400
+        return -bisect_right(STEPS, -found)
+
     rows = sorted(targets, key=lambda t: -t["total"])
-    known = sorted((t for t in rows if value(t) is not None), key=value, reverse=reverse)
-    ordered = known + [t for t in rows if value(t) is None]
-    return [t for t in ordered if not t["multi"]] + [t for t in ordered if t["multi"]]
+    for place, (by, reverse) in reversed(list(enumerate(layers))):
+        rank = value if place == len(layers) - 1 else step
+        known = sorted((t for t in rows if rank(t, by) is not None), key=lambda t: rank(t, by), reverse=reverse)
+        rows = known + [t for t in rows if rank(t, by) is None]
+    return [t for t in rows if not t["multi"]] + [t for t in rows if t["multi"]]
 
 
 def piracy_overview(organization, server_id: str) -> dict:

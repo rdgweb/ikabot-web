@@ -43,10 +43,16 @@
   .tg-units-row strong {font-size:12px}
   .tg-units-row small {font-size:9px;line-height:1.15;color:var(--ik-muted)}
   .tg-units em {display:block;font-style:normal;font-size:10px;color:var(--ik-muted)}
-  .tg-sort {display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ik-muted)}
-  .tg-sort select {width:auto;height:32px;padding-top:0;padding-bottom:0;font-size:12px}
-  .tg-sort > button {width:32px;height:32px;display:grid;place-items:center;border:1px solid var(--ik-line);border-radius:8px;background:var(--ik-paper);color:var(--ik-sea);font-size:15px}
-  .tg-sort > button:hover {border-color:currentColor}
+  .tg-sort {display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px;color:var(--ik-muted)}
+  .tg-layer {display:inline-flex;align-items:center;height:32px;border:1px solid var(--ik-line);border-radius:99px;background:var(--ik-paper);overflow:hidden}
+  .tg-layer > b {width:18px;height:18px;margin-left:7px;display:grid;place-items:center;border-radius:50%;background:var(--on-sea, var(--ik-sea));color:#fff;font-size:10px}
+  .tg-layer select {height:100%;border:0;background:transparent;color:var(--ik-ink);font-size:12px;font-weight:600;padding:0 4px 0 10px;appearance:none;field-sizing:content;cursor:pointer}
+  .tg-layer > b + select {padding-left:7px}
+  .tg-layer button {width:28px;height:100%;display:grid;place-items:center;color:var(--ik-sea);font-size:14px}
+  .tg-layer button[data-tg-drop] {width:26px;margin-right:3px;color:var(--ik-muted);font-size:10px}
+  .tg-layer button:hover,.tg-layer select:hover {background:var(--ik-sand-light)}
+  .tg-add {width:32px;height:32px;display:grid;place-items:center;border:1px dashed var(--ik-line);border-radius:50%;color:var(--ik-sea);font-size:13px}
+  .tg-add:hover {border-color:currentColor}
   .rq-box {position:relative}
   .rq-sort {position:absolute;right:0;top:-4px;display:inline-flex;gap:2px;padding:2px;border-radius:99px;border:1px solid var(--ik-line);background:var(--ik-sand-light)}
   .rq-sort button {padding:3px 11px;border-radius:99px;font-size:11px;font-weight:600;color:var(--ik-muted)}
@@ -274,7 +280,7 @@
     <input type="hidden" name="view" value="raid">
     <input type="hidden" name="tab" value="{{ tab }}">
     <input type="hidden" name="res" value="{{ res }}">
-    <input type="hidden" name="dir" value="{% if reverse %}rev{% endif %}">
+    <input type="hidden" name="dir" value="{{ dir }}">
     <div class="tg-who" id="tgWho">
       <div class="tg-who-box" onclick="this.querySelector('input[type=search]').focus()">
         <i class="bi bi-search"></i>
@@ -506,7 +512,14 @@
         // Sort: the targets on the server (with the filters), the queues right here.
         const filters = document.getElementById('tgFilters');
         const refilter = (name, value) => { filters.elements[name].value = value; htmx.trigger(filters, 'change'); };
-        list.addEventListener('change', e => { if (e.target.matches('[data-tg-sort]')) { filters.elements.dir.value = ''; refilter('res', e.target.value); } });
+        const layers = () => [...list.querySelectorAll('.tg-layer')].map(l => [l.querySelector('select').value, l.querySelector('[data-tg-dir]').dataset.tgDir]);
+        const order = rows => { filters.elements.dir.value = rows.map(r => r[1]).join(','); refilter('res', rows.map(r => r[0]).join(',')); };
+        const layerOf = el => [...list.querySelectorAll('.tg-layer')].indexOf(el.closest('.tg-layer'));
+        list.addEventListener('change', e => {
+          if (!e.target.matches('[data-tg-sort]')) return;
+          const n = layerOf(e.target), key = e.target.value;
+          order(layers().map((r, i) => i === n ? [key, ''] : r).filter((r, i) => i === n || r[0] !== key));
+        });
         const sortQueues = () => {
           const bar = list.querySelector('.rq-sort'), grid = list.querySelector('.rq-grid');
           if (!bar || !grid) return;
@@ -518,7 +531,13 @@
         list.addEventListener('click', e => {
           const place = e.target.closest('[data-tg-tab]');
           if (place) return refilter('tab', place.dataset.tgTab);
-          if (e.target.closest('[data-tg-dir]')) refilter('dir', filters.elements.dir.value ? '' : 'rev');
+          const turn = e.target.closest('[data-tg-dir]'), drop = e.target.closest('[data-tg-drop]');
+          if (turn) return order(layers().map((r, i) => i === layerOf(turn) ? [r[0], r[1] ? '' : 'rev'] : r));
+          if (drop) return order(layers().filter((r, i) => i !== layerOf(drop)));
+          if (e.target.closest('[data-tg-add]')) {
+            const used = layers().map(r => r[0]);
+            return order([...layers(), [[...list.querySelector('[data-tg-sort]').options].map(o => o.value).find(v => !used.includes(v)), '']]);
+          }
           const by = e.target.closest('.rq-sort button');
           if (by) { localStorage.setItem('raid-queues-sort', by.value); sortQueues(); }
         });

@@ -889,9 +889,8 @@ class WorldTargetsView(WorldIntelBaseView):
                 min_total = max(0, int(self.request.GET.get("min") or setting("spy_rich_threshold")))
             except ValueError:
                 min_total = setting("spy_rich_threshold")
-            from .services.targets import SORTS, sort_targets
-            resource = self.request.GET.get("res") if self.request.GET.get("res") in dict(SORTS) else ""
-            reverse = self.request.GET.get("dir") == "rev"
+            from .services.targets import SORT_LAYERS, SORTS, sort_layers, sort_targets
+            layers = sort_layers(self.request.GET.get("res") or "", self.request.GET.get("dir") or "")
             undefended = self.request.GET.get("undefended") == "1"
             try:
                 tmax = int(self.request.GET.get("tmax") or 0)
@@ -909,7 +908,7 @@ class WorldTargetsView(WorldIntelBaseView):
             hide_raided = self.request.GET.get("hide_raided") == "1"
             # N-382: a raid sent from here renews the list (the version goes up), so it shows as raided at once
             version = cache.get(_targets_version_key(organization)) or 0
-            key = (f"targets_raid428:{getattr(organization, 'pk', '-')}:{version}:{server_id}:{min_total}::"
+            key = (f"targets_raid475:{getattr(organization, 'pk', '-')}:{version}:{server_id}:{min_total}::"
                    f"{int(undefended)}")
             found = cache.get(key)
             if found is None:
@@ -931,7 +930,7 @@ class WorldTargetsView(WorldIntelBaseView):
             targets = [t for t in targets if target_matches(t, who)]
             placed = [tab_of(t) for t in targets]
             ctx["tabs"] = [{"key": key, "label": label, "icon": icon, "count": placed.count(key)} for key, label, icon in TABS]
-            targets = sort_targets([t for t, place in zip(targets, placed) if place == tab], resource, reverse)
+            targets = sort_targets([t for t, place in zip(targets, placed) if place == tab], layers)
             query = self.request.GET.copy()
             query.pop("page", None)
             query.pop("q", None)
@@ -942,7 +941,10 @@ class WorldTargetsView(WorldIntelBaseView):
                 organization=organization, server_id=server_id,
                 kind__in=(PlayerMark.KIND_IGNORE_PLAYER, PlayerMark.KIND_IGNORE_TAG, PlayerMark.KIND_IGNORE_CITY))
             ctx.update({"targets": list(page_obj.object_list), "page_obj": page_obj, "qs": query.urlencode(),
-                        "min_total": min_total, "res": resource, "sorts": SORTS, "reverse": reverse, "undefended": undefended, "tmax": tmax,
+                        "min_total": min_total, "res": ",".join(key for key, _reverse in layers),
+                        "dir": ",".join("rev" if reverse else "" for _key, reverse in layers), "sorts": SORTS,
+                        "layers": [{"key": key, "reverse": reverse} for key, reverse in layers],
+                        "more_layers": len(layers) < SORT_LAYERS, "undefended": undefended, "tmax": tmax,
                         "tab": tab, "only_ignored": only_ignored, "hide_raided": hide_raided, "back": back.urlencode(),
                         "trip_options": (1, 2, 3, 4, 6, 8, 12, 24)})
         elif view == "pirate":
