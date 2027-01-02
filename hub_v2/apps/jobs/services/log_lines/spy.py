@@ -425,3 +425,9 @@ def _unread(m, c):
 @line(r"Erro inesperado: (?:\w+: )?(.*)", icon="bi-x-circle")
 def _broke(m, c):
     return {"text": "A espionagem parou no meio", "note": why(m[1])}
+
+
+@line(r"Espionagem abortada: imposs[ií]vel acumular espi[oõ]es suficientes ap[oó]s (\d+) ciclos\.?(?: Miss[oõ]es puladas: (.*))?", icon="bi-x-circle")
+def _gave_up(m, c):
+    left = " e ".join(re.findall(r"'([^']+)'", m[2] or ""))
+    return {"text": "A espionagem parou: não chegaram espiões que bastassem", "note": f"{m[1]} tentativas" + (f" · ficou sem {left}" if left else "")}

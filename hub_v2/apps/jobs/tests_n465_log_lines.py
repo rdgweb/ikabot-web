@@ -243,6 +243,47 @@ class LogLinesTests(SimpleTestCase):
         self.assertEqual(self._say(1002, "Nao foi possivel criar ordem interna para wood: timeout", level="warn")[0], "A compra de Madeira entre as suas contas não foi pedida")
 
 
+class NoticeWordsTests(SimpleTestCase):
+    """N-468: a notice says what the log says, never the raw error (all of these are real notices of the last weeks)."""
+
+    def test_the_failures_in_words(self):
+        login = "Blackbox nao ficou pronto dentro do limite de tempo (2 tentativas) — o ikabotapi esta lento ou travado. Ultimo erro: o hub nao respondeu em 55s"
+        gone = "502 Server Error: Bad Gateway for url: https://hub.example/api/agent/jobs/455c575a/logs/"
+        for code, line, told in (
+                (17, "Missão pirata falhou: No piracy JS params in response", "A missão não saiu · a tela da fortaleza veio sem os dados · tenta de novo em 10min"),
+                (100, f"Falha no login: {login}", "Não conseguiu entrar no jogo · o login não ficou pronto a tempo"),
+                (30, f"Erro ao verificar diplomacia: {login}", "As mensagens do jogo não abriram · o login não ficou pronto a tempo"),
+                (1005, login, "Parou no meio desta vez · o login não ficou pronto a tempo"),
+                (1002, f"Plano de construcao falhou: {gone}", "O plano parou nesta vez · o IkaHub não respondeu na hora"),
+                (16, "Erro ao buscar alvos: HTTPSConnectionPool(host='hub.example', port=443): Read timed out. (read timeout=15)", "Os alvos não foram lidos · o IkaHub não respondeu na hora"),
+                (15, "_safe_team() got an unexpected keyword argument 'hub'", "Parou no meio desta vez · erro interno"),
+                (15, "Erro inesperado: ActionError: No waiting spy group found for internal mission.", "A espionagem parou no meio · nenhum espião esperando no alvo"),
+                (15, "Espionagem abortada: impossível acumular espiões suficientes após 8 ciclos. Missões puladas: ['Inspecionar armazém', 'Guarnição militar']",
+                 "A espionagem parou: não chegaram espiões que bastassem · 8 tentativas · ficou sem Inspecionar armazém e Guarnição militar"),
+                (1202, "Estacionamento falhou: Game error: Os seus barcos de comércio não têm espaço suficiente!", "As tropas não saíram · Os seus barcos de comércio não têm espaço suficiente!"),
+                (1008, "[Raid] Plunder falhou: Game error: O jogador neste momento está de férias (cidade de origem 98002)", "O ataque não saiu · O jogador neste momento está de férias"),
+                (821, "Abandon colony failed: Abandon colony still requires captcha confirmation", "A colônia não foi abandonada · o jogo pediu a imagem de verificação"),
+                (17, "Colônia perto de Keow não saiu: Server errors for action transportOperations&function=startColonization: ['Não tens material de construção suficiente. ']",
+                 "A colônia perto de Keow não saiu · Não tens material de construção suficiente"),
+                (999, "Server errors for action X&function=y: ['Não dá. ']", "Não dá")):
+            context = LogContext()
+            context.about(SimpleNamespace(action_code=code, inputs_json="{}"))
+            self.assertEqual(log_lines.plain(line, context), told)
+
+    def test_the_colony_and_the_fortress(self):
+        context = LogContext()
+        context.about(SimpleNamespace(action_code=17, inputs_json="{}"))
+        for line, told in (
+                ("Colônia a caminho de [41:84], perto de Keow (12.000 pontos); chega em 120 min, saindo de Adiós", "Colônia nova a caminho de [41:84] · perto de Keow, 12.000 pontos · saiu de Adiós · chega em 2h"),
+                ("A fortaleza agora está em Madoa (cidade 98004), nível 3; a pirataria segue por lá", "A fortaleza agora está em Madoa · nível 3 · a pirataria segue por lá"),
+                ("Nenhuma cidade da conta tem a fortaleza dos piratas; volto em 60 min", "Nenhuma cidade da conta tem a fortaleza dos piratas · olha de novo em 1h"),
+                ("Adeus não serve para fundar: tem 857 de 1.000 de mármore", "A colônia não sai de Adeus · tem 857 de 1.000 de mármore"),
+                ("A tela da fortaleza veio sem os dados; abrindo a cidade de novo (abriu a tela city)", "A tela da fortaleza veio sem os dados · abrindo a cidade de novo"),
+                ("A tela da fortaleza continuou sem os dados (o jogo pediu a imagem de verificação); volto em 5 min",
+                 "A tela da fortaleza continuou sem os dados · o jogo pediu a imagem de verificação · tenta de novo em 5min")):
+            self.assertEqual(log_lines.plain(line, context), told)
+
+
 class JobCityTests(SimpleTestCase):
     def test_the_city_of_a_job_is_a_name(self):
         from .services.job_city import job_city

@@ -111,6 +111,14 @@ def notify_on_terminal_status(sender, instance, created, update_fields, **kwargs
             .first()
         ) or ""
 
+        if last_error:                                       # N-468: told as in the log, never the raw error
+            from apps.jobs.services import log_lines
+            from apps.jobs.services.log_format import LogContext
+
+            context = LogContext.for_game_account(instance.game_account)
+            context.about(instance)
+            last_error = log_lines.plain(last_error, context)
+
         # Extract city_name from inputs
         try:
             _inputs = _json.loads(instance.inputs_json or "{}")

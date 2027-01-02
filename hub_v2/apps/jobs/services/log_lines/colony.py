@@ -57,3 +57,8 @@ def _unsaved(m, c):
 @line(r"Abandon colony failed", icon="bi-x-circle")
 def _failed(m, c):
     return "A colônia não foi abandonada"
+
+
+@line(r"Colonize failed", icon="bi-x-circle")
+def _not_founded(m, c):
+    return "A colônia não foi fundada"

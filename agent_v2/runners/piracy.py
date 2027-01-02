@@ -9,6 +9,7 @@ Action codes:
 from __future__ import annotations
 
 import logging
+import math
 import random
 import time
 from datetime import datetime, timedelta
@@ -16,7 +17,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from core.runner_registry import register_runner
-from game_client.exceptions import CaptchaRequiredError
+from game_client.exceptions import CaptchaRequiredError, FortressUnread
 from runners.base import BaseRunner, RunnerResult
 from runners.misc import fetch_city_payload, fetch_owned_cities
 
@@ -42,13 +43,25 @@ COLLECT_INTERVAL = 8 * 3600       # 8 h — legacy collect runner interval
 # N-441: what the settlers take for the fortress of the colony (a new town stores no more than 2,500 of each)
 COLONY_GOODS = {1: {"wood": 700, "marble": 400}, 2: {"wood": 1800, "marble": 1000}}
 COLONY_CITIZENS = 40
+COLONY_COST = {"wood": 1250, "gold": 9000}      # to found it, besides the goods
+NO_FORTRESS_RESCHEDULE = 60 * 60
+UNREAD_RESCHEDULE, UNREAD_TIMES = 5 * 60, 3     # N-467: the fortress without its numbers is an error only when it goes on
 FORTRESS_POSITION = 17
 FORTRESS_RECHECK = 60
+RESOURCE_WORDS = {"wood": "madeira", "marble": "mármore", "gold": "ouro"}
 PROTECTED = "amigo, aliado ou conta ligada"
 OLD_TOKEN = "WRONG_REQUEST_ID"                  # the game: the page this order came from is no longer the current one
 RAIDABLE = 1                     # the island's mark of a fortress this account can raid; 6: it has one, out of reach
 CONVERT_LEAST_CREW = 200         # a conversion of this crew ends before a mission of half an hour
 TARGETED_TZ = ZoneInfo("America/Cuiaba")
+
+
+class FortressMoved(Exception):
+    """N-467: there is no fortress in the city of the job any more; `town` has it now ("" when no city has)."""
+
+    def __init__(self, town: str = "", name: str = "", level: int = 0, left: int = 0):
+        super().__init__(town)
+        self.town, self.name, self.level, self.left = town, name, level, left
 
 
 def _captcha_backoff_seconds(streak: int) -> int:
@@ -306,6 +319,57 @@ class PiracyMissionRunner(BaseRunner):
         self.log(jid, "info", "A página da fortaleza estava vencida; tentando a missão de novo")
         return client.start_piracy_mission(city_id, level, game_account_id=game_account_id)
 
+    def _fortress_state(self, jid: str, client, city_id: str, game_account_id: str = "") -> dict[str, Any]:
+        """N-467: without a fortress in the city the page comes without its numbers: it was demolished there and built in
+        another one (Guepardo, 01/01), and the job goes after it. With the fortress still there, the page is asked once more."""
+        try:
+            return client.get_piracy_state(city_id)
+        except FortressUnread as exc:
+            level, left = self._fortress(client, city_id)
+            if not level:
+                if left:
+                    raise FortressMoved(city_id, "", 0, left) from exc
+                self._find_fortress(jid, client, city_id, game_account_id)
+            self.log(jid, "info", "A tela da fortaleza veio sem os dados; abrindo a cidade de novo" + (f" ({exc.came})" if exc.came else ""))
+        self._open_city(jid, client, str(city_id))
+        return client.get_piracy_state(city_id)
+
+    def _find_fortress(self, jid: str, client, city_id: str, game_account_id: str) -> None:
+        """Raises FortressMoved with the city that has the fortress. The hub names the cities founded only for a raid, whose
+        small fortress is never this one; when it does not answer, nothing is changed."""
+        known = self._tell(jid, game_account_id, "fortress_lost", city_id=str(city_id))
+        if not known.get("ok"):
+            return
+        temporary, likely = {str(t) for t in known.get("temporary") or []}, [str(t) for t in known.get("likely") or []]
+        towns = [c for c in fetch_owned_cities(client) if str(c.get("id")) not in temporary and str(c.get("id")) != str(city_id)]
+        if not towns:
+            return                                              # the list of the cities did not come: nothing can be said
+        towns.sort(key=lambda c: likely.index(str(c["id"])) if str(c["id"]) in likely else len(likely))
+        found = None
+        for town in towns:
+            level, left = self._fortress(client, str(town["id"]))
+            if level or left:
+                found = FortressMoved(str(town["id"]), str(town.get("name") or ""), level, left)
+                break
+        raise found or FortressMoved()
+
+    def _follow_fortress(self, jid: str, game_account_id: str, city_id: str, moved: FortressMoved, inputs: dict[str, Any]) -> RunnerResult:
+        """The next cycle is of the city that has the fortress now, when it is ready."""
+        if not moved.town:
+            self.log(jid, "warn", f"Nenhuma cidade da conta tem a fortaleza dos piratas; volto em {NO_FORTRESS_RESCHEDULE // 60} min")
+            if not inputs.get("fortress_missing"):
+                self._tell(jid, game_account_id, "fortress_at", city_id="")
+            return RunnerResult(success=True, reschedule_seconds=NO_FORTRESS_RESCHEDULE, reschedule_inputs={"fortress_missing": True},
+                                data={"status": "no_fortress"})
+        wait = moved.left + FORTRESS_RECHECK if not moved.level else FORTRESS_RECHECK // 2
+        if moved.town != str(city_id):
+            self.log(jid, "info", f"A fortaleza agora está em {moved.name or moved.town} (cidade {moved.town}), nível {moved.level}; a pirataria segue por lá")
+            self._tell(jid, game_account_id, "fortress_at", city_id=moved.town, level=moved.level, seconds=0 if moved.level else moved.left)
+        if not moved.level:
+            self.log(jid, "info", f"A fortaleza está em obra na cidade {moved.town}; volto em {wait // 60 + 1} min")
+        return RunnerResult(success=True, reschedule_seconds=wait, reschedule_inputs={
+            "city_id": moved.town, "fortress_missing": False, "fortress_unread": 0, "_hunt_home": ""}, data={"status": "fortress_moved"})
+
     def _open_city(self, jid: str, client, city_id: str) -> bool:
         """The game sends a raid from the city open in the session, whatever the order names (N-445)."""
         from services.resource_transport import open_city
@@ -493,7 +557,7 @@ class PiracyMissionRunner(BaseRunner):
             changed = False
             for order in hunt.get("orders") or []:
                 try:
-                    changed = self._colony_order(jid, client, game_account_id, city_id, order) or changed
+                    changed = self._colony_order(jid, client, game_account_id, city_id, order, state_inputs) or changed
                 except Exception as exc:
                     if self.is_network_error(exc):
                         raise
@@ -528,11 +592,12 @@ class PiracyMissionRunner(BaseRunner):
         self.log(jid, "info", f"Assalto em {name}: " + how.get(found["result"], f"trouxe {found['points']:,} pontos".replace(",", ".")))
         return {"avatar_id": avatar_id, **found}
 
-    def _colony_order(self, jid: str, client, game_account_id: str, city_id: str, order: dict[str, Any]) -> bool:
+    def _colony_order(self, jid: str, client, game_account_id: str, city_id: str, order: dict[str, Any],
+                      state_inputs: dict[str, Any] | None = None) -> bool:
         """One order about a temporary colony; True when something changed (the hub is asked again)."""
         what = order.get("do")
         if what == "found":
-            return self._found_colony(jid, client, game_account_id, city_id, order)
+            return self._found_colony(jid, client, game_account_id, city_id, order, state_inputs)
         colony_id, name = str(order.get("colony_id") or ""), order.get("player_name") or "?"
         if what == "look":
             town = self._colony_town(client, order)
@@ -551,6 +616,8 @@ class PiracyMissionRunner(BaseRunner):
             return self._leave_colony(jid, client, game_account_id, city_id, order)
         if what == "workers":
             self._return_workers(jid, client, game_account_id, order)
+            if str(order.get("city_id") or city_id) != str(city_id):
+                self._back_home(jid, client, city_id, state_inputs)
         return False
 
     @staticmethod
@@ -594,7 +661,26 @@ class PiracyMissionRunner(BaseRunner):
         level, left = self._fortress(client, town)
         return level, left, trouble or ("" if left or level >= wanted else "a obra não começou")
 
-    def _found_colony(self, jid: str, client, game_account_id: str, city_id: str, order: dict[str, Any]) -> bool:
+    def _found_colony(self, jid: str, client, game_account_id: str, city_id: str, order: dict[str, Any],
+                      state_inputs: dict[str, Any] | None = None) -> bool:
+        """Whatever happens, the town of the fortress is open again after that: the missions leave from it."""
+        opened: list[str] = []
+        try:
+            return self._send_settlers(jid, client, game_account_id, city_id, order, opened)
+        finally:
+            if opened:
+                self._back_home(jid, client, city_id, state_inputs)
+
+    def _back_home(self, jid: str, client, city_id: str, state_inputs: dict[str, Any] | None) -> None:
+        state_inputs = {} if state_inputs is None else state_inputs
+        state_inputs["_hunt_home"] = str(city_id)               # when it does not open now, the next cycle opens it
+        try:
+            if self._open_city(jid, client, str(city_id)):
+                state_inputs["_hunt_home"] = ""
+        except Exception as exc:
+            self.log(jid, "warn", f"A cidade principal não abriu de novo: {exc}")
+
+    def _send_settlers(self, jid: str, client, game_account_id: str, city_id: str, order: dict[str, Any], opened: list[str]) -> bool:
         name = order.get("player_name") or "?"
         told = {k: order.get(k) for k in ("avatar_id", "player_name", "points", "target_city_id", "target_island_id")}
 
@@ -630,28 +716,63 @@ class PiracyMissionRunner(BaseRunner):
             needed = -(-sum(goods.values()) // (capacity or 500)) + 3
             return needed if free - self.ships_held(jid, game_account_id, free=free, for_colony=True) < needed else 0
 
-        def look() -> dict[str, Any]:
-            return client.get_colonization_preview(source_city_id=city_id, island_id=where["island_id"], position=position)
+        def look(town: str) -> dict[str, Any]:
+            return client.get_colonization_preview(source_city_id=town, island_id=where["island_id"], position=position)
 
-        try:
-            preview = look()
-        except Exception as exc:
-            if self.is_network_error(exc):
-                raise
-            free, citizens = getattr(exc, "free_ships", None), getattr(exc, "citizens", None)
-            lacking = ships_lacking(free) if free is not None else 0
-            if lacking:
-                return refuse(f"esperando {lacking} barcos mercantes livres", "wait", ships=lacking, **where)
-            if citizens is None or citizens >= COLONY_CITIZENS:
-                return refuse(str(exc)[:200], "account", **where)
-            if not self._borrow_workers(jid, client, game_account_id, city_id, COLONY_CITIZENS - citizens):
-                return refuse(f"esperando {COLONY_CITIZENS} cidadãos livres na cidade", "wait", **where)
+        # N-468: from the town nearest to the place that has all it takes; an older hub names none, and it is the fortress's
+        cost = {key: goods.get(key, 0) + COLONY_COST.get(key, 0) for key in ("wood", "marble", "gold")}
+        towns = [t for t in order.get("sources") or [] if _to_int(t.get("city_id"), 0)] or [{"city_id": str(city_id)}]
+        towns.sort(key=lambda t: math.dist((_to_int(t.get("x")), _to_int(t.get("y"))), (where["x"], where["y"])))
+        preview, source, stopped = None, "", []
+        for town in towns:
+            source, called = str(town["city_id"]), str(town.get("name") or "a cidade")
+            if source != (opened[-1] if opened else str(city_id)):
+                opened.append(source)
+                if not self._open_city(jid, client, source):
+                    stopped.append((called, "a cidade não abriu", "wait"))
+                    continue
+            citizens, refused = None, ""
             try:
-                preview = look()
-            except Exception as again:
-                if self.is_network_error(again):
+                preview = look(source)
+                stock = preview.get("stock") or {}
+            except Exception as exc:
+                if self.is_network_error(exc):
                     raise
-                return refuse(str(again)[:200], "wait", **where)
+                preview, refused, stock = None, str(exc)[:200], getattr(exc, "stock", None) or {}
+                free, citizens = getattr(exc, "free_ships", None), getattr(exc, "citizens", None)
+                lacking = ships_lacking(free) if free is not None else 0
+                if lacking:                                     # the ships are the same for every town
+                    return refuse(f"esperando {lacking} barcos mercantes livres", "wait", ships=lacking, **where)
+            if stock.get("gold", cost["gold"]) < cost["gold"]:      # the gold is of the account
+                return refuse(f"a conta tem {stock['gold']:,} de {cost['gold']:,} de ouro".replace(",", "."), "wait", **where)
+            short = [f"{stock[key]:,} de {need:,} de {RESOURCE_WORDS[key]}".replace(",", ".") for key, need in cost.items()
+                     if key in stock and stock[key] < need]
+            if short:                                           # before anyone leaves the work for it
+                preview = None
+                stopped.append((called, "tem " + " e ".join(short), "wait"))
+                continue
+            if preview is None and (citizens is None or citizens >= COLONY_CITIZENS):
+                stopped.append((called, refused, "account"))
+                continue
+            if preview is None:
+                if not self._borrow_workers(jid, client, game_account_id, source, COLONY_CITIZENS - citizens):
+                    stopped.append((called, f"esperando {COLONY_CITIZENS} cidadãos livres", "wait"))
+                    continue
+                try:
+                    preview = look(source)
+                except Exception as again:
+                    if self.is_network_error(again):
+                        raise
+                    return refuse(str(again)[:200], "wait", **where)
+            break
+        for called, trouble, _scope in stopped if preview is not None else stopped[1:]:
+            self.log(jid, "info", f"{called} não serve para fundar: {trouble}")
+        if preview is None:
+            called, trouble, scope = stopped[0]                     # the nearest one is what the person is told about
+            waits = any(s == "wait" for *_rest, s in stopped)
+            named = f"nenhuma cidade pode mandar agora; {called}, a mais perto, {trouble}" if len(towns) > 1 else \
+                f"{called} {trouble}" if trouble.startswith("tem ") else trouble
+            return refuse(named, "wait" if waits else scope, **where)
         seconds = _to_int(preview.get("loading_time_seconds"), 0) + _to_int(preview.get("travel_time_seconds"), 0)
         if seconds > _to_int(order.get("travel_hours"), 12) * 3600:
             return refuse(f"viagem de {seconds / 3600:.1f} h", **where)
@@ -669,15 +790,16 @@ class PiracyMissionRunner(BaseRunner):
         if not colony:
             return False
         try:
-            client.start_colonization(source_city_id=city_id, island_id=where["island_id"], position=position, resources=goods)
+            client.start_colonization(source_city_id=source, island_id=where["island_id"], position=position, resources=goods)
         except Exception as exc:
             if self.is_network_error(exc):
                 raise                                           # it may have left: the hub looks for it when it should be there
             self._tell(jid, game_account_id, "failed", colony_id=colony, message=str(exc)[:200])
             self.log(jid, "warn", f"Colônia perto de {name} não saiu: {exc}")
             return False
+        called = f", saindo de {town['name']}" if town.get("name") else ""
         self.log(jid, "info", f"Colônia a caminho de [{where['x']}:{where['y']}], perto de {name} ({_to_int(order.get('points')):,} pontos); "
-                              .replace(",", ".") + f"chega em {seconds // 60} min")
+                              .replace(",", ".") + f"chega em {seconds // 60} min{called}")
         return True
 
     # ── N-443: citizens for the settlers, lent by those who gather ──
@@ -923,7 +1045,7 @@ class PiracyMissionRunner(BaseRunner):
             # the last raid left from a colony and the town did not open again
             lost_home = bool(inputs.get("_hunt_home")) and not self._open_city(jid, client, str(city_id))
             self.log(jid, "info", f"Lendo estado da fortaleza pirata na cidade {city_id}")
-            state = client.get_piracy_state(city_id)
+            state = self._fortress_state(jid, client, str(city_id), game_account_id)
             highscore_state = self._collect_highscore_state(jid, client, city_id, game_account_id)
 
             time_remaining = int(state.get("time_remaining") or 0)
@@ -943,6 +1065,8 @@ class PiracyMissionRunner(BaseRunner):
                 "last_time_remaining": time_remaining,
                 "last_state_updated_at": int(time.time()),
                 "_hunt_home": str(city_id) if lost_home else "",
+                "fortress_unread": 0,
+                "fortress_missing": False,
                 **highscore_state,
             }
             now_ts = int(time.time())
@@ -1358,6 +1482,18 @@ class PiracyMissionRunner(BaseRunner):
                 reschedule_inputs={"captcha_fail_streak": streak},
                 data={"error": "captcha_unsolved", "captcha_fail_streak": streak},
             )
+        except FortressMoved as moved:
+            self.save_game_client(game_account_id, client)
+            return self._follow_fortress(jid, game_account_id, str(city_id), moved, inputs)
+        except FortressUnread as exc:
+            times = _to_int(inputs.get("fortress_unread"), 0) + 1
+            if times < UNREAD_TIMES:
+                self.log(jid, "warn", f"A tela da fortaleza continuou sem os dados ({exc.came}); volto em {UNREAD_RESCHEDULE // 60} min")
+            else:
+                self.log(jid, "error", f"Missão pirata falhou: {exc}")
+            self.save_game_client(game_account_id, client)
+            return RunnerResult(success=times < UNREAD_TIMES, reschedule_seconds=UNREAD_RESCHEDULE if times < UNREAD_TIMES else ERROR_RESCHEDULE,
+                                reschedule_inputs={"fortress_unread": times}, data={"error": "fortress_unread", "times": times})
         except Exception as exc:
             self.log(jid, "error", f"Missão pirata falhou: {exc}")
             return RunnerResult(

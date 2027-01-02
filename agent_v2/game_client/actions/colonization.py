@@ -101,6 +101,27 @@ def _source_state(data: Any, source_city_id: int | str) -> tuple[int | None, int
     return citizens, ships
 
 
+def _source_stock(data: Any, source_city_id: int | str) -> dict[str, int]:
+    """N-468: {"wood", "marble", "gold"} of the source city as the header of the answer shows them; only what it tells."""
+    found: dict[str, int] = {}
+    for entry in data if isinstance(data, list) else []:
+        if not isinstance(entry, list) or len(entry) < 2 or entry[0] != "updateGlobalData" or not isinstance(entry[1], dict):
+            continue
+        header = entry[1].get("headerData")
+        header = header if isinstance(header, dict) else {}
+        menu, stock = header.get("cityDropdownMenu"), header.get("currentResources")
+        here = isinstance(menu, dict) and str(menu.get("selectedCity") or "") == f"city_{source_city_id}"
+        shown = [("gold", header.get("gold"))]
+        if here and isinstance(stock, dict):
+            shown += [("wood", stock.get("resource")), ("marble", stock.get("2"))]
+        for name, value in shown:
+            try:
+                found[name] = int(float(value))
+            except (TypeError, ValueError):
+                continue
+    return found
+
+
 def _refusal_reason(data: Any, source_city_id: int | str) -> str:
     """N-415: why the game opened the colony screen without its form: its own message, what the header shows missing in the
     source city, or the text of the screen."""
@@ -256,11 +277,13 @@ class ColonizationPreviewAction(BaseAction):
             data = resp.json()
         except Exception as exc:
             raise ActionError(f"Failed to parse colonization preview response: {exc}", action="colonize_preview")
+        stock = _source_stock(data, source_city_id)
         html = _extract_colonization_html(data)
         hidden = _extract_hidden_inputs(html)
         if hidden.get("function") != "startColonization":
             refusal = ActionError(f"O jogo não abriu a colonização: {_refusal_reason(data, source_city_id)}", action="colonize_preview")
             refusal.citizens, refusal.free_ships = _source_state(data, source_city_id)      # N-443: what can be waited for
+            refusal.stock = stock
             raise refusal
 
         eta = _extract_colonization_eta_v2(html)
@@ -279,6 +302,7 @@ class ColonizationPreviewAction(BaseAction):
             "transporters": _extract_numeric_input_value(html, "transporters"),
             "capacity_per_transport": _extract_numeric_input_value(html, "capacityPerTransport"),
             "hidden_fields": hidden,
+            "stock": stock,
             "html": html,
             **eta,
         }

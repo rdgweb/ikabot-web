@@ -6,7 +6,7 @@ import re
 
 from django.utils.html import format_html
 
-from .engine import b, clock, line, many, time
+from .engine import b, clock, line, many, time, why
 
 
 @line(r"Job started on (.+)", icon="bi-play-fill")
@@ -222,3 +222,13 @@ def _unstuck(m, c):
 @line(r"Workflow retomado\. Reagendado para (\S+)", icon="bi-play-fill")
 def _workflow_back(m, c):
     return {"text": "Você retomou", "note": f"volta {clock(m[1])}"}
+
+
+@line(r"((?:Blackbox nao ficou pronto|\d{3} (?:Server|Client) Error|\S+\(\) (?:got an unexpected|missing|takes) ).*)", icon="bi-x-circle")
+def _broke(m, c):
+    return {"text": "Parou no meio desta vez", "note": why(m[1])}
+
+
+@line(r"Nenhum proxy reservado dispon[ií]vel", icon="bi-wifi-off")
+def _no_proxy(m, c):
+    return {"text": "Nenhum proxy livre para esta conta", "note": "nada foi feito"}

@@ -85,9 +85,40 @@ def _unconfirmed(m, c):
     return {"text": "O jogo não confirmou a missão", "note": "tenta de novo na próxima vez"}
 
 
-@line(r"Missão pirata falhou", icon="bi-x-circle")
+@line(r"Missão pirata falhou: (.+)", icon="bi-x-circle")
 def _mission_failed(m, c):
-    return "A missão não saiu"
+    return {"text": "A missão não saiu", "note": f"{why(m[1])} · tenta de novo em 10min"}
+
+
+@line(r"A fortaleza agora está em (.+) \(cidade (\d+)\), nível (\d+)", image=FORT)
+def _moved(m, c):
+    return {"text": format_html("A fortaleza agora está em {}", b(m[1] if not m[1].isdigit() else place(c, m[2]))),
+            "note": (f"nível {m[3]} · " if m[3] != "0" else "") + "a pirataria segue por lá", "tone": "good"}
+
+
+@line(r"A fortaleza está em obra na cidade (\d+); volto em (\d+) min", image=FORT)
+def _being_built(m, c):
+    return {"text": format_html("A fortaleza está em obra em {}", b(place(c, m[1]))), "note": f"volta em {_later(m[2])}"}
+
+
+@line(r"Nenhuma cidade da conta tem a fortaleza dos piratas; volto em (\d+) min", image=FORT, calm=True)
+def _no_fortress(m, c):
+    return {"text": "Nenhuma cidade da conta tem a fortaleza dos piratas", "note": f"olha de novo em {_later(m[1])}"}
+
+
+@line(r"A tela da fortaleza veio sem os dados; abrindo a cidade de novo(?: \((.+)\))?", icon="bi-arrow-clockwise")
+def _unread(m, c):
+    return {"text": "A tela da fortaleza veio sem os dados", "note": "abrindo a cidade de novo"}
+
+
+@line(r"A tela da fortaleza continuou sem os dados(?: \((.+?)\))?; volto em (\d+) min", icon="bi-hourglass-split", calm=True)
+def _still_unread(m, c):
+    return {"text": "A tela da fortaleza continuou sem os dados", "note": " · ".join(filter(None, (m[1] and why(m[1]), f"tenta de novo em {m[2]}min")))}
+
+
+@line(r"(.+?) não serve para fundar: (.+)", icon="bi-geo-alt")
+def _town_lacks(m, c):
+    return {"text": format_html("A colônia não sai de {}", b(m[1])), "note": m[2]}
 
 
 @line(r"A página da fortaleza estava vencida", icon="bi-arrow-clockwise", level="debug")
@@ -190,9 +221,9 @@ def _raid_out(m, c):
 
 # --- colonies -------------------------------------------------------------------------------------
 
-@line(r"Colônia a caminho de (\[\d+:\d+\])[.,] perto de (.+?) \(([\d.]+) pontos\); chega em (\d+) min", icon="bi-geo-alt")
+@line(r"Colônia a caminho de (\[\d+:\d+\])[.,] perto de (.+?) \(([\d.]+) pontos\); chega em (\d+) min(?:, saindo de (.+))?", icon="bi-geo-alt")
 def _colony(m, c):
-    return {"text": format_html("Colônia nova a caminho de {}", b(m[1])), "note": f"perto de {m[2]}, {m[3]} pontos · chega em {_later(m[4])}", "tone": "good"}
+    return {"text": format_html("Colônia nova a caminho de {}", b(m[1])), "note": f"perto de {m[2]}, {m[3]} pontos" + (f" · saiu de {m[5]}" if m[5] else "") + f" · chega em {_later(m[4])}", "tone": "good"}
 
 
 @line(r"Colônia perto de (.+?) fundada \(cidade", icon="bi-geo-alt")
@@ -212,8 +243,7 @@ def _fortress(m, c):
 
 @line(r"Colônia perto de (.+?) não saiu: (.+)", icon="bi-geo-alt")
 def _colony_stayed(m, c):
-    said = re.search(r"\[['\"](.+?)['\"]\]", m[2])          # the game's own words, without the address of the request
-    return {"text": format_html("A colônia perto de {} não saiu", b(m[1])), "note": said[1].strip() if said else m[2]}
+    return {"text": format_html("A colônia perto de {} não saiu", b(m[1])), "note": why(m[2])}
 
 
 @line(r"Colônia perto de (.+?): o abandono está no job", icon="bi-geo-alt")

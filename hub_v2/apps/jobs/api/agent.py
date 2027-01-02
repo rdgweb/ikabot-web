@@ -25,6 +25,7 @@ from apps.accounts.services.login_hold import (  # noqa: F401 — names kept for
 )
 from apps.proxy.maintenance import is_proxy_side_failure, trigger_proxy_maintenance
 from apps.jobs.models import ConstructionResourceReservation, Job, JobLog
+from apps.jobs.services.log_lines import why
 from apps.jobs.services.workflows import create_job_with_workflow, reconcile_workflow_for_job
 from apps.market.services import reconcile_internal_order_for_job
 from apps.telegram.services.notifications import notify
@@ -326,9 +327,8 @@ class GameAccountLoginCooldownView(APIView):
                     node=ga.account.node,
                     title="Login temporariamente bloqueado",
                     body=(
-                        f"{ga.name or ga.server_id}: login bloqueado apos {next_hours} falha(s) seguida(s).\n"
-                        f"Bloqueado até: {ga.login_blocked_until:%d/%m/%Y %H:%M:%S}\n"
-                        f"Motivo: {reason or ('loginLink 400' if mode == 'record_400' else 'Falha de proxy no lobby')}"
+                        f"Tenta de novo {timezone.localtime(ga.login_blocked_until):%d/%m às %H:%M} · {next_hours} falhas seguidas · "
+                        + ("o jogo recusou o login" if mode == "record_400" else why(reason) if reason else "o proxy não respondeu")
                     ),
                 )
             except Exception:

@@ -20,7 +20,13 @@ def _load_piracy_runner_module():
     class CaptchaRequiredError(Exception):
         pass
 
+    class FortressUnread(Exception):
+        def __init__(self, came):
+            super().__init__(f"a tela da fortaleza veio sem os dados ({came})")
+            self.came = came
+
     exceptions_mod.CaptchaRequiredError = CaptchaRequiredError
+    exceptions_mod.FortressUnread = FortressUnread
     game_client_pkg.exceptions = exceptions_mod
 
     runners_pkg = types.ModuleType("runners")
@@ -568,6 +574,95 @@ class _Game:
         return [c for c in self.calls if c[0] == name]
 
 
+class FortressUnreadTests(unittest.TestCase):
+    """N-467 (Guepardo, 01/01): the fortress answered without its numbers a minute after the manual control."""
+
+    def read(self, *answers):
+        runner, done, answers = PiracyMissionRunner.__new__(PiracyMissionRunner), [], iter(answers)
+        runner.log = lambda jid, level, text: done.append(text)
+        runner._open_city = lambda jid, client, city: done.append("open") or True
+        runner._fortress = lambda client, town: (20, 0)
+
+        def state(city_id):
+            answer = next(answers)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+        return (lambda: runner._fortress_state("j", types.SimpleNamespace(get_piracy_state=state), "101")), done
+
+    def test_it_is_read_once_more_with_the_city_open_again(self):
+        unread = PIRACY_MODULE.FortressUnread("abriu a tela city")
+        go, done = self.read(unread, {"capture_points": 5})
+        self.assertEqual(go(), {"capture_points": 5})
+        self.assertEqual(done, ["A tela da fortaleza veio sem os dados; abrindo a cidade de novo (abriu a tela city)", "open"])
+        go, done = self.read({"capture_points": 5})
+        self.assertEqual((go(), done), ({"capture_points": 5}, []))
+        self.assertRaises(PIRACY_MODULE.FortressUnread, self.read(unread, unread)[0])
+
+    def moved(self, fortresses, hub=None, towns=("101", "202", "303", "555")):
+        """fortresses: {town: (level, seconds left)} as the city pages show them now."""
+        runner = PiracyMissionRunner.__new__(PiracyMissionRunner)
+        self.logs, self.told, self.looked = [], [], []
+        runner.log = lambda jid, level, text: self.logs.append((level, text))
+        answer = {"ok": True, "temporary": ["555"], "likely": ["303"]} if hub is None else hub
+        runner.hub = types.SimpleNamespace(piracy_report=lambda ga, job, data: self.told.append(data) or answer)
+        runner._fortress = lambda client, town: self.looked.append(town) or fortresses.get(town, (0, 0))
+        runner._open_city = lambda *a: True
+        runner.resolve_credentials = lambda *a, **k: {"x": 1}
+        runner.save_game_client = lambda *a, **k: None
+
+        def unread(city_id):
+            raise PIRACY_MODULE.FortressUnread("abriu a tela city")
+        runner.get_or_login_game_client = lambda *a, **k: types.SimpleNamespace(get_piracy_state=unread)
+        self.addCleanup(setattr, PIRACY_MODULE, "fetch_owned_cities", PIRACY_MODULE.fetch_owned_cities)
+        PIRACY_MODULE.fetch_owned_cities = lambda client: [{"id": t, "name": f"C{t}"} for t in towns]
+        return lambda **inputs: runner.execute({"job_id": "j", "account_id": "a", "game_account_id": "g", "inputs": {"city_id": "101", **inputs}})
+
+    def test_the_job_goes_after_the_fortress_built_in_another_city(self):
+        """It was demolished in Duma and built in another city; the small one of a raid colony (555) is never taken for it."""
+        out = self.moved({"202": (3, 0), "555": (2, 0)})()
+        self.assertEqual((out.success, out.reschedule_seconds, out.reschedule_inputs["city_id"]), (True, 30, "202"))
+        self.assertEqual(self.looked, ["101", "303", "202"])                         # the likely one first
+        self.assertEqual([(t["what"], t["city_id"]) for t in self.told], [("fortress_lost", "101"), ("fortress_at", "202")])
+        self.assertFalse([t for level, t in self.logs if level in ("warn", "error")])
+
+    def test_it_waits_for_the_one_still_being_built(self):
+        out = self.moved({"303": (0, 600)})()
+        self.assertEqual((out.success, out.reschedule_seconds, out.reschedule_inputs["city_id"]), (True, 660, "303"))
+        out = self.moved({"101": (0, 600)})()                                        # demolished and built again in the same city
+        self.assertEqual((out.reschedule_seconds, out.reschedule_inputs["city_id"], self.told), (660, "101", []))
+
+    def test_without_any_fortress_it_waits_and_tells_once(self):
+        go = self.moved({"555": (2, 0)})
+        out = go()
+        self.assertEqual((out.success, out.reschedule_seconds, out.reschedule_inputs), (True, 3600, {"fortress_missing": True}))
+        self.assertEqual([t["what"] for t in self.told], ["fortress_lost", "fortress_at"])
+        self.told.clear()
+        go(fortress_missing=True)
+        self.assertEqual([t["what"] for t in self.told], ["fortress_lost"])
+
+    def test_nothing_changes_when_it_cannot_be_known(self):
+        for case in ({"hub": {"ok": False}}, {"towns": ()}):
+            out = self.moved({"202": (3, 0)}, **case)()
+            self.assertEqual((out.reschedule_seconds, out.reschedule_inputs), (300, {"fortress_unread": 1}))
+
+    def test_it_waits_and_only_an_answer_that_goes_on_is_an_error(self):
+        runner, logs = PiracyMissionRunner.__new__(PiracyMissionRunner), []
+        runner.log = lambda jid, level, text: logs.append((level, text))
+        runner.resolve_credentials = lambda *a, **k: {"x": 1}
+        runner.get_or_login_game_client = lambda *a, **k: object()
+        runner.save_game_client = lambda *a, **k: None
+
+        def unread(*a):
+            raise PIRACY_MODULE.FortressUnread("resposta vazia")
+        runner._fortress_state = unread
+        run = lambda times: runner.execute({"job_id": "j", "account_id": "a", "game_account_id": "g", "inputs": {"city_id": "101", "fortress_unread": times}})
+        first, last = run(0), run(2)
+        self.assertEqual((first.success, first.reschedule_seconds, first.reschedule_inputs), (True, 300, {"fortress_unread": 1}))
+        self.assertEqual((last.success, last.reschedule_seconds, last.reschedule_inputs), (False, 600, {"fortress_unread": 3}))
+        self.assertEqual([level for level, _ in logs if level != "info"], ["warn", "error"])
+
+
 class SpecialCycleTests(unittest.TestCase):
     """N-441: the hub decides, the runner checks the game before each order and tells what it did."""
 
@@ -675,6 +770,66 @@ class SpecialCycleTests(unittest.TestCase):
         self.runner.hub.piracy_report = lambda *a: (_ for _ in ()).throw(RuntimeError("hub fora"))
         self.assertFalse(self.order(**self.ORDER))
         self.assertEqual((place.sets, self.game.did("start_colonization")), ([], []))
+
+    SOURCES = [{"city_id": "202", "name": "Adeus", "x": 9, "y": 10}, {"city_id": "303", "name": "Adiós", "x": 20, "y": 10},
+               {"city_id": "101", "name": "Addio", "x": 60, "y": 60}]
+
+    def stocks(self, **by_town):
+        """What each town has; the colony screen of a town without 40 citizens does not open."""
+        full, normal = {"wood": 9000, "marble": 9000, "gold": 50000}, self.game.get_colonization_preview
+
+        def preview(source_city_id, **kw):
+            self.asked.append(source_city_id)
+            have = {**full, **by_town.get("t" + source_city_id, {})}
+            citizens = have.pop("citizens", 100)
+            if citizens < 40:
+                refusal = RuntimeError("O jogo não abriu a colonização")
+                refusal.citizens, refusal.free_ships, refusal.stock = citizens, 40, have
+                raise refusal
+            return {**normal(source_city_id=source_city_id, **kw), "stock": have}
+
+        self.asked, self.opened[:] = [], []
+        self.game.get_colonization_preview = preview
+        return preview
+
+    def test_the_settlers_leave_from_the_nearest_town_that_has_it_all(self):
+        """N-468 (Carcereiro, 01/01): the town of the fortress had 1.316 of wood, and the others had plenty."""
+        order = {**self.ORDER, "sources": self.SOURCES[::-1]}
+        self.stocks()
+        state = {}
+        self.assertTrue(self.runner._colony_order("j", self.game, "ga", "101", order, state))
+        self.assertEqual((self.asked, self.opened, state), (["202"], ["202", "101"], {"_hunt_home": ""}))
+        self.assertEqual(self.game.did("start_colonization")[0][2]["source_city_id"], "202")
+        self.assertIn("saindo de Adeus", self.logs[-1][1])
+        self.game, self.told = _Game(), []
+        self.stocks(t202={"marble": 399})
+        self.assertTrue(self.order(**order))
+        self.assertEqual((self.asked, self.game.did("start_colonization")[0][2]["source_city_id"]), (["202", "303"], "303"))
+        self.assertIn(("info", "Adeus não serve para fundar: tem 399 de 400 de mármore"), self.logs)
+        self.assertEqual([t["what"] for t in self.told], ["founding"])
+
+    def test_nobody_leaves_the_work_for_a_town_without_the_goods(self):
+        place = self.city_of(citizens=0, wood=300)
+        self.stocks(t101={"citizens": 0, "wood": 1316})
+        self.assertFalse(self.order(**self.ORDER))
+        self.assertEqual((place.sets, [t["what"] for t in self.told], self.told[-1]["scope"]), ([], ["not_founded"], "wait"))
+        self.assertEqual(self.told[-1]["message"], "a cidade tem 1.316 de 1.950 de madeira")
+        self.game, few = _Game(), {"wood": 10}
+        self.stocks(t101=few, t202=few, t303=few)
+        self.assertFalse(self.order(**self.ORDER, sources=self.SOURCES))
+        self.assertEqual(self.told[-1]["message"], "nenhuma cidade pode mandar agora; Adeus, a mais perto, tem 10 de 1.950 de madeira")
+        self.assertEqual((self.asked, self.opened[-1], self.game.did("start_colonization")), (["202", "303", "101"], "101", []))
+        self.game = _Game()
+        self.stocks(t202={"gold": 100})
+        self.assertFalse(self.order(**self.ORDER, sources=self.SOURCES))
+        self.assertEqual((self.asked, self.told[-1]["message"]), (["202"], "a conta tem 100 de 9.000 de ouro"))
+
+    def test_the_town_of_the_fortress_that_does_not_open_again_is_kept_for_later(self):
+        self.stocks()
+        state = {}
+        self.runner._open_city = lambda jid, client, city: city != "101"
+        self.assertTrue(self.runner._colony_order("j", self.game, "ga", "101", {**self.ORDER, "sources": self.SOURCES}, state))
+        self.assertEqual(state, {"_hunt_home": "101"})
 
     def test_the_workers_go_back_as_the_citizens_do(self):
         def back(place, taken=25, before=300):

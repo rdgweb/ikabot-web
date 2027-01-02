@@ -49,6 +49,23 @@ RESOURCE_NAMES = {"wood": "Madeira", "wine": "Vinho", "marble": "Mármore", "cry
 SPY, HOME, CITY = "game/buildings/safehouse.png", "game/buildings/safehouse.png", "game/buildings/townhall.png"
 
 RULES: dict[str, list] = {}
+# "Plano de construcao falhou: ...": what comes after is the reason
+FAILURE = re.compile(r"(?:\[\w+\] )?[^:]{0,60}(?:falh(?:ou|a)|failed|erro)\b[^:]{0,60}: (.+)", re.I | re.S)
+# what the agents and the libraries write, as it is told
+REASONS = (
+    (r"host='(?![^']*(?:ikariam|gameforge))[^']+'.*timed? ?out", "o IkaHub não respondeu na hora"),
+    (r"Blackbox|ikabotapi", "o login não ficou pronto a tempo"),
+    (r"CREDENTIALS_INVALID", "o jogo não aceitou o e-mail ou a senha"),
+    (r"imediatamente ap[oó]s (?:o )?login", "a sessão caiu logo depois de entrar"),
+    (r"No piracy JS params|fortaleza veio sem os dados", "a tela da fortaleza veio sem os dados"),
+    (r"No waiting spy group", "nenhum espião esperando no alvo"),
+    (r"requires? captcha|Captcha required|Captcha detected", "o jogo pediu a imagem de verificação"),
+    (r"Colonization form", "a tela de colonizar não abriu"),
+    (r"timed? ?out", "o jogo demorou demais para responder"),
+    (r"ConnectionPool|ConnectionError|ProxyError|Max retries|RemoteDisconnected|Connection (?:aborted|reset)", "a conexão caiu no meio do caminho"),
+    (r"\b5\d\d (?:Server )?Error", "o IkaHub não respondeu na hora"),
+    (r"\b4\d\d Client Error|unexpected keyword argument|positional argument|has no attribute|object is not|not subscriptable", "erro interno"),
+)
 
 
 def line(pattern, *, icon="", image="", level="", calm=False):
@@ -72,7 +89,11 @@ def tell(message: str, context, groups) -> dict | None:
             told = function(match, context)
             if told is None:
                 return None
-            return {**base, **(told if isinstance(told, dict) else {"text": told})}
+            told = {**base, **(told if isinstance(told, dict) else {"text": told})}
+            failed = FAILURE.match(text) if "note" not in told else None
+            if failed and why(failed[1]):
+                told["note"] = why(failed[1])
+            return told
     return None
 
 
@@ -248,15 +269,15 @@ def troops(text) -> SafeString:
 def why(error) -> str:
     """The reason of a failure as someone who plays reads it: what the game said, or what broke on the way."""
     text = re.sub(r"<[^>]+>", " ", str(error or "")).strip()
-    if re.search(r"timed? ?out", text, re.I):
-        return "o jogo demorou demais para responder"
-    if re.search(r"ConnectionPool|ConnectionError|ProxyError|Max retries|RemoteDisconnected|Connection (?:aborted|reset)", text):
-        return "a conexão caiu no meio do caminho"
+    for known, told in REASONS:
+        if re.search(known, text, re.I):
+            return told
     if re.fullmatch(r"\w*(?:Error|Exception)|'[^']*'", text):       # the name of a failure says nothing to who plays
         return "erro interno"
-    said = re.match(r"Server errors for action .*?: \[(.*)\]$", text) or re.match(r"Game error: (.*)", text)
+    said = re.search(r"Server errors for action .*?: \[(.*)\]", text, re.S) or re.search(r"Game error: (.*)", text, re.S)
     if said:
         text = said[1].strip(" '\"")
+    text = re.sub(r"\s*\(cidade de origem \d+\)|^\w*(?:Error|Exception): ", "", text)
     return re.sub(r"\s+", " ", re.sub(r"https?://\S+", "", text)).strip(" .")[:200]
 
 

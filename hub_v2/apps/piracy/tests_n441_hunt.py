@@ -540,6 +540,54 @@ class ColonyTests(HuntBase):
         WorldDumpCity._base_manager.filter(island__island_id="4495", type="empty").delete()
         self.assertEqual(spots()[0], "4400")                                    # full: the one beside it
 
+    def test_it_leaves_from_the_nearest_town_that_has_the_goods(self):
+        """N-468: never from a town founded for a raid, and the trip that counts is the one from there."""
+        self.list(20, self.FAR)
+        full = {"wood": 9000, "marble": 9000}
+        casa = {"id": 101, "name": "Casa", "x": 1, "y": 1, "buildings": [FORT, {"building": "palace", "level": 6}], "wood": 1316, "marble": 857}
+        towns = [casa, {"id": 102, "name": "Perto", "x": 9, "y": 10, **full}, {"id": 103, "name": "Meio", "x": 6, "y": 10, **full},
+                 {"id": 555, "name": "Polis", "x": 10, "y": 11, **full}]
+        PiracyColony.objects.create(game_account=self.ga, status="ready", town_id="555", avatar_id="1", x=10, y=11, level=2, ready_at=NOW)
+        self.set(hunt_colonies=9, hunt_travel_hours=1)
+
+        def order(cities):
+            cache.clear()
+            AccountSnapshot._base_manager.filter(game_account=self.ga).update(cities=cities)
+            return next((o for o in self.step()["orders"] if o["do"] == "found"), None)
+        self.assertEqual([s["name"] for s in order(towns)["sources"]], ["Perto", "Meio"])
+        self.assertIsNone(order(towns[:1]))                                      # from home it is more than an hour away
+        towns[1]["marble"] = 10
+        self.assertIsNone(order(towns))                                          # from Meio, 1.3 h
+        self.set(hunt_travel_hours=12)
+        self.assertEqual([s["name"] for s in order(towns)["sources"]], ["Meio"])
+        towns[2]["wood"] = 0
+        self.assertEqual([s["name"] for s in order(towns)["sources"]], ["Perto", "Meio", "Casa"])      # none has it: the agent looks
+
+    def test_the_fortress_built_in_another_city(self):
+        """N-467: the hub says where to look, leaves out the colonies of the raids and tells where the piracy goes on."""
+        PiracyColony.objects.create(game_account=self.ga, status="ready", town_id="555", avatar_id="1", x=10, y=11, level=2, ready_at=NOW)
+        answer = self.tell("fortress_lost", city_id="101")
+        self.assertEqual((answer["ok"], answer["temporary"], answer["likely"]), (True, ["555"], ["101"]))
+        for data, title, body in (({"city_id": "101", "level": 3}, "Fortaleza agora em Casa", "A pirataria segue por lá, no nível 3"),
+                                  ({"city_id": ""}, "Pirataria parada: conta sem fortaleza", "Volta sozinha quando houver uma fortaleza dos piratas")):
+            with patch("apps.telegram.services.notifications.notify") as notify, self.captureOnCommitCallbacks(execute=True):
+                self.tell("fortress_at", **data)
+            self.assertEqual((notify.call_args.kwargs["title"], notify.call_args.kwargs["body"]), (title, body))
+
+    def test_a_loan_in_one_town_is_settled_before_another(self):
+        lent = [{"resource": "resource", "before": 300, "taken": 25}]
+        self.assertTrue(self.tell("borrow", city_id="101", items=lent)["ok"])
+        self.assertFalse(self.tell("borrow", city_id="102", items=lent)["ok"])
+        self.assertEqual(PiracyColony.objects.get().workers["city_id"], "101")
+
+    def test_what_the_game_said_is_told_in_words(self):
+        self.list(20, self.FAR)
+        colony = self.found()
+        with patch("apps.telegram.services.notifications.notify") as notify, self.captureOnCommitCallbacks(execute=True):
+            self.tell("failed", colony_id=str(colony.pk), message="Server errors for action transportOperations&function=startColonization: "
+                                                                  "['Não tens material de construção suficiente. ']")
+        self.assertEqual(notify.call_args.kwargs["body"], "Não tens material de construção suficiente")
+
     def test_what_is_wrong_with_one_player_does_not_stop_the_next(self):
         self.list(20, self.FAR, (20, 60000, "Heitor", 501, "9001", "4494"))
         self.set(hunt_travel_hours=48)
@@ -788,7 +836,7 @@ class PageTests(HuntBase):
         self.assertIsNone(cache.get(f"piracy441:aim:{self.org.pk}:s78-br:600"))   # nobody is kept by a page
         self.client.force_login(self.user)
         html = self.client.get(f"/jobs/{self.job.pk}/").content.decode()
-        for text in ("Próximo roubo", "Vizinho", "espera a missão atual voltar", "Próxima colônia", "Tebas"):
+        for text in ("Próximo roubo", "Vizinho", "espera a missão atual voltar", "Próxima colônia", "Tebas", "sai de Casa"):
             self.assertIn(text, html)
         for change, why in (({"last_complete_crew_points": 500}, "faltam 1300 de tripulação"), ({"hunt_min_points": 90000}, "ninguém da lista serve")):
             view = hunt.upcoming(self.ga, {**hunt.job_inputs(self.job), **change}, now)

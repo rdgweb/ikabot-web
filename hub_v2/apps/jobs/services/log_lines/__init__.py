@@ -5,7 +5,11 @@ from . import (  # noqa: F401  (each file registers its lines)
     donate, islands, market, messages, movements, piracy, production, raid, research, ships, shrine, spy, station, status, temple, theatre, trade,
     training, transport, wine, workshop, world_spy,
 )
+import html
+import re
+
 from .engine import tell as _tell
+from .engine import why
 from .spy import is_mission_data, mission_table  # noqa: F401
 
 # the files with the lines of each action
@@ -27,3 +31,10 @@ ACTIONS = {
 
 def tell(message: str, context) -> dict | None:
     return _tell(message, context, ("common", *ACTIONS.get(context.action_code, ())))
+
+
+def plain(message: str, context) -> str:
+    """The same line without pictures or markup, for a notice (N-468)."""
+    told = tell(message, context) or {}
+    parts = [html.unescape(re.sub(r"<[^>]+>", "", str(told.get(key) or ""))).strip() for key in ("text", "note")]
+    return " · ".join(part for part in parts if part) or why(message)

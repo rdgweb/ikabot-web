@@ -60,7 +60,7 @@ import time
 from typing import Any
 
 from ..constants import ActionID, GAME_AJAX_HEADERS
-from ..exceptions import ActionError, CaptchaRequiredError
+from ..exceptions import ActionError, CaptchaRequiredError, FortressUnread
 from .base_action import BaseAction
 
 logger = logging.getLogger(__name__)
@@ -144,6 +144,22 @@ def extract_captcha_image(response_text: str, response_data: Any = None) -> byte
     return None
 
 
+def _what_came(text: str, data: Any) -> str:
+    """The message of the game, the picture it asks for, or the screen that opened instead."""
+    from .colonization import _extract_feedback_messages
+
+    said = _extract_feedback_messages(data)
+    if said:
+        return said[0][:150]
+    if _response_has_captcha_signal(text, data):
+        return "o jogo pediu a imagem de verificação"
+    for entry in data if isinstance(data, list) else []:
+        if isinstance(entry, list) and len(entry) > 1 and entry[0] == "changeView" and isinstance(entry[1], list) and entry[1]:
+            return f"abriu a tela {str(entry[1][0])[:40]}"
+    kinds = [str(entry[0]) for entry in data if isinstance(entry, list) and entry] if isinstance(data, list) else []
+    return ("recebido: " + ", ".join(kinds[:6])) if kinds else "resposta vazia"
+
+
 class PiracyStateAction(BaseAction):
     """Read the pirate fortress state for a city."""
 
@@ -190,7 +206,7 @@ class PiracyStateAction(BaseAction):
 
         js = _extract_js_params(data)
         if not js:
-            raise ActionError("No piracy JS params in response", action="pirateFortress")
+            raise FortressUnread(_what_came(resp.text, data))
 
         time_remaining = int(js.get("ongoingMissionTimeRemaining") or 0)
         return {
