@@ -133,6 +133,8 @@
   </section>
   {% endif %}
 
+  {% if piracy.marked %}{% include "worldintel/partials/pirate_marked.html" with cards=piracy.marked dump_id=selected_dump.pk %}{% endif %}
+
   <div class="pr-body">
     <div>
       <div class="pr-show" role="group" aria-label="Mostrar">
@@ -180,15 +182,6 @@
         {% for p in r.lost|slice:":8" %}<div class="pr-lost"><b>{{ p.name }}</b><b>{{ p.score|intcomma }}</b><small>{% if p.spot %}[{{ p.spot.0 }}:{{ p.spot.1 }}]{% endif %}{% if p.reach %} · {{ p.reach.0.account }}{% elif p.colony %} · colônia nv {{ p.colony }}{% elif p.who == 'ally' %} · aliança{% elif p.who == 'friend' %} · amigo{% elif p.who == 'multi' %} · multi conta{% else %} · longe{% endif %}</small><small>{{ p.place }}º em {{ p.row.list_at|date:"d/m" }}</small></div>{% empty %}<p class="text-xs text-muted">Ninguém.</p>{% endfor %}
         {% if r.lost|length > 8 %}<details class="pr-more"><summary>Mais {{ r.lost|length|add:"-8" }}</summary>
         {% for p in r.lost|slice:"8:" %}<div class="pr-lost"><b>{{ p.name }}</b><b>{{ p.score|intcomma }}</b><small>{% if p.spot %}[{{ p.spot.0 }}:{{ p.spot.1 }}]{% endif %}{% if p.reach %} · {{ p.reach.0.account }}{% elif p.colony %} · colônia nv {{ p.colony }}{% elif p.who == 'ally' %} · aliança{% elif p.who == 'friend' %} · amigo{% elif p.who == 'multi' %} · multi conta{% else %} · longe{% endif %}</small><small>{{ p.place }}º em {{ p.row.list_at|date:"d/m" }}</small></div>{% endfor %}</details>{% endif %}
-      </section>
-      <section class="pr-box">
-        <h3>Marcados <span>{{ piracy.picked|length }}</span></h3>
-        {% for p in piracy.picked %}<div class="pr-lost"><b>{{ p.name }}</b>
-          <form method="post" action="{% url 'worldintel:player-mark' %}">{% csrf_token %}
-            <input type="hidden" name="dump" value="{{ selected_dump.pk }}"><input type="hidden" name="kind" value="pirate_target">
-            <input type="hidden" name="owner_id" value="{{ p.owner_id }}"><input type="hidden" name="owner_name" value="{{ p.name }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
-            <button type="submit" class="pr-pick" title="Desmarcar" aria-label="Desmarcar {{ p.name }}"><i class="bi bi-x-lg"></i></button>
-          </form></div>{% empty %}<p class="text-xs text-muted">Nenhum.</p>{% endfor %}
       </section>
     </aside>
   </div>

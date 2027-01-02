@@ -5,7 +5,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.paginator import Paginator
 from django.db.models import BigIntegerField, Count, ExpressionWrapper, F, Max, Min, Q
 from django.http import Http404, HttpResponseRedirect, JsonResponse
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views import View
 from django.utils.decorators import method_decorator
@@ -355,6 +355,7 @@ class WorldPlayerDetailView(WorldIntelBaseView):
                                                                owner_name__iexact=first.owner_name)} if organization else {}
         ctx["mark_multi"] = marks.get(PlayerMark.KIND_MULTI)
         ctx["mark_pirate"] = marks.get(PlayerMark.KIND_PIRATE)
+        ctx["pirate_accounts"] = list(ctx["mark_pirate"].accounts.values_list("name", flat=True)) if ctx["mark_pirate"] else []
         ctx["mark_friend"] = marks.get(PlayerMark.KIND_FRIEND)
         from .services.marks import friends, is_marked
         ctx["is_friend"] = is_marked(first.owner_id, first.owner_name, friends(organization, server_id))
@@ -694,6 +695,34 @@ class PlayerMarkToggleView(WorldIntelBaseView):
                 or shared_map(self.request.organization, dump_id)) if dump_id else None
 
 
+class PirateTargetAccountsView(WorldIntelBaseView):
+    """N-469: which accounts go for a player marked as a piracy target (none: any of them) and the rules of its own (the
+    empty ones follow each account). Answers with its card."""
+
+    def post(self, request, pk):
+        from apps.accounts.models import GameAccount
+        from apps.piracy.hunt import own_rules
+        from apps.piracy.marked import cards
+
+        from .models import PlayerMark
+
+        organization = getattr(request, "organization", None)
+        mark = get_object_or_404(PlayerMark.objects, pk=pk, organization=organization, kind=PlayerMark.KIND_PIRATE) if organization else None
+        if mark is None:
+            raise Http404
+        asked = {str(value) for value in request.POST.getlist("account") if value}
+        found = [ga for ga in GameAccount._base_manager.filter(account__organization=organization, server_id=mark.server_id) if str(ga.pk) in asked]
+        if len(found) != len(asked):                                 # never falls back to "any account" by mistake
+            raise Http404
+        mark.accounts.set(found)
+        mark.rules = own_rules(request.POST)
+        mark.save(update_fields=["rules", "updated_at"])
+        card = next(iter(cards(organization, mark.server_id, only=mark.pk)), None)
+        if card is None:
+            raise Http404
+        return render(request, "worldintel/partials/pirate_marked_card.html", {"c": card, "dump_id": str(request.POST.get("dump") or "")[:36]})
+
+
 class RaidQueueView(WorldIntelBaseView):
     def post(self, request, pk):
         import json
@@ -903,9 +932,11 @@ class WorldTargetsView(WorldIntelBaseView):
                         "trip_options": (1, 2, 3, 4, 6, 8, 12, 24)})
         elif view == "pirate":
             from apps.piracy.hunt import panel
+            from apps.piracy.marked import cards
             from apps.piracy.ranking import board
             ctx["piracy"] = piracy_overview(organization, server_id)
             ctx["piracy"]["rank"] = board(organization, server_id, dump, self.request.GET.get("day") or "")
+            ctx["piracy"]["marked"] = cards(organization, server_id)
             ctx["piracy"]["hunt"] = panel(organization, server_id, ctx["piracy"]["rank"], dump)
         else:
             ctx["multi_marks"] = list(marks_of(organization, server_id, PlayerMark.KIND_MULTI))

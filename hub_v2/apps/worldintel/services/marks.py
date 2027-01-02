@@ -38,6 +38,17 @@ def marked(organization, server_id: str, kind: str) -> tuple[set[str], set[str]]
     return ids, names
 
 
+def mark_accounts(marks) -> dict:
+    """N-469: {mark id: ids of the accounts chosen to go for that player}; a mark without any is left out."""
+    from apps.worldintel.models import PlayerMark
+
+    out = defaultdict(set)
+    for mark_id, account_id in (PlayerMark.accounts.through._base_manager.filter(playermark_id__in=[m.pk for m in marks])
+                                .values_list("playermark_id", "gameaccount_id")):
+        out[mark_id].add(account_id)
+    return dict(out)
+
+
 def is_marked(owner_id, owner_name, marks: tuple[set[str], set[str]]) -> bool:
     ids, names = marks
     return (bool(owner_id) and str(owner_id) in ids) or (bool(owner_name) and _norm(owner_name) in names)

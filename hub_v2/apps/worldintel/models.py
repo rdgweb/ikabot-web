@@ -191,6 +191,9 @@ class PlayerMark(UUIDTimestampModel):
     main_owner_name = models.CharField(max_length=128, blank=True, default="")
     note = models.CharField(max_length=255, blank=True, default="")
     created_by = models.CharField(max_length=150, blank=True, default="")
+    # N-469: only these go for a piracy target; empty, any account of the organization
+    accounts = models.ManyToManyField("accounts.GameAccount", blank=True, related_name="+")
+    rules = models.JSONField(blank=True, default=dict)           # what is not here follows the settings of each account
 
     class Meta:
         ordering = ["owner_name"]

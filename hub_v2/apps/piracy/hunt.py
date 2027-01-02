@@ -81,6 +81,22 @@ def options(inputs: dict) -> dict:
     return out
 
 
+# N-469: what a marked player may have of its own; every_days: from one raid to the next, whatever the lists say
+OWN_RULES = {**{key: LIMITS[key] for key in ("hunt_min_points", "hunt_travel_hours", "hunt_crew", "hunt_tries", "hunt_rest_days")},
+             "every_days": (2, ROUND_DAYS)}
+
+
+def own_rules(data) -> dict:
+    """Only the rules that were filled in, within the limits."""
+    out = {}
+    for key, (low, high) in OWN_RULES.items():
+        try:
+            out[key] = max(low, min(high, int(str(data.get(key)).replace(".", "").strip())))
+        except (TypeError, ValueError, AttributeError):
+            continue
+    return out
+
+
 def job_inputs(job) -> dict:
     data = job.inputs_json if job else None
     for _ in range(2):
@@ -196,6 +212,7 @@ class Field:
         self.who = ranking.sides(organization, server_id, self.dump, self.towns) if rows else (lambda _row: "")
         self.tags = ranking.alliance_of(self.dump, organization, server_id) if rows else {}
         self.picked = ranking.picked(organization, server_id) if rows else (lambda _row: False)
+        self.targeting = ranking.targeting(organization, server_id) if rows else (lambda _avatar, _name: (frozenset(), {}))
         mine = {"game_account__account__organization": organization, "game_account__server_id": server_id}
         # when each player was last raided by one of the accounts: what a list older than that says of it no longer holds
         self.raided = {avatar_id: self.now if status == PiracyRaid.SENT else sent_at for avatar_id, status, sent_at in
@@ -208,6 +225,24 @@ class Field:
             raid.fought = fought(raid, self.players.get(raid.avatar_id) or [])
             self.tried.setdefault(raid.avatar_id, []).append(raid)
         self.held = dict(PiracyColony._base_manager.filter(**mine, status__in=PiracyColony.OPEN).values_list("avatar_id", "game_account_id"))
+
+    def own(self, avatar_id: str) -> tuple[frozenset, dict]:
+        """N-469: (the accounts chosen for the player, the rules of its own) when it is marked."""
+        seen = self.players.get(avatar_id) or self.tried.get(avatar_id) or []
+        return self.targeting(avatar_id, seen[-1].player_name if seen else "")
+
+    def ruled(self, avatar_id: str, chosen: dict) -> dict:
+        """The settings of the account with what was decided for that player alone."""
+        return {**chosen, **self.own(avatar_id)[1]}
+
+    def rested(self, avatar_id: str):
+        """When the player may be raided again, by its own rule; None when nothing keeps it."""
+        every = self.own(avatar_id)[1].get("every_days")
+        free = self.raided[avatar_id] + timedelta(days=every) if every and avatar_id in self.raided else None
+        return free if free and free > self.now else None
+
+    def enough(self, avatar_id: str, chosen: dict, crew: int) -> bool:
+        return crew >= self.ruled(avatar_id, chosen)["hunt_crew"]
 
     def aim(self, avatar_id: str, game_account_id) -> bool:
         """Keeps the player for this account until the agent says that the raid left; False: another one was first."""
@@ -234,7 +269,9 @@ class Field:
         return bool(who) and not (who == "ally" and self.tags.get(game_account_id, tag) != tag)
 
     def allowed(self, row, game_account_id, minimum: int) -> bool:
+        only = self.own(row.avatar_id)[0]                            # N-469: a marked player may be of some accounts alone
         return bool(row.city_id and row.island_id and row.score >= minimum and not self.spared(row, game_account_id)
+                    and (not only or game_account_id in only) and not self.rested(row.avatar_id)
                     and (self.towns.get(row.city_id) or {}).get("state") != "vacation" and self.spot(row)
                     and not (row.avatar_id in self.raided and self.raided[row.avatar_id] >= row.list_at)
                     and self.held.get(row.avatar_id, game_account_id) == game_account_id)
@@ -242,6 +279,7 @@ class Field:
     def failures(self, avatar_id: str, game_account_id, chosen: dict):
         """(raids in a row that brought nothing, until when the player is left alone). One that brings points starts it over.
         A fight that another account lost says how strong the player is, not that this one would lose: see need()."""
+        chosen = self.ruled(avatar_id, chosen)
         return failures([raid for raid in self.tried.get(avatar_id) or [] if raid.game_account_id == game_account_id
                          or raid.status == PiracyRaid.WON or raid.fought is False], chosen, self.now)
 
@@ -288,7 +326,7 @@ class Field:
 
     def candidates(self, game_account_id, chosen: dict) -> list:
         """The lines of the last list that this account may go for, whatever the distance."""
-        return [r for r in self.listed if self.trend(r) != "fell" and self.allowed(r, game_account_id, chosen["hunt_min_points"])
+        return [r for r in self.listed if self.trend(r) != "fell" and self.allowed(r, game_account_id, self.ruled(r.avatar_id, chosen)["hunt_min_points"])
                 and self.worth(r.avatar_id, game_account_id, chosen)]
 
     def in_time(self, row, lands, chosen: dict) -> bool:
@@ -296,6 +334,11 @@ class Field:
         # on the last day of the round the game renews the list every half hour: what counts is the reading
         since = row.read_at if self.last_day and row.list_at == self.list_at else row.list_at
         return lands - since <= timedelta(hours=chosen["hunt_steady_hours" if self.trend(row) == "steady" else "hunt_new_hours"])
+
+
+def crew_soon(crew: int, can: int, chosen: dict) -> int:
+    """The crew there will be for a raid: the points only become crew up to what the account asks for a raid."""
+    return max(crew, min(crew + can, chosen["hunt_crew"]))
 
 
 def fought(raid, seen: list) -> bool | None:
@@ -345,6 +388,8 @@ def raids_from(field: Field, game_account, chosen: dict, bases: list[dict], at=N
                     and field.worth(colony.avatar_id, game_account.pk, chosen):
                 lost = seen[-1]
         for row in rows + ([lost] if lost else []):
+            if field.crew is not None and not field.enough(row.avatar_id, chosen, field.crew):
+                continue
             distance = math.dist(field.spot(row), (base["x"], base["y"]))
             lands = (at or field.now) + one_way(distance)
             back = lands + one_way(distance)                         # what it takes only counts when the ship is back
@@ -378,12 +423,21 @@ def nearest(spot, towns: list[dict]) -> float:
     return min(math.dist(spot, (c["x"], c["y"])) for c in towns)
 
 
-def pick_colony(field: Field, game_account, chosen: dict, home: tuple[int, int], home_level: int, towns: list[dict], but=()) -> dict | None:
+def open_islands(dump, spot, reach: int) -> tuple[dict, set]:
+    """({pk: (island id, x, y)} of the islands that far from the place, the ones among them with room for a new town)."""
+    from apps.worldintel.models import WorldDumpCity, WorldDumpIsland
+
+    around = {pk: (island, x, y) for pk, island, x, y in WorldDumpIsland._base_manager.filter(
+        dump=dump, x__gte=max(0, spot[0] - reach), x__lte=spot[0] + reach, y__gte=max(0, spot[1] - reach), y__lte=spot[1] + reach)
+        .values_list("pk", "island_id", "x", "y") if math.dist((x, y), spot) <= reach}
+    return around, set(WorldDumpCity._base_manager.filter(island_id__in=list(around), type__in=("empty", "buildplace"))
+                       .exclude(position__in=(0, 17)).values_list("island_id", flat=True))
+
+
+def pick_colony(field: Field, game_account, chosen: dict, home: tuple[int, int], home_level: int, towns: list[dict], but=(), crew: int | None = None) -> dict | None:
     """Whom to found a colony for, and the islands to try: the closest to the target, its own first (the ship
     takes ten minutes for each island), then the ones with more targets around, then the ones nearest to a town it may leave
     from (`towns`)."""
-    from apps.worldintel.models import WorldDumpCity, WorldDumpIsland
-
     if field.dump is None or not field.ends or field.ends - field.now < ONE_MORE_RAID:
         return None
     top = chosen["hunt_fortress_level"]
@@ -392,17 +446,14 @@ def pick_colony(field: Field, game_account, chosen: dict, home: tuple[int, int],
         spot = field.spot(row)
         hours = nearest(spot, towns) * SHIP_MINUTES / 60
         late = field.now + timedelta(hours=hours) + ONE_MORE_RAID > field.ends
-        if row.avatar_id in field.held or row.avatar_id in but or late or hours > chosen["hunt_travel_hours"] or (chosen["hunt_direct"] and math.dist(spot, home) <= home_level):
+        if row.avatar_id in field.held or row.avatar_id in but or late or hours > field.ruled(row.avatar_id, chosen)["hunt_travel_hours"] \
+                or (crew is not None and not field.enough(row.avatar_id, chosen, crew)) or (chosen["hunt_direct"] and math.dist(spot, home) <= home_level):
             continue
         # until the colony is ready a player seen once may well have converted
         rows.append((field.picked(row), row.score * (1 if field.trend(row) == "steady" else 0.5) / (6 + hours), row, spot))
     rows.sort(key=lambda i: i[:2], reverse=True)
     for _picked, _worth, row, spot in rows[:TRIED]:
-        around = {pk: (island, x, y) for pk, island, x, y in WorldDumpIsland._base_manager.filter(
-            dump=field.dump, x__gte=max(0, spot[0] - top), x__lte=spot[0] + top, y__gte=max(0, spot[1] - top), y__lte=spot[1] + top)
-            .values_list("pk", "island_id", "x", "y") if math.dist((x, y), spot) <= top}
-        free = set(WorldDumpCity._base_manager.filter(island_id__in=list(around), type__in=("empty", "buildplace"))
-                   .exclude(position__in=(0, 17)).values_list("island_id", flat=True))
+        around, free = open_islands(field.dump, spot, top)
         spots = []
         for pk in free:
             island_id, x, y = around[pk]
@@ -513,10 +564,11 @@ def _tell_back(raid, chosen: dict, now) -> None:
     account = raid.game_account
     field = Field(account.account.organization, account.server_id, now, looking=True)
     count, until = field.failures(raid.avatar_id, account.pk, chosen)
+    tries = field.ruled(raid.avatar_id, chosen)["hunt_tries"]
     title = {True: f"Perdeu para {raid.player_name}", False: f"{raid.player_name} estava sem pontos"}.get(
         raid.beaten, f"Roubo de {raid.player_name} não trouxe pontos")
     _notify(raid.game_account, title,
-            f"Fica de fora até {timezone.localtime(until):%d/%m %H:%M}" if until else f"{count} de {chosen['hunt_tries']} sem resultado")
+            f"Fica de fora até {timezone.localtime(until):%d/%m %H:%M}" if until else f"{count} de {tries} sem resultado")
 
 
 def colony_orders(colonies, away, over: bool, now) -> list[dict]:
@@ -671,7 +723,7 @@ def _hunt(out: dict, game_account, chosen: dict, state: dict, field: Field, colo
         bases = list(base_of.values())
         if chosen["hunt_direct"] and home and level:
             bases.append({"city": str(home["id"]), "level": level, "x": _number(home["x"]), "y": _number(home["y"]), "colony": None})
-        found = None if lacking else pick_raid(field, game_account, chosen, bases)
+        found = pick_raid(field, game_account, chosen, bases)        # leaves out whoever asks for more crew than there is
         if found:
             row, base = found["row"], found["base"]
             out["raid"] = {"source_city_id": base["city"], "target_city_id": row.city_id, "target_island_id": row.island_id,
@@ -683,7 +735,7 @@ def _hunt(out: dict, game_account, chosen: dict, state: dict, field: Field, colo
     free = now + timedelta(seconds=_number(state.get("ship_left")))
     for colony in list(ready):
         late = now >= (colony.ready_at or now) + COLONY_WAIT
-        useless = late and not final if lacking else not raids_from(field, game_account, chosen, [base_of[colony.pk]], at=free)
+        useless = (not lacking or late and not final) and not raids_from(field, game_account, chosen, [base_of[colony.pk]], at=free)
         if colony.pk != raiding and useless and not field.looking:   # a page only shows: nothing is decided by opening it
             out["orders"].append(_leave(colony, "esperou uma lista e não teve alvo" if late else "ninguém mais por perto"))
             ready.remove(colony)
@@ -697,7 +749,7 @@ def _hunt(out: dict, game_account, chosen: dict, state: dict, field: Field, colo
     live = [c for c in colonies if c.status in PiracyColony.OPEN]
     slots = chosen["hunt_colonies"] if chosen["hunt_colonies"] < ALL_SLOTS else 99
     # in the final phase nothing is converted: the crew there is has to be enough
-    if not home or len(live) >= slots or crew + (0 if final else can) < chosen["hunt_crew"]:
+    if not home or len(live) >= slots:
         return
     from .services import town_room
     # one just abandoned frees its slot at once, also before the towns of the account are read again
@@ -711,14 +763,14 @@ def _hunt(out: dict, game_account, chosen: dict, state: dict, field: Field, colo
     stopped = any(arrives_at for _avatar, arrives_at in failed)
     leave = sources(towns, temporary_towns(game_account.pk), chosen["hunt_fortress_level"])
     found = pick_colony(field, game_account, chosen, (_number(home["x"]), _number(home["y"])), level, leave,
-                        but={avatar for avatar, _arrives in failed}) if room > 0 and not stopped and leave else None
+                        but={avatar for avatar, _arrives in failed}, crew=crew_soon(crew, 0 if final else can, chosen)) if room > 0 and not stopped and leave else None
     if found:
         row = found["row"]
         first = found["spots"][0]
         leave.sort(key=lambda c: math.dist((c["x"], c["y"]), (first["x"], first["y"])))
         out["orders"].append({"do": "found", "avatar_id": row.avatar_id, "player_name": row.player_name, "points": row.score,
                               "target_city_id": row.city_id, "target_island_id": row.island_id, "spots": found["spots"], "sources": leave[:SOURCES],
-                              "travel_hours": chosen["hunt_travel_hours"], "before": int((field.ends - ONE_MORE_RAID).timestamp())})
+                              "travel_hours": field.ruled(row.avatar_id, chosen)["hunt_travel_hours"], "before": int((field.ends - ONE_MORE_RAID).timestamp())})
 
 
 # ── what the agent did ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -951,7 +1003,7 @@ def resting(game_account, chosen: dict, crew: int, now) -> list[dict]:
         (count, until), need = field.failures(avatar_id, game_account.pk, chosen), field.need(avatar_id, game_account.pk)
         need = need if crew <= need else 0
         if count or need:
-            out.append({"name": raids[-1].player_name, "count": count, "tries": chosen["hunt_tries"], "until": until, "need": need})
+            out.append({"name": raids[-1].player_name, "count": count, "tries": field.ruled(avatar_id, chosen)["hunt_tries"], "until": until, "need": need})
     return sorted(out, key=lambda i: (i["until"] is None, not i["need"], -i["count"], i["name"].casefold()))
 
 

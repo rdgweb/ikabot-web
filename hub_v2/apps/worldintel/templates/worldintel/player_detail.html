@@ -172,7 +172,7 @@
           <div class="text-[10px] uppercase tracking-wide text-muted">Alvo de pirataria</div>
           {% if mark_pirate %}
           <div class="text-sm font-bold" style="color: var(--ik-gold-dark);"><i class="bi bi-flag-fill"></i> Marcado</div>
-          <div class="text-[11px] text-muted mt-0.5">primeiro no ciclo especial quando estiver no ranking</div>
+          <div class="text-[11px] text-muted mt-0.5">Quem ataca: <a class="link-sea" href="{% url 'worldintel:targets' %}?view=pirate">{{ pirate_accounts|join:", "|default:"qualquer conta" }}</a></div>
           {% else %}
           <div class="text-sm font-semibold text-ink">Não marcado</div>
           {% endif %}

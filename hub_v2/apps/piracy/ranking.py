@@ -117,7 +117,7 @@ def _world(dump, rows, near: bool = True) -> tuple[dict, dict, dict]:
         return {}, {}, {}
     towns = {c["game_city_id"]: c for c in WorldDumpCity._base_manager.filter(
         dump=dump, game_city_id__in={r.city_id for r in rows if r.city_id}).values(
-        "game_city_id", "name", "ally_tag", "owner_id", "state", "island__x", "island__y")}
+        "game_city_id", "name", "level", "ally_tag", "owner_id", "state", "island__x", "island__y")}
     spots = {str(i): (x, y) for i, x, y in WorldDumpIsland._base_manager.filter(
         dump=dump, island_id__in={r.island_id for r in rows if r.island_id}).values_list("island_id", "x", "y")}
     if not near:
@@ -199,6 +199,20 @@ def picked(organization, server_id: str):
     return lambda row: is_marked(row.avatar_id, row.player_name, marks)
 
 
+def targeting(organization, server_id: str):
+    """N-469: a function (player id, name) -> (the accounts chosen to go for a marked player, empty when any of them may;
+    the rules of its own)."""
+    from apps.worldintel.services.marks import _norm, is_marked, mark_accounts, marks_of
+
+    from .hunt import own_rules
+
+    marks = list(marks_of(organization, server_id, "pirate_target"))
+    chosen = mark_accounts(marks) if marks else {}
+    known = [(({str(m.owner_id)} if m.owner_id else set(), {_norm(m.owner_name)}), (frozenset(chosen.get(m.pk) or ()), own_rules(m.rules)))
+             for m in marks]
+    return lambda avatar_id, name: next((found for who, found in known if is_marked(avatar_id, name, who)), (frozenset(), {}))
+
+
 def _trail(lists, mine: dict, top: int) -> list[dict]:
     """One bar for each list of the round (empty where the player was out of sight)."""
     out = []
@@ -241,6 +255,7 @@ def board(organization, server_id: str, dump=None, day: str = "") -> dict:
     spots, towns, near = _world(dump, now_rows + lost)
     forts = _fortresses(organization, server_id)
     side, is_picked = sides(organization, server_id, dump, towns), picked(organization, server_id)
+    target = targeting(organization, server_id)
     peak = max((r.score for r in now_rows), default=0)
     in_tag = {str(pk): tag for pk, tag in alliance_of(dump, organization, server_id).items()}
 
@@ -255,7 +270,9 @@ def board(organization, server_id: str, dump=None, day: str = "") -> dict:
             who, allied = "", True                                   # N-452: the accounts out of that alliance may go
         reach = []
         if spot and not who:
-            able = [f for f in forts if not allied or in_tag.get(f["account_id"], town["ally_tag"]) != town["ally_tag"]]
+            only = {str(pk) for pk in target(r.avatar_id, r.player_name)[0]}
+            able = [f for f in forts if (not allied or in_tag.get(f["account_id"], town["ally_tag"]) != town["ally_tag"])
+                    and (not only or str(f["account_id"]) in only)]
             reach = sorted(({**f, "gap": round(math.dist(spot, (f["x"], f["y"])), 1)} for f in able), key=lambda f: f["gap"])
             reach = [f for f in reach if f["gap"] <= f["level"]]
         return {"row": r, "name": r.player_name, "place": r.place, "score": r.score, "who": who, "allied": allied,

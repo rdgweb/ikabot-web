@@ -1,0 +1,60 @@
+{% load humanize hub_tags static %}
+{# N-469: um alvo marcado; c = um item de piracy.marked.cards #}
+<article class="pm-card {{ c.tone }}" id="pm-{{ c.mark.pk }}">
+  <header>
+    <div class="pm-who">
+      <a href="{% url 'worldintel:player-detail' %}?owner_id={{ c.mark.owner_id }}&owner_name={{ c.name|urlencode }}&dump={{ dump_id }}">{{ c.name }}</a>
+      {% if c.map %}<a class="pm-at" href="{{ c.map }}" title="Cidade da fortaleza{% if c.town %}: {{ c.town }}{% endif %}">[{{ c.spot.0 }}:{{ c.spot.1 }}]</a>{% endif %}{% if c.mobile %}<span class="pm-mob" title="Cidade pequena, feita para roubar: pode ser abandonada">móvel</span>{% endif %}
+    </div>
+    <form method="post" action="{% url 'worldintel:player-mark' %}">{% csrf_token %}
+      <input type="hidden" name="dump" value="{{ dump_id }}"><input type="hidden" name="kind" value="pirate_target">
+      <input type="hidden" name="owner_id" value="{{ c.mark.owner_id }}"><input type="hidden" name="owner_name" value="{{ c.name }}"><input type="hidden" name="next" value="{% url 'worldintel:targets' %}?view=pirate">
+      <button type="submit" class="pr-pick on" title="Desmarcar" aria-label="Desmarcar {{ c.name }}"><i class="bi bi-bookmark-fill"></i></button>
+    </form>
+  </header>
+  <div class="pm-now">
+    {% if c.score %}<b>{{ c.score|intcomma }}</b><small>{% if c.listed %}pontos · {{ c.place }}º{% else %}pontos em {{ c.seen_at|date:"d/m" }}{% endif %}</small>{% else %}<b>—</b><small>{% if c.found_at %}fortaleza vista no mapa em {{ c.found_at|date:"d/m" }}{% else %}sem pontos vistos{% endif %}</small>{% endif %}
+  </div>
+  <p class="pm-why"><i class="bi {% if c.tone == 'ok' %}bi-crosshair{% elif c.tone == 'go' %}bi-send-fill{% elif c.tone == 'wait' %}bi-clock{% else %}bi-pause-circle{% endif %}"></i><span>{{ c.why }}</span></p>
+  <div class="pm-room {% if c.room %}{% if c.room.ok %}yes{% else %}no{% endif %}{% endif %}">
+    <img src="{% static 'game/buildings/piratefortress.png' %}" alt="">
+    {% if c.room %}<span><b>Nível {{ c.room.top }} {% if not c.room.ok %}não {% endif %}alcança</b>
+      <small>{% if c.room.level is None %}nenhuma vaga por perto{% else %}vaga {% if c.room.gap %}a {{ c.room.gap|floatformat:"-1" }} ilha{{ c.room.gap|pluralize }}{% else %}na mesma ilha{% endif %} · <a href="{{ c.room.map }}">[{{ c.room.x }}:{{ c.room.y }}]</a>{% if not c.room.ok %} · pede nível {{ c.room.level }}{% endif %}{% endif %}</small></span>
+    <em class="bi {% if c.room.ok %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %}"></em>
+    {% else %}<span><b>Cidade da fortaleza</b><small>ainda não vista no ranking</small></span>{% endif %}
+  </div>
+  <details class="pm-pick">
+    <summary>
+      <span class="pm-faces">{% for t in c.chosen|slice:":4" %}{% if t.avatar %}<img src="{{ t.avatar }}" alt="">{% else %}<i>{{ t.initials }}</i>{% endif %}{% empty %}<i class="any"><em class="bi bi-people-fill"></em></i>{% endfor %}</span>
+      <span class="pm-names"><small>Quem ataca</small><b>{% for t in c.chosen %}{{ t.ga.name }}{% if not forloop.last %}, {% endif %}{% empty %}Qualquer conta{% endfor %}</b></span>
+      {% if c.own %}<span class="pm-own" title="Regras próprias"><em class="bi bi-sliders"></em> {{ c.own|length }}</span>{% endif %}
+      <em class="bi bi-chevron-down"></em>
+    </summary>
+    <form hx-post="{% url 'worldintel:pirate-accounts' c.mark.pk %}" hx-target="#pm-{{ c.mark.pk }}" hx-swap="outerHTML" hx-push-url="false">{% csrf_token %}
+      <input type="hidden" name="dump" value="{{ dump_id }}">
+      <div class="pm-tiles">
+        <label class="pm-tile"><input type="checkbox" data-any {% if not c.chosen %}checked{% endif %}>
+          <span><i class="face any"><em class="bi bi-people-fill"></em></i><b>Qualquer conta</b><small>a primeira que puder</small></span></label>
+        {% for t in c.tiles %}
+        <label class="pm-tile"><input type="checkbox" name="account" value="{{ t.ga.pk }}" {% if t.on %}checked{% endif %}>
+          <span>{% if t.avatar %}<img class="face" src="{{ t.avatar }}" alt="">{% else %}<i class="face">{{ t.initials }}</i>{% endif %}<b>{{ t.ga.name }}</b>
+            <small class="pm-facts"><span title="Tripulação"><em class="bi bi-people-fill"></em> {{ t.crew|intcomma }}</span>{% if t.near %}<span><em class="bi bi-geo-alt-fill"></em> ao alcance</span>{% elif t.seconds %}<span title="Viagem da colônia"><em class="bi bi-water"></em> {{ t.seconds|duration_human }}</span>{% endif %}</small>
+            {% if t.problem %}<small class="pm-no">{{ t.problem }}</small>{% endif %}</span></label>
+        {% endfor %}
+      </div>
+      <h4 class="pm-h">Regras deste alvo</h4>
+      <div class="pm-rules">
+        {% for r in c.rules %}
+        <div class="pm-rule {% if r.value is not None %}on{% endif %}">
+          <label for="pm-{{ c.mark.pk }}-{{ r.key }}"><em class="bi {{ r.icon }}"></em> {{ r.label }}</label>
+          <div><button type="button" data-by="-{{ r.by }}" aria-label="Menos">−</button>
+            <input id="pm-{{ c.mark.pk }}-{{ r.key }}" name="{{ r.key }}" inputmode="numeric" autocomplete="off" maxlength="7" value="{% if r.value is not None %}{{ r.value|intcomma }}{% endif %}" placeholder="{% if r.usual is not None %}{{ r.usual|intcomma }}{% else %}—{% endif %}" data-low="{{ r.low }}" data-high="{{ r.high }}" data-usual="{{ r.usual|default_if_none:'' }}">
+            <button type="button" data-by="{{ r.by }}" aria-label="Mais">+</button></div>
+          <small><span>{{ r.unit }}</span><b class="std{% if r.key != 'every_days' %} usual{% endif %}">{% if r.key == 'every_days' %}toda lista{% else %}da conta{% endif %}</b><button type="button" class="own" data-clear>limpar</button></small>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="pm-foot"><button type="button" class="btn btn-secondary btn-sm" data-close>Cancelar</button><button type="submit" class="btn btn-primary btn-sm">Salvar</button></div>
+    </form>
+  </details>
+</article>

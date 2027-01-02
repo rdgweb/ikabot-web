@@ -1,0 +1,76 @@
+{# N-469: os alvos marcados da pirataria e quem ataca cada um #}
+<style>
+  .pm h3 { display: flex; gap: 8px; align-items: baseline; margin-bottom: 9px; font-size: 15px; font-weight: 700; color: var(--ik-ink); } .pm h3 span { font-size: 12px; font-weight: 500; color: var(--ik-muted); }
+  .pm-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); align-items: start; }
+  .pm-card { min-width: 0; display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--ik-line); border-top: 3px solid var(--ik-line); border-radius: 14px; background: var(--ik-paper); }
+  .pm-card.ok { border-top-color: var(--ik-good); } .pm-card.go { border-top-color: var(--ik-sea); } .pm-card.wait { border-top-color: var(--ik-gold); }
+  .pm-card > header { display: flex; align-items: center; gap: 8px; } .pm-who { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6px; }
+  .pm-who > a:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 700; color: var(--ik-ink); } .pm-at { font-size: 12px; color: var(--ik-sea); white-space: nowrap; }
+  .pm-now { display: flex; align-items: baseline; gap: 7px; font-variant-numeric: tabular-nums; } .pm-now b { font-size: 21px; line-height: 1; color: var(--ik-ink); } .pm-now small { font-size: 12px; color: var(--ik-muted); }
+  .pm-why { display: flex; gap: 7px; min-height: 34px; font-size: 12.5px; line-height: 1.35; color: var(--ik-muted); } .pm-why i { line-height: 1.35; }
+  .pm-card.ok .pm-why { color: var(--ik-good); font-weight: 600; } .pm-card.go .pm-why { color: var(--ik-sea); font-weight: 600; }
+  .pm-mob { margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; color: var(--ik-gold-dark, #8a6420); background: var(--ik-sand-light); }
+  .pm-room { display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 11px; background: var(--ik-sand-light); } .pm-room img { width: 34px; height: 30px; object-fit: contain; }
+  .pm-room span { flex: 1; min-width: 0; line-height: 1.3; } .pm-room b { display: block; font-size: 12.5px; color: var(--ik-ink); } .pm-room small { font-size: 11.5px; color: var(--ik-muted); } .pm-room small a { color: var(--ik-sea); }
+  .pm-room.yes > em { color: var(--ik-good); } .pm-room.no > em { color: var(--ik-bad); } .pm-room.no img { filter: grayscale(1); opacity: .6; }
+  .pm-pick { border-top: 1px solid var(--ik-line); padding-top: 9px; }
+  .pm-pick > summary { display: flex; align-items: center; gap: 9px; list-style: none; cursor: pointer; } .pm-pick > summary::-webkit-details-marker { display: none; }
+  .pm-pick > summary > em { margin-left: auto; color: var(--ik-muted); transition: transform .15s; } .pm-pick[open] > summary > em { transform: rotate(180deg); }
+  .pm-faces { display: flex; flex: 0 0 auto; } .pm-faces > * { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--ik-paper); background: var(--ik-sand-light); object-fit: cover; } .pm-faces > * + * { margin-left: -10px; }
+  .pm-faces i, .pm-tile .face { display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 700; color: var(--ik-gold-dark); }
+  .pm-names { min-width: 0; line-height: 1.25; } .pm-names small { display: block; font-size: 11px; color: var(--ik-muted); } .pm-names b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--ik-ink); }
+  .pm-card:has(.pm-pick[open]) { grid-column: 1 / -1; } .pm-card:has(.pm-pick[open]) .pm-why { min-height: 0; }
+  .pm-tiles { display: grid; gap: 8px; margin-top: 11px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); }
+  .pm-tile { position: relative; cursor: pointer; } .pm-tile input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .pm-tile > span { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 1px 10px; align-content: center; height: 100%; min-height: 62px; padding: 9px 34px 9px 11px; border: 1px solid var(--ik-line); border-radius: 12px; background: var(--ik-paper); }
+  .pm-tile .face { grid-row: span 3; align-self: center; width: 38px; height: 38px; border-radius: 50%; background: var(--ik-sand-light); object-fit: cover; }
+  .pm-tile b { align-self: end; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--ik-ink); } .pm-tile small { font-size: 11.5px; color: var(--ik-muted); }
+  .pm-facts { display: flex; flex-wrap: wrap; gap: 0 10px; font-variant-numeric: tabular-nums; } .pm-facts span { white-space: nowrap; } .pm-tile small.pm-no { color: var(--ik-bad); }
+  .pm-tile > span::after { content: ""; display: grid; place-items: center; font-size: 11px; line-height: 1; font-weight: 800; color: #fff; position: absolute; top: 10px; right: 10px; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ik-line); }
+  .pm-tile input:checked + span { border-color: var(--ik-gold); box-shadow: 0 0 0 1px var(--ik-gold) inset; } .pm-tile input:checked + span::after { content: "✓"; border-color: transparent; background: var(--on-gold, var(--ik-gold)); background-clip: border-box; }
+  .pm-tile input:focus-visible + span { outline: 2px solid var(--ik-sea); outline-offset: 2px; }
+  .pm-own { margin-left: auto; padding: 2px 8px; border-radius: 99px; background: var(--ik-sand-light); font-size: 11.5px; font-weight: 700; color: var(--ik-gold-dark); white-space: nowrap; } .pm-own + em { margin-left: 0 !important; }
+  .pm-h { margin-top: 13px; font-size: 12px; font-weight: 700; color: var(--ik-ink); } .pm-h + div { margin-top: 7px; }
+  .pm-rules { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); }
+  .pm-rule { min-width: 0; padding: 9px 11px; border: 1px solid var(--ik-line); border-radius: 12px; } .pm-rule.on { border-color: var(--ik-gold); box-shadow: 0 0 0 1px var(--ik-gold) inset; }
+  .pm-rule label { display: block; font-size: 12px; color: var(--ik-muted); white-space: nowrap; } .pm-rule > div { display: flex; align-items: center; gap: 4px; margin: 5px 0 4px; }
+  .pm-rule > div button { flex: 0 0 30px; height: 30px; border-radius: 9px; background: var(--ik-sand-light); font-size: 17px; line-height: 1; color: var(--ik-gold-dark); }
+  .pm-rule input { flex: 1; width: 0; min-width: 0; height: 30px; border: 0; background: none; text-align: center; font-size: 17px; font-weight: 700; color: var(--ik-ink); font-variant-numeric: tabular-nums; } .pm-rule input::placeholder { color: var(--ik-muted); opacity: .65; font-weight: 500; }
+  .pm-rule input:focus { outline: 2px solid var(--ik-sea); border-radius: 8px; }
+  .pm-rule small { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--ik-muted); white-space: nowrap; } .pm-rule small b { font-weight: 500; } .pm-rule .own { display: none; color: var(--ik-sea); } .pm-rule.on .own { display: inline; } .pm-rule.on .std { display: none; }
+  @media (max-width: 420px) { .pm-rules { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pm-rule { padding: 9px; } .pm-rule .usual { display: none; } .pm-rule label { font-size: 11.5px; } .pm-rule input { font-size: 16px; } .pm-rule > div { gap: 1px; } .pm-rule > div button { flex-basis: 27px; } }
+  .pm-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 11px; }
+</style>
+<section class="pm" id="pm" aria-label="Alvos marcados">
+  <h3>Alvos marcados <span>{{ cards|length }}{% if cards.0.map_at %} · vagas pelo mapa de {{ cards.0.map_at|date:"d/m" }}{% endif %}</span></h3>
+  <div class="pm-grid">{% for c in cards %}{% include "worldintel/partials/pirate_marked_card.html" %}{% endfor %}</div>
+</section>
+<script>
+(function () {
+  const root = document.getElementById("pm"); if (!root) return;
+  root.addEventListener("change", (e) => {
+    const form = e.target.closest("form"), any = form && form.querySelector("[data-any]"); if (!any || e.target.type !== "checkbox") return;
+    const ones = [...form.querySelectorAll("[name=account]")];
+    if (e.target === any) { any.checked = true; ones.forEach((x) => { x.checked = false; }); }
+    else any.checked = !ones.some((x) => x.checked);
+  });
+  root.addEventListener("click", (e) => {
+    const close = e.target.closest("[data-close]"); if (!close) return;
+    close.form.reset(); close.closest("details").open = false; close.form.querySelectorAll(".pm-rule input").forEach(paint);
+  });
+  const number = (text) => { const digits = String(text).replace(/\D/g, ""); return digits ? Number(digits) : null; };
+  const paint = (input) => input.closest(".pm-rule").classList.toggle("on", number(input.value) !== null);
+  const put = (input, value) => { input.value = value === null ? "" : Math.max(+input.dataset.low, Math.min(+input.dataset.high, value)).toLocaleString("pt-BR"); paint(input); };
+  root.addEventListener("click", (e) => {
+    const step = e.target.closest("[data-by]"), clear = e.target.closest("[data-clear]"); if (!step && !clear) return;
+    const input = (step || clear).closest(".pm-rule").querySelector("input");
+    if (clear) return put(input, null);
+    const now = number(input.value) ?? number(input.dataset.usual);
+    put(input, now === null ? +input.dataset.low : now + Number(step.dataset.by));
+  });
+  root.addEventListener("focusout", (e) => { if (e.target.matches(".pm-rule input")) put(e.target, number(e.target.value)); });
+  root.addEventListener("toggle", (e) => {
+    if (e.target.open) root.querySelectorAll("details[open]").forEach((d) => { if (d !== e.target) d.open = false; });
+  }, true);
+})();
+</script>
