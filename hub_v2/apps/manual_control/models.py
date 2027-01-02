@@ -114,7 +114,7 @@ class RoofColors(UUIDTimestampModel):
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="roof_colors")
     server_id = models.CharField(max_length=40)
-    # player's name in lower case: "#rrggbb", or "" for one of the user's own characters left as the game draws it
+    # player's name in lower case: "#rrggbb"
     colors = models.JSONField(default=dict, blank=True)
 
     class Meta:

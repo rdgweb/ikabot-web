@@ -1,7 +1,6 @@
-"""N-479: the colour of the roofs -- automatic for the user's own characters, chosen for anybody, seen only by who chose it."""
+"""N-479: the colour of the roofs -- as the game draws them until the user chooses, for anybody, seen only by who chose it."""
 from django.contrib.auth import get_user_model
 
-from apps.accounts.models import GameAccount
 from apps.manual_control import panel
 from apps.manual_control.models import RoofColors
 
@@ -12,17 +11,12 @@ class RoofTests(_PanelBase):
     def roofs(self):
         return self.get("account").json()["roofs"]
 
-    def test_own_characters_get_different_colours_and_the_choice_wins(self):
-        for lobby, server, name in ((90, self.ga.server_id, "Segunda"), (91, "s7-br", "Outro Mundo")):
-            GameAccount.objects.create(account=self.account, lobby_account_id=lobby, server_id=server, server_language="br", server_number=7, name=name)
-        GameAccount.objects.filter(pk=self.ga.pk).update(name="Primeira")
-        found = self.roofs()
-        self.assertEqual(set(found), {"primeira", "segunda"})
-        self.assertEqual(len(set(found.values())), 2)
-        self.assertEqual(self.post("roof", player=" Segunda ", color=panel.ROOFS[5]).status_code, 204)
-        self.assertEqual(self.roofs()["segunda"], panel.ROOFS[5])
-        self.post("roof", player="Segunda", color="")                            # its own, as the game draws it
-        self.assertEqual(self.roofs()["segunda"], "")
+    def test_nobody_is_painted_until_chosen(self):
+        self.assertEqual(self.roofs(), {})
+        self.post("roof", player=f" {self.ga.name} ", color=panel.ROOFS[5])
+        self.assertEqual(self.roofs(), {self.ga.name.lower(): panel.ROOFS[5]})
+        self.post("roof", player=self.ga.name, color="")
+        self.assertEqual(self.roofs(), {})
 
     def test_anybody_can_be_painted_and_unpainted(self):
         self.post("roof", player="Otávio", color=panel.ROOFS[1])

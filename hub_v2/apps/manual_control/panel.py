@@ -37,7 +37,7 @@ PREFS_SECONDS = 180 * 86400
 SPY, SEND = 15, 2
 SHIP_LOAD = 500                       # less than one ship is not worth a trip
 KINDS = ("raid", "spy", "send")
-# roofs, in the order the user's own characters get them: first the ones the game itself does not use
+# the colours a roof can have
 ROOFS = ("#7b3fa0", "#d98a1f", "#d1548f", "#1f8f8a", "#3f4650", "#59b4e6", "#7a4a25", "#efe8d6", "#a8174a", "#2f6fd0", "#5f9a2f", "#e6c02f")
 MAX_ROOFS = 400
 PLACES = ("bar", "panel", "spy", "win")
@@ -538,21 +538,12 @@ def _player(name) -> str:
     return str(name or "").strip().lower()[:60]
 
 
-def _own(ga) -> list:
-    from apps.accounts.models import GameAccount
-
-    names = (GameAccount._base_manager.filter(account__organization_id=ga.account.organization_id, server_id=ga.server_id)
-             .order_by("created_at", "pk").values_list("name", flat=True))
-    return list(dict.fromkeys(filter(None, map(_player, names))))
-
-
 def roofs(session: ManualControlSession) -> dict:
-    """{player: colour}: one for each of the user's own characters, over it what the user chose for anybody."""
+    """{player: colour}, only of whom the user painted: everybody else stays as the game draws them."""
     from .models import RoofColors
 
-    ga = session.game_account
-    chosen = RoofColors.objects.filter(user_id=session.user_id, server_id=ga.server_id).values_list("colors", flat=True).first() or {}
-    return {**{name: ROOFS[i % len(ROOFS)] for i, name in enumerate(_own(ga))}, **chosen}
+    return (RoofColors.objects.filter(user_id=session.user_id, server_id=session.game_account.server_id)
+            .values_list("colors", flat=True).first() or {})
 
 
 def save_roof(session: ManualControlSession, player: str, color: str) -> None:
@@ -560,12 +551,12 @@ def save_roof(session: ManualControlSession, player: str, color: str) -> None:
 
     from .models import RoofColors
 
-    player, ga = _player(player), session.game_account
+    player = _player(player)
     if session.user_id is None or not player or (color and color not in ROOFS):
         raise Refused("Não deu para guardar a cor.")
     with transaction.atomic():
-        row, _ = RoofColors.objects.select_for_update().get_or_create(user_id=session.user_id, server_id=ga.server_id)
-        if color or player in _own(ga):
+        row, _ = RoofColors.objects.select_for_update().get_or_create(user_id=session.user_id, server_id=session.game_account.server_id)
+        if color:
             row.colors[player] = color
         else:
             row.colors.pop(player, None)
