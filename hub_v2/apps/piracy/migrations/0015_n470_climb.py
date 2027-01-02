@@ -15,6 +15,11 @@ class Migration(migrations.Migration):
         ),
         migrations.AddField(
             model_name='piracycolony',
+            name='town_name',
+            field=models.CharField(blank=True, default='', max_length=32),
+        ),
+        migrations.AddField(
+            model_name='piracycolony',
             name='gone_at',
             field=models.DateTimeField(blank=True, null=True),
         ),

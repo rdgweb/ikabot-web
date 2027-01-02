@@ -173,6 +173,7 @@
           {% if mark_pirate %}
           <div class="text-sm font-bold" style="color: var(--ik-gold-dark);"><i class="bi bi-flag-fill"></i> Marcado</div>
           <div class="text-[11px] text-muted mt-0.5">Quem ataca: <a class="link-sea" href="{% url 'worldintel:targets' %}?view=pirate">{{ pirate_accounts|join:", "|default:"qualquer conta" }}</a></div>
+          {% if mark_pirate.note %}<div class="text-xs text-ink mt-1" style="overflow-wrap: anywhere;"><i class="bi bi-chat-left-quote-fill" style="color: var(--ik-gold);"></i> {{ mark_pirate.note }}</div>{% endif %}
           {% else %}
           <div class="text-sm font-semibold text-ink">Não marcado</div>
           {% endif %}
@@ -181,6 +182,7 @@
           {% if mark_pirate %}Desmarcar{% else %}<i class="bi bi-flag"></i> Marcar{% endif %}
         </button>
       </div>
+      {% if not mark_pirate %}<input type="text" name="note" maxlength="255" placeholder="motivo (opcional)" class="form-input !py-1.5 !text-xs w-full mt-3">{% endif %}
     </form>{% endif %}
   </div>
 

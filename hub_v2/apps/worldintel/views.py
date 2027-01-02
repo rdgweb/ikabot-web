@@ -716,7 +716,8 @@ class PirateTargetAccountsView(WorldIntelBaseView):
             raise Http404
         mark.accounts.set(found)
         mark.rules = own_rules(request.POST)
-        mark.save(update_fields=["rules", "updated_at"])
+        mark.note = " ".join(str(request.POST.get("note", mark.note)).split())[:255]
+        mark.save(update_fields=["rules", "note", "updated_at"])
         card = next(iter(cards(organization, mark.server_id, only=mark.pk)), None)
         if card is None:
             raise Http404

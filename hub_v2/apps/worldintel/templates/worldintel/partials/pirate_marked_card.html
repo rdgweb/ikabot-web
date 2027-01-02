@@ -12,6 +12,7 @@
       <button type="submit" class="pr-pick on" title="Desmarcar" aria-label="Desmarcar {{ c.name }}"><i class="bi bi-bookmark-fill"></i></button>
     </form>
   </header>
+  {% if c.mark.note %}<p class="pm-note"><i class="bi bi-chat-left-quote-fill"></i><span>{{ c.mark.note }}</span></p>{% endif %}
   <div class="pm-now">
     {% if c.listed or c.score and not c.unseen %}<b>{{ c.score|intcomma }}</b><small>{% if c.listed %}pontos · {{ c.place }}º{% else %}pontos em {{ c.seen_at|date:"d/m" }}{% endif %}</small>{% elif c.unseen %}<b>?</b><small>pontos · fora da lista</small>{% else %}<b>—</b><small>sem pontos vistos</small>{% endif %}
   </div>
@@ -32,12 +33,16 @@
   <details class="pm-pick">
     <summary>
       <span class="pm-faces">{% for t in c.chosen|slice:":4" %}{% if t.avatar %}<img src="{{ t.avatar }}" alt="">{% else %}<i>{{ t.initials }}</i>{% endif %}{% empty %}<i class="any"><em class="bi bi-people-fill"></em></i>{% endfor %}</span>
-      <span class="pm-names"><small>Quem ataca</small><b>{% for t in c.chosen %}{{ t.ga.name }}{% if not forloop.last %}, {% endif %}{% empty %}Qualquer conta{% endfor %}</b></span>
+      <span class="pm-names"><small>Quem ataca{% if c.town_name %} · de <span>{{ c.town_name }}</span>{% endif %}</small><b>{% for t in c.chosen %}{{ t.ga.name }}{% if not forloop.last %}, {% endif %}{% empty %}Qualquer conta{% endfor %}</b></span>
       {% if c.own %}<span class="pm-own" title="Regras próprias"><em class="bi bi-sliders"></em> {{ c.own|length }}</span>{% endif %}
       <em class="bi bi-chevron-down"></em>
     </summary>
     <form hx-post="{% url 'worldintel:pirate-accounts' c.mark.pk %}" hx-target="#pm-{{ c.mark.pk }}" hx-swap="outerHTML" hx-push-url="false">{% csrf_token %}
       <input type="hidden" name="dump" value="{{ dump_id }}">
+      <div class="pm-texts">
+        <label><span><em class="bi bi-chat-left-quote"></em> Motivo</span><input name="note" maxlength="255" autocomplete="off" value="{{ c.mark.note }}" placeholder="Por que está marcado"></label>
+        <label><span><em class="bi bi-flag"></em> Nome da colônia</span><input name="town_name" maxlength="15" autocomplete="off" value="{{ c.town_name }}" placeholder="Polis"></label>
+      </div>
       <div class="pm-tiles">
         <label class="pm-tile"><input type="checkbox" data-any {% if not c.chosen %}checked{% endif %}>
           <span><i class="face any"><em class="bi bi-people-fill"></em></i><b>Qualquer conta</b><small>a primeira que puder</small></span></label>

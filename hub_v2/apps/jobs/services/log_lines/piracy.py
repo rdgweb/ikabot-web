@@ -241,6 +241,13 @@ def _fortress(m, c):
     return {"text": format_html("Colônia perto de {}: fortaleza {} de {}", m[1], b(m[2]), m[3]), "note": " · ".join(filter(None, (f"próximo nível em {_later(m[4])}" if m[4] else "", m[5] or "")))}
 
 
+@line(r"Colônia perto de (.+?): (?:agora se chama '(.+)'|o jogo não aceitou o nome '(.+)')", icon="bi-pencil")
+def _colony_named(m, c):
+    if m[3]:
+        return {"text": format_html("O jogo não aceitou o nome {}", b(m[3])), "note": f"a colônia perto de {m[1]} fica com o que tem"}
+    return {"text": format_html("A colônia perto de {} agora se chama {}", m[1], b(m[2])), "tone": "good"}
+
+
 @line(r"Recursos para a colônia perto de (.+?): ([\d.]+) de madeira e ([\d.]+) de mármore, de (.+); chegam em ([\d.]+) min", image="game/units/barco_mercante.png")
 def _goods_sent(m, c):
     return {"text": format_html("{} e {} para a colônia", res("wood", m[2]), res("marble", m[3])),

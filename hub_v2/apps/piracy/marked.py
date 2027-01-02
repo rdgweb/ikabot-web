@@ -271,7 +271,7 @@ def cards(organization, server_id: str, now=None, only=None) -> list[dict]:
         rules = _rules(own, used)
         out.append({"map_at": field.dump.captured_at if field.dump else None, "room": room, "climb": _climb(colony, room, min(trips, default=None)),
                     "town": town.get("name") or "", "found_at": getattr(goal, "seen_at", None), "unseen": unseen,
-                    "mobile": bool(room and room["mobile"]), "rules": rules, "own": [r for r in rules if r["value"] is not None], "mark": mark, "name": mark.owner_name, "spot": spot, "map": map_url("%s:%s" % spot, server_id) if spot else "",
+                    "mobile": bool(room and room["mobile"]), "rules": rules, "own": [r for r in rules if r["value"] is not None], "mark": mark, "name": mark.owner_name, "town_name": own.get("town_name", ""), "spot": spot, "map": map_url("%s:%s" % spot, server_id) if spot else "",
                     "score": row.score if row else 0, "place": row.place if row else 0, "listed": listed,
                     "seen_at": row.list_at if row else None, "tone": tone, "why": why, "tiles": tiles,
                     "chosen": [t for t in tiles if t["on"]]})

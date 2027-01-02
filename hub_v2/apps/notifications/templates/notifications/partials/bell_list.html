@@ -1,4 +1,4 @@
-{# N-235: the open bell #}
+{% load hub_tags %}{# N-235: the open bell #}
 <div class="ik-bell-head">
   <b>Avisos</b>
   {% if unread %}
@@ -17,7 +17,7 @@
     <span class="ik-bell-ico" style="background: {{ row.soft }}; color: {{ row.color }};"><i class="bi {{ row.icon }}"></i></span>
     <span class="ik-bell-main">
       <b class="{% if row.n.category == 'suporte' %}ik-pv{% endif %}">{{ row.n.title }}{% if row.n.count > 1 %}<span class="ik-bell-n">{{ row.n.count }}×</span>{% endif %}</b>
-      <small><span class="ik-chip" style="background: {{ row.soft }}; color: {{ row.color }};">{{ row.category_label }}</span> {% if row.n.body %}{{ row.n.body }} · {% endif %}{{ row.n.created_at|timesince }}</small>
+      <small><span class="ik-chip" style="background: {{ row.soft }}; color: {{ row.color }};">{{ row.category_label }}</span> {% if row.n.body %}{{ row.n.body|no_marks }} · {% endif %}{{ row.n.created_at|timesince }}</small>
     </span>
   </a>
   {% empty %}

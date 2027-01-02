@@ -2,8 +2,12 @@
 Custom template tags and filters for the hub.
 """
 
+import re
+
 from django import template
 from django.utils import timezone
+from django.utils.html import escape
+from django.utils.safestring import mark_safe
 
 register = template.Library()
 
@@ -319,3 +323,18 @@ def dots(value):
         return f"{int(value):,}".replace(",", ".")
     except (TypeError, ValueError):
         return value
+
+_BOLD = re.compile(r"\*\*(.+?)\*\*")
+
+
+@register.filter
+def marks(value) -> str:
+    """N-472: a text written with **bold** and "- " at the start of each item, as it is meant to be read."""
+    lines = [re.sub(r"^\s*[-*]\s+", "", line) for line in str(value or "").splitlines()]
+    return mark_safe(_BOLD.sub(r"<strong>\1</strong>", str(escape("\n".join(lines)))))
+
+
+@register.filter
+def no_marks(value) -> str:
+    """The same text where there is no bold: the bell, the e-mail."""
+    return _BOLD.sub(r"\1", re.sub(r"^\s*[-*]\s+", "", str(value or "")))

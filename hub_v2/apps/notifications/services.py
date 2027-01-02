@@ -306,10 +306,11 @@ def announce_release(*, title: str, body: str, version: str, component: str = "h
     from django.contrib.auth import get_user_model
 
     from apps.notes.services import record_change
+    from core.templatetags.hub_tags import no_marks
 
     entry = record_change(title=title, body=body, component=component, version=version, visibility="published",
                           published_version=version, note=note)
-    first = next((line.strip() for line in body.splitlines() if line.strip()), "")
+    first = no_marks(next((line.strip() for line in body.splitlines() if line.strip()), ""))
     users = list(get_user_model().objects.filter(is_active=True))
     sent = deliver(users, kind="update", title=f"Nova versão {version}: {title}", body=first,
                    url=f"/avisos/novidades/#r{entry.pk}", organization=None, source_key=f"release:{entry.pk}")

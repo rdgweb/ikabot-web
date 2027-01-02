@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import math
+import re
 from datetime import datetime, timedelta
 
 from django.core.cache import cache
@@ -95,9 +96,18 @@ OWN_RULES = {**{key: LIMITS[key] for key in ("hunt_min_points", "hunt_travel_hou
              "every_days": (2, ROUND_DAYS), "hunt_fortress_level": (2, MARKED_TOP)}
 
 
+TOWN_NAME = 15                                # letters that the game takes
+
+
+def town_name(value) -> str:
+    """N-472: the name that the colony founded for a marked player gets in the game; "" keeps the one it is born with."""
+    return " ".join(re.sub(r"[<>&\"\\]", "", str(value or "")).split())[:TOWN_NAME].strip()
+
+
 def own_rules(data) -> dict:
     """Only the rules that were filled in, within the limits."""
-    out = {}
+    name = town_name(data.get("town_name")) if hasattr(data, "get") else ""
+    out = {"town_name": name} if name else {}
     for key, (low, high) in OWN_RULES.items():
         try:
             out[key] = max(low, min(high, int(str(data.get(key)).replace(".", "").strip())))
@@ -722,6 +732,17 @@ def _climb_order(colony, field: Field | None, towns: list[dict]) -> dict:
             "target_city_id": colony.target_city_id, "target_island_id": colony.target_island_id}
 
 
+def name_orders(colonies, field: Field, orders: list[dict]) -> list[dict]:
+    """N-472: the colonies for a marked player that do not have yet the name chosen for them."""
+    leaving = {o["colony_id"] for o in orders if o["do"] == "abandon"}
+    out = []
+    for colony in colonies:
+        name = field.own(colony.avatar_id)[1].get("town_name") if colony.status in (PiracyColony.BUILDING, PiracyColony.READY) else ""
+        if name and name != colony.town_name and str(colony.pk) not in leaving:
+            out.append({"do": "name", "name": name, **_place(colony)})
+    return out
+
+
 def colony_orders(colonies, away, over: bool, now, field: Field | None = None, towns: list[dict] = ()) -> list[dict]:
     """What each open colony needs: look whether it was founded, raise its fortress, or leave it."""
     orders = []
@@ -783,6 +804,7 @@ def step(game_account, job, state: dict, now=None) -> dict:
         out["orders"] += [_leave(c, "ciclo especial desligado") for c in colonies if c.status in (PiracyColony.BUILDING, PiracyColony.READY)
                           and _colony_out(away) != c.pk]
         out["orders"] = [o for o in out["orders"] if o["do"] != "fortress"]
+    out["orders"] = name_orders(colonies, field, out["orders"]) + out["orders"]
     moments = _wait(out, waiting, now) + _workers_back(out, loans, waiting, now) + _still_moving(out, game_account, now)
     if away and away.lands_at and away.lands_at > now:
         moments.append(away.lands_at + timedelta(minutes=1))         # what it brought is known then
@@ -933,6 +955,19 @@ def _when(value, now):
     return now + timedelta(seconds=seconds) if seconds else None
 
 
+def _rename_read(game_account, town_id: str, name: str) -> None:
+    """The name also in the last reading, so that the pages show it before the next one."""
+    from apps.game.models import AccountSnapshot
+
+    with transaction.atomic():
+        snap = AccountSnapshot._base_manager.select_for_update().filter(game_account=game_account).only("cities").first()
+        towns = [c for c in (snap.cities if snap else None) or [] if isinstance(c, dict) and str(c.get("id")) == town_id]
+        for town in towns:
+            town["name"] = name
+        if towns:
+            snap.save(update_fields=["cities"])
+
+
 def _text(data: dict, key: str, size: int = 32) -> str:
     return str(data.get(key) or "")[:size]
 
@@ -1074,6 +1109,11 @@ def report(game_account, data: dict, now=None) -> dict:
             return {"ok": False, "error": "that town is not new"}
         colony.town_id, colony.status, colony.next_at, colony.moved_at = town, PiracyColony.BUILDING, None, now
         _notify(game_account, f"Colônia fundada perto de {colony.player_name}", f"[{colony.x}:{colony.y}]")
+    elif what == "named":
+        name = town_name(data.get("name"))
+        colony.town_name = name                                      # also when the game refused it: it is not asked for again
+        if data.get("done"):
+            _rename_read(game_account, colony.town_id, name)
     elif what == "fortress":
         level, wait = _number(data.get("level")), _when(data.get("seconds"), now)
         waiting, ships, sent = bool(data.get("waiting")), _number(data.get("ships")), data.get("supply")

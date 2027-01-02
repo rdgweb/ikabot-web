@@ -2,6 +2,7 @@
 from datetime import timedelta
 
 from django.test import SimpleTestCase
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import strip_tags
 
@@ -190,6 +191,33 @@ class ClimbTests(Base):
         colony.refresh_from_db()
         self.assertEqual((colony.status, bool(colony.gone_at)), ("ready", True))
 
+    def test_the_colony_takes_the_name_chosen_for_the_target(self):
+        self.lists(self.FAR)
+        names = lambda: [o["name"] for o in self.step()["orders"] if o["do"] == "name"]
+        colony = self.colony(wanted_level=2, level=1)
+        self.assertEqual(names(), [])                                                   # the others keep the one they are born with
+        self.rule(town_name="Avisei")
+        self.assertEqual(names(), ["Avisei"])
+        AccountSnapshot._base_manager.filter(game_account=self.ga).update(cities=[{"id": 101, "name": "Casa", "x": 1, "y": 1}, {"id": 555, "name": "Polis"}])
+        self.tell("named", now=timezone.now(), colony_id=str(colony.pk), name="Avisei", done=True)
+        self.assertEqual([c["name"] for c in AccountSnapshot._base_manager.get(game_account=self.ga).cities], ["Casa", "Avisei"])
+        self.assertEqual(names(), [])
+        self.rule(town_name="De novo")                                                  # changed with the colony there
+        self.assertEqual(names(), ["De novo"])
+        PiracyColony.objects.update(avatar_id="600", player_name="Vizinho")
+        self.assertEqual(names(), [])
+
+    def test_the_reason_and_the_name_are_saved_in_the_card(self):
+        self.lists(self.FAR)
+        url = reverse("worldintel:pirate-accounts", args=[self.mark.pk])
+        answer = self.client.post(url, {"note": "  Veio me roubar\nem 01/01 <b>", "town_name": ' Avisei "sempre" mesmo '})
+        self.assertContains(answer, "Veio me roubar em 01/01 &lt;b&gt;")
+        self.mark.refresh_from_db()
+        self.assertEqual((self.mark.note, self.mark.rules), ("Veio me roubar em 01/01 <b>", {"town_name": "Avisei sempre m"}))
+        self.client.post(url, {"hunt_crew": "2.000"})                                   # without the field the reason stays
+        self.mark.refresh_from_db()
+        self.assertEqual((self.mark.note, self.mark.rules), ("Veio me roubar em 01/01 <b>", {"hunt_crew": 2000}))
+
     def test_the_raid_goes_to_the_town_of_the_map(self):
         self.lists(self.FAR)
         self.set(hunt_direct=False)
@@ -224,6 +252,7 @@ class ClimbLogTests(SimpleTestCase):
                 ("Colônia: armazém nível 1 em obra, pronto em 1 min", "Armazém da colônia", "para caber"),
                 ("Recursos de Addio para a colônia não saíram: o jogo recusou", "Addio", "recusou"),
                 ("Reservas de construção não lidas, nada sai agora: fora", "esperam", "reservas"),
+                ("Colônia perto de Keow: o jogo não aceitou o nome 'Avisei'", "não aceitou", "Keow"),
                 ("12 mercantes livres: os recursos da colônia saem agora.", "12 barcos", "os recursos"),
                 ("Colônia a caminho de [68:74], perto de Undercover (fora da lista); chega em 120 min, saindo de Addio", "[68:74]", "fora da lista"),
                 ("Assalto em Undercover (fora da lista, fortaleza vista no mapa) da colônia; chega em 10 min, volta em 20 min", "fora da lista", "mapa")):

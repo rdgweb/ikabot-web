@@ -8,6 +8,7 @@ Action codes:
 
 from __future__ import annotations
 
+import html
 import logging
 import math
 import random
@@ -619,6 +620,11 @@ class PiracyMissionRunner(BaseRunner):
             self.log(jid, "info", f"Colônia perto de {name}: fortaleza nível {level} de {order.get('level')}"
                                   + (f", a próxima em {left // 60 + 1} min" if left else "") + (f" ({trouble})" if trouble else ""))
             return bool(self._tell(jid, game_account_id, "fortress", colony_id=colony_id, level=level, seconds=left, message=trouble).get("ok"))
+        if what == "name":
+            try:
+                return self._name_colony(jid, client, game_account_id, order)
+            finally:
+                self._back_home(jid, client, city_id, state_inputs)
         if what == "leave":
             return self._leave_colony(jid, client, game_account_id, city_id, order)
         if what == "workers":
@@ -667,6 +673,19 @@ class PiracyMissionRunner(BaseRunner):
             trouble = str(exc)[:200]
         level, left = self._fortress(client, town)
         return level, left, trouble or ("" if left or level >= wanted else "a obra não começou")
+
+    def _name_colony(self, jid: str, client, game_account_id: str, order: dict[str, Any]) -> bool:
+        """N-472: gives the colony the name chosen for its target; never to a town that was there before it."""
+        town, name = str(order.get("town_id") or ""), str(order.get("name") or "").strip()
+        known = {str(t) for t in order.get("known_towns") or []}
+        if not _to_int(town, 0) or not name or not known or town in known:
+            return False
+        if not self._open_city(jid, client, town):
+            return False
+        client.rename_city(_to_int(town), name)
+        done = html.unescape(str((fetch_city_payload(client, town) or {}).get("name") or "")).strip() == name
+        self.log(jid, "info", f"Colônia perto de {order.get('player_name') or '?'}: " + (f"agora se chama '{name}'" if done else f"o jogo não aceitou o nome '{name}'"))
+        return bool(self._tell(jid, game_account_id, "named", colony_id=str(order.get("colony_id") or ""), name=name, done=done).get("ok"))
 
     # ── N-470: the fortress of a colony above the level that the settlers pay for ──
 

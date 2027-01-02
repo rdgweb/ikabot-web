@@ -1,4 +1,5 @@
 {% extends base_template|default:"base.html" %}
+{% load hub_tags %}
 
 {% block title %}{{ row.n.title }}{% endblock %}
 
@@ -33,7 +34,7 @@
       <div class="nd-meta"><span class="nd-chip">{{ row.category_label }}</span><span>{{ row.n.created_at|date:"d/m/Y H:i" }}</span></div>
     </div>
   </div>
-  <div class="nd-body">{% if row.n.body %}{{ row.n.body }}{% else %}<span class="text-muted">Sem mais detalhes.</span>{% endif %}</div>
+  <div class="nd-body">{% if row.n.body %}{{ row.n.body|no_marks }}{% else %}<span class="text-muted">Sem mais detalhes.</span>{% endif %}</div>
   <div class="nd-foot">
     <a href="{% url 'notifications:center' %}" class="btn btn-secondary btn-sm"><i class="bi bi-arrow-left"></i> Voltar aos avisos</a>
     <form method="post" action="{% url 'notifications:archive' row.n.pk %}">{% csrf_token %}

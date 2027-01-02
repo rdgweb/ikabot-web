@@ -976,6 +976,22 @@ class SpecialCycleTests(unittest.TestCase):
         self.order(**{**self.CLIMB, "before": int(PIRACY_MODULE.time.time()) + 3600})
         self.assertEqual((self.sent, self.told[-1]["give_up"]), ([], True))
 
+    def test_the_colony_gets_the_name_chosen_for_its_target(self):
+        names = {"555": "Polis"}
+        self.game.rename_city = lambda town, name: names.update({str(town): name})
+        self.game.city = lambda: {"name": names["555"].replace("'", "&#39;")}
+        order = {"do": "name", "name": "D'Avisei", **self.COLONY}
+        self.assertTrue(self.order(**order))
+        self.assertEqual((names["555"], self.told[-1]["what"], self.told[-1]["done"]), ("D'Avisei", "named", True))
+        self.assertEqual(self.opened, ["555", "101"])                          # and back to the town of the missions
+        self.game.rename_city = lambda town, name: None
+        self.assertTrue(self.order(**{**order, "name": "Outro"}))
+        self.assertFalse(self.told[-1]["done"])
+        self.told.clear()
+        for wrong in ({"town_id": "101"}, {"known_towns": []}, {"name": ""}, {"known_towns": ["555"]}):
+            self.assertFalse(self.order(**{**order, **wrong}))
+        self.assertEqual(self.told, [])
+
     def test_a_raid_on_a_town_of_the_map_needs_the_mark(self):
         self.game.islands["4495"][0]["actions"] = []
         raid = {**self.RAID, "check_mark": True}

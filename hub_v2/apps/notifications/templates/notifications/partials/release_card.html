@@ -1,4 +1,4 @@
-<article class="rn-card{% if entry.here %} is-here{% endif %}" id="r{{ entry.pk }}">
+{% load hub_tags %}<article class="rn-card{% if entry.here %} is-here{% endif %}" id="r{{ entry.pk }}">
   <div class="rn-top">
     <div class="rn-title">{{ entry.title }}</div>
     {% if entry.published_version %}<span class="rn-ver">v{{ entry.published_version }}</span>{% endif %}
@@ -8,6 +8,6 @@
     {% for h in entry.here %}<span class="rn-node"><b>{{ h.node }}</b> {% for a in h.accounts|slice:":3" %}{{ a }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if h.accounts|length > 3 %} +{{ h.accounts|length|add:"-3" }}{% endif %}</span>{% endfor %}
   </div>{% endif %}
   <ul class="rn-items">
-    {% for line in entry.body.splitlines %}{% if line.strip %}<li><i class="bi bi-check2-circle"></i><span>{{ line }}</span></li>{% endif %}{% endfor %}
+    {% for line in entry.body.splitlines %}{% if line.strip %}<li><i class="bi bi-check2-circle"></i><span>{{ line|marks }}</span></li>{% endif %}{% endfor %}
   </ul>
 </article>

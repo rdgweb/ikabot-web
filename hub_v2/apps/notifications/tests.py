@@ -285,6 +285,20 @@ class ReleaseTests(Base):
         services.announce_release(title="Outra", body="b", version="0.28.48")
         self.assertEqual(ChangeLogEntry.objects.filter(visibility="published").count(), 2)
 
+    def test_the_bold_of_the_text_is_shown_as_bold(self):
+        entry, _sent = services.announce_release(title="Com destaque", version="0.60.0",
+                                                 body="- **Motivo:** escreva <b>aqui</b>.\n- Sem destaque, 2 * 3.")
+        notice = Notification.objects.get(user=self.stranger, kind="update")
+        self.assertEqual(notice.body, "Motivo: escreva <b>aqui</b>.")
+        Notification.objects.filter(pk=notice.pk).update(body="- **Antigo:** já gravado")
+        self.client.force_login(self.stranger)
+        page = self.client.get("/avisos/novidades/").content.decode()
+        self.assertIn("<span><strong>Motivo:</strong> escreva &lt;b&gt;aqui&lt;/b&gt;.</span>", page)
+        self.assertIn("<span>Sem destaque, 2 * 3.</span>", page)
+        for url in ("/avisos/", f"/avisos/{notice.pk}/"):
+            page = self.client.get(url).content.decode()
+            self.assertNotIn("**", page.split("</head>")[-1].split("<script")[0] if url == "/avisos/" else page.split('nd-body">')[1].split("</div>")[0])
+
     def test_the_novidades_page_shows_only_what_was_published(self):
         from apps.notes.services import record_change
 

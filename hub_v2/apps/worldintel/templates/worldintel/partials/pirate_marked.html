@@ -35,6 +35,10 @@
   .pm-tile input:checked + span { border-color: var(--ik-gold); box-shadow: 0 0 0 1px var(--ik-gold) inset; } .pm-tile input:checked + span::after { content: "✓"; border-color: transparent; background: var(--on-gold, var(--ik-gold)); background-clip: border-box; }
   .pm-tile input:focus-visible + span { outline: 2px solid var(--ik-sea); outline-offset: 2px; }
   .pm-own { margin-left: auto; padding: 2px 8px; border-radius: 99px; background: var(--ik-sand-light); font-size: 11.5px; font-weight: 700; color: var(--ik-gold-dark); white-space: nowrap; } .pm-own + em { margin-left: 0 !important; }
+  .pm-note { display: flex; gap: 7px; font-size: 12.5px; line-height: 1.4; color: var(--ik-ink); } .pm-note i { color: var(--ik-gold); } .pm-note span { min-width: 0; overflow-wrap: anywhere; } .pm-names small span { color: var(--ik-ink); font-weight: 600; }
+  .pm-texts { display: grid; gap: 8px; margin-top: 11px; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } .pm-texts label > span { display: block; margin-bottom: 4px; font-size: 12px; color: var(--ik-muted); }
+  .pm-texts input { width: 100%; height: 38px; padding: 0 11px; border: 1px solid var(--ik-line); border-radius: 12px; background: var(--ik-paper); font-size: 13.5px; color: var(--ik-ink); } .pm-texts input::placeholder { color: var(--ik-muted); opacity: .7; } .pm-texts input:focus { outline: 2px solid var(--ik-sea); }
+  @media (max-width: 560px) { .pm-texts { grid-template-columns: minmax(0, 1fr); } .pm-texts input { font-size: 16px; } }
   .pm-h { margin-top: 13px; font-size: 12px; font-weight: 700; color: var(--ik-ink); } .pm-h + div { margin-top: 7px; }
   .pm-rules { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); }
   .pm-rule { min-width: 0; padding: 9px 11px; border: 1px solid var(--ik-line); border-radius: 12px; } .pm-rule.on { border-color: var(--ik-gold); box-shadow: 0 0 0 1px var(--ik-gold) inset; }
