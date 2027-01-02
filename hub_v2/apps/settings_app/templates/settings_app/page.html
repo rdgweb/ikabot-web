@@ -69,6 +69,27 @@
   </div>
 </div>
 
+{% comment %}N-474: o painel sobre o jogo no controle manual{% endcomment %}
+<div class="card mb-6">
+  <div class="card-header !px-5 !py-3">
+    <div class="flex items-center gap-2">
+      <i class="bi bi-layout-sidebar text-sea"></i>
+      <h3 class="text-sm font-semibold text-ink">Painel dentro do jogo</h3>
+      <span class="ml-2 text-[11px] font-semibold" style="color: {% if control_panel %}var(--t-2d7a2d, #2d7a2d){% else %}var(--ik-muted){% endif %}">{% if control_panel %}Ligado{% else %}Desligado{% endif %}</span>
+    </div>
+  </div>
+  <div class="p-5 flex flex-wrap items-center gap-3">
+    <p class="text-sm text-muted" style="flex: 1 1 260px; margin: 0">Controle manual</p>
+    <form method="post" action="{% url 'settings_app:control-panel-toggle' %}">
+      {% csrf_token %}
+      <input type="hidden" name="enabled" value="{% if control_panel %}0{% else %}1{% endif %}">
+      <button type="submit" class="btn btn-secondary btn-sm">
+        <i class="bi {% if control_panel %}bi-toggle-on{% else %}bi-toggle-off{% endif %}"></i> {% if control_panel %}Desligar{% else %}Ligar{% endif %}
+      </button>
+    </form>
+  </div>
+</div>
+
 {% include "settings_app/partials/proxy_saving.html" %}
 {% include "telemetry/_settings_card.html" %}
 {% include "settings_app/retention_card.html" %}

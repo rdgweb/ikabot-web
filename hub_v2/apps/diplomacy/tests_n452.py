@@ -102,6 +102,18 @@ class FriendAllianceTests(Base):
         self.client.post(self.url, {"remover": str(mark.pk)})
         self.assertEqual(marks.friends(self.org, "s78-br"), (set(), set()))
 
+    def test_a_map_still_being_read_does_not_leave_them_unprotected(self):
+        from datetime import timedelta
+
+        from apps.worldintel.models import WorldDump
+
+        self.client.post(self.url, {"alianca": "-ĐŤ-"})
+        half = WorldDump.objects.create(account=self.dump.account, game_account=self.dump.game_account, status="in_progress",
+                                        captured_at=self.dump.captured_at + timedelta(days=1))
+        self.assertEqual(marks.friends(self.org, "s78-br")[1], {"heitor", "rival"})
+        WorldDump.objects.filter(pk=half.pk).update(status="complete")
+        self.assertEqual(marks.friends(self.org, "s78-br")[1], set())                # finished: now it is the map
+
     def test_an_unknown_tag_is_refused_and_another_organization_is_not_touched(self):
         self.assertEqual(self.client.post(self.url, {"alianca": "NADA"}).status_code, 400)
         PlayerMark._base_manager.create(organization=Organization.objects.create(name="Outra", slug="outra"), server_id="s78-br",

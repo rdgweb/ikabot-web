@@ -107,6 +107,16 @@ class TourToggleView(LoginRequiredMixin, View):
         return redirect("settings_app:list")
 
 
+class ControlPanelToggleView(LoginRequiredMixin, View):
+    """N-474: POST - the panel over the game on or off; worth from the next page the game opens."""
+
+    def post(self, request):
+        from apps.manual_control.panel import SETTING_KEY
+
+        _set_setting(SETTING_KEY, "1" if request.POST.get("enabled") == "1" else "0")
+        return redirect("settings_app:list")
+
+
 class BuildingTablesToggleView(LoginRequiredMixin, View):
     """N-346: POST - the buildings' table kept in the hub first (on) or always ika-tools (off)."""
 
@@ -181,6 +191,9 @@ class SettingsPageView(LoginRequiredMixin, TemplateView):
         ctx["building_tables_local"] = local_tables_enabled()
         ctx["building_tables_copy"] = copy_info()
 
+        from apps.manual_control.panel import SETTING_KEY as CONTROL_PANEL_KEY, enabled as control_panel_enabled
+        ctx["control_panel"] = control_panel_enabled()
+
         from .proxy_saving import KEYS as PROXY_SAVING_KEYS, card as proxy_saving_card
         ctx["px"] = proxy_saving_card()
 
@@ -206,6 +219,7 @@ class SettingsPageView(LoginRequiredMixin, TemplateView):
                 *SpyIntelSettingsForm.labels,
                 ENABLED_KEY,
                 BUILDING_TABLES_KEY,
+                CONTROL_PANEL_KEY,
                 *PROXY_SAVING_KEYS,
                 *TELEMETRY_KEYS,
             ]

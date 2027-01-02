@@ -13,6 +13,7 @@ for the game, and the hub's own workers must not be the ones waiting.
 from __future__ import annotations
 
 import base64
+import gzip
 import json
 import logging
 import re
@@ -25,7 +26,7 @@ from django.urls import reverse
 from django.utils.html import escape
 from django.views.decorators.csrf import csrf_exempt
 
-from . import outside_images, rpc, services
+from . import outside_images, panel, rpc, services
 from .models import ManualControlSession
 
 logger = logging.getLogger(__name__)
@@ -84,14 +85,17 @@ h1{{font-size:1.05rem;margin:0 0 .5rem}}p{{font-size:.9rem;line-height:1.45;marg
 # 12 s a "leaving" gives (N-463).
 MAP_TOUCH_SCRIPT = Path(__file__).with_name("map_touch.js").read_text(encoding="utf-8")
 
-PAGE_SCRIPT = """<script>(function(){if(window.__ikabotControl)return;window.__ikabotControl=1;var u='/__ikabot/';
+# N-474: the same object drives the panel (panel.js), which puts its own bar in the place of this tag; the tag is what
+# stays when the panel is off or did not load.
+PAGE_SCRIPT = """<script>(function(){if(window.__ikabotControl)return;var C=window.__ikabotControl={left:null,at:0,beat:beat,end:end,prefs:__PREFS__,bad:__BAD__},u='/__ikabot/';
 var left=null,at=0,clock=null,warn=false,title='',label,go;
 function beat(more){fetch(u+(more===true?'extend':'heartbeat'),{method:'POST',credentials:'same-origin',keepalive:true}).then(function(r){
 if(r.status===410){location.replace(u+'ended');return;}
-var n=r.headers.get('X-Idle-Left');if(r.ok){left=n===null?null:+n;at=Date.now();tick();}}).catch(function(){});}
+var n=r.headers.get('X-Idle-Left');if(r.ok){C.left=left=n===null?null:+n;C.at=at=Date.now();tick();}}).catch(function(){});}
+function end(){fetch(u+'end',{method:'POST',credentials:'same-origin'}).then(function(){location.replace(u+'ended');});}
 function button(text,css,act){var b=document.createElement('button');b.type='button';b.textContent=text;
 b.style.cssText='border:0;border-radius:999px;font:inherit;cursor:pointer;background:#e8d9b5;color:#3b2f1e;white-space:nowrap;'+css;b.onclick=act;return b;}
-function tick(){if(!clock)return;var s=left===null?null:Math.max(0,Math.round(left-(Date.now()-at)/1000)),on=s!==null&&s<=300;
+function tick(){if(!clock||C.bar)return;var s=left===null?null:Math.max(0,Math.round(left-(Date.now()-at)/1000)),on=s!==null&&s<=300;
 var t=s===null?'':Math.floor(s/60)+':'+('0'+s%60).slice(-2);
 clock.style.display=s===null||on?'none':'';if(s!==null)clock.textContent='\u23F1 '+Math.ceil(s/60)+' min';
 if(on!==warn){warn=on;if(on)title=document.title;else document.title=title;go.style.display=on?'':'none';}
@@ -101,15 +105,16 @@ beat();setTimeout(beat,4000);setInterval(function(){beat();},10000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)beat();});
 window.addEventListener('pageshow',function(e){if(e.persisted)beat();});
 window.addEventListener('pagehide',function(){try{navigator.sendBeacon(u+'bye');}catch(e){}});
-function pill(){if(!document.body||document.getElementById('ikabot-control-pill'))return;var d=document.createElement('div');
+function pill(){if(C.bar||!document.body||document.getElementById('ikabot-control-pill'))return;var d=document.createElement('div');
 d.id='ikabot-control-pill';d.style.cssText='font-variant-numeric:tabular-nums;position:fixed;left:8px;bottom:8px;z-index:2147483647;display:flex;gap:8px;align-items:center;'
 +'padding:4px 10px;border-radius:999px;background:__PILL_BG__;color:#fff;font:600 11px system-ui,sans-serif;opacity:.85';
 label=document.createElement('span');label.textContent=__PILL_TEXT__;d.appendChild(label);
 clock=button('','padding:2px 8px;display:none',function(){beat(true);});clock.title='Tempo sem uso at\u00e9 a sess\u00e3o encerrar. Clique para renovar.';d.appendChild(clock);
 go=button('Continuar','padding:2px 8px;display:none;background:#e0b56a',function(){beat(true);});d.appendChild(go);
-d.appendChild(button('Encerrar','padding:2px 8px',function(){fetch(u+'end',{method:'POST',credentials:'same-origin'}).then(function(){location.replace(u+'ended');});}));
+d.appendChild(button('Encerrar','padding:2px 8px',end));
 document.body.appendChild(d);tick();}
-if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',pill);}else{pill();}})();</script>"""
+if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',show);}else{show();}
+function show(){if(__PILL_AFTER__)setTimeout(pill,__PILL_AFTER__);else pill();}})();</script>"""
 
 
 # N-331: the advisors in the game's top corner, drawn for the Ikabot in kits of four (one image per state the game
@@ -158,10 +163,14 @@ def page_script(session: ManualControlSession) -> str:
     if services.cinema_local_allowed():
         text += " · YouTube local autorizado"
     background = "rgba(170,35,25,.92)" if summary["level"] == "bad" else "rgba(40,30,15,.82)"
+    with_panel = panel.enabled()
     return (
         advisor_style(session)
         + "<script>" + MAP_TOUCH_SCRIPT + "</script>"
         + PAGE_SCRIPT.replace("__PILL_TEXT__", json.dumps(text)).replace("__PILL_BG__", background)
+        .replace("__PILL_AFTER__", "8000" if with_panel else "0").replace("__BAD__", "true" if summary["level"] == "bad" else "false")
+        .replace("__PREFS__", json.dumps(panel.prefs(session)) if with_panel else "null")
+        + (f'<script defer src="{RESERVED}panel/panel.js?v={panel.version()}"></script>' if with_panel else "")
     )
 
 
@@ -259,6 +268,10 @@ def _reserved(request, session: ManualControlSession, name: str):
         if not (active and authorized):
             return HttpResponse(status=403)
         return outside_images.serve(request, session)
+    if name.startswith("panel/"):
+        if not (active and authorized):
+            return HttpResponse(status=403)
+        return _panel(request, session, name[len("panel/"):])
     if request.method != "POST" or name not in ("heartbeat", "extend", "bye", "end"):
         return _page("Não encontrado", "Endereço desconhecido.", status=404)
     if not active:
@@ -280,6 +293,59 @@ def _reserved(request, session: ManualControlSession, name: str):
     else:
         services.end(session, "closed")
     return HttpResponse(status=204)
+
+
+def _file(body: bytes, content_type: str, seconds: int) -> HttpResponse:
+    response = HttpResponse(body, content_type=content_type)
+    response["Cache-Control"] = f"private, max-age={seconds}"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+def _panel(request, session: ManualControlSession, name: str) -> HttpResponse:
+    """N-474: what the panel over the game reads and asks. None of it counts as use of the session."""
+    missing = HttpResponse(status=404)
+    if not panel.enabled():
+        return missing
+    try:
+        if request.method == "GET":
+            if name == "panel.js":
+                return _file(panel.script(), "text/javascript; charset=utf-8", 30 * 86400)
+            if name.startswith("img/"):
+                body = panel.image(name[len("img/"):])
+                return _file(body, "image/png", 7 * 86400) if body else missing
+            if name in ("avatar", "theme"):
+                found = panel.avatar(session) if name == "avatar" else panel.theme_image(session)
+                return _file(found[1], found[0], 3600) if found else missing
+            if name == "account":
+                return _answer(panel.account(session), request)
+            if name == "world":
+                return _answer(panel.world(session), request, seconds=120)
+            if name.startswith("plan/") and name[len("plan/"):] in panel.KINDS:
+                return _answer(panel.plan(session, name[len("plan/"):], request.GET.get("city", "")[:32]))
+        elif request.method == "POST":
+            if request.headers.get("X-Requested-With") != "panel":       # another site cannot send this header
+                return HttpResponse(status=403)
+            if name == "prefs":
+                panel.save_prefs(session, request.POST.get("prefs", ""))
+                return HttpResponse(status=204)
+            if name.startswith("do/") and name[len("do/"):] in panel.KINDS:
+                done = panel.create(session, name[len("do/"):], request.POST.get("city", "")[:32], request.POST.get("stamp", "")[:600])
+                return _answer({"ok": done})
+    except panel.Refused as exc:
+        return _answer({"error": str(exc)})
+    return missing
+
+
+def _answer(data: dict, request=None, seconds: int = 0) -> HttpResponse:
+    body = json.dumps(data, default=str, separators=(",", ":")).encode()
+    packed = len(body) > 2000 and request is not None and "gzip" in request.headers.get("Accept-Encoding", "")
+    response = HttpResponse(gzip.compress(body, 5) if packed else body, content_type="application/json")
+    if packed:
+        response["Content-Encoding"] = "gzip"
+    response["Vary"] = "Accept-Encoding"
+    response["Cache-Control"] = f"private, max-age={seconds}" if seconds else "no-store"
+    return response
 
 
 def _request_target(request) -> str:

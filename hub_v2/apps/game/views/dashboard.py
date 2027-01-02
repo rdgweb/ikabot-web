@@ -51,19 +51,31 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             ctx["now_epoch"] = int(timezone.now().timestamp())
             return self._with_card_prefs(ctx)
 
-        accounts = list(
+        payload = self.build(self.accounts_with(GameAccount.objects.filter(enabled_game_accounts())))
+        cache.set(cache_key, payload, _DASHBOARD_CACHE_TTL)
+        ctx.update(payload)
+        return self._with_card_prefs(ctx)
+
+    @staticmethod
+    def accounts_with(game_accounts):
+        return (
             Account.objects
             .filter(active=True)
             .select_related("node")
             .prefetch_related(
                 Prefetch(
                     "game_accounts",
-                    queryset=GameAccount.objects.filter(enabled_game_accounts()).select_related("snapshot"),
+                    queryset=game_accounts.select_related("snapshot"),
                     to_attr="active_game_accounts",
                 ),
             )
             .order_by("label")
         )
+
+    def build(self, accounts) -> dict:
+        """The panel's numbers of these accounts, the same for everyone who sees them."""
+        ctx = {}
+        accounts = list(accounts)
 
         game_account_ids = [
             ga.pk
@@ -737,7 +749,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         ctx["nodes"] = nodes
         ctx["accounts"] = accounts_list
 
-        cache_payload = {
+        return {
             "account_cards": account_cards,
             "city_options": ctx["city_options"],
             "kpi_history": history_map,
@@ -748,9 +760,6 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             "nodes": nodes,
             "accounts": accounts_list,
         }
-        cache.set(cache_key, cache_payload, _DASHBOARD_CACHE_TTL)
-
-        return self._with_card_prefs(ctx)
 
     def _with_card_prefs(self, ctx):
         """N-274: the user's order and look of the cards (kept per user, applied after the cached panel)."""
@@ -768,6 +777,12 @@ class DashboardView(LoginRequiredMixin, TemplateView):
                           "advisors": card_prefs.advisors_for_ui(),
                           "urls": {"order": reverse("game:card-order"), "upload": reverse("game:card-image-upload")}}
         return ctx
+
+
+def character_card(game_account) -> dict | None:
+    """N-474: one character's card with the panel's own numbers (the manual control shows the same ones)."""
+    accounts = DashboardView.accounts_with(GameAccount.objects.filter(enabled_game_accounts(), pk=game_account.pk))
+    return next(iter(DashboardView().build(accounts.filter(pk=game_account.account_id))["account_cards"]), None)
 
 
 class DashboardHistoryView(LoginRequiredMixin, View):

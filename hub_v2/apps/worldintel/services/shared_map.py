@@ -86,8 +86,15 @@ def newest(organization, server_id: str, own=None):
         return _load(shared, organization)
     if own is not None:
         return own
-    return WorldDump._base_manager.filter(account__organization=organization, game_account__server_id=server_id).select_related(
-        "account", "game_account").order_by("-captured_at").first()
+    return _whole(WorldDump._base_manager.filter(account__organization=organization, game_account__server_id=server_id).select_related(
+        "account", "game_account"))
+
+
+def _whole(maps):
+    """The newest finished map. One still being read lacks most of the world for hours (the members of the alliances that
+    are friends among it), so it only serves while there is no other."""
+    maps = maps.order_by("-captured_at")
+    return maps.filter(status="complete").first() or maps.first()
 
 
 def in_use(server_id: str):
@@ -98,7 +105,7 @@ def in_use(server_id: str):
     organization = current_organization()
     if organization is not None:
         return newest(organization, server_id)
-    return WorldDump.objects.filter(game_account__server_id=server_id).order_by("-captured_at").first()
+    return _whole(WorldDump.objects.filter(game_account__server_id=server_id))
 
 
 def why_not_another(organization, server_id: str) -> str:
