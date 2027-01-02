@@ -13,6 +13,11 @@
   .pm-room { display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 11px; background: var(--ik-sand-light); } .pm-room img { width: 34px; height: 30px; object-fit: contain; }
   .pm-room span { flex: 1; min-width: 0; line-height: 1.3; } .pm-room b { display: block; font-size: 12.5px; color: var(--ik-ink); } .pm-room small { font-size: 11.5px; color: var(--ik-muted); } .pm-room small a { color: var(--ik-sea); }
   .pm-room.yes > em { color: var(--ik-good); } .pm-room.no > em { color: var(--ik-bad); } .pm-room.no img { filter: grayscale(1); opacity: .6; }
+  .pm-climb { padding: 9px 10px; border-radius: 11px; background: var(--ik-sand-light); } .pm-top { display: flex; align-items: center; gap: 9px; } .pm-top img { width: 34px; height: 30px; object-fit: contain; } .pm-top > span { flex: 1; min-width: 0; line-height: 1.3; }
+  .pm-top b { display: block; font-size: 12.5px; color: var(--ik-ink); } .pm-top small { font-size: 11.5px; color: var(--ik-muted); } .pm-top small a { color: var(--ik-sea); } .pm-top > em { color: var(--ik-gold); }
+  .pm-pips { display: flex; gap: 4px; margin-top: 8px; } .pm-pips i { flex: 1; height: 20px; display: grid; place-items: center; border: 1px solid var(--ik-line); border-radius: 6px; font-size: 11px; line-height: 1; font-weight: 700; font-style: normal; color: var(--ik-muted); background: var(--ik-paper); }
+  .pm-pips i.ok { border-color: var(--ik-good); color: var(--ik-good); } .pm-pips i.now { border-color: transparent; color: #fff; background: var(--on-gold, var(--ik-gold)); }
+  .pm-cost { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 12px; font-weight: 600; color: var(--ik-ink); font-variant-numeric: tabular-nums; } .pm-cost span { display: inline-flex; align-items: center; gap: 4px; } .pm-cost img { width: 18px; height: 16px; object-fit: contain; } .pm-cost em { color: var(--ik-muted); }
   .pm-pick { border-top: 1px solid var(--ik-line); padding-top: 9px; }
   .pm-pick > summary { display: flex; align-items: center; gap: 9px; list-style: none; cursor: pointer; } .pm-pick > summary::-webkit-details-marker { display: none; }
   .pm-pick > summary > em { margin-left: auto; color: var(--ik-muted); transition: transform .15s; } .pm-pick[open] > summary > em { transform: rotate(180deg); }

@@ -219,12 +219,12 @@ class MarkedTests(HuntBase):
         mark.accounts.set([self.ga])
         room = self.card(name="Tebas")["room"]
         self.assertEqual((room["ok"], room["level"], room["gap"]), (True, 1, 0))
-        for x, level, goes in ((12, 2, True), (13, 3, False), (30, None, False)):
+        for x, level, goes in ((12, 2, True), (14, 4, True), (15, 5, False), (30, None, False)):
             with self.subTest(x=x):
                 self.far_room(x)
                 card, order = self.card(name="Tebas"), self.found()
                 self.assertEqual((card["room"]["ok"], card["room"]["level"], card["tone"] == "ok", bool(order)), (goes, level, goes, goes))
-        self.assertEqual(card["why"], "Aquiles: sem vaga ao alcance da colônia nível 2")
+        self.assertEqual(card["why"], "Aquiles: sem vaga ao alcance da colônia nível 4")
 
     def test_a_town_made_to_raid_is_called_movable(self):
         self.lists(self.FAR)
@@ -249,8 +249,8 @@ class MarkedTests(HuntBase):
     def test_a_reason_shared_by_all_is_said_once(self):
         self.lists(self.FAR)
         self.marks("Tebas", "700")
-        self.far_room(13)
-        self.assertEqual(self.card(name="Tebas")["why"], "Sem vaga ao alcance da colônia nível 2")
+        self.far_room(15)
+        self.assertEqual(self.card(name="Tebas")["why"], "Sem vaga ao alcance da colônia nível 4")
 
     def test_a_friend_has_no_card(self):
         self.lists()

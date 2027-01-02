@@ -51,7 +51,12 @@ FORTRESS_RECHECK = 60
 RESOURCE_WORDS = {"wood": "madeira", "marble": "mármore", "gold": "ouro"}
 PROTECTED = "amigo, aliado ou conta ligada"
 OLD_TOKEN = "WRONG_REQUEST_ID"                  # the game: the page this order came from is no longer the current one
-RAIDABLE = 1                     # the island's mark of a fortress this account can raid; 6: it has one, out of reach
+RAIDABLE = 2                     # the island's mark of a fortress within reach; 1 and 6: it has one, out of reach; none: no fortress
+NO_MARK = "a fortaleza não está mais lá"
+ON_THE_WAY = "recursos a caminho"
+# N-470: above the level the settlers pay for, the goods come from the other towns
+STORE = (2500, 10500, 18900, 27950)             # what a town stores of each, by the level of its warehouse
+SUPPLY_SHIPS_WAIT = 30 * 60
 CONVERT_LEAST_CREW = 200         # a conversion of this crew ends before a mission of half an hour
 TARGETED_TZ = ZoneInfo("America/Cuiaba")
 
@@ -608,6 +613,8 @@ class PiracyMissionRunner(BaseRunner):
             return bool(self._tell(jid, game_account_id, "founded", colony_id=colony_id, town_id=town).get("ok"))
         town = str(order.get("town_id") or "")
         if what == "fortress":
+            if order.get("costs"):
+                return self._climb_order(jid, client, game_account_id, city_id, order, state_inputs)
             level, left, trouble = self._raise_fortress(jid, client, town, _to_int(order.get("level"), 1))
             self.log(jid, "info", f"Colônia perto de {name}: fortaleza nível {level} de {order.get('level')}"
                                   + (f", a próxima em {left // 60 + 1} min" if left else "") + (f" ({trouble})" if trouble else ""))
@@ -661,6 +668,201 @@ class PiracyMissionRunner(BaseRunner):
         level, left = self._fortress(client, town)
         return level, left, trouble or ("" if left or level >= wanted else "a obra não começou")
 
+    # ── N-470: the fortress of a colony above the level that the settlers pay for ──
+
+    def _climb_order(self, jid: str, client, game_account_id: str, city_id: str, order: dict[str, Any], state_inputs: dict[str, Any] | None) -> bool:
+        name, moved = order.get("player_name") or "?", []
+        try:
+            told = self._climb(jid, client, game_account_id, order, moved)
+        finally:
+            if moved:
+                self._back_home(jid, client, city_id, state_inputs)
+        level, left, trouble = told["level"], _to_int(told.get("seconds"), 0), told.get("message") or ""
+        self.log(jid, "info", f"Colônia perto de {name}: fortaleza nível {level} de {order.get('level')}"
+                              + (f", a próxima em {left // 60 + 1} min" if left and not trouble else "") + (f" ({trouble})" if trouble else ""))
+        return bool(self._tell(jid, game_account_id, "fortress", colony_id=str(order.get("colony_id") or ""), **told).get("ok"))
+
+    def _climb(self, jid: str, client, game_account_id: str, order: dict[str, Any], moved: list[str]) -> dict[str, Any]:
+        """The next thing to do for the fortress: {"level", "seconds" until there is something to do again, "message"} and
+        what else the hub has to know. Everything is read in the game at each visit: the works, the stock and what is on
+        its way, so nothing is sent or built twice."""
+        town, wanted = str(order.get("town_id") or ""), _to_int(order.get("level"), 1)
+        level, left, works = self._colony_works(client, town)
+        if left or level >= wanted:
+            other = left and _to_int(works.get("underConstruction"), -1) != FORTRESS_POSITION
+            return {"level": level, "seconds": left, **({"message": "armazém em obra"} if other else {})}
+        if level < max(COLONY_GOODS):                           # the settlers brought what these take
+            level, left, trouble = self._raise_fortress(jid, client, town, max(COLONY_GOODS))
+            return {"level": level, "seconds": left, "message": trouble}
+        state = self._city_goods(client, town)
+        stock, space = state.available_resources, state.free_space
+        moved.append(town)
+        need, ahead = self._climb_costs(client, town, level, wanted, order["costs"])
+        if all(stock[k] >= need[k] for k in need):
+            level, left, trouble = self._raise_fortress(jid, client, town, level + 1)
+            return {"level": level, "seconds": left, "message": trouble}
+        before, now = _to_int(order.get("before"), 0), int(time.time())
+        coming, told = self._on_the_way(client, town), _to_int(order.get("supply_until"), 0)
+        if not coming and told > now:                           # the list of fleets did not open: nothing is sent twice
+            return {"level": level, "seconds": told - now + 60, "message": ON_THE_WAY}
+        on_way = {k: sum(cargo.get(k, 0) for _eta, cargo in coming) for k in need}
+        lacking = {k: max(0, ahead[k] - stock[k] - on_way[k]) for k in ahead}
+        if coming and all(stock[k] + on_way[k] >= need[k] for k in need):
+            return {"level": level, "seconds": min(eta for eta, _cargo in coming) + 60, "message": ON_THE_WAY}
+        # before anything else is spent: is the fortress still there?
+        slot, trouble = self._target_now(client, game_account_id, order)
+        if not trouble and not self._mark(slot):
+            trouble = NO_MARK
+        if trouble:
+            return {"level": level, "message": trouble, "give_up": True, "gone": trouble == NO_MARK}
+        short = next((k for k in need if need[k] > stock[k] + space[k]), "")
+        if short or any(ahead[k] > stock[k] + space[k] for k in ahead):
+            left, trouble = self._raise_store(jid, client, town, works, max(ahead.values()))
+            if left:
+                return {"level": level, "seconds": left, "message": "armazém em obra"}
+            if short:                                           # without the store the next level never fits
+                return {"level": level, "message": f"armazém: {trouble}"}
+        urgent = {k: max(0, need[k] - stock[k] - on_way[k]) for k in need}
+        return {"level": level, **self._send_goods(jid, client, game_account_id, order, lacking, urgent, coming, before - now if before else 0, moved)}
+
+    def _colony_works(self, client, town: str) -> tuple[int, int, dict[str, Any]]:
+        """(level of the fortress, seconds until the work going on ends, whatever it is, the town as the game shows it)."""
+        payload = fetch_city_payload(client, town) or {}
+        level = self._building(payload, "pirateFortress")[1]
+        going = _to_int(payload.get("underConstruction"), -1) >= 0
+        return level, max(1, _to_int(payload.get("endUpgradeTime"), 0) - int(time.time())) if going else 0, payload
+
+    @staticmethod
+    def _building(payload: dict[str, Any], kind: str) -> tuple[int, int]:
+        """(position, level) of the building; (-1, 0) when the town has none."""
+        for position, item in enumerate(payload.get("position") or []):
+            if isinstance(item, dict) and (str(item.get("building") or "").split() or [""])[0] == kind:
+                return position, _to_int(item.get("level"), 0)
+        return -1, 0
+
+    @staticmethod
+    def _city_goods(client, town: str):
+        from services.resource_transport import fetch_city_state
+
+        return fetch_city_state(client, town)
+
+    @staticmethod
+    def _on_the_way(client, town: str) -> list[tuple[int, dict[str, int]]]:
+        from services.resource_transport import incoming_cargo_to_city
+
+        return incoming_cargo_to_city(client, town)
+
+    @staticmethod
+    def _mark(slot: dict[str, Any]) -> int:
+        """The island's mark of a pirate fortress; the game only shows it to who has one."""
+        actions = slot.get("actions")
+        return _to_int(actions.get("piracy_raid"), 0) if isinstance(actions, dict) else 0
+
+    def _climb_costs(self, client, town: str, level: int, wanted: int, costs: dict[str, Any]) -> tuple[dict[str, int], dict[str, int]]:
+        """(what the next level takes, what all of them take). The next one as the game shows it; the others by the table,
+        with the same discount and a little over."""
+        table = {_to_int(n): {k: _to_int(c.get(k), 0) for k in ("wood", "marble")} for n, c in costs.items()}
+        need = table[level + 1]
+        shown = self._shown_cost(client, town)
+        if shown and shown.get("wood"):
+            need, listed = {k: shown.get(k, 0) for k in need}, need
+            rate = {k: min(1.0, need[k] / listed[k]) if listed[k] else 1.0 for k in need}
+        else:
+            rate = {"wood": 1.0, "marble": 1.0}
+        rest = {k: math.ceil(sum(table[n][k] for n in table if level + 1 < n <= wanted) * rate[k] * 1.02) for k in need}
+        return need, {k: need[k] + rest[k] for k in need}
+
+    @staticmethod
+    def _shown_cost(client, town: str) -> dict[str, int]:
+        from runners.city import _ensure_city_context, _extract_ajax_html, _parse_live_sidebar_costs
+
+        _ensure_city_context(client, int(town))
+        answer = client._request("GET", client._server_url, params={
+            "view": "pirateFortress", "cityId": town, "position": str(FORTRESS_POSITION), "backgroundView": "city", "currentCityId": town, "ajax": "1"},
+            headers={"Accept": "text/plain, */*; q=0.01", "X-Requested-With": "XMLHttpRequest"})
+        return _parse_live_sidebar_costs(_extract_ajax_html(answer.text))
+
+    def _raise_store(self, jid: str, client, town: str, payload: dict[str, Any], amount: int) -> tuple[int, str]:
+        """One more level of the warehouse, when what has to come does not fit: (seconds, what the game said)."""
+        position, level = self._building(payload, "warehouse")
+        if level >= len(STORE) - 1 or STORE[level] >= amount:
+            return 0, "já tem o nível que cabe"
+        try:
+            if level:
+                client.upgrade(_to_int(town), position, current_level=level, template_view="warehouse")
+            else:
+                locked = {str(p) for p in payload.get("lockedPosition") or {}}
+                position = next((p for p, item in enumerate(payload.get("position") or []) if p and str(p) not in locked and isinstance(item, dict)
+                                 and str(item.get("building") or "").split() == ["buildingGround", "land"]), 0)
+                if not position:
+                    return 0, "sem terreno livre"
+                client.build(city_id=_to_int(town), building_type="warehouse", position=position)
+        except Exception as exc:
+            if self.is_network_error(exc):
+                raise
+            return 0, str(exc)[:160]
+        left = self._colony_works(client, town)[1]
+        if left:
+            self.log(jid, "info", f"Colônia: armazém nível {level + 1} em obra, pronto em {left // 60 + 1} min")
+        return left, "" if left else "a obra não começou"
+
+    def _send_goods(self, jid: str, client, game_account_id: str, order: dict[str, Any], lacking: dict[str, int], urgent: dict[str, int],
+                    coming: list, seconds_left: int, moved: list[str]) -> dict[str, Any]:
+        """What the levels lack, from the nearest towns that can spare it: above what the works hold, with the ships that no
+        raid keeps. `urgent`: what the next level lacks; with fewer ships than that it waits."""
+        from services.resource_transport import prepare_transport, submit_transport
+
+        town, towns = str(order.get("town_id") or ""), [t for t in order.get("sources") or [] if _to_int(t.get("city_id"), 0)]
+        try:
+            kept = (self.hub.get_construction_reservations(game_account_id=game_account_id, city_ids=[str(t["city_id"]) for t in towns]) or {}).get("reservations") or {}
+        except Exception as exc:
+            self.log(jid, "warn", f"Reservas de construção não lidas, nada sai agora: {exc}")
+            return {"message": "reservas de construção não lidas", "waiting": True, "seconds": SUPPLY_SHIPS_WAIT}
+        sent, arrives, ships, late = {k: 0 for k in lacking}, 0, 0, False
+        for source in towns:
+            if not any(lacking.values()) or ships:
+                break
+            city = str(source["city_id"])
+            state, held = self._city_goods(client, city), kept.get(city) or {}
+            take = {k: min(lacking[k], max(0, state.available_resources[k] - _to_int(held.get(k), 0))) for k in lacking}
+            if sum(take.values()) < 500:                        # not worth a ship
+                continue
+            moved.append(city)
+            try:
+                plan = prepare_transport(client, from_city_id=city, to_city_id=town, requested=take,
+                                         held_ships=lambda free: self.ships_held(jid, game_account_id, free=free, for_colony=True))
+                trip = _to_int(plan.eta.get("total_seconds"), 0)
+                if seconds_left and trip >= seconds_left:
+                    late = True
+                    continue
+                if plan.total_dispatched < sum(min(take[k], urgent.get(k, 0)) for k in take):
+                    ships = -(-sum(take.values()) // max(1, plan.effective_ship_capacity))
+                    break
+                answer = submit_transport(client, plan)
+            except Exception as exc:
+                if self.is_network_error(exc):
+                    raise
+                self.log(jid, "warn", f"Recursos de {source.get('name') or 'uma cidade'} para a colônia não saíram: {exc}")
+                continue
+            if not answer.get("ok"):
+                self.log(jid, "warn", f"Recursos de {source.get('name') or 'uma cidade'} para a colônia não saíram: o jogo recusou")
+                continue
+            arrives = max(arrives, trip)
+            for key in lacking:
+                sent[key] += plan.dispatched[key]
+                lacking[key] -= plan.dispatched[key]
+            self.log(jid, "info", f"Recursos para a colônia perto de {order.get('player_name') or '?'}: {plan.dispatched['wood']:,} de madeira e "
+                                  .replace(",", ".") + f"{plan.dispatched['marble']:,} de mármore, de {source.get('name') or 'uma cidade'}; chegam em {trip // 60 + 1} min".replace(",", "."))
+        if any(sent.values()):
+            return {"seconds": min([arrives] + [eta for eta, _cargo in coming]) + 60, "supply": {**sent, "seconds": arrives}, "message": ON_THE_WAY}
+        if ships:
+            return {"message": f"esperando {ships} barcos mercantes livres", "waiting": True, "ships": ships, "seconds": SUPPLY_SHIPS_WAIT}
+        if late:
+            return {"message": "os recursos não chegam antes do fim da rodada", "give_up": True}
+        if coming:
+            return {"seconds": min(eta for eta, _cargo in coming) + 60, "message": ON_THE_WAY}
+        return {"message": "nenhuma cidade tem recursos livres", "waiting": True, "seconds": SUPPLY_SHIPS_WAIT}
+
     def _found_colony(self, jid: str, client, game_account_id: str, city_id: str, order: dict[str, Any],
                       state_inputs: dict[str, Any] | None = None) -> bool:
         """Whatever happens, the town of the fortress is open again after that: the missions leave from it."""
@@ -691,7 +893,10 @@ class PiracyMissionRunner(BaseRunner):
             answer = self._tell(jid, game_account_id, "not_founded", **told, message=why, scope=scope, **more)
             return scope == "target" and bool(answer.get("ok"))
 
-        _slot, trouble = self._target_now(client, game_account_id, order)
+        slot, trouble = self._target_now(client, game_account_id, order)
+        if not trouble and order.get("check_mark") and not self._mark(slot):
+            self.log(jid, "info", f"Colônia perto de {name} não saiu: {NO_MARK}")
+            return bool(self._tell(jid, game_account_id, "not_founded", **told, message=NO_MARK, scope="target", gone=True).get("ok"))
         if not trouble:
             blocked = self.interaction_gate(jid, game_account_id, city_id=str(order.get("target_city_id") or ""), attack=True, allies=True)
             trouble = PROTECTED if blocked and blocked.get("permanent") else ""
@@ -708,8 +913,8 @@ class PiracyMissionRunner(BaseRunner):
         if not spot:
             return refuse("sem vaga nas ilhas perto do alvo")
         where = {"island_id": str(spot.get("island_id") or ""), "x": _to_int(spot.get("x")), "y": _to_int(spot.get("y")),
-                 "position": position, "level": max(1, min(max(COLONY_GOODS), _to_int(spot.get("level"), 1)))}
-        goods = COLONY_GOODS[where["level"]]
+                 "position": position, "level": max(1, _to_int(spot.get("level"), 1))}
+        goods = COLONY_GOODS[min(max(COLONY_GOODS), where["level"])]      # N-470: the next levels are paid by later shipments
 
         def ships_lacking(free: int, capacity: int = 0) -> int:
             """The ships to wait for: none when there are enough besides those kept for the raids."""
@@ -798,8 +1003,8 @@ class PiracyMissionRunner(BaseRunner):
             self.log(jid, "warn", f"Colônia perto de {name} não saiu: {exc}")
             return False
         called = f", saindo de {town['name']}" if town.get("name") else ""
-        self.log(jid, "info", f"Colônia a caminho de [{where['x']}:{where['y']}], perto de {name} ({_to_int(order.get('points')):,} pontos); "
-                              .replace(",", ".") + f"chega em {seconds // 60} min{called}")
+        points = f"{_to_int(order.get('points')):,} pontos".replace(",", ".") if _to_int(order.get("points")) else "fora da lista"
+        self.log(jid, "info", f"Colônia a caminho de [{where['x']}:{where['y']}], perto de {name} ({points}); " + f"chega em {seconds // 60} min{called}")
         return True
 
     # ── N-443: citizens for the settlers, lent by those who gather ──
@@ -902,10 +1107,14 @@ class PiracyMissionRunner(BaseRunner):
                         state_inputs: dict[str, Any]) -> int:
         name, target = raid.get("player_name") or "?", str(raid.get("target_city_id") or "")
         slot, trouble = self._target_now(client, game_account_id, raid)
-        actions = slot.get("actions")
-        code = _to_int(actions.get("piracy_raid"), 0) if isinstance(actions, dict) else 0
+        code = self._mark(slot)
         told = {**raid, "crew": _to_int(state.get("complete_crew_points"), 0), "points_before": _to_int(state.get("capture_points"), 0),
                 "converting": _to_int(state_inputs.get("_hunt_convert_points"), 0), "code": code}
+        if not trouble and raid.get("check_mark") and not code:  # N-470: only the map named this town, and it has none now
+            self.log(jid, "info", f"Assalto em {name} não saiu: {NO_MARK}")
+            self._tell(jid, game_account_id, "not_founded", message=NO_MARK, scope="target", gone=True,
+                       **{k: raid.get(k) for k in ("avatar_id", "player_name", "points", "target_city_id", "target_island_id")})
+            return 0
         sent, source = None, str(raid.get("source_city_id") or "")
         home = str(state.get("city_id") or "")
         if not trouble:
@@ -934,7 +1143,8 @@ class PiracyMissionRunner(BaseRunner):
                                              "lands": now + one_way, "back": now + 2 * one_way})
         self.interaction_sent(jid, game_account_id, "piracy", city_id=target, until_ts=now + 2 * one_way + 600)
         self._tell(jid, game_account_id, "raid", **told, sent=True, seconds=2 * one_way, legs=2)
-        self.log(jid, "info", f"Assalto em {name} ({_to_int(raid.get('points')):,} pontos, {raid.get('reason')}) ".replace(",", ".", 1)
+        points = f"{_to_int(raid.get('points')):,} pontos".replace(",", ".") if _to_int(raid.get("points")) else "fora da lista"
+        self.log(jid, "info", f"Assalto em {name} ({points}, {raid.get('reason')}) "
                               + f"{'da colônia' if raid.get('colony_id') else 'da cidade'}; chega em {one_way // 60} min, volta em {2 * one_way // 60} min")
         return one_way
 

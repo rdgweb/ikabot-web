@@ -53,6 +53,15 @@ SPOTS, TRIED = 5, 12
 SOURCES = 4                                   # towns the agent looks at, the nearest first
 # what leaves the town: 1,250 of wood to found it plus what the settlers take for the fortress of that level
 COLONY_GOODS = {1: {"wood": 1950, "marble": 400}, 2: {"wood": 3050, "marble": 1000}}
+# N-470: a marked player may ask for a higher fortress: the game's price of each level and how long it takes
+LEVEL_GOODS = {3: {"wood": 1817, "marble": 1017}, 4: {"wood": 2737, "marble": 1570}, 5: {"wood": 3865, "marble": 2263},
+               6: {"wood": 5240, "marble": 3126}, 7: {"wood": 6906, "marble": 4194}, 8: {"wood": 8917, "marble": 5509}}
+LEVEL_MINUTES = {3: 13, 4: 21, 5: 32, 6: 45, 7: 61, 8: 81}
+MARKED_LEVEL, MARKED_TOP = 4, max(LEVEL_GOODS)
+MOBILE_LEVEL = 3                              # a town this small with the fortress was made to raid and is left afterwards
+MAPS = 4                                      # the last maps of the world where its fortresses are looked for
+SUPPLIERS = 6                                 # towns that may send what the next levels take
+SUPPLY_LOST = timedelta(hours=24)             # waiting for ships or goods: after this the colony stays at the level it has
 ALL_SLOTS = 9
 DEFAULTS = {"place_control": False, "place_goal": 0, "hunt_enabled": False, "hunt_direct": False, "hunt_colonies": ALL_SLOTS,
             "hunt_fortress_level": 2, "hunt_min_points": 20000, "hunt_new_hours": 12, "hunt_steady_hours": 18,
@@ -83,7 +92,7 @@ def options(inputs: dict) -> dict:
 
 # N-469: what a marked player may have of its own; every_days: from one raid to the next, whatever the lists say
 OWN_RULES = {**{key: LIMITS[key] for key in ("hunt_min_points", "hunt_travel_hours", "hunt_crew", "hunt_tries", "hunt_rest_days")},
-             "every_days": (2, ROUND_DAYS)}
+             "every_days": (2, ROUND_DAYS), "hunt_fortress_level": (2, MARKED_TOP)}
 
 
 def own_rules(data) -> dict:
@@ -213,6 +222,10 @@ class Field:
         self.tags = ranking.alliance_of(self.dump, organization, server_id) if rows else {}
         self.picked = ranking.picked(organization, server_id) if rows else (lambda _row: False)
         self.targeting = ranking.targeting(organization, server_id) if rows else (lambda _avatar, _name: (frozenset(), {}))
+        self.places: dict[str, list] = {}                            # N-470: where the maps showed the fortresses of the marked players
+        self.named: dict[str, str] = {}
+        if self.dump is not None:
+            self.look_at_map(self.dump)
         mine = {"game_account__account__organization": organization, "game_account__server_id": server_id}
         # when each player was last raided by one of the accounts: what a list older than that says of it no longer holds
         self.raided = {avatar_id: self.now if status == PiracyRaid.SENT else sent_at for avatar_id, status, sent_at in
@@ -229,7 +242,47 @@ class Field:
     def own(self, avatar_id: str) -> tuple[frozenset, dict]:
         """N-469: (the accounts chosen for the player, the rules of its own) when it is marked."""
         seen = self.players.get(avatar_id) or self.tried.get(avatar_id) or []
-        return self.targeting(avatar_id, seen[-1].player_name if seen else "")
+        return self.targeting(avatar_id, seen[-1].player_name if seen else self.named.get(avatar_id, ""))
+
+    def look_at_map(self, dump) -> None:
+        """N-470: the towns of the marked players where a map showed a fortress, and that are still theirs."""
+        self.dump = dump
+        for avatar_id, name, towns in fortress_towns(self.organization, self.server_id, dump):
+            self.named[avatar_id], self.places[avatar_id] = name, towns
+            for town in towns:
+                self.towns.setdefault(town["game_city_id"], town)
+                self.spots.setdefault(town["island_id"], (town["island__x"], town["island__y"]))
+
+    def map_rows(self, game_account_id, chosen: dict, rows: list) -> list:
+        """The marked players in the towns where the map showed a fortress, as lines of the list. Who is in it has to be one
+        of `rows`; the points of who is not are not known."""
+        listed, fit, out = {r.avatar_id for r in self.listed}, {r.avatar_id: r for r in rows}, []
+        for avatar_id, towns in self.places.items():
+            row = fit.get(avatar_id)
+            if avatar_id in listed and row is None:
+                continue
+            for town in towns:
+                if row is not None and town["game_city_id"] == row.city_id:
+                    continue
+                item = self.stand_in(avatar_id, town, row)
+                if self.allowed(item, game_account_id, 0) and self.worth(avatar_id, game_account_id, chosen):
+                    out.append(item)
+        return out
+
+    def stand_in(self, avatar_id: str, town: dict, row=None):
+        item = PiracyRank(organization=self.organization, server_id=self.server_id, list_at=self.list_at, round_ends=self.ends,
+                          read_at=row.read_at if row else self.list_at, avatar_id=avatar_id, player_name=self.named[avatar_id],
+                          score=row.score if row else 0, place=row.place if row else 0, city_id=town["game_city_id"], island_id=town["island_id"])
+        item.seen_at, item.unseen = town["at"], row is None
+        return item
+
+    def mobile(self, row) -> bool:
+        return 0 < ((self.towns.get(row.city_id) or {}).get("level") or 0) <= MOBILE_LEVEL
+
+    def top(self, row, chosen: dict) -> int:
+        """The level that the fortress of a colony for that player may go up to."""
+        level = chosen["hunt_fortress_level"]
+        return max(level, self.own(row.avatar_id)[1].get("hunt_fortress_level", MARKED_LEVEL)) if self.picked(row) else level
 
     def ruled(self, avatar_id: str, chosen: dict) -> dict:
         """The settings of the account with what was decided for that player alone."""
@@ -258,7 +311,7 @@ class Field:
     def trend(self, row) -> str:
         """new (seen once), steady (seen before and not less since) or fell."""
         before = [r for r in self.players.get(row.avatar_id) or [] if r.list_at < row.list_at]
-        if not before:
+        if not before or getattr(row, "unseen", False):
             return "new"
         return "fell" if row.score < before[-1].score * FELL else "steady"
 
@@ -371,6 +424,43 @@ def _newest_map(organization, server_id: str):
             .order_by("-captured_at").first())
 
 
+def fortress_towns(organization, server_id: str, newest) -> list[tuple]:
+    """N-470: (player id, name, towns) of each marked player with a fortress in one of the last maps. A town that is no longer
+    in the newest one, or where an account found no fortress after that, is left out. Maps read without a fortress show none."""
+    from apps.worldintel.models import WorldDump, WorldDumpCity
+    from apps.worldintel.services.marks import marks_of
+
+    marks = list(marks_of(organization, server_id, "pirate_target"))
+    if newest is None or not marks:
+        return []
+    maps = list(WorldDump._base_manager.filter(account__organization=organization, game_account__server_id=server_id, status="complete")
+                .order_by("-captured_at")[:MAPS])
+    when = {dump.pk: dump.captured_at for dump in maps}
+    who = Q()
+    for mark in marks:
+        who |= Q(owner_id=mark.owner_id) if mark.owner_id else Q(owner_name__iexact=mark.owner_name)
+    now, seen = {}, {}
+    for town in WorldDumpCity._base_manager.filter(who, dump__in=maps).exclude(game_city_id="").values(
+            "dump_id", "game_city_id", "name", "level", "ally_tag", "owner_id", "owner_name", "state", "actions_json",
+            "island__island_id", "island__x", "island__y", "island__refreshed_at"):
+        at = town["island__refreshed_at"] or when[town["dump_id"]]
+        if town["dump_id"] == newest.pk:
+            now[town["game_city_id"]] = town
+        if isinstance(town["actions_json"], dict) and town["actions_json"].get("piracy_raid"):
+            key = town["game_city_id"]
+            seen[key] = max(seen.get(key, at), at)
+    gone = {city: at for city, at in PiracyColony._base_manager.filter(
+        game_account__account__organization=organization, game_account__server_id=server_id, gone_at__isnull=False,
+        target_city_id__in=list(seen)).order_by("gone_at").values_list("target_city_id", "gone_at")} if seen else {}
+    players: dict[str, tuple] = {}
+    for key, at in sorted(seen.items(), key=lambda i: i[1], reverse=True):
+        town = now.get(key)
+        if town and town["owner_id"] and not (key in gone and gone[key] >= at):
+            players.setdefault(town["owner_id"], (town["owner_id"], town["owner_name"], []))[2].append(
+                {**town, "island_id": town["island__island_id"], "at": at})
+    return list(players.values())
+
+
 def one_way(distance: float) -> timedelta:
     return timedelta(minutes=max(SAME_ISLAND_MINUTES, ISLAND_MINUTES * distance))
 
@@ -379,6 +469,7 @@ def raids_from(field: Field, game_account, chosen: dict, bases: list[dict], at=N
     """The raids that can leave from the bases at a moment (now), the one that brings the most for each hour of the ship
     first. bases: {"city", "level", "x", "y", "colony"}."""
     rows, found = field.candidates(game_account.pk, chosen), []
+    rows += field.map_rows(game_account.pk, chosen, rows)
     for base in bases:
         colony, lost = base["colony"], None
         if colony is not None:
@@ -394,12 +485,14 @@ def raids_from(field: Field, game_account, chosen: dict, bases: list[dict], at=N
             lands = (at or field.now) + one_way(distance)
             back = lands + one_way(distance)                         # what it takes only counts when the ship is back
             its_own = colony is not None and row.avatar_id == colony.avatar_id
-            if distance > base["level"] or back >= field.ends or not (its_own or field.in_time(row, lands, chosen)):
+            unseen, on_map = getattr(row, "unseen", False), getattr(row, "seen_at", None)
+            if distance > base["level"] or back >= field.ends or not (its_own or unseen or field.in_time(row, lands, chosen)):
                 continue
             worth = row.score / ((2 * one_way(distance).total_seconds() + 600) / 3600)
-            reason = "saiu de vista, colônia já perto" if row is lost else "marcado por você" if field.picked(row) else \
+            reason = "saiu de vista, colônia já perto" if row is lost else "fortaleza vista no mapa" if on_map else \
+                "marcado por você" if field.picked(row) else \
                 "vem juntando" if field.trend(row) == "steady" else "1ª vez na lista"
-            found.append(((row is not lost, field.picked(row), worth), {"row": row, "distance": round(distance, 2), "base": base, "reason": reason}))
+            found.append(((row is not lost, field.picked(row), not unseen, not on_map, worth), {"row": row, "distance": round(distance, 2), "base": base, "reason": reason}))
     return [item for _rank, item in sorted(found, key=lambda i: i[0], reverse=True)]
 
 
@@ -412,7 +505,7 @@ def pick_raid(field: Field, game_account, chosen: dict, bases: list[dict]) -> di
 def sources(towns: list[dict], temporary, level: int) -> list[dict]:
     """N-468: the towns the settlers may leave from: those of the player (never one founded for a raid) that, by the last
     reading, have what a colony takes. With none, all of them: the agent looks at the real stock and says what lacks."""
-    goods = COLONY_GOODS[level]
+    goods = COLONY_GOODS[min(level, max(COLONY_GOODS))]
     own = [{"city_id": str(c["id"]), "name": str(c.get("name") or ""), "x": _number(c["x"]), "y": _number(c["y"]),
             "has": all(_number(c.get(name)) >= amount for name, amount in goods.items())}
            for c in towns if c.get("id") and c.get("x") and c.get("y") and str(c["id"]) not in temporary]
@@ -434,33 +527,79 @@ def open_islands(dump, spot, reach: int) -> tuple[dict, set]:
                        .exclude(position__in=(0, 17)).values_list("island_id", flat=True))
 
 
-def pick_colony(field: Field, game_account, chosen: dict, home: tuple[int, int], home_level: int, towns: list[dict], but=(), crew: int | None = None) -> dict | None:
+def suppliers(towns: list[dict], temporary, spot, goods: dict) -> list[dict]:
+    """N-470: the towns that may send the next levels to a colony: by the last reading, those with all of it first, the
+    nearest first."""
+    own = [{"city_id": str(c["id"]), "name": str(c.get("name") or ""), "x": _number(c["x"]), "y": _number(c["y"]),
+            "has": all(_number(c.get(name)) >= amount for name, amount in goods.items())}
+           for c in towns if c.get("id") and c.get("x") and c.get("y") and str(c["id"]) not in temporary]
+    return sorted(own, key=lambda c: (not c["has"], math.dist((c["x"], c["y"]), spot)))[:SUPPLIERS]
+
+
+def climb_goods(level: int, wanted: int) -> dict:
+    """What the levels after `level` take, above those that the settlers bring the goods for."""
+    steps = [LEVEL_GOODS[n] for n in range(max(level, max(COLONY_GOODS)) + 1, wanted + 1) if n in LEVEL_GOODS]
+    return {name: sum(step[name] for step in steps) for name in ("wood", "marble")}
+
+
+def climb_time(wanted: int, hours: float) -> timedelta:
+    """From the arrival of the settlers to a fortress of that level: a second trip with the goods, and the works."""
+    works = sum(LEVEL_MINUTES[n] for n in range(max(COLONY_GOODS) + 1, wanted + 1))
+    return timedelta(hours=hours, minutes=works + 15) if works else timedelta()
+
+
+def rooms(field: Field, spot, top: int) -> list[tuple]:
+    """[(level of fortress that reaches, distance, {"island_id", "x", "y"})] of the islands with room, the nearest first."""
+    around, free = open_islands(field.dump, spot, top)
+    found = []
+    for pk in free:
+        island_id, x, y = around[pk]
+        gap = math.dist((x, y), spot)
+        found.append((max(1, math.ceil(gap)), gap, {"island_id": island_id, "x": x, "y": y}))
+    return sorted(found, key=lambda i: i[:2])
+
+
+def pick_colony(field: Field, game_account, chosen: dict, home: tuple[int, int], home_level: int, towns: list[dict], but=(), crew: int | None = None,
+                but_towns=()) -> dict | None:
     """Whom to found a colony for, and the islands to try: the closest to the target, its own first (the ship
     takes ten minutes for each island), then the ones with more targets around, then the ones nearest to a town it may leave
-    from (`towns`)."""
+    from (`towns`). N-470: of a marked player, the town that asks for the lowest fortress, and the nearest one when two ask
+    for the same; never one that looks made to raid and leave."""
     if field.dump is None or not field.ends or field.ends - field.now < ONE_MORE_RAID:
         return None
-    top = chosen["hunt_fortress_level"]
-    rows = []
-    for row in field.candidates(game_account.pk, chosen):
-        spot = field.spot(row)
+    usual = chosen["hunt_fortress_level"]
+    listed, rows = field.candidates(game_account.pk, chosen), []
+    for row in listed + field.map_rows(game_account.pk, chosen, listed):
+        spot, picked = field.spot(row), field.picked(row)
         hours = nearest(spot, towns) * SHIP_MINUTES / 60
         late = field.now + timedelta(hours=hours) + ONE_MORE_RAID > field.ends
-        if row.avatar_id in field.held or row.avatar_id in but or late or hours > field.ruled(row.avatar_id, chosen)["hunt_travel_hours"] \
+        if row.avatar_id in field.held or late or hours > field.ruled(row.avatar_id, chosen)["hunt_travel_hours"] \
+                or (row.city_id in but_towns or field.mobile(row) if picked else row.avatar_id in but) \
                 or (crew is not None and not field.enough(row.avatar_id, chosen, crew)) or (chosen["hunt_direct"] and math.dist(spot, home) <= home_level):
             continue
         # until the colony is ready a player seen once may well have converted
-        rows.append((field.picked(row), row.score * (1 if field.trend(row) == "steady" else 0.5) / (6 + hours), row, spot))
+        rows.append((picked, row.score * (1 if field.trend(row) == "steady" else 0.5) / (6 + hours), row, spot, hours))
     rows.sort(key=lambda i: i[:2], reverse=True)
-    for _picked, _worth, row, spot in rows[:TRIED]:
-        around, free = open_islands(field.dump, spot, top)
-        spots = []
-        for pk in free:
-            island_id, x, y = around[pk]
-            others = sum(1 for item in rows if item[2] is not row and math.dist(item[3], (x, y)) <= top)
-            spots.append((math.dist((x, y), spot), -others, nearest((x, y), towns), {"island_id": island_id, "x": x, "y": y, "level": top}))
-        if spots and field.aim(row.avatar_id, game_account.pk):
-            return {"row": row, "spots": [s[3] for s in sorted(spots, key=lambda s: s[:3])[:SPOTS]]}
+    done = set()
+    for picked, _worth, row, spot, _hours in rows:
+        if row.avatar_id in done or len(done) >= TRIED:
+            continue
+        done.add(row.avatar_id)
+        ways = []
+        for _picked, _value, item, place, hours in [i for i in rows if i[2].avatar_id == row.avatar_id] if picked else [(None, None, row, spot, 0)]:
+            spots = []
+            for level, gap, island in rooms(field, place, field.top(item, chosen)):
+                if picked and field.now + timedelta(hours=hours) + climb_time(level, hours) + ONE_MORE_RAID > field.ends:
+                    continue
+                at = (island["x"], island["y"])
+                others = sum(1 for other in rows if other[2].avatar_id != row.avatar_id and math.dist(other[3], at) <= usual)
+                spots.append(((level if picked else 0, gap, -others, nearest(at, towns)), {**island, "level": max(level, usual)}))
+            if spots:
+                spots.sort(key=lambda s: s[0])
+                ways.append((spots[0][0][0], hours, item.city_id, item, [s[1] for s in spots[:SPOTS]]))
+        if ways and field.aim(row.avatar_id, game_account.pk):
+            _level, _hours, _city, best, spots = min(ways, key=lambda w: w[:3])
+            return {"row": best, "spots": spots}
     return None
 
 
@@ -571,7 +710,19 @@ def _tell_back(raid, chosen: dict, now) -> None:
             f"Fica de fora até {timezone.localtime(until):%d/%m %H:%M}" if until else f"{count} de {tries} sem resultado")
 
 
-def colony_orders(colonies, away, over: bool, now) -> list[dict]:
+def _climb_order(colony, field: Field | None, towns: list[dict]) -> dict:
+    """N-470: what the agent needs to raise the fortress above what the settlers brought: where the goods may come from, what
+    the levels take, until when they are of use, and the town to look at again before anything is spent."""
+    if colony.wanted_level <= max(COLONY_GOODS) or field is None or field.ends is None:
+        return {}
+    until = parse_datetime(str((colony.supply or {}).get("arrives") or ""))
+    return {"sources": suppliers(towns, temporary_towns(colony.game_account_id), (colony.x, colony.y), climb_goods(colony.level, colony.wanted_level)),
+            "costs": {str(n): LEVEL_GOODS[n] for n in range(max(COLONY_GOODS) + 1, colony.wanted_level + 1)},
+            "before": int((field.ends - ONE_MORE_RAID).timestamp()), "avatar_id": colony.avatar_id, "supply_until": int(until.timestamp()) if until else 0,
+            "target_city_id": colony.target_city_id, "target_island_id": colony.target_island_id}
+
+
+def colony_orders(colonies, away, over: bool, now, field: Field | None = None, towns: list[dict] = ()) -> list[dict]:
     """What each open colony needs: look whether it was founded, raise its fortress, or leave it."""
     orders = []
     for colony in colonies:
@@ -585,7 +736,7 @@ def colony_orders(colonies, away, over: bool, now) -> list[dict]:
         elif colony.status == PiracyColony.LEAVING or over:
             orders.append(_leave(colony, "a rodada acabou"))
         elif colony.status == PiracyColony.BUILDING and (colony.next_at is None or colony.next_at <= now):
-            orders.append({"do": "fortress", "level": colony.wanted_level, **_place(colony)})
+            orders.append({"do": "fortress", "level": colony.wanted_level, **_place(colony), **_climb_order(colony, field, towns)})
     return orders
 
 
@@ -624,7 +775,8 @@ def step(game_account, job, state: dict, now=None) -> dict:
         out["place"] = {"goal": goal, "want": want, "state": doing}
     if chosen["hunt_enabled"] and not final:
         out["convert"] = max(out["convert"], min(loot_left(game_account, crew_total), kept) // FACTOR * FACTOR)
-    out["orders"] = colony_orders(colonies, away, field.ends is None, now)
+    climbing = any(c.status == PiracyColony.BUILDING and c.wanted_level > max(COLONY_GOODS) for c in colonies)
+    out["orders"] = colony_orders(colonies, away, field.ends is None, now, field, _towns(game_account) if climbing else ())
     if chosen["hunt_enabled"] and field.list_at:
         _hunt(out, game_account, chosen, state, field, colonies, away, final, kept, crew)
     elif not chosen["hunt_enabled"]:
@@ -729,6 +881,7 @@ def _hunt(out: dict, game_account, chosen: dict, state: dict, field: Field, colo
             out["raid"] = {"source_city_id": base["city"], "target_city_id": row.city_id, "target_island_id": row.island_id,
                            "avatar_id": row.avatar_id, "player_name": row.player_name, "points": row.score,
                            "list_at": row.list_at.isoformat(), "distance": found["distance"], "reason": found["reason"],
+                           "check_mark": getattr(row, "seen_at", None) is not None,
                            "colony_id": str(base["colony"].pk) if base["colony"] else ""}
             raiding = base["colony"].pk if base["colony"] else None
     # N-448: with nobody left there for it the slot goes to the next one, also while the ship is out for another town
@@ -758,19 +911,19 @@ def _hunt(out: dict, game_account, chosen: dict, state: dict, field: Field, colo
     here = {str(c.get("id")) for c in towns}
     room = (town_room(towns) or 0) - sum(1 for c in live if not c.town_id or c.town_id not in here)
     failed = list(PiracyColony._base_manager.filter(game_account=game_account, status=PiracyColony.FAILED, closed_at__gt=now - FOUND_AGAIN)
-                  .values_list("avatar_id", "arrives_at"))
+                  .values_list("avatar_id", "arrives_at", "target_city_id"))
     # N-443: what kept one from leaving for a player does not keep the others; settlers that left and failed do
-    stopped = any(arrives_at for _avatar, arrives_at in failed)
+    stopped = any(arrives_at for _avatar, arrives_at, _town in failed)
     leave = sources(towns, temporary_towns(game_account.pk), chosen["hunt_fortress_level"])
     found = pick_colony(field, game_account, chosen, (_number(home["x"]), _number(home["y"])), level, leave,
-                        but={avatar for avatar, _arrives in failed}, crew=crew_soon(crew, 0 if final else can, chosen)) if room > 0 and not stopped and leave else None
+                        but={avatar for avatar, _arrives, _town in failed}, but_towns={town for _avatar, _arrives, town in failed}, crew=crew_soon(crew, 0 if final else can, chosen)) if room > 0 and not stopped and leave else None
     if found:
         row = found["row"]
         first = found["spots"][0]
         leave.sort(key=lambda c: math.dist((c["x"], c["y"]), (first["x"], first["y"])))
         out["orders"].append({"do": "found", "avatar_id": row.avatar_id, "player_name": row.player_name, "points": row.score,
                               "target_city_id": row.city_id, "target_island_id": row.island_id, "spots": found["spots"], "sources": leave[:SOURCES],
-                              "travel_hours": field.ruled(row.avatar_id, chosen)["hunt_travel_hours"], "before": int((field.ends - ONE_MORE_RAID).timestamp())})
+                              "check_mark": field.picked(row), "travel_hours": field.ruled(row.avatar_id, chosen)["hunt_travel_hours"], "before": int((field.ends - ONE_MORE_RAID).timestamp())})
 
 
 # ── what the agent did ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -813,7 +966,8 @@ def _not_founded(game_account, data: dict, now) -> dict:
             "target_island_id": _text(data, "target_island_id"), "points": _number(data.get("points")), "island_id": _text(data, "island_id"),
             "position": _number(data.get("position")), "x": _number(data.get("x")), "y": _number(data.get("y")), "message": message}
     if scope == "target":
-        colony = PiracyColony._base_manager.create(game_account=game_account, status=PiracyColony.FAILED, closed_at=now, **told)
+        colony = PiracyColony._base_manager.create(game_account=game_account, status=PiracyColony.FAILED, closed_at=now,
+                                                   gone_at=now if data.get("gone") else None, **told)
         return {"ok": True, "colony_id": str(colony.pk)}
     again = now + (WAIT_AGAIN if scope == "wait" else FOUND_AGAIN)
     if ships:
@@ -922,9 +1076,17 @@ def report(game_account, data: dict, now=None) -> dict:
         _notify(game_account, f"Colônia fundada perto de {colony.player_name}", f"[{colony.x}:{colony.y}]")
     elif what == "fortress":
         level, wait = _number(data.get("level")), _when(data.get("seconds"), now)
-        if level > colony.level or wait:
+        waiting, ships, sent = bool(data.get("waiting")), _number(data.get("ships")), data.get("supply")
+        if level > colony.level or (wait and not waiting):
             colony.moved_at = now
-        stuck = not wait and now - (colony.moved_at or colony.created_at) > STUCK
+        stuck = (waiting or not wait) and now - (colony.moved_at or colony.created_at) > (SUPPLY_LOST if waiting else STUCK)
+        stuck = stuck or bool(data.get("give_up"))                   # N-470: no use going on: it stays at the level it has
+        if ships:
+            wait = max(now + timedelta(minutes=5), min(wait or now + WAIT_AGAIN, _ships_back(game_account, now) or now + WAIT_AGAIN))
+        if isinstance(sent, dict) and _when(sent.get("seconds"), now):
+            colony.supply = {"wood": _number(sent.get("wood")), "marble": _number(sent.get("marble")), "arrives": _when(sent["seconds"], now).isoformat()}
+        colony.ships = min(ships, 1000)
+        colony.gone_at = now if data.get("gone") else colony.gone_at
         colony.level, colony.message = level, message
         colony.next_at = wait or now + LOOK_AGAIN
         if (level >= colony.wanted_level and not wait) or (stuck and level):

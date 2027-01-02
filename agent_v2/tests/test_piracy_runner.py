@@ -2,6 +2,7 @@ import importlib.util
 import sys
 import types
 import unittest
+import unittest.mock
 from pathlib import Path
 
 
@@ -870,6 +871,126 @@ class SpecialCycleTests(unittest.TestCase):
         self.game.refuse = "falta madeira"
         self.order(**order)
         self.assertEqual(self.told[-1]["message"], "falta madeira")
+
+    # ── N-470: above the level that the settlers pay for ──
+
+    CLIMB = {"do": "fortress", "level": 4, **COLONY, "avatar_id": "700", "target_city_id": "9200", "target_island_id": "4495",
+             "costs": {"3": {"wood": 1817, "marble": 1017}, "4": {"wood": 2737, "marble": 1570}},
+             "sources": [{"city_id": "102", "name": "Perto"}, {"city_id": "101", "name": "Casa"}]}
+
+    def climbing(self, level=2, stock=(470, 180), store=0, coming=(), ships=40, trip=7200, shown=None, towns=None, kept=None):
+        """The colony at that level, the stock of each town and the fleets; what leaves is in self.sent."""
+        kinds = ("wood", "marble")
+        self.game = _Game()
+        self.game.fortress.update(level=level)
+        places = self.game.city()["position"]
+        places[3] = {"building": "buildingGround land", "level": 0}
+        if store:
+            places[3] = {"building": "warehouse", "level": store}
+        self.works = {"position": places, "underConstruction": -1, "lockedPosition": {"2": "research"}}
+        self.game.city = lambda: self.works
+        caps = PIRACY_MODULE.STORE[store]
+        have = {"555": stock, "102": (90000, 90000), "101": (90000, 90000), **(towns or {})}
+        goods = lambda town: types.SimpleNamespace(available_resources=dict(zip(kinds, have[str(town)])),
+                                                   free_space={k: (caps if str(town) == "555" else 10 ** 6) - n for k, n in zip(kinds, have[str(town)])})
+        runner, self.sent, self.told, self.homes = self.runner, [], [], []
+        runner._city_goods = lambda client, town: goods(town)
+        runner._on_the_way = lambda client, town: list(coming)
+        runner._shown_cost = lambda client, town: shown or {"wood": 1562, "marble": 874}
+        runner._back_home = lambda jid, client, city, inputs: self.homes.append(city)
+        runner.hub.get_construction_reservations = lambda **kw: {"reservations": kept or {}}
+
+        def prepare(client, *, from_city_id, to_city_id, requested, held_ships):
+            free, room = ships - held_ships(ships), goods("555").free_space
+            left, out = free * 500, {}
+            for k in kinds:
+                out[k] = min(requested[k], room[k], left)
+                left -= out[k]
+            return types.SimpleNamespace(eta={"total_seconds": trip}, dispatched=out, total_dispatched=sum(out.values()), effective_ship_capacity=500,
+                                         origin=from_city_id)
+
+        transport = types.ModuleType("services.resource_transport")
+        transport.prepare_transport = prepare
+        transport.submit_transport = lambda client, plan: self.sent.append((plan.origin, plan.dispatched)) or {"ok": True}
+        fakes = unittest.mock.patch.dict(sys.modules, {"services": types.ModuleType("services"), "services.resource_transport": transport})
+        fakes.start()
+        self.addCleanup(fakes.stop)
+
+    def test_the_first_levels_are_as_before(self):
+        self.climbing(level=1)
+        self.game.city = _Game.city.__get__(self.game)
+        self.order(**self.CLIMB)
+        self.assertEqual((len(self.game.did("upgrade")), self.sent, self.told[-1]["level"]), (1, [], 1))
+
+    def test_the_warehouse_comes_before_the_goods_that_do_not_fit(self):
+        self.climbing()
+        self.game.build = lambda **kw: (self.game.calls.append(("build", (), kw)), self.works.update(underConstruction=3, endUpgradeTime=int(PIRACY_MODULE.time.time()) + 60))
+        self.order(**self.CLIMB)
+        self.assertEqual([(c[2]["building_type"], c[2]["position"]) for c in self.game.did("build")], [("warehouse", 3)])
+        self.assertEqual((self.sent, 50 < self.told[-1]["seconds"] <= 60), ([], True))
+
+    def test_everything_goes_at_once_from_the_nearest_town(self):
+        self.climbing(store=1)
+        self.order(**self.CLIMB)
+        rest = (PIRACY_MODULE.math.ceil(2737 * (1562 / 1817) * 1.02), PIRACY_MODULE.math.ceil(1570 * (874 / 1017) * 1.02))
+        self.assertEqual(self.sent, [("102", {"wood": 1562 + rest[0] - 470, "marble": 874 + rest[1] - 180})])
+        told = self.told[-1]
+        self.assertEqual((told["level"], told["seconds"], told["supply"]["seconds"], "give_up" in told, self.homes), (2, 7260, 7200, False, ["101"]))
+
+    def test_what_is_on_its_way_is_not_sent_again(self):
+        self.climbing(store=1, coming=[(3000, {"wood": 4000, "marble": 2300})])
+        self.order(**self.CLIMB)
+        self.assertEqual((self.sent, self.told[-1]["seconds"]), ([], 3060))
+        self.climbing(store=1)                                                          # the list of fleets did not open
+        self.order(**{**self.CLIMB, "supply_until": int(PIRACY_MODULE.time.time()) + 3000})
+        self.assertEqual((self.sent, 3050 <= self.told[-1]["seconds"] <= 3060), ([], True))
+
+    def test_with_the_goods_there_the_fortress_goes_up(self):
+        self.climbing(store=1, stock=(4000, 2300))
+        self.order(**self.CLIMB)
+        self.assertEqual((len(self.game.did("upgrade")), self.sent), (1, []))
+
+    def test_what_the_works_hold_stays_and_the_next_town_completes_it(self):
+        self.climbing(store=1, towns={"102": (3000, 90000)}, kept={"102": {"wood": 2000}})
+        self.order(**self.CLIMB)
+        self.assertEqual([(city, goods["wood"]) for city, goods in self.sent][0], ("102", 1000))
+        self.assertEqual(self.sent[1][0], "101")
+        self.climbing(store=1, towns={"102": (10, 10), "101": (10, 10)})
+        self.order(**self.CLIMB)
+        self.assertEqual((self.sent, self.told[-1]["waiting"]), ([], True))
+        self.runner.hub.get_construction_reservations = lambda **kw: (_ for _ in ()).throw(RuntimeError("fora"))
+        self.order(**self.CLIMB)
+        self.assertEqual((self.sent, self.told[-1]["waiting"]), ([], True))
+
+    def test_without_ships_it_waits_and_they_are_kept(self):
+        self.climbing(store=1, ships=2)
+        self.order(**self.CLIMB)
+        self.assertEqual((self.sent, self.told[-1]["ships"] > 9, self.told[-1]["waiting"]), ([], True, True))
+
+    def test_nothing_is_spent_when_the_fortress_is_gone_or_it_is_late(self):
+        self.climbing(store=1)
+        self.game.islands["4495"][0]["actions"] = []
+        self.order(**self.CLIMB)
+        self.assertEqual((self.sent, self.told[-1]["gone"], self.told[-1]["give_up"]), ([], True, True))
+        self.climbing(store=1)
+        self.order(**{**self.CLIMB, "before": int(PIRACY_MODULE.time.time()) + 3600})
+        self.assertEqual((self.sent, self.told[-1]["give_up"]), ([], True))
+
+    def test_a_raid_on_a_town_of_the_map_needs_the_mark(self):
+        self.game.islands["4495"][0]["actions"] = []
+        raid = {**self.RAID, "check_mark": True}
+        state = {"capture_points": 20000, "complete_crew_points": 2500, "city_id": "101"}
+        self.assertEqual(self.runner._hunt_raid("j", self.game, "ga", raid, state, {}), 0)
+        self.assertEqual(([t["what"] for t in self.told], self.told[0]["gone"], self.game.did("start_piracy_raid")), (["not_founded"], True, []))
+
+    def test_a_marked_player_is_looked_at_before_the_settlers_leave(self):
+        self.game.islands["4495"][0]["actions"] = []
+        self.assertTrue(self.order(**{**self.ORDER, "check_mark": True}))
+        self.assertEqual((self.told[-1]["what"], self.told[-1]["gone"], self.game.did("start_colonization")), ("not_founded", True, []))
+        self.assertTrue(self.order(**self.ORDER))                                       # the others as before
+        self.game = _Game()
+        self.assertTrue(self.order(**{**self.ORDER, "check_mark": True, "spots": [{"island_id": "4495", "x": 10, "y": 10, "level": 4}]}))
+        self.assertEqual((self.told[-1]["level"], self.game.did("start_colonization")[0][2]["resources"]), (4, {"wood": 1800, "marble": 1000}))
 
     def test_the_piracy_job_only_tells_when_the_colony_is_gone(self):
         self.game.islands["4495"][1].update(id="555", type="city")

@@ -52,15 +52,21 @@ def active_raids(game_account_ids) -> dict[str, list[dict]]:
 
 
 def colony_ships(game_account_ids) -> dict[str, int]:
-    """N-443: {game account id: merchant ships that a colony of the special cycle is waiting for}."""
+    """N-443: {game account id: merchant ships that a colony of the special cycle is waiting for}. N-470: to leave, or for
+    the goods of its next levels."""
     from datetime import timedelta
 
+    from django.db.models import Q
     from django.utils import timezone
     from apps.piracy.models import PiracyColony
 
-    rows = PiracyColony._base_manager.filter(game_account_id__in=list(game_account_ids), status=PiracyColony.WAITING, ships__gt=0,
-                                             moved_at__gt=timezone.now() - timedelta(seconds=COLONY_HOLD))
-    return {str(ga): ships for ga, ships in rows.values_list("game_account_id", "ships")}
+    asked = timezone.now() - timedelta(seconds=COLONY_HOLD)
+    rows = PiracyColony._base_manager.filter(Q(status=PiracyColony.WAITING, moved_at__gt=asked) | Q(status=PiracyColony.BUILDING, updated_at__gt=asked),
+                                             game_account_id__in=list(game_account_ids), ships__gt=0)
+    out = {}
+    for ga, ships in rows.values_list("game_account_id", "ships"):
+        out[str(ga)] = out.get(str(ga), 0) + ships
+    return out
 
 
 def fleet_movements(movements):
@@ -158,13 +164,15 @@ def recheck_waiting_colony(ga_id, free):
     from datetime import timedelta
 
     from django.db import transaction
+    from django.db.models import Q
     from django.utils import timezone
     from apps.jobs.models import Job, JobLog
     from apps.piracy.models import PiracyColony
 
     now = timezone.now()
-    colony = PiracyColony._base_manager.filter(game_account_id=ga_id, status=PiracyColony.WAITING, ships__gt=0, next_at__gt=now,
-                                               moved_at__lt=now - timedelta(seconds=COLONY_RETRY)).first()
+    before = now - timedelta(seconds=COLONY_RETRY)
+    colony = PiracyColony._base_manager.filter(Q(status=PiracyColony.WAITING, moved_at__lt=before) | Q(status=PiracyColony.BUILDING, updated_at__lt=before),
+                                               game_account_id=ga_id, ships__gt=0, next_at__gt=now).first()
     if type(free) is not int or colony is None:
         return
     held = held_ships(ga_id)
@@ -175,7 +183,8 @@ def recheck_waiting_colony(ga_id, free):
         job = Job.objects.filter(game_account_id=ga_id, action_code=17, status="scheduled", scheduled_for__gt=now + timedelta(minutes=1)
                                  ).exclude(workflow__status__in=["paused", "cancelled"]).first()
         if job and Job.objects.filter(pk=job.pk, status="scheduled", scheduled_for=job.scheduled_for).update(scheduled_for=now, updated_at=now):
-            JobLog.objects.create(job=job, level="info", message=f"{free} mercantes livres: a colônia que esperava barcos sai agora.")
+            JobLog.objects.create(job=job, level="info", message=f"{free} mercantes livres: " + (
+                "a colônia que esperava barcos sai agora." if colony.status == PiracyColony.WAITING else "os recursos da colônia saem agora."))
 
 
 def recheck_waiting_raids(ga_id, free):

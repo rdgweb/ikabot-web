@@ -6,7 +6,7 @@ import re
 
 from django.utils.html import format_html
 
-from .engine import b, line, many, num, pct, place, time, why
+from .engine import b, line, many, num, pct, place, res, time, why
 
 FORT, RAID = "game/buildings/piratefortress.png", "game/pirate/PirateTrieme.png"
 
@@ -186,10 +186,10 @@ def _no_ranking(m, c):
 
 # --- raids ----------------------------------------------------------------------------------------
 
-@line(r"Assalto em (.+?) \(([\d.]+) pontos(?:, (.+?))?\)(?: (da colônia|da cidade))?; (?:chega em (\d+) min, )?volta em (\d+) min", image=RAID)
+@line(r"Assalto em (.+?) \(([\d.]+ pontos|fora da lista)(?:, (.+?))?\)(?: (da colônia|da cidade))?; (?:chega em (\d+) min, )?volta em (\d+) min", image=RAID)
 def _raid(m, c):
     notes = [f"chega em {_later(m[5])}" if m[5] else "", f"volta em {_later(m[6])}", f"sai {m[4]}" if m[4] else "", m[3] or ""]
-    return {"text": format_html("Roubo a caminho: {}, {}", b(m[1]), b(f"{m[2]} pontos")), "note": " · ".join(filter(None, notes)), "tone": "good"}
+    return {"text": format_html("Roubo a caminho: {}, {}", b(m[1]), b(m[2])), "note": " · ".join(filter(None, notes)), "tone": "good"}
 
 
 @line(r"Assalto em (.+?): (?:trouxe ([\d.]+) pontos|(perdeu)|(ganhou))", image=RAID)
@@ -221,9 +221,9 @@ def _raid_out(m, c):
 
 # --- colonies -------------------------------------------------------------------------------------
 
-@line(r"Colônia a caminho de (\[\d+:\d+\])[.,] perto de (.+?) \(([\d.]+) pontos\); chega em (\d+) min(?:, saindo de (.+))?", icon="bi-geo-alt")
+@line(r"Colônia a caminho de (\[\d+:\d+\])[.,] perto de (.+?) \(([\d.]+ pontos|fora da lista)\); chega em (\d+) min(?:, saindo de (.+))?", icon="bi-geo-alt")
 def _colony(m, c):
-    return {"text": format_html("Colônia nova a caminho de {}", b(m[1])), "note": f"perto de {m[2]}, {m[3]} pontos" + (f" · saiu de {m[5]}" if m[5] else "") + f" · chega em {_later(m[4])}", "tone": "good"}
+    return {"text": format_html("Colônia nova a caminho de {}", b(m[1])), "note": f"perto de {m[2]}, {m[3]}" + (f" · saiu de {m[5]}" if m[5] else "") + f" · chega em {_later(m[4])}", "tone": "good"}
 
 
 @line(r"Colônia perto de (.+?) fundada \(cidade", icon="bi-geo-alt")
@@ -239,6 +239,32 @@ def _not_yet(m, c):
 @line(r"Colônia perto de (.+?): fortaleza nível (\d+) de (\d+)(?:, a próxima em (\d+) min)?(?: \((.+)\))?", image=FORT)
 def _fortress(m, c):
     return {"text": format_html("Colônia perto de {}: fortaleza {} de {}", m[1], b(m[2]), m[3]), "note": " · ".join(filter(None, (f"próximo nível em {_later(m[4])}" if m[4] else "", m[5] or "")))}
+
+
+@line(r"Recursos para a colônia perto de (.+?): ([\d.]+) de madeira e ([\d.]+) de mármore, de (.+); chegam em ([\d.]+) min", image="game/units/barco_mercante.png")
+def _goods_sent(m, c):
+    return {"text": format_html("{} e {} para a colônia", res("wood", m[2]), res("marble", m[3])),
+            "note": f"perto de {m[1]} · de {m[4]} · chegam em {_later(m[5].replace('.', ''))}", "tone": "good"}
+
+
+@line(r"Recursos de (.+) para a colônia não saíram: (.+)", image="game/units/barco_mercante.png")
+def _goods_stayed(m, c):
+    return {"text": format_html("Os recursos de {} para a colônia não saíram", b(m[1])), "note": why(m[2])}
+
+
+@line(r"Colônia: armazém nível (\d+) em obra, pronto em (\d+) min", image="game/buildings/warehouse.png")
+def _colony_store(m, c):
+    return {"text": format_html("Armazém da colônia sobe para o {}", b(m[1])), "note": f"para caber o que a fortaleza pede · pronto em {_later(m[2])}"}
+
+
+@line(r"Reservas de construção não lidas, nada sai agora", image="game/units/barco_mercante.png")
+def _holds_unread(m, c):
+    return {"text": "Os recursos da colônia esperam", "note": "as reservas das obras não foram lidas agora"}
+
+
+@line(r"(\d+) mercantes livres: (a colônia que esperava barcos sai agora|os recursos da colônia saem agora)", image="game/units/barco_mercante.png")
+def _ships_free(m, c):
+    return {"text": b(many(m[1], "barco mercante livre", "barcos mercantes livres")), "note": m[2]}
 
 
 @line(r"Colônia perto de (.+?) não saiu: (.+)", icon="bi-geo-alt")
