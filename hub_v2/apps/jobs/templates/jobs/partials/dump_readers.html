@@ -1,0 +1,32 @@
+{% load static %}
+{# N-471: de qual cidade o mapa é lido; sem fortaleza, o jogo não mostra a dos outros #}
+{% if dump_readers.chosen %}
+<style>
+  .dr { display: flex; flex-wrap: wrap; gap: 8px; }
+  .dr-one { display: flex; align-items: center; gap: 10px; flex: 1 1 250px; min-width: 0; padding: 9px 12px; border: 1px solid var(--ik-line); border-radius: 14px; background: var(--ik-paper, #fffdf8); }
+  .dr-one.no { border-color: var(--ik-bad); } .dr-one.no .dr-fort { filter: grayscale(1); opacity: .6; }
+  .dr-face { width: 34px; height: 34px; flex: none; border-radius: 50%; object-fit: cover; display: grid; place-items: center; font-size: 11px; font-weight: 700; font-style: normal; background: var(--ik-sand-light); color: var(--ik-muted); }
+  .dr-one > span { flex: 1; min-width: 0; line-height: 1.3; } .dr-one b { display: block; font-size: 13px; color: var(--ik-ink); } .dr-one small { display: block; font-size: 11.5px; color: var(--ik-muted); }
+  .dr-fort { width: 36px; height: 32px; flex: none; object-fit: contain; } .dr-one > em { flex: none; color: var(--ik-good); } .dr-one.no > em { color: var(--ik-bad); } .dr-one.may > em { color: var(--ik-muted); }
+  .dr-use { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: 11.5px; color: var(--ik-muted); }
+  .dr-use span { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px 2px 3px; border: 1px solid var(--ik-line); border-radius: 999px; color: var(--ik-ink); }
+  .dr-use .dr-face { width: 20px; height: 20px; font-size: 8px; }
+</style>
+<div class="dr">
+  {% for r in dump_readers.chosen %}
+  <div class="dr-one {% if r.town %}yes{% elif r.known %}no{% else %}may{% endif %}">
+    {% if r.avatar %}<img class="dr-face" src="{{ r.avatar }}" alt="">{% else %}<i class="dr-face">{{ r.initials }}</i>{% endif %}
+    <span>{% if r.town %}<b>{{ r.ga.name }}</b><small>lê de {{ r.town.name }} · fortaleza nível {{ r.town.level }}</small>
+      {% elif r.known %}<b>{{ r.ga.name }} não tem fortaleza</b><small>o mapa sai sem as fortalezas dos jogadores</small>
+      {% else %}<b>{{ r.ga.name }}</b><small>cidades ainda não lidas</small>{% endif %}</span>
+    <img class="dr-fort" src="{% static 'game/buildings/piratefortress.png' %}" alt="">
+    <em class="bi {% if r.town %}bi-check-circle-fill{% elif r.known %}bi-exclamation-triangle-fill{% else %}bi-question-circle{% endif %}"></em>
+  </div>
+  {% endfor %}
+</div>
+{% if dump_readers.blind and dump_readers.others %}
+<div class="dr-use">Têm fortaleza:
+  {% for r in dump_readers.others %}<span>{% if r.avatar %}<img class="dr-face" src="{{ r.avatar }}" alt="">{% else %}<i class="dr-face">{{ r.initials }}</i>{% endif %}{{ r.ga.name }} <b>{{ r.town.level }}</b></span>{% endfor %}
+</div>
+{% endif %}
+{% endif %}

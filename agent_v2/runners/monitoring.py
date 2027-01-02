@@ -1631,6 +1631,7 @@ class WorldDumpRunner(BaseRunner):
                 return RunnerResult(success=False, data={"error": "missing_credentials"})
             client = self.get_or_login_game_client(jid, aid, ga_id, creds)
 
+            self._open_fortress_town(jid, client, ga_id)
             batch = pending_ids[:_DUMP_BATCH_SIZE]
             remaining = pending_ids[_DUMP_BATCH_SIZE:]
             is_final = not remaining
@@ -1763,6 +1764,7 @@ class WorldDumpRunner(BaseRunner):
 
         self.log(jid, "info", f"{total_islands} ilhas descobertas. Batch 1/{-(-total_islands // _DUMP_BATCH_SIZE)} ({len(batch)} ilhas)")
 
+        filters["fortress_level"] = self._open_fortress_town(jid, client, ga_id)
         dump_islands, city_total, player_count = self._fetch_batch(jid, client, batch, include_empty=include_empty)
 
         if replace_dump_id:
@@ -1800,6 +1802,35 @@ class WorldDumpRunner(BaseRunner):
             },
             data={"dump_id": dump_id, "status": "in_progress", "remaining": len(remaining)},
         )
+
+    def _open_fortress_town(self, jid: str, client: Any, ga_id: str | None) -> int:
+        """N-471: the game marks the pirate fortresses on the islands only for a character that has one, and says which are
+        in reach from the town open in the session: the one with the highest fortress is opened first. Its level; 0 without."""
+        from services.resource_transport import open_city
+
+        try:
+            cities = (self.hub.get_snapshot(game_account_id=ga_id) or {}).get("cities") if ga_id else None
+        except Exception as exc:
+            self.log(jid, "debug", f"Cidades da conta não lidas: {exc}")
+            return 0
+        if not cities:
+            return 0
+        level, town, name = max(((_island_to_int(b.get("level"), 0), str(c.get("id") or ""), str(c.get("name") or ""))
+                                 for c in cities if isinstance(c, dict) for b in c.get("buildings") or []
+                                 if isinstance(b, dict) and str(b.get("building") or "").lower().startswith("piratefortress")),
+                                default=(0, "", ""))
+        if not level or not town:
+            self.log(jid, "warn", "Conta sem fortaleza dos piratas: o mapa sai sem as fortalezas dos jogadores")
+            return 0
+        try:
+            opened = open_city(client, town)
+        except Exception as exc:
+            if self.is_network_error(exc):
+                raise
+            self.log(jid, "debug", f"Cidade {town} não abriu: {exc}")
+            opened = False
+        self.log(jid, "info", f"Lendo de {name or town} (fortaleza nível {level})" if opened else "A cidade da fortaleza não abriu, lendo da cidade que está aberta")
+        return level
 
     def _fetch_batch(
         self,

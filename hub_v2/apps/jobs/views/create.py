@@ -2502,6 +2502,10 @@ def _job_form_context(form, action_meta, action_code, ga, cities, request=None, 
     if int(action_code) == 16:
         # World spy: safehouses from selected GAs (passed via ?gas=) or all on same server
         ctx.update(_world_spy_context(ga, gas=gas))
+    if int(action_code) == 602:
+        from apps.jobs.services.world_dump import readers
+
+        ctx["dump_readers"] = readers(ga, gas)
     if int(action_code) == 17:
         ctx.update(_piracy_context(ga, cities, snapshot))
     if int(action_code) == 820:

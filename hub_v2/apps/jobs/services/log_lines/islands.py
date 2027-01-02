@@ -100,6 +100,23 @@ def _dump_start(m, c):
     return {"text": b(many(m[1], "ilha para ler", "ilhas para ler")), "note": f"em {many(m[2], 'parte', 'partes')}"}
 
 
+@line(r"Lendo de (.+) \(fortaleza nível (\d+)\)", image="game/buildings/piratefortress.png")
+def _dump_from(m, c):
+    from .engine import place
+
+    return {"text": format_html("Lendo de {}", b(place(c, m[1]) if m[1].isdigit() else m[1])), "note": f"fortaleza nível {m[2]}"}
+
+
+@line(r"Conta sem fortaleza dos piratas", image="game/buildings/piratefortress.png")
+def _dump_blind(m, c):
+    return {"text": "A conta não tem fortaleza dos piratas", "note": "o mapa sai sem as fortalezas dos jogadores"}
+
+
+@line(r"A cidade da fortaleza não abriu", image="game/buildings/piratefortress.png")
+def _dump_elsewhere(m, c):
+    return {"text": "A cidade da fortaleza não abriu", "note": "lendo da cidade que está aberta"}
+
+
 @line(r"Dump \w+: batch (\d+)–(\d+) de (\d+) \| restam (\d+)", icon="bi-map")
 def _dump_part(m, c):
     from .engine import num
