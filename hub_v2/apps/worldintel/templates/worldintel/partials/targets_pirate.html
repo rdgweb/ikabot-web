@@ -133,6 +133,8 @@
   </section>
   {% endif %}
 
+  {% if piracy.balance.rows %}{% include "piracy/partials/balance.html" with b=piracy.balance %}{% endif %}
+
   {% if piracy.marked %}{% include "worldintel/partials/pirate_marked.html" with cards=piracy.marked dump_id=selected_dump.pk %}{% endif %}
 
   <div class="pr-body">

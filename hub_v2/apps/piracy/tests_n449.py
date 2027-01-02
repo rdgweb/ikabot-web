@@ -68,7 +68,7 @@ class ForecastTests(PrizeBase):
     def test_what_does_not_fit_is_not_counted_and_the_colonies_are_a_cost(self):
         self.ranked()
         self.cities([town(101, "Addio", [20], wine=498000)])
-        colony = PiracyColony.objects.create(game_account=self.ga, avatar_id="5", status="done")
+        colony = PiracyColony.objects.create(game_account=self.ga, avatar_id="5", status="done", wanted_level=2)
         PiracyColony.objects.create(game_account=self.ga, avatar_id="6", status="failed")
         PiracyColony._base_manager.update(created_at=ENDS - timedelta(days=3))
         found = prize.forecast(self.ga, 60000, LAST)

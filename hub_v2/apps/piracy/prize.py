@@ -31,7 +31,20 @@ WAIT_ATHENA = timedelta(minutes=30)            # the notice goes out by then, wh
 PAID_FROM, PAID_UNTIL = timedelta(minutes=2), timedelta(hours=4)     # after the end: when the prize shows in the readings
 GIVE_UP = timedelta(hours=12)
 REGENERATION = timedelta(days=5)               # when the temple does not tell
-COLONY_COST = {"gold": 9000, "wood": 1250 + 1800, "marble": 1000}    # the settlers and what they take for the fortress
+COLONY_GOLD = 9000
+NOT_FOUNDED = (PiracyColony.WAITING, PiracyColony.FAILED)
+
+
+def colony_cost(colonies) -> dict:
+    """What was spent on them: the settlers, what they take for the fortress and what was sent later to raise it."""
+    cost = {"gold": 0, "wood": 0, "marble": 0}
+    for colony in colonies:
+        cost["gold"] += COLONY_GOLD
+        first = hunt.COLONY_GOODS[min(max(colony.wanted_level, 1), max(hunt.COLONY_GOODS))]
+        for goods in [first] + [goods for level, goods in hunt.LEVEL_GOODS.items() if level <= colony.level]:
+            for key, value in goods.items():
+                cost[key] += value
+    return cost
 
 
 def multiplier(place) -> float:
@@ -114,7 +127,9 @@ def forecast(game_account, points: int, now=None) -> dict | None:
         return None
     mine = next((r.place for r in listed if r.player_name.casefold() == game_account.name.casefold()), 0)
     reached, maybe = _by_points(listed, points)
-    place = mine if 0 < mine <= LAST_PLACE else reached    # the list, or what these points would give in it
+    told = next((r.score for r in listed if r.place == mine), 0) if mine else 0
+    # the list, or what these points would give in it: also when they were lost or converted since it came out
+    place = mine if 0 < mine <= LAST_PLACE and points >= told else reached
     times = multiplier(place)
     if not times:
         return None
@@ -134,10 +149,9 @@ def forecast(game_account, points: int, now=None) -> dict | None:
     for row in rows.values():
         row["after"] = row["have"] + row["prize"] - row["lost"]
     ends = listed[0].round_ends
-    colonies = PiracyColony._base_manager.filter(game_account=game_account, created_at__gte=hunt._round_start(ends)).exclude(
-        status__in=(PiracyColony.WAITING, PiracyColony.FAILED)).count()
+    founded = list(PiracyColony._base_manager.filter(game_account=game_account, created_at__gte=hunt._round_start(ends)).exclude(status__in=NOT_FOUNDED))
+    colonies, cost = len(founded), colony_cost(founded)
     total, lost = sum(r["prize"] for r in rows.values()), sum(r["lost"] for r in rows.values())
-    cost = {key: value * colonies for key, value in COLONY_COST.items()}
     return {"place": place, "listed": mine, "reached": reached, "maybe_better": maybe, "list_at": listed[0].list_at, "ends": ends,
             "points": points, "times": times, "percent": f"{times * 100:g}".replace(".", ","), "rows": list(rows.values()),
             "cities": sorted(towns, key=lambda t: -t["each"]), "total": total, "lost": lost, "have": sum(r["have"] for r in rows.values()),
@@ -186,9 +200,10 @@ def tick(now=None) -> None:
     for job in jobs.values():
         inputs = hunt.job_inputs(job)
         chosen = hunt.options(inputs)
-        if not chosen["prize_athena"]:
-            continue
         try:
+            if not chosen["prize_athena"]:
+                _expected(job.game_account, chosen, hunt._number(inputs.get("last_capture_points")), now)
+                continue
             _last_hours(job.game_account, chosen, hunt._number(inputs.get("last_capture_points")), now)
         except Exception:  # noqa: BLE001 — one account never stops the others
             logger.exception("Prize of the round failed for %s", job.game_account_id)
@@ -199,9 +214,22 @@ def tick(now=None) -> None:
             logger.exception("Result of the round failed for %s", row.game_account_id)
 
 
-def _last_hours(game_account, chosen: dict, points: int, now) -> None:
-    ends = (PiracyRank._base_manager.filter(organization=game_account.account.organization, server_id=game_account.server_id, round_ends__gt=now)
+def _round_ends(game_account, now):
+    return (PiracyRank._base_manager.filter(organization=game_account.account.organization, server_id=game_account.server_id, round_ends__gt=now)
             .order_by("-list_at").values_list("round_ends", flat=True).first())
+
+
+def _expected(game_account, chosen: dict, points: int, now) -> None:
+    """N-476: without the Athena of the last hours nothing is asked or told, but what the round brings is recorded too."""
+    ends = _round_ends(game_account, now)
+    found = forecast(game_account, points, now) if ends and now >= ends - timedelta(hours=chosen["prize_hours"]) else None
+    if found:
+        PiracyPrize._base_manager.update_or_create(game_account=game_account, round_ends=ends, defaults={
+            "place": found["place"], "points": points, "expected": {t["id"]: t["each"] for t in found["cities"]}})
+
+
+def _last_hours(game_account, chosen: dict, points: int, now) -> None:
+    ends = _round_ends(game_account, now)
     if not ends:
         return
     row, _ = PiracyPrize._base_manager.get_or_create(game_account=game_account, round_ends=ends)
@@ -331,14 +359,14 @@ def _result(row, now) -> None:
     from apps.telegram.services.notifications import notify
 
     expected = {str(k): int(v) for k, v in (row.expected or {}).items()}
-    got = received(row.game_account, row.round_ends, expected) if row.told_at else {}
+    got = received(row.game_account, row.round_ends, expected) if expected else {}
     if len(got) < len(expected) and now < row.round_ends + PAID_UNTIL:
         return
-    if row.told_at and not got and now < row.round_ends + GIVE_UP:
+    if expected and not got and now < row.round_ends + GIVE_UP:
         return
     row.received, row.closed_at = {k: {"each": v, "exact": exact} for k, (v, exact) in got.items()}, now
     row.save(update_fields=["received", "closed_at", "updated_at"])
-    if not got:
+    if not got or not row.told_at:
         return
     came, hoped = sum(v for v, _ in got.values()) * len(RESOURCES), sum(expected[k] for k in got) * len(RESOURCES)
     body = f"Esperado: {num(hoped)}"

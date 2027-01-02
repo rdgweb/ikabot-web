@@ -1,0 +1,45 @@
+{% load humanize static %}
+{# N-476: gastos e prêmio da rodada; b = balance.balance #}
+<style>
+  .pb { display: grid; gap: 10px; } .pb > * { min-width: 0; }
+  .pb header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; } .pb h3 { font-size: 15px; font-weight: 700; color: var(--ik-ink); margin-right: auto; }
+  .pb header a, .pb header span { padding: 3px 10px; border-radius: 99px; border: 1px solid var(--ik-line); background: var(--ik-paper); font-size: 11.5px; color: var(--ik-muted); font-variant-numeric: tabular-nums; }
+  .pb header .on { background: var(--on-sea, var(--ik-sea)); border-color: transparent; color: #fff; font-weight: 700; }
+  .pb-all { display: grid; grid-template-columns: 1.25fr repeat(4, minmax(0, 1fr)); border: 1px solid var(--ik-line); border-radius: 16px; background: var(--ik-paper); overflow: hidden; }
+  .pb-all > div { padding: 12px 15px; border-left: 1px solid var(--ik-line); min-width: 0; } .pb-all > div:first-child { border-left: 0; background: var(--b-c99c4e-120, rgba(201,156,78,.12)); }
+  .pb small { display: block; font-size: 11.5px; color: var(--ik-muted); } .pb-all b { display: block; font-size: 17px; line-height: 1.35; color: var(--ik-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pb-all > div:first-child b { font-size: 23px; line-height: 1.2; }
+  .pb .up { color: var(--ik-good); } .pb .down { color: var(--ik-bad); }
+  .pb-cards { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 265px), 1fr)); }
+  .pb-card { padding: 11px 14px; border: 1px solid var(--ik-line); border-radius: 14px; background: var(--ik-paper); display: grid; gap: 7px; align-content: start; }
+  .pb-card p { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; } .pb-card strong { font-size: 13px; color: var(--ik-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pb-card p b { font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; } .pb-card em { font-style: normal; font-size: 12px; color: var(--ik-muted); white-space: nowrap; }
+  .pb-bar { height: 5px; border-radius: 3px; background: var(--ik-line); overflow: hidden; } .pb-bar i { display: block; height: 100%; border-radius: 3px; background: var(--on-gold, var(--ik-gold)); }
+  .pb-what { display: flex; flex-wrap: wrap; gap: 5px 13px; font-size: 12px; color: var(--ik-muted); font-variant-numeric: tabular-nums; } .pb-what span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; } .pb-what img, .pb-all img { width: 16px; height: auto; display: inline-block; vertical-align: -2px; }
+  @media (max-width: 900px) { .pb-all { grid-template-columns: 1fr 1fr; } .pb-all > div { border-top: 1px solid var(--ik-line); } .pb-all > div:first-child { grid-column: 1 / -1; border-top: 0; } .pb-all > div:nth-child(even) { border-left: 0; } }
+</style>
+<section class="pb" id="pb">
+  <header><h3>Balanço da rodada</h3>{% if b.rounds|length > 1 %}{% for r in b.rounds %}{% if r.on %}<span class="on">até {{ r.ends|date:"d/m" }}</span>{% else %}<a href="?view=pirate&amp;round={{ r.ends|date:'Y-m-d' }}">até {{ r.ends|date:"d/m" }}</a>{% endif %}{% endfor %}{% else %}<span>até {{ b.ends|date:"d/m H:i" }}</span>{% endif %}</header>
+  <div class="pb-all">
+    <div><small>Saldo em recursos</small><b class="{% if b.net < 0 %}down{% else %}up{% endif %}">{% if b.net > 0 %}+{% endif %}{{ b.net|intcomma }}</b></div>
+    <div><small>Prêmio {% if b.received %}recebido{% else %}esperado{% endif %}</small><b>{{ b.prize|intcomma }}</b></div>
+    <div><small>Gasto em {{ b.colonies }} colônia{{ b.colonies|pluralize }}</small><b><img src="{% static 'game/resources/icon_wood.png' %}" alt="Madeira"> {{ b.wood|intcomma }}</b><b><img src="{% static 'game/resources/icon_marble.png' %}" alt="Mármore"> {{ b.marble|intcomma }}</b></div>
+    <div><small>Ouro</small><b><img src="{% static 'game/resources/icon_gold.png' %}" alt="Ouro"> {% if b.gold > 0 %}+{% endif %}{{ b.gold|intcomma }}</b>{% if b.missions %}<small>+{{ b.gold_in|intcomma }} de {{ b.missions }} miss{{ b.missions|pluralize:"ão,ões" }}</small>{% endif %}</div>
+    <div><small>Assaltos</small><b>{{ b.won }} de {{ b.back }}</b><small>+{{ b.points|intcomma }} pontos</small></div>
+  </div>
+  <div class="pb-cards">
+    {% for a in b.rows %}
+    <div class="pb-card">
+      <p><strong>{{ a.name }}</strong><em>{% if a.place %}{{ a.place }}º{% else %}fora dos 50{% endif %}</em></p>
+      <p><em>{% if a.received %}recebeu {{ a.prize|intcomma }}{% elif a.prize %}prêmio {{ a.prize|intcomma }}{% else %}sem prêmio{% endif %}</em><b class="{% if a.net < 0 %}down{% elif a.net %}up{% endif %}">{% if a.net > 0 %}+{% endif %}{{ a.net|intcomma }}</b></p>
+      <div class="pb-bar"><i style="width: {{ a.width|stringformat:'.1f' }}%"></i></div>
+      <div class="pb-what">
+        {% if a.colonies %}<span title="Colônias"><i class="bi bi-flag-fill"></i> {{ a.colonies }}</span><span><img src="{% static 'game/resources/icon_wood.png' %}" alt="Madeira"> -{{ a.wood|intcomma }}</span><span><img src="{% static 'game/resources/icon_marble.png' %}" alt="Mármore"> -{{ a.marble|intcomma }}</span>{% endif %}
+        {% if a.gold %}<span title="Ouro"><img src="{% static 'game/resources/icon_gold.png' %}" alt="Ouro"> {% if a.gold > 0 %}+{% endif %}{{ a.gold|intcomma }}</span>{% endif %}
+        {% if a.back %}<span title="Assaltos"><i class="bi bi-crosshair"></i> {{ a.won }} de {{ a.back }}{% if a.points %} · +{{ a.points|intcomma }}{% endif %}</span>{% endif %}
+        {% if not a.colonies and not a.gold and not a.back %}<span>nenhum gasto</span>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>

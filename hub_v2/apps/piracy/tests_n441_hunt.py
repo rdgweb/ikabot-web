@@ -259,7 +259,8 @@ class RaidTests(HuntBase):
                                                sent_at=NOW - timedelta(days=1))
         self.assertIsNone(self.step(crew=2999)["raid"])
         self.assertIsNone(self.step(crew=3000)["raid"])
-        self.assertIsNotNone(self.step(crew=3500)["raid"])                    # stronger: the defeat of the other is not its own
+        self.assertIsNone(self.step(crew=3500)["raid"])                       # N-483: stronger, but not a quarter more
+        self.assertIsNotNone(self.step(crew=3800)["raid"])
         self.assertEqual(hunt.resting(self.ga, hunt.options({}), 2500, NOW)[0]["count"], 0)
         self.assertGreater(hunt.resting(self.ga, hunt.options({}), 2500, NOW)[0]["need"], 3000)      # the crews grow along the round
         cache.clear()
@@ -289,7 +290,7 @@ class RaidTests(HuntBase):
         self.assertAlmostEqual(guess["more"], 3000, delta=150)
         self.assertAlmostEqual(guess["less"], 5000, delta=250)
         self.assertIsNone(self.step(crew=2900)["raid"])                       # the victory of a stronger one does not help a weaker one
-        self.assertIsNotNone(self.step(crew=3500)["raid"])
+        self.assertIsNotNone(self.step(crew=3800)["raid"])
         fight(self.other, "lost", 6000, 2)                                    # it grew since
         self.assertAlmostEqual(field().guess("600")["more"], 6000, delta=300)
         self.assertEqual(field().guess("600")["less"], 0)

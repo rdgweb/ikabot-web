@@ -208,6 +208,7 @@ class PiracyColony(UUIDTimestampModel):
     supply = models.JSONField(default=dict, blank=True)                          # N-470: the last goods sent to raise it: {"wood", "marble", "arrives"}
     town_name = models.CharField(max_length=32, blank=True, default="")          # N-472: the name asked for it in the game
     gone_at = models.DateTimeField(null=True, blank=True)                        # N-470: when the target town was seen without its fortress
+    razed_at = models.DateTimeField(null=True, blank=True)                       # N-481: its fortress was demolished, it only waits to be abandoned
     # the workers that left the gathering to be its settlers: {"city_id", "since", "items": [{"resource", "before", "taken"}]}
     workers = models.JSONField(default=dict, blank=True)
     workers_at = models.DateTimeField(null=True, blank=True)                     # when to try to put them back; empty: none to put back
@@ -281,6 +282,7 @@ class PiracyPrize(UUIDTimestampModel):
     closed_at = models.DateTimeField(null=True, blank=True)
     ambrosia = models.PositiveIntegerField(null=True, blank=True)                # the last balance seen
     ambrosia_gained = models.PositiveIntegerField(default=0)
+    missions = models.JSONField(default=dict, blank=True)                        # N-476: {"count", "gold", "points"} of the missions of the round
 
     class Meta:
         ordering = ["-round_ends"]

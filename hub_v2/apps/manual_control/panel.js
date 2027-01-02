@@ -435,8 +435,8 @@
     });
   }
   var flags = {};
-  function levels(tile, l) {                                                         // each number on the piece the map already draws
-    var old = tile.querySelector('[data-lv]'), id = l ? l.slice(2).join() : '';
+  function levels(tile, l, k) {                                                      // each number on the piece the map already draws
+    var old = tile.querySelector('[data-lv]'), id = l ? k + ' ' + l.slice(2).join() : '';
     if (old && old.dataset.lv === id) return;
     if (old) old.remove();
     if (!l) return;
@@ -454,9 +454,12 @@
     tile.appendChild(e);
   }
   function plant() {                                                                 // the map reuses its tiles while it is dragged
+    document.querySelectorAll('[data-lv],[data-xp]').forEach(function (e) {          // an island that became sea takes nothing of ours with it
+      if (/\boceanTile\b/.test(e.parentElement.className)) e.remove();
+    });
     document.querySelectorAll('.islandTile').forEach(function (tile) {
       var at = /\[(\d+):(\d+)\]/.exec(tile.title || tile.dataset.was || ''), k = at ? at[1] + ':' + at[2] : '', f = tile.querySelector('[data-xp]');
-      levels(tile, P.nolv ? null : W.land[k]);
+      levels(tile, P.nolv ? null : W.land[k], k);
       if (!flags[k]) { if (f) f.remove(); return; }
       if (!f) tag(tile, '<img src="/cdn/all/both/world/fahne_gelb_l.png" width="22" height="40" alt="">', 'position:absolute;left:119px;top:4px;pointer-events:none;z-index:1');
     });

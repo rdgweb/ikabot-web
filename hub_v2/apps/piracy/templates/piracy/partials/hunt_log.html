@@ -32,7 +32,7 @@
     <div class="hl-col">
       <p><b>{{ c.player_name }}</b>{% if c.map %}<a href="{{ c.map }}">[{{ c.spot }}]</a>{% endif %}</p>
       <div class="hl-way"><i class="on"></i><i {% if c.status != 'sailing' %}class="on"{% endif %}></i><i {% if c.status == 'ready' or c.status == 'leaving' %}class="on"{% endif %}></i><i {% if c.status == 'leaving' %}class="on"{% endif %}></i></div>
-      <p><span>{% if c.status == 'sailing' %}<i class="bi bi-water"></i> {% if c.left %}chega em {{ c.left|duration_human }}{% else %}chegando{% endif %}{% elif c.status == 'building' %}<i class="bi bi-building-up"></i> fortaleza nv {{ c.level }} de {{ c.wanted_level }}{% elif c.status == 'ready' %}<i class="bi bi-crosshair"></i> pronta, nv {{ c.level }}{% else %}<i class="bi bi-box-arrow-left"></i> abandonando{% endif %}</span>{% if names %}<span>{{ c.game_account.name }}</span>{% endif %}</p>
+      <p><span>{% if c.status == 'sailing' %}<i class="bi bi-water"></i> {% if c.left %}chega em {{ c.left|duration_human }}{% else %}chegando{% endif %}{% elif c.status == 'building' %}<i class="bi bi-building-up"></i> fortaleza nv {{ c.level }} de {{ c.wanted_level }}{% elif c.status == 'ready' %}<i class="bi bi-crosshair"></i> pronta, nv {{ c.level }}{% else %}<i class="bi bi-box-arrow-left"></i> abandonando{% if c.razed_at %} · fortaleza demolida{% endif %}{% endif %}</span>{% if names %}<span>{{ c.game_account.name }}</span>{% endif %}</p>
     </div>
     {% endfor %}
   </div>{% endif %}

@@ -62,12 +62,17 @@ def _load_piracy_runner_module():
         setattr(misc_mod, _helper, lambda *args, **kwargs: None)
     runners_pkg.misc = misc_mod
 
+    demolish_mod = types.ModuleType("game_client.actions.demolish")
+    demolish_mod.DemolishBuildingAction = lambda client: client
+
     sys.modules.update(
         {
             "core": core_pkg,
             "core.runner_registry": runner_registry,
             "game_client": game_client_pkg,
             "game_client.exceptions": exceptions_mod,
+            "game_client.actions": types.ModuleType("game_client.actions"),
+            "game_client.actions.demolish": demolish_mod,
             "runners": runners_pkg,
             "runners.base": base_mod,
             "runners.misc": misc_mod,
@@ -1020,6 +1025,36 @@ class SpecialCycleTests(unittest.TestCase):
         self.game.towns = ["101"]
         self.assertTrue(self.order(**leave))
         self.assertEqual(self.told[-1]["what"], "gone")
+
+    def test_the_fortress_of_a_colony_to_be_left_is_taken_down_and_never_another_one(self):
+        """N-481: nobody raids the account through a town that only waits to be abandoned."""
+        self.game.islands["4495"][1].update(id="555", type="city")
+        self.game.towns, self.game.fortress["level"] = ["101", "555"], 2
+        done = []
+
+        def one_level(town, position, level):
+            done.append((town, position, level))
+            self.game.fortress["level"] -= 1
+            return []
+
+        self.game.one_level = one_level
+        raze = {"do": "raze", "level": 2, **self.COLONY}
+        for wrong in ({"town_id": "101"}, {"known_towns": []}, {"known_towns": ["555"]}, {"town_id": ""}, {"position": 9}, {"town_id": "0"}):
+            self.assertFalse(self.order(**{**raze, **wrong}), wrong)
+        self.assertEqual((done, self.told), ([], []))
+        self.game.fortress["going"] = 300                      # in works: the next cycle sees to it
+        self.assertFalse(self.order(**raze))
+        self.assertEqual((done, self.told), ([], []))
+        self.game.fortress["going"], self.opened[:] = 0, []
+        self.assertTrue(self.order(**raze))
+        self.assertEqual((done, self.opened), ([("555", 17, 2), ("555", 17, 1)], ["555", "101"]))
+        self.assertEqual({k: self.told[-1][k] for k in ("what", "colony_id", "level")}, {"what": "razed", "colony_id": "c1", "level": 0})
+        self.game.fortress["level"] = 2
+        self.game.one_level = lambda *a: [{"text": "Há um assalto a caminho"}]
+        told = len(self.told)
+        self.assertFalse(self.order(**raze))
+        self.assertEqual(len(self.told), told)
+        self.assertIn("Há um assalto a caminho", self.logs[-1][1])
 
     RAID = {"source_city_id": "555", "target_city_id": "9200", "target_island_id": "4495", "avatar_id": "700", "player_name": "Tebas",
             "points": 29000, "distance": 0.0, "reason": "vem juntando", "colony_id": "c1", "list_at": "2026-12-20T17:00:00+00:00"}

@@ -18,6 +18,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from core.runner_registry import register_runner
+from game_client.actions.demolish import DemolishBuildingAction
 from game_client.exceptions import CaptchaRequiredError, FortressUnread
 from runners.base import BaseRunner, RunnerResult
 from runners.misc import fetch_city_payload, fetch_owned_cities
@@ -546,7 +547,7 @@ class PiracyMissionRunner(BaseRunner):
         ship_left = max(_to_int(state.get("time_remaining"), 0), until - now)
         asked = {"points": _to_int(state.get("capture_points"), 0), "crew": _to_int(state.get("complete_crew_points"), 0),
                  "converting": converting, "ship_left": ship_left, "fortress_level": _to_int(state.get("fortress_level"), 0),
-                 "city_id": str(city_id), "final_phase": final_left is not None}
+                 "city_id": str(city_id), "final_phase": final_left is not None, "razes": True}
         raid = self._raid_result(jid, client, city_id, inputs.get("_hunt_raid_told"), now)
         if raid.get("result"):
             asked["raid"] = raid
@@ -623,6 +624,11 @@ class PiracyMissionRunner(BaseRunner):
         if what == "name":
             try:
                 return self._name_colony(jid, client, game_account_id, order)
+            finally:
+                self._back_home(jid, client, city_id, state_inputs)
+        if what == "raze":
+            try:
+                return self._raze_colony(jid, client, game_account_id, city_id, order)
             finally:
                 self._back_home(jid, client, city_id, state_inputs)
         if what == "leave":
@@ -1078,6 +1084,30 @@ class PiracyMissionRunner(BaseRunner):
             left = sum(i["taken"] for i in still)
             self.log(jid, "info", f"{back} trabalhadores voltaram para a coleta" + (f", faltam {left}" if left else ""))
         self._tell(jid, game_account_id, "workers", colony_id=str(order.get("colony_id") or ""), items=still)
+
+    def _raze_colony(self, jid: str, client, game_account_id: str, city_id: str, order: dict[str, Any]) -> bool:
+        """N-481: takes the fortress of a temporary colony down level by level, so that nobody raids the account through it
+        while it waits to be abandoned. Only in the very place where the settlers were sent, never in a town that was there
+        before; each level is read again in the game."""
+        town, known, name = str(order.get("town_id") or ""), {str(t) for t in order.get("known_towns") or []}, order.get("player_name") or "?"
+        if not _to_int(town, 0) or not known or town in known or town == str(city_id) or self._colony_town(client, order) != town:
+            self.log(jid, "error", f"SEGURANÇA: a cidade {town or '?'} não é uma colônia temporária")
+            return False
+        if not self._open_city(jid, client, town):
+            return False
+        level, going = self._fortress(client, town)
+        before, said = level, "está em obra" if going else ""
+        while level > 0 and not said:
+            answers = DemolishBuildingAction(client).one_level(town, FORTRESS_POSITION, level)
+            now = self._fortress(client, town)[0]
+            if now >= level:
+                said = " ".join(str(a.get("text") or "").strip() for a in answers)[:200] or "o jogo não deixou"
+                break
+            level = now
+        self.log(jid, "warn" if said else "info", f"Colônia perto de {name}: " + (f"fortaleza não demolida, nível {level} ({said})" if said else "fortaleza demolida"))
+        if said and (going or level == before):
+            return False
+        return bool(self._tell(jid, game_account_id, "razed", colony_id=str(order.get("colony_id") or ""), level=level).get("ok"))
 
     def _leave_colony(self, jid: str, client, game_account_id: str, city_id: str, order: dict[str, Any]) -> bool:
         """N-450: tells the hub when a temporary colony is no longer in the account; the job "Abandonar Colônia" abandons it."""
@@ -1670,6 +1700,9 @@ class PiracyMissionRunner(BaseRunner):
                 new_time_remaining = max(wait - MISSION_BUFFER, 1)
 
             _total_missions += 1
+            booty = next((m for m in state.get("missions") or [] if isinstance(m, dict) and _to_int(m.get("buildingLevel"), 0) == effective_level), {})
+            if booty:                                                # N-476: what the missions of the round bring
+                self._tell(jid, game_account_id, "mission", level=effective_level, gold=_to_int(booty.get("gold"), 0), points=_to_int(booty.get("capturePoints"), 0))
             mission_msg = result.get("message") or "ok"
             self.log(
                 jid,

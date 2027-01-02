@@ -279,6 +279,16 @@ def _colony_stayed(m, c):
     return {"text": format_html("A colônia perto de {} não saiu", b(m[1])), "note": why(m[2])}
 
 
+@line(r"Colônia perto de (.+?): fortaleza demolida", image=FORT)
+def _razed(m, c):
+    return {"text": format_html("Fortaleza da colônia perto de {} demolida", b(m[1])), "note": "ninguém assalta a conta por ela", "tone": "good"}
+
+
+@line(r"Colônia perto de (.+?): fortaleza não demolida, nível (\d+) \((.+)\)", image=FORT)
+def _not_razed(m, c):
+    return {"text": format_html("A fortaleza da colônia perto de {} continua de pé, no nível {}", b(m[1]), m[2]), "note": f"{m[3]} · o próximo roubo espera"}
+
+
 @line(r"Colônia perto de (.+?): o abandono está no job", icon="bi-geo-alt")
 def _leaving(m, c):
     return {"text": format_html("A colônia perto de {} vai ser abandonada", m[1]), "note": "pelo job Abandonar Colônia"}

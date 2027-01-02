@@ -98,6 +98,10 @@ class AgentNotifyView(APIView):
                 detail = str(metadata.get("mission") or "")
                 detail = detail[detail.find("("):] if "(" in detail else ""
                 metadata["mission"] = f"🏴‍☠️ Assalto pirata {detail}".strip()
+                if game_account is not None:
+                    from apps.piracy.hunt import raid_coming
+
+                    data.update(raid_coming(game_account, metadata))    # N-481
         if data["event"] == "attack_alert" and not pirate_raid:
             tc = str(metadata.get("target_city_id") or "").strip()
             ga_str = str(game_account.pk) if game_account else ""

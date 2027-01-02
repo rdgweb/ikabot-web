@@ -23,7 +23,7 @@ from django.utils.dateparse import parse_datetime
 
 from apps.jobs.services.log_lines import why
 
-from .models import PiracyColony, PiracyRaid, PiracyRank
+from .models import PiracyColony, PiracyPrize, PiracyRaid, PiracyRank
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +51,7 @@ STUCK = timedelta(hours=1)                    # the fortress of the colony stopp
 LOOK_AGAIN = timedelta(minutes=10)
 AIMED_SECONDS = 10 * 60                       # from the order until the agent says that the raid left
 SPOTS, TRIED = 5, 12
+STRONGER = (1.25, 1.5, 1.75, 2)               # N-483: how much more crew to go back with after one fight lost, two in a row, three, four or more
 SOURCES = 4                                   # towns the agent looks at, the nearest first
 # what leaves the town: 1,250 of wood to found it plus what the settlers take for the fortress of that level
 COLONY_GOODS = {1: {"wood": 1950, "marble": 400}, 2: {"wood": 3050, "marble": 1000}}
@@ -346,9 +347,10 @@ class Field:
         return failures([raid for raid in self.tried.get(avatar_id) or [] if raid.game_account_id == game_account_id
                          or raid.status == PiracyRaid.WON or raid.fought is False], chosen, self.now)
 
-    def between(self, avatar_id: str, but=None) -> tuple[int, int]:
+    def between(self, avatar_id: str, but=None, margin: float = 0) -> tuple[int, int]:
         """(more crew than this, less than this) for a player, 0 when not known: a raid lost says it had more than who went,
-        one won that it had less. `but`: leaves out the defeats of that account. The crew of everybody starts over with the
+        one won that it had less. `but`: of that account only the fights it is known to have lost count;
+        `margin`: how many times the crew of the defeat is asked for, at least. The crew of everybody starts over with the
         round and grows along it, so an old fight says more than it said then."""
         def today(raid):
             then, now = (max(1.0, (moment - self.start) / timedelta(days=1)) for moment in (raid.sent_at, self.now))
@@ -360,11 +362,18 @@ class Field:
             elif raid.status == PiracyRaid.LOST and raid.fought is not False:
                 lost.append(raid)
                 won = None if won and raid.crew >= won.crew else won
-        return max((today(r) for r in lost if r.game_account_id != but), default=0), today(won) if won else 0
+        return max((max(today(r), math.ceil(r.crew * margin)) for r in lost if r.game_account_id != but or r.fought), default=0), today(won) if won else 0
 
     def need(self, avatar_id: str, game_account_id) -> int:
-        """The crew that this account has to pass: the most that another one lost with."""
-        return self.between(avatar_id, but=game_account_id)[0]
+        """The crew that this account has to pass: more than the most that another one lost with, or itself in a fight, and
+        more still at each defeat in a row (N-483)."""
+        count = 0
+        for raid in self.tried.get(avatar_id) or []:
+            if raid.status == PiracyRaid.WON:
+                count = 0
+            elif raid.status == PiracyRaid.LOST and raid.fought is not False and (raid.game_account_id != game_account_id or raid.fought):
+                count += 1
+        return self.between(avatar_id, but=game_account_id, margin=STRONGER[min(max(count, 1), len(STRONGER)) - 1])[0]
 
     def crew_of(self, avatar_id: str) -> int:
         """The least crew that the lists give away: the bonus of who holds points, and what was converted. A raid takes
@@ -613,6 +622,32 @@ def pick_colony(field: Field, game_account, chosen: dict, home: tuple[int, int],
     return None
 
 
+def raze(colonies, orders: list[dict], away) -> list[dict]:
+    """N-481: the points of the account can be taken through the fortress of any of its towns. A colony that is to be left
+    loses its fortress at once, also while the game does not let it be abandoned yet."""
+    leaving = {o["colony_id"] for o in orders if o["do"] == "abandon"}
+    return [{"do": "raze", "level": c.level, **_place(c)} for c in colonies
+            if str(c.pk) in leaving and c.town_id and c.level > 0 and not c.razed_at and _colony_out(away) != c.pk]
+
+
+def raid_coming(game_account, event: dict) -> dict:
+    """N-481: the words of the notice of a pirate raid on its way to the account: whom from, where to, when, and the
+    points that it may take."""
+    town = str(event.get("target_city_id") or "")
+    colony = PiracyColony._base_manager.filter(game_account=game_account, status__in=PiracyColony.OPEN, town_id=town).first() if town else None
+    who, where = str(event.get("origin_player") or "Alguém"), str(event.get("target_city") or "uma cidade")
+    from apps.jobs.models import Job
+
+    job = Job._base_manager.filter(game_account=game_account, action_code=17, status__in=("queued", "running", "scheduled")).order_by("-created_at").first()
+    points = _number(job_inputs(job).get("last_capture_points")) if job else 0
+    lines = [f"{who} vem assaltar {where}" + (f" [{colony.x}:{colony.y}], a colônia temporária" if colony else "")]
+    if event.get("time_left_human"):
+        lines.append(f"Chega em {event['time_left_human']}")
+    if points:
+        lines.append(f"A conta tem {points:,} pontos de captura".replace(",", "."))
+    return {"title": "Assalto pirata na colônia temporária" if colony else f"Assalto pirata em {where}", "body": "\n".join(lines)}
+
+
 # ── one step of the job ────────────────────────────────────────────────────────────────────────────────────────────
 
 def _towns(game_account) -> list[dict]:
@@ -810,7 +845,10 @@ def step(game_account, job, state: dict, now=None) -> dict:
         out["orders"] += [_leave(c, "ciclo especial desligado") for c in colonies if c.status in (PiracyColony.BUILDING, PiracyColony.READY)
                           and _colony_out(away) != c.pk]
         out["orders"] = [o for o in out["orders"] if o["do"] != "fortress"]
-    out["orders"] = name_orders(colonies, field, out["orders"]) + out["orders"]
+    razed = raze(colonies, out["orders"], away) if state.get("razes") and field.ends is not None else []
+    if razed:
+        out["raid"] = None                                           # what it brings would be taken through that fortress
+    out["orders"] = razed + name_orders(colonies, field, out["orders"]) + out["orders"]
     moments = _wait(out, waiting, now) + _workers_back(out, loans, waiting, now) + _still_moving(out, game_account, now)
     if away and away.lands_at and away.lands_at > now:
         moments.append(away.lands_at + timedelta(minutes=1))         # what it brought is known then
@@ -1058,13 +1096,30 @@ def _borrowed(game_account, data: dict, now) -> dict:
     return {"ok": True, "colony_id": str(waiting.pk)}
 
 
+def prize_mission(game_account, data: dict, now) -> dict:
+    """N-476: what the missions of the round give, one by one: the page says whether the piracy of the round was worth it."""
+    ends = (PiracyRank._base_manager.filter(organization=game_account.account.organization, server_id=game_account.server_id, round_ends__gt=now)
+            .order_by("-list_at").values_list("round_ends", flat=True).first())
+    if not ends:
+        return {"ok": False, "error": "no round"}
+    with transaction.atomic():
+        row, _ = PiracyPrize._base_manager.select_for_update().get_or_create(game_account=game_account, round_ends=ends)
+        row.missions = {"count": _number(row.missions.get("count")) + 1, "gold": _number(row.missions.get("gold")) + _number(data.get("gold")),
+                        "points": _number(row.missions.get("points")) + _number(data.get("points"))}
+        row.save(update_fields=["missions", "updated_at"])
+    return {"ok": True}
+
+
 def report(game_account, data: dict, now=None) -> dict:
-    """The agent says what it did: borrow, founding or not_founded, workers, founded, fortress, raid, gone or failed."""
+    """The agent says what it did: borrow, founding or not_founded, workers, founded, fortress, raid, razed, mission, gone
+    or failed."""
     now = now or timezone.now()
     what, message = str(data.get("what") or ""), why(data.get("message"))      # N-468: in words, it goes to notices and pages
     data = {**data, "message": message}
     if what == "not_founded":
         return _not_founded(game_account, data, now)
+    if what == "mission":
+        return prize_mission(game_account, data, now)
     if what == "fortress_lost":                                      # N-467: where to look for it
         towns = [c for c in _towns(game_account) if any(isinstance(b, dict) and b.get("building") == "pirateFortress" for b in c.get("buildings") or [])]
         return {"ok": True, "temporary": sorted(temporary_towns(game_account.pk)), "likely": [str(c.get("id")) for c in towns]}
@@ -1139,6 +1194,8 @@ def report(game_account, data: dict, now=None) -> dict:
             colony.status, colony.ready_at, colony.next_at = PiracyColony.READY, now, None
         elif stuck:
             colony.status, colony.message = PiracyColony.LEAVING, ("a fortaleza não subiu: " + message)[:255]
+    elif what == "razed":
+        colony.razed_at = now if not _number(data.get("level")) else None
     elif what in ("gone", "failed"):
         colony.workers_at = now if colony.workers_at and what == "failed" else colony.workers_at
         _close(colony, PiracyColony.DONE if what == "gone" else PiracyColony.FAILED, message or colony.message, now)
