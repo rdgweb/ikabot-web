@@ -210,7 +210,7 @@ class PageTests(_PanelBase):
     def test_how_it_was_left_comes_back_clean(self):
         self.post("prefs", prefs=json.dumps({"fold": 1, "open": 0, "tab": "x", "shut": {"work": 1, "</script>": 1}, "evil": "</script>",
                                                  "place": {"spy": [12.7, "x"], "bar": [1], "other": [1, 2]}}))
-        self.assertEqual(panel.prefs(self.session), {"fold": 1, "open": 0, "tab": 1, "plain": 0, "nolv": 0, "op": 100, "shut": {"work": 1}, "place": {"spy": [12, 0]}})
+        self.assertEqual(panel.prefs(self.session), {"fold": 1, "open": 0, "tab": 1, "plain": 0, "nolv": 0, "noroof": 0, "op": 100, "shut": {"work": 1}, "place": {"spy": [12, 0]}})
         self.assertIn('"shut": {"work": 1}', gateway.page_script(self.session))
 
 

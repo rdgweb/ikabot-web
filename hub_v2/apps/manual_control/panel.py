@@ -25,6 +25,7 @@ from apps.orgs.scope import activate, deactivate
 from .models import HeldJob, ManualControlSession
 
 SCRIPT = Path(__file__).with_name("panel.js")
+ROOF_SCRIPT = Path(__file__).with_name("roofs.js")
 STYLE = Path(__file__).with_name("panel.css")
 RESOURCES = ("wood", "wine", "marble", "crystal", "sulfur")
 IMAGE = re.compile(r"^(?:units|buildings|resources)/[^/\\]+\.png$")
@@ -36,6 +37,9 @@ PREFS_SECONDS = 180 * 86400
 SPY, SEND = 15, 2
 SHIP_LOAD = 500                       # less than one ship is not worth a trip
 KINDS = ("raid", "spy", "send")
+# roofs, in the order the user's own characters get them: first the ones the game itself does not use
+ROOFS = ("#7b3fa0", "#d98a1f", "#d1548f", "#1f8f8a", "#3f4650", "#59b4e6", "#7a4a25", "#efe8d6", "#a8174a", "#2f6fd0", "#5f9a2f", "#e6c02f")
+MAX_ROOFS = 400
 PLACES = ("bar", "panel", "spy", "win")
 ACTIVE = ("queued", "scheduled", "running")
 WAITS = "Na fila. Começa quando você encerrar o controle."
@@ -92,7 +96,7 @@ def account(session: ManualControlSession) -> dict:
         with _as_hub(session) as ga:
             found = _account(ga, session)
         cache.set(key, found, ACCOUNT_SECONDS)
-    return found
+    return {**found, "roofs": roofs(session)}
 
 
 def _account(ga, session) -> dict:
@@ -528,6 +532,48 @@ def _send_plan(ga, city: str) -> dict:
         "sends": [{"from": str(cities[cid].get("name") or ""), "res": takes} for cid, takes in sends], "missing": missing}}
 
 
+# -- the colour of the roofs (N-479): only in the screen of who chose it -----------------
+
+def _player(name) -> str:
+    return str(name or "").strip().lower()[:60]
+
+
+def _own(ga) -> list:
+    from apps.accounts.models import GameAccount
+
+    names = (GameAccount._base_manager.filter(account__organization_id=ga.account.organization_id, server_id=ga.server_id)
+             .order_by("created_at", "pk").values_list("name", flat=True))
+    return list(dict.fromkeys(filter(None, map(_player, names))))
+
+
+def roofs(session: ManualControlSession) -> dict:
+    """{player: colour}: one for each of the user's own characters, over it what the user chose for anybody."""
+    from .models import RoofColors
+
+    ga = session.game_account
+    chosen = RoofColors.objects.filter(user_id=session.user_id, server_id=ga.server_id).values_list("colors", flat=True).first() or {}
+    return {**{name: ROOFS[i % len(ROOFS)] for i, name in enumerate(_own(ga))}, **chosen}
+
+
+def save_roof(session: ManualControlSession, player: str, color: str) -> None:
+    from django.db import transaction
+
+    from .models import RoofColors
+
+    player, ga = _player(player), session.game_account
+    if session.user_id is None or not player or (color and color not in ROOFS):
+        raise Refused("Não deu para guardar a cor.")
+    with transaction.atomic():
+        row, _ = RoofColors.objects.select_for_update().get_or_create(user_id=session.user_id, server_id=ga.server_id)
+        if color or player in _own(ga):
+            row.colors[player] = color
+        else:
+            row.colors.pop(player, None)
+        if len(row.colors) > MAX_ROOFS:
+            raise Refused("Muitos jogadores pintados. Tire a cor de algum.")
+        row.save(update_fields=["colors", "updated_at"])
+
+
 # -- how the player left it ---------------------------------------------------------
 
 def _prefs_key(session) -> str:
@@ -545,7 +591,7 @@ def save_prefs(session: ManualControlSession, raw: str) -> None:
     sent = _inputs(raw)
     shut = sent.get("shut") if isinstance(sent.get("shut"), dict) else {}
     place = sent.get("place") if isinstance(sent.get("place"), dict) else {}
-    cache.set(_prefs_key(session), {**{k: 1 if sent.get(k) else 0 for k in ("fold", "open", "tab", "plain", "nolv")},
+    cache.set(_prefs_key(session), {**{k: 1 if sent.get(k) else 0 for k in ("fold", "open", "tab", "plain", "nolv", "noroof")},
                                     "op": max(40, min(100, _int(sent.get("op")) or 100)),
                                     "shut": {k: 1 for k in list(shut)[:20] if re.fullmatch(r"[a-z]{1,12}", str(k))},
                                     "place": {k: [_int(v[0]), _int(v[1])] for k, v in place.items()
@@ -557,7 +603,7 @@ def save_prefs(session: ManualControlSession, raw: str) -> None:
 @lru_cache(maxsize=1)
 def script() -> bytes:
     style = json.dumps(STYLE.read_text(encoding="utf-8"))
-    return f"window.__ikabotControl&&(window.__ikabotControl.css={style});\n{SCRIPT.read_text(encoding='utf-8')}".encode()
+    return f"window.__ikabotControl&&(window.__ikabotControl.css={style});\n{ROOF_SCRIPT.read_text(encoding='utf-8')}\n{SCRIPT.read_text(encoding='utf-8')}".encode()
 
 
 @lru_cache(maxsize=1)

@@ -7,7 +7,7 @@
   var NAMES = {wood: 'Madeira', wine: 'Vinho', marble: 'Mármore', crystal: 'Cristal', sulfur: 'Enxofre'};
   var COLORS = {wood: '#a8743a', wine: '#8a3b6b', marble: '#b9b3a6', crystal: '#6fb3d9', sulfur: '#e0b03c'};
   var P = Object.assign({fold: 0, open: 1, tab: 0, shut: {}}, C.prefs), A = null, W = null;
-  var win = '', seg = 'res', spied = '', ask = null, from = '', to = '', toastText = '', hintHtml = '', hintAt = null, picked = null;
+  var win = '', seg = 'res', spied = '', ask = null, from = '', to = '', toastText = '', dyeing = '', hintHtml = '', hintAt = null, picked = null;
 
   var host = document.createElement('div'), shadow = host.attachShadow({mode: 'closed'}), root = document.createElement('div');
   var css = document.createElement('style');
@@ -103,11 +103,23 @@
       + (jobs.length ? section('jobs', 'Próximos jobs', '<ul class="rows">' + jobs.join('') + '</ul>') : '')
       + section('all', 'Todas as cidades', '<div class="tot">' + K.concat('gold').map(function (k) { var t = A.totals[k] || [0, 0]; return '<span>' + res(k) + '<div><b>' + (t[0] >= 1e6 ? short(t[0]) : dot(t[0])) + '</b><small class="soft">' + (rate(t[1]) || '&nbsp;') + '</small></div></span>'; }).join('') + '</div>') + looks();
   }
+  // the ones the game itself uses (own, ally, treaty) come last
+  var DYES = [['#7b3fa0', 'Roxo'], ['#d98a1f', 'Âmbar'], ['#d1548f', 'Rosa'], ['#1f8f8a', 'Turquesa'], ['#3f4650', 'Grafite'], ['#59b4e6', 'Celeste'], ['#7a4a25', 'Marrom'], ['#efe8d6', 'Branco'], ['#a8174a', 'Carmim'], ['#2f6fd0', 'Azul'], ['#5f9a2f', 'Verde'], ['#e6c02f', 'Amarelo']];
+  function who(name) { return String(name || '').trim().toLowerCase(); }
+  function dye(name) { return A && A.roofs && A.roofs[who(name)] || ''; }
+  function drop(name, label) { var c = dye(name); return button('dyes', '<i' + (c ? ' style="background:' + c + '"' : '') + '></i>', 'class="drop" data-k="' + esc(who(name)) + '" aria-expanded="' + (dyeing === who(name)) + '" aria-label="' + esc(label) + '" title="' + esc(label) + '"'); }
+  function dyes(name) {
+    if (!name || dyeing !== who(name)) return '';
+    var now = dye(name);
+    return '<div class="dyes">' + DYES.map(function (d) { return button('dye', '', 'style="background:' + d[0] + '" class="' + (now === d[0] ? 'on' : '') + '" data-k="' + d[0] + '" aria-label="' + d[1] + '" title="' + d[1] + '"'); }).join('') + button('dye', 'Original', 'class="none_' + (now ? '' : ' on') + '" data-k=""') + '</div>';
+  }
   function looks() {
     var t = A.theme || {};
     return section('looks', 'Aparência', '<div class="look"><span>Opacidade</span><input type="range" data-i="op" min="40" max="100" step="5" value="' + (P.op || 100) + '" aria-label="Opacidade" style="--v:' + ((P.op || 100) - 40) / .6 + '%"><b>' + (P.op || 100) + '%</b></div>'
       + (t.accent || t.image || (t.back || []).length ? '<div class="look"><span>Tema da conta</span>' + button('theme', '<i></i>', 'class="switch" role="switch" aria-checked="' + !P.plain + '" aria-label="Tema da conta"') + '</div>' : '')
-      + '<div class="look"><span>Níveis no mapa</span>' + button('levels', '<i></i>', 'class="switch" role="switch" aria-checked="' + !P.nolv + '" aria-label="Níveis no mapa"') + '</div>');
+      + '<div class="look"><span>Níveis no mapa</span>' + button('levels', '<i></i>', 'class="switch" role="switch" aria-checked="' + !P.nolv + '" aria-label="Níveis no mapa"') + '</div>'
+      + '<div class="look"><span>Telhados coloridos</span>' + button('roofs', '<i></i>', 'class="switch" role="switch" aria-checked="' + !P.noroof + '" aria-label="Telhados coloridos"') + '</div>'
+      + (P.noroof ? '' : '<div class="look"><span>Cor desta conta</span>' + drop(A.name, 'Cor desta conta') + '</div>' + dyes(A.name)));
   }
   function light(c) { return (.299 * parseInt(c.slice(1, 3), 16) + .587 * parseInt(c.slice(3, 5), 16) + .114 * parseInt(c.slice(5, 7), 16)) / 255; }
   function paint() {                                                                 // the colours the player gave to this account in the hub
@@ -174,7 +186,7 @@
         + '<section><div class="foot"><span>muralha<b>' + (t.wall == null ? '?' : t.wall) + '</b></span><span>de ' + esc(o.c.name) + '<b>' + span(o.s) + '</b></span><span>lida<b class="' + (t.old ? 'bad' : '') + '">' + seen(t.read) + '</b></span></div></section>';
     } else if (!f) body = '<section class="soft">Ainda não espionada</section>';
     if (!f) body += '<section>' + (ask && ask.kind !== 'send' ? asking() : '<div style="display:flex;gap:6px">' + button('ask', I.eye + (t ? 'Espionar de novo' : 'Espionar'), 'class="btn" data-k="spy" data-id="' + spied + '"') + (t && free(t) ? button('ask', I.gem + 'Roubar', 'class="btn go" data-k="raid" data-id="' + spied + '"') : '') + '</div>') + '</section>';
-    return '<div class="card spy" style="left:296px;top:204px"><header><div>' + mark + '<b>' + esc(name) + '</b>' + button('nospy', I.x, 'class="x" aria-label="Fechar"') + '</div><small>' + esc(owner) + (t && t.ally ? ' [' + esc(t.ally) + ']' : '') + '</small></header><div class="body">' + body + '</div></div>';
+    return '<div class="card spy" style="left:296px;top:204px"><header><div>' + mark + '<b>' + esc(name) + '</b>' + (owner && !P.noroof ? drop(owner, 'Cor dos telhados de ' + owner) : '') + button('nospy', I.x, 'class="x" aria-label="Fechar"') + '</div><small>' + esc(owner) + (t && t.ally ? ' [' + esc(t.ally) + ']' : '') + '</small></header><div class="body">' + (owner && !P.noroof && dyeing === who(owner) ? '<section>' + dyes(owner) + '</section>' : '') + body + '</div></div>';
   }
   function five(list) { return '<div class="five">' + K.map(function (k, i) { return '<span>' + res(k) + short(list[i]) + '</span>'; }).join('') + '</div>'; }
 
@@ -236,7 +248,7 @@
     if (e.dataset.t !== html) { e.dataset.t = html; e.innerHTML = html; }
   }
 
-  var scrolled = {};
+  var scrolled = {}, shown = '';
   function draw() {
     if (drag && drag.on) return;                                                       // not under the finger: it is drawn when it lands
     var before = {};
@@ -254,9 +266,10 @@
     root.querySelectorAll('.card').forEach(function (e) { var b = e.querySelector('.body'), t = b && scrolled[e.className]; if (t) b.scrollTop = t; move(e, key(e)); raise(e); if (!before[e.className]) e.classList.add('new'); });
     var low = root.querySelector('.bar,.mini'); if (low) move(low, 'bar');
     if (focus) { var f = root.querySelector('[data-i="' + focus + '"]'); if (f) { f.focus(); if (caret != null && f.setSelectionRange) f.setSelectionRange(caret, caret); } }
+    var open = dyeing && root.querySelector('.body .dyes'); if (open && shown !== dyeing) { shown = dyeing; open.scrollIntoView({block: 'nearest'}); } else if (!dyeing) shown = '';
     showHint(); tick();
   }
-  function keep() { post('prefs', {prefs: JSON.stringify({fold: P.fold, open: P.open, tab: P.tab, shut: P.shut, place: P.place, op: P.op, plain: P.plain, nolv: P.nolv})}).catch(function () {}); }
+  function keep() { post('prefs', {prefs: JSON.stringify({fold: P.fold, open: P.open, tab: P.tab, shut: P.shut, place: P.place, op: P.op, plain: P.plain, nolv: P.nolv, noroof: P.noroof})}).catch(function () {}); }
   function toast(text) { toastText = text; draw(); setTimeout(function () { if (toastText === text) { toastText = ''; draw(); } }, 4500); }
 
   // -- talking to the hub
@@ -301,6 +314,12 @@
     ask: function (e) { question(e.dataset.k, e.dataset.id); }, no: function () { ask = null; }, yes: confirmed,
     'goto': function (e) { var xy = e.dataset.id.split(':'); to = e.dataset.id; var url = '?view=worldmap_iso&islandX=' + xy[0] + '&islandY=' + xy[1]; if (window.ajaxHandlerCall) ajaxHandlerCall(url); else location.href = url; },
     theme: function () { P.plain = P.plain ? 0 : 1; paint(); keep(); },
+    roofs: function () { P.noroof = P.noroof ? 0 : 1; dyeing = ''; roofs(); keep(); },
+    dyes: function (e) { dyeing = dyeing === e.dataset.k ? '' : e.dataset.k; },
+    dye: function (e) {
+      var p = dyeing, c = e.dataset.k, was = A.roofs[p]; A.roofs[p] = c; store('a', A); roofs();
+      post('roof', {player: p, color: c}).then(function (d) { if (d.error) throw d.error; }).catch(function (why) { A.roofs[p] = was; roofs(); toast(typeof why === 'string' ? why : 'O hub não respondeu. Tente de novo.'); });
+    },
     levels: function () { P.nolv = P.nolv ? 0 : 1; marks(); keep(); },
     renew: function () { C.beat(true); }, end: function () { C.end(); }
   };
@@ -424,8 +443,42 @@
       if (!f) tag(tile, '<img src="/cdn/all/both/world/fahne_gelb_l.png" width="22" height="40" alt="">', 'position:absolute;left:119px;top:4px;pointer-events:none;z-index:1');
     });
   }
+  // -- the roofs: a style sheet of ours over the game's, with the same pictures repainted
+  var painted = null, dressed = '';
+  function picture(e) { var m = e && /url\("?([^")]+)/.exec(getComputedStyle(e).backgroundImage); return m ? m[1] : ''; }
+  function roofs() {
+    var R = window.__ikabotRoofs, list = [], look = '', mine_;
+    if (!R || !A) return;
+    if (!P.noroof && view === 'island') isle().cities.forEach(function (c, i) {
+      var e = document.getElementById('cityLocation' + i), color = e && c.type === 'city' && !/\blevel0\b/.test(e.className) && dye(c.ownerName);
+      if (color) list.push([i, color, /\banimated\b/.test(e.className) ? '_animated' : '']);
+    });
+    if (!P.noroof && view === 'city') {
+      mine_ = A.cities.some(function (c) { return c.id === cityId(); });
+      var color = dye((game().data || {}).ownerName || (mine_ ? A.name : ''));
+      if (color) document.querySelectorAll('#locations>.building:not(.buildingGround)').forEach(function (e) { list.push([e.id, color, e.className + !!e.closest('.animated')]); });
+    }
+    look = list.join('|');
+    if (look === dressed) return;
+    dressed = look;
+    if (!painted) { painted = document.createElement('style'); document.head.appendChild(painted); }
+    var own = painted.sheet, jobs = [], set = function (where, image) { jobs.push(image.then(function (u) { return u ? where + '{background-image:url(' + u + ')!important}' : ''; }, function () { return ''; })); };
+    if (view === 'city' && own) own.disabled = true;                                   // what the game itself shows there
+    list.forEach(function (x) {
+      if (view === 'island') {
+        var at = '#cityLocation' + x[0], all = '/cdn/all/both/img/island/', n = x[2];
+        set(at + ' .island_feature_img:not(.hover)', R.city(all + 'city_red' + n + '.png', all + 'city_blue' + n + '.png', x[1]));
+        set(at + ' .hover', R.city(all + 'hover/city_red' + n + '_glow.png', all + 'hover/city_blue' + n + '_glow.png', x[1]));
+      } else {
+        var e = document.getElementById(x[0]), base = picture(e.querySelector('.buildingimg'));                // the glow on hover is only an outline
+        if (base) set('#' + x[0] + ' .buildingimg', R.building(base, x[1]));
+      }
+    });
+    if (own) own.disabled = false;
+    Promise.all(jobs).then(function (rules) { if (dressed === look) painted.textContent = rules.join('\n'); });
+  }
   function marks() {
-    production();
+    production(); roofs();
     if (view === 'island' && W) shields();
     if (view === 'worldmap_iso' && W && A && A.cities.length) { flags = {}; islands().forEach(function (i) { if (i.total >= 5e5) flags[i.k] = i; }); plant(); }
   }
@@ -483,10 +536,18 @@
     over = el; clearTimeout(waiting); hintAt = {x: e.clientX, y: e.clientY};
     if (hintHtml) { hintHtml = ''; showHint(); }
     hush();
-    if (el) waiting = setTimeout(function () { hintHtml = view === 'city' ? building(el) : island(el); if (hintHtml) hush(el); showHint(); }, 260);
+    if (el) rest();
   }, true);
-  document.addEventListener('mousemove', function (e) { if (over) hintAt = {x: e.clientX, y: e.clientY}; }, {capture: true, passive: true});
-  document.addEventListener('mousedown', function () { clearTimeout(waiting); if (hintHtml) { hintHtml = ''; showHint(); } }, true);
+  function rest() {                                                                    // only for who stops on it: passing by opens nothing
+    clearTimeout(waiting);
+    waiting = setTimeout(function () { if (!over) return; hintHtml = view === 'city' ? building(over) : island(over); if (hintHtml) hush(over); showHint(); }, 550);
+  }
+  document.addEventListener('mousemove', function (e) {
+    if (!over) return;
+    if (!hintHtml && hintAt && Math.abs(e.clientX - hintAt.x) + Math.abs(e.clientY - hintAt.y) > 4) rest(); else if (!hintHtml) return;
+    hintAt = {x: e.clientX, y: e.clientY};
+  }, {capture: true, passive: true});
+  document.addEventListener('mousedown', function () { clearTimeout(waiting); over = null; if (hintHtml) { hintHtml = ''; showHint(); } }, true);
 
   // -- a finger has no hover: a touch on an island opens its card (the game marks it, and a second touch enters)
   document.addEventListener('click', function (e) {
@@ -525,5 +586,5 @@
   setInterval(tick, 1000);
   setInterval(function () { if (!document.hidden) readAccount(); }, 60000);
   setInterval(function () { if (!document.hidden) readWorld(); }, 300000);
-  setInterval(function () { if (view === 'worldmap_iso') plant(); }, 600);
+  setInterval(function () { if (view === 'worldmap_iso') plant(); else roofs(); }, 600);
 })();

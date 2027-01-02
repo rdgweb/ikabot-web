@@ -124,6 +124,7 @@ GLOBAL_MODELS = {
     # Personal credentials by user id, deduplication by hash, platform outbox by owner and org.
     "users.AccountProtection", "users.TrialIdentity", "users.ServiceMail",
     "users.UserProfile", "users.UserSession", "users.EmailChallenge",
+    "manual_control.RoofColors",                                # the roof colours each user sees: read and written by user id only
     "game.CardImage",                  # N-274: a user's own card images, always filtered by that user
     "notifications.Notification", "notifications.NotificationPreference",   # N-235: a person's own notices, by that user
     "proxy.ProxyReplacement",          # N-328: the platform's Webshare account, not an organization's

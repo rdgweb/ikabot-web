@@ -329,6 +329,9 @@ def _panel(request, session: ManualControlSession, name: str) -> HttpResponse:
             if name == "prefs":
                 panel.save_prefs(session, request.POST.get("prefs", ""))
                 return HttpResponse(status=204)
+            if name == "roof":
+                panel.save_roof(session, request.POST.get("player", ""), request.POST.get("color", ""))
+                return HttpResponse(status=204)
             if name.startswith("do/") and name[len("do/"):] in panel.KINDS:
                 done = panel.create(session, name[len("do/"):], request.POST.get("city", "")[:32], request.POST.get("stamp", "")[:600])
                 return _answer({"ok": done})

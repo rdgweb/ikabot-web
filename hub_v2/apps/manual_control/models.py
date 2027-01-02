@@ -107,3 +107,18 @@ class HeldJob(models.Model):
 
     def __str__(self):
         return f"HeldJob job={self.job_id} session={self.session_id}"
+
+
+class RoofColors(UUIDTimestampModel):
+    """N-479: the roof colour each user gave to the players of a world. Painted only in that user's own screen."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="roof_colors")
+    server_id = models.CharField(max_length=40)
+    # player's name in lower case: "#rrggbb", or "" for one of the user's own characters left as the game draws it
+    colors = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "server_id"], name="roof_colors_user_server")]
+
+    def __str__(self):
+        return f"RoofColors user={self.user_id} {self.server_id}"
