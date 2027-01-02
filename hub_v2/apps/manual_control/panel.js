@@ -7,7 +7,7 @@
   var NAMES = {wood: 'Madeira', wine: 'Vinho', marble: 'Mármore', crystal: 'Cristal', sulfur: 'Enxofre'};
   var COLORS = {wood: '#a8743a', wine: '#8a3b6b', marble: '#b9b3a6', crystal: '#6fb3d9', sulfur: '#e0b03c'};
   var P = Object.assign({fold: 0, open: 1, tab: 0, shut: {}}, C.prefs), A = null, W = null;
-  var win = '', seg = 'res', spied = '', ask = null, from = '', to = '', toastText = '', dyeing = '', hintHtml = '', hintAt = null, picked = null;
+  var win = '', seg = 'res', spied = '', ask = null, from = '', to = '', toastText = '', dyeing = '', hintHtml = '', hintAt = null, picked = null, last = null;          // `last`: the city or the island touched last, kept for the panel of a phone
 
   var host = document.createElement('div'), shadow = host.attachShadow({mode: 'closed'}), root = document.createElement('div');
   var css = document.createElement('style');
@@ -157,7 +157,7 @@
   }
   function panel() {
     var here = view === 'island' ? ['Ilha', islandTab] : view === 'worldmap_iso' ? ['Mapa', mapTab] : ['Cidade', cityTab], on = P.tab ? 1 : 0;
-    var body = !A ? '<div class="none">Carregando…</div>' : !A.cities.length ? '<div class="none">A conta ainda não foi lida</div>' : on ? accountTab() : here[1]();
+    var top = A && A.cities.length && !on ? touched() : '', body = !A ? '<div class="none">Carregando…</div>' : !A.cities.length ? '<div class="none">A conta ainda não foi lida</div>' : on ? accountTab() : top + here[1]();
     return '<div class="card panel"><div class="tabs">' + button('tab', here[0], 'data-k="0" class="' + (on ? '' : 'on') + '"') + button('tab', 'Conta', 'data-k="1" class="' + (on ? 'on' : '') + '"') + button('panel', I.x, 'class="x" aria-label="Fechar"') + '</div><div class="body">' + body + '</div>'
       + '<div class="foot2">' + button('win', I.grid + 'Minhas cidades', 'class="btn" data-k="cities"') + button('win', I.war + 'Tropas', 'class="btn" data-k="foes" title="Tropas inimigas"') + '</div></div>';
   }
@@ -174,19 +174,37 @@
       + (p.sends || []).map(function (s) { return '<div class="sends"><small class="soft">' + esc(s.from) + '</small><div>' + Object.keys(s.res).map(function (k) { return '<span>' + res(k) + dot(s.res[k]) + '</span>'; }).join('') + '</div></div>'; }).join('')
       + '<div class="two">' + button('no', 'Voltar', 'class="btn"') + button('yes', head, 'class="btn go"' + (ask.busy ? ' disabled' : '')) + '</div></div>';
   }
-  function spyCard() {
-    var t = target(spied), f = friend(spied), c = isle().cities.find(function (x) { return String(x.id) === spied; }) || {};
+  function cityInfo(id) {
+    var t = target(id), f = friend(id), c = isle().cities.find(function (x) { return String(x.id) === id; }) || {}, own = A.cities.find(function (x) { return x.id === id; });
+    if (own) {
+      var men = own.troops.concat(own.fleet), w = own.work;
+      return {name: own.name, owner: A.name, ally: '', mark: '', body: '<section>' + five(K.map(function (k) { return own.res[k].have; })) + '</section>'
+        + (w ? '<section><div class="work">' + (w.img ? art(w.img) : '') + '<div><b>' + esc(w.name) + ' ' + (w.from || 'novo') + ' → ' + w.to + '</b><small class="soft">' + (w.end ? 'pronta ' + when(w.end) : 'próxima obra') + '</small></div></div></section>' : '')
+        + (men.length ? '<section>' + tiles(men) + '</section>' : '')};
+    }
     var name = (t && t.name) || c.name || 'Cidade', owner = (t && t.owner) || c.ownerName || (f && f[3]) || '', o, body = '';
     var mark = f ? BLUE : t ? shield(t) : '<span class="soft">' + I.eye + '</span>';
     if (f) body = '<section><div class="say blue">' + BLUE + 'Amigo, não roubar</div></section>';
     if (t) {
       o = nearest(t.x, t.y);
       body += '<section><div class="big"><b>' + short(t.total) + '</b><span>' + (state(t) || 'para roubar') + '</span></div>' + (t.total ? '<div class="mix">' + K.map(function (k, i) { return t.res[i] ? '<i style="flex:' + t.res[i] + ';background:' + COLORS[k] + '"></i>' : ''; }).join('') + '</div>' : '') + five(t.res) + '</section>'
-        + '<section>' + (!t.seen ? '<div class="soft">Tropas não espionadas</div>' : t.units.length ? '<div class="tile">' + t.units.map(function (u) { return '<span>' + (u[0] ? art(u[0], u[2]) : '<small>' + esc(u[2]) + '</small>') + dot(u[1]) + '</span>'; }).join('') + '</div>' : '<div class="say good">' + I.clear + 'Sem tropas</div>') + '</section>'
+        + '<section>' + (!t.seen ? '<div class="soft">Tropas não espionadas</div>' : t.units.length ? tiles(t.units) : '<div class="say good">' + I.clear + 'Sem tropas</div>') + '</section>'
         + '<section><div class="foot"><span>muralha<b>' + (t.wall == null ? '?' : t.wall) + '</b></span><span>de ' + esc(o.c.name) + '<b>' + span(o.s) + '</b></span><span>lida<b class="' + (t.old ? 'bad' : '') + '">' + seen(t.read) + '</b></span></div></section>';
-    } else if (!f) body = '<section class="soft">Ainda não espionada</section>';
-    if (!f) body += '<section>' + (ask && ask.kind !== 'send' ? asking() : '<div style="display:flex;gap:6px">' + button('ask', I.eye + (t ? 'Espionar de novo' : 'Espionar'), 'class="btn" data-k="spy" data-id="' + spied + '"') + (t && free(t) ? button('ask', I.gem + 'Roubar', 'class="btn go" data-k="raid" data-id="' + spied + '"') : '') + '</div>') + '</section>';
-    return '<div class="card spy" style="left:296px;top:204px"><header><div>' + mark + '<b>' + esc(name) + '</b>' + (owner && !P.noroof ? drop(owner, 'Cor dos telhados de ' + owner) : '') + button('nospy', I.x, 'class="x" aria-label="Fechar"') + '</div><small>' + esc(owner) + (t && t.ally ? ' [' + esc(t.ally) + ']' : '') + '</small></header><div class="body">' + (owner && !P.noroof && dyeing === who(owner) ? '<section>' + dyes(owner) + '</section>' : '') + body + '</div></div>';
+    } else if (!f) body = '<section class="soft">' + (W ? 'Ainda não espionada' : 'Carregando…') + '</section>';
+    if (!f && W) body += '<section>' + (ask && ask.kind !== 'send' ? asking() : '<div style="display:flex;gap:6px">' + button('ask', I.eye + (t ? 'Espionar de novo' : 'Espionar'), 'class="btn" data-k="spy" data-id="' + id + '"') + (t && free(t) ? button('ask', I.gem + 'Roubar', 'class="btn go" data-k="raid" data-id="' + id + '"') : '') + '</div>') + '</section>';
+    return {name: name, owner: owner, ally: t && t.ally || '', mark: mark, body: body};
+  }
+  function tiles(units) { return '<div class="tile">' + units.map(function (u) { return '<span>' + (u[0] ? art(u[0], u[2]) : '<small>' + esc(u[2]) + '</small>') + dot(u[1]) + '</span>'; }).join('') + '</div>'; }
+  function crown(i, close) { return '<div>' + i.mark + '<b>' + esc(i.name) + '</b>' + (i.owner && !P.noroof ? drop(i.owner, 'Cor dos telhados de ' + i.owner) : '') + (close || '') + '</div><small>' + esc(i.owner) + (i.ally ? ' [' + esc(i.ally) + ']' : '') + '</small>'; }
+  function paints(i) { return i.owner && !P.noroof && dyeing === who(i.owner) ? '<section>' + dyes(i.owner) + '</section>' : ''; }
+  function spyCard() {
+    var i = cityInfo(spied);
+    return '<div class="card spy" style="left:296px;top:204px"><header>' + crown(i, button('nospy', I.x, 'class="x" aria-label="Fechar"')) + '</header><div class="body">' + paints(i) + i.body + '</div></div>';
+  }
+  function touched() {                                                                 // on a phone the panel covers the card: it starts by what was touched
+    if (!last || !root.classList.contains('ph')) return '';
+    if (view === 'island') { var i = cityInfo(last); return '<section class="sel">' + crown(i) + '</section>' + paints(i) + i.body; }
+    return view === 'worldmap_iso' ? islandCard(last, 'panel') : '';
   }
   function five(list) { return '<div class="five">' + K.map(function (k, i) { return '<span>' + res(k) + short(list[i]) + '</span>'; }).join('') + '</div>'; }
 
@@ -305,12 +323,12 @@
   }
 
   var acts = {
-    panel: function () { P.open = P.open ? 0 : 1; if (root.classList.contains('ph')) { if (spied || win || picked) { P.open = 1; spied = win = ''; picked = null; } } keep(); },
+    panel: function () { P.open = P.open ? 0 : 1; if (root.classList.contains('ph')) { if (spied || win || picked) { if (spied || picked) P.tab = 0; P.open = 1; spied = win = ''; picked = null; } } keep(); },
     tab: function (e) { P.tab = +e.dataset.k; ask = null; keep(); }, shut: function (e) { var k = e.dataset.k; if (P.shut[k]) delete P.shut[k]; else P.shut[k] = 1; keep(); },
     fold: function () { P.fold = P.fold ? 0 : 1; keep(); }, attack: function () { P.open = 1; P.tab = 1; spied = win = ''; keep(); },
     win: function (e) { win = win === e.dataset.k ? '' : e.dataset.k; front = 'win'; if (win) spied = ''; }, nowin: function () { win = ''; }, seg: function (e) { seg = e.dataset.k; },
-    nopick: function () { picked = null; }, enter: function () { location.href = '?view=island&islandId=' + picked.id; },
-    spy: function (e) { spied = e.dataset.id; front = 'spy'; ask = null; if (view !== 'island' || root.classList.contains('ph')) win = ''; }, nospy: function () { spied = ''; ask = null; },
+    nopick: function () { picked = null; }, enter: function () { location.href = '?view=island&islandId=' + (picked || last).id; },
+    spy: function (e) { spied = last = e.dataset.id; front = 'spy'; ask = null; if (view !== 'island' || root.classList.contains('ph')) win = ''; }, nospy: function () { spied = ''; ask = null; },
     ask: function (e) { question(e.dataset.k, e.dataset.id); }, no: function () { ask = null; }, yes: confirmed,
     'goto': function (e) { var xy = e.dataset.id.split(':'); to = e.dataset.id; var url = '?view=worldmap_iso&islandX=' + xy[0] + '&islandY=' + xy[1]; if (window.ajaxHandlerCall) ajaxHandlerCall(url); else location.href = url; },
     theme: function () { P.plain = P.plain ? 0 : 1; paint(); keep(); },
@@ -511,7 +529,8 @@
     return {name: text.split('[')[0].trim(), x: +at[1], y: +at[2], wonder: w ? (/wonder(\d+)/.exec(w.className) || [])[1] : '', id: +id || 0};
   }
   function islandCard(p, pinned) {
-    if (!p || !A || !A.cities.length || !W) return '';
+    if (!p || !A || !A.cities.length || !W && !pinned) return '';
+    if (!W) return pinned === 'panel' ? '<section class="sel"><div><b>' + esc(p.name) + '</b></div><small>Carregando…</small></section>' : '<div class="card pin isle"><header><b>' + esc(p.name) + ' <small>' + p.x + ':' + p.y + '</small></b><span></span>' + button('nopick', I.x, 'class="x" aria-label="Fechar"') + '</header><div class="body"><section class="soft">Carregando…</section></div></div>';
     var x = p.x, y = p.y, n = nearest(x, y), l = W.land[x + ':' + y], most = pinned ? 20 : 3;
     var list = W.targets.filter(function (t) { return t.x === x && t.y === y; }).sort(function (a, b) { return a.old - b.old || b.total - a.total; });
     var mates = W.friends.filter(function (f) { return f[1] === x && f[2] === y; }).map(function (f) { return f[3]; }).filter(function (v, i, all) { return all.indexOf(v) === i; });
@@ -523,6 +542,7 @@
         return '<section' + (t.old ? ' class="past"' : '') + '>' + (pinned ? button('spy', html, 'class="row" data-id="' + t.id + '"') : html) + '</section>';
       }).join('')
       + (list.length > most ? '<section class="soft">mais ' + (list.length - most) + '</section>' : '');
+    if (pinned === 'panel') return '<section class="sel"><div><b>' + esc(p.name) + '</b><span>' + x + ':' + y + '</span></div><small>' + esc(n.c.name) + ' · ' + (n.c.x === x && n.c.y === y ? 'aqui' : span(n.s)) + '</small></section>' + (body || '<section class="soft">Nada espionado aqui</section>') + (p.id ? '<section>' + button('enter', 'Entrar na ilha' + I.right, 'class="btn go" style="width:100%"') + '</section>' : '');
     return '<div class="card ' + (pinned ? 'pin' : 'hint') + ' isle"><header><b>' + esc(p.name) + ' <small>' + x + ':' + y + '</small></b><span>' + esc(n.c.name) + ' <b style="font-size:12.5px">' + (n.c.x === x && n.c.y === y ? 'aqui' : span(n.s)) + '</b></span>'
       + (pinned ? button('nopick', I.x, 'class="x" aria-label="Fechar"') : '') + '</header>'
       + (pinned ? '<div class="body">' + (body || '<section class="soft">Nada espionado aqui</section>') + '</div>' + (p.id ? '<div class="foot2">' + button('enter', 'Entrar na ilha' + I.right, 'class="btn go"') + '</div>' : '') : body) + '</div>';
@@ -553,7 +573,7 @@
   document.addEventListener('click', function (e) {
     if (view !== 'worldmap_iso' || !root.classList.contains('ph') || !(e.target instanceof Element)) return;
     var p = place_(e.target.closest('.islandTile')); if (!p) return;
-    picked = p; spied = win = ''; draw();
+    picked = last = p; spied = win = ''; draw();
   }, true);
 
   // -- a city chosen in the island
@@ -563,7 +583,8 @@
     if (!c || !(+c.id > 0) || !A) return;
     var id = String(c.id); ask = null;
     front = 'spy';
-    spied = A.cities.some(function (m) { return m.id === id; }) || !(target(id) || friend(id)) && root.classList.contains('ph') ? '' : id;
+    last = id; if (root.classList.contains('ph')) win = '';
+    spied = A.cities.some(function (m) { return m.id === id; }) && !root.classList.contains('ph') ? '' : id;
     draw();
   }, true);
 

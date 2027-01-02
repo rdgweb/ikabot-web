@@ -43,3 +43,8 @@ class RoofTests(_PanelBase):
             self.assertIn(color, source)                                         # what the hub gives is what the card offers
         self.post("prefs", prefs='{"noroof": 1}')
         self.assertEqual(panel.prefs(self.session)["noroof"], 1)
+
+    def test_the_phone_panel_starts_by_what_was_touched(self):
+        source = panel.SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("top + here[1]()", source)                                  # N-480: opening the panel does not forget the city or the island
+        self.assertIn("picked = last = p", source)
